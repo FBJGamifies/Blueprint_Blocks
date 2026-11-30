@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COMLEX Block Runner For People On the Go</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0a12;
+      --surface-low: #111118;
+      --card: rgba(14, 14, 26, 0.22);
+      --card-hover: rgba(24, 24, 42, 0.36);
+      --border: rgba(255, 45, 120, 0.38);
+      --border-cyan: rgba(0, 255, 204, 0.45);
+      --primary: #ff2d78;
+      --secondary: #00ffcc;
+      --tertiary: #ffe04a;
+      --text: #e8e0f0;
+      --muted: #b0a8c0;
+      --glow-primary: 0 0 18px rgba(255, 45, 120, 0.32);
+      --glow-secondary: 0 0 16px rgba(0, 255, 204, 0.28);
+      --scanlines: repeating-linear-gradient(
+        to bottom,
+        transparent 0 3px,
+        rgba(232, 224, 240, 0.025) 3px 4px
+      );
+      --font-headline: 'Sora', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-label: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--bg);
+      background-image: var(--scanlines);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1.5rem 1.5rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+      overflow-x: clip;
+    }
+
+    #xr-bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    .top-bar-wrapper,
+    header,
+    .controls,
+    .list {
+      position: relative;
+      z-index: 1;
+    }
+
+    .top-bar-wrapper {
+      max-width: 900px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .donate-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(0, 255, 136, 0.14);
+      backdrop-filter: blur(2px);
+      border: 1px solid rgba(0, 255, 136, 0.65);
+      color: #00ff88;
+      font-family: var(--font-label);
+      font-size: 1.25rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(0, 255, 136, 0.28);
+      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .donate-btn:hover,
+    .donate-btn:focus-visible {
+      background: rgba(0, 255, 136, 0.26);
+      box-shadow: 0 0 22px rgba(0, 255, 136, 0.5);
+      transform: translateY(-2px);
+      outline: none;
+    }
+
+    .top-menu {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: var(--card);
+      backdrop-filter: blur(2px);
+      border: 1px solid var(--border-cyan);
+      border-radius: 12px;
+      padding: 0.7rem 1.15rem;
+      box-shadow: var(--glow-secondary);
+      text-align: center;
+    }
+
+    .menu-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-headline);
+      font-size: clamp(1.3rem, 1.05rem + 1.1vw, 1.95rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--secondary);
+      text-shadow: 0 0 12px rgba(0, 255, 204, 0.5);
+    }
+
+    .vote-group {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .vote-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      height: 48px;
+      padding: 0 0.75rem;
+      border-radius: 12px;
+      background: var(--card);
+      backdrop-filter: blur(2px);
+      border: 1px solid rgba(255, 45, 120, 0.42);
+      color: var(--text);
+      font-family: var(--font-label);
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: inset 0 0 10px rgba(255, 45, 120, 0.08);
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .vote-btn:hover,
+    .vote-btn:focus-visible {
+      border-color: var(--secondary);
+      background: var(--card-hover);
+      transform: translateY(-2px);
+      outline: none;
+    }
+
+    .vote-btn.active-like {
+      border-color: var(--secondary);
+      background: rgba(0, 255, 204, 0.18);
+      color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+    }
+
+    .vote-btn.active-dislike {
+      border-color: var(--primary);
+      background: rgba(255, 45, 120, 0.25);
+      color: #ff85b3;
+      box-shadow: var(--glow-primary);
+    }
+
+    .vote-count {
+      min-width: 1.25rem;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      .top-bar-wrapper {
+        grid-template-columns: auto auto;
+        grid-template-areas:
+          "donate votes"
+          "brand brand";
+      }
+      .donate-btn { grid-area: donate; width: 42px; height: 42px; font-size: 1.1rem; }
+      .vote-group { grid-area: votes; justify-self: end; }
+      .vote-btn { height: 42px; padding: 0 0.6rem; font-size: 0.78rem; }
+      .top-menu { grid-area: brand; padding: 0.55rem 0.9rem; }
+    }
+
+    /* Support & Suggestion Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 12, 0.78);
+      backdrop-filter: blur(5px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: #10101d;
+      border: 1px solid var(--border-cyan);
+      border-radius: 16px;
+      padding: 1.4rem;
+      box-shadow: 0 0 30px rgba(0, 255, 204, 0.2), 0 0 24px rgba(255, 45, 120, 0.18);
+      text-align: left;
+      position: relative;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .modal-title {
+      font-family: var(--font-headline);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--secondary);
+    }
+
+    .modal-close {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      border-color: var(--primary);
+      color: #ff85b3;
+    }
+
+    .modal-desc {
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 1rem;
+    }
+
+    .kofi-cta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      background: rgba(0, 255, 136, 0.16);
+      border: 1px solid rgba(0, 255, 136, 0.7);
+      color: #00ff88;
+      font-family: var(--font-label);
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-decoration: none;
+      margin-bottom: 1.15rem;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .kofi-cta:hover {
+      background: rgba(0, 255, 136, 0.28);
+      box-shadow: 0 0 18px rgba(0, 255, 136, 0.35);
+    }
+
+    .suggestion-label {
+      display: block;
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.4rem;
+    }
+
+    .suggestion-input,
+    .suggestion-textarea {
+      width: 100%;
+      background: rgba(10, 10, 20, 0.85);
+      border: 1px solid rgba(0, 255, 204, 0.3);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      padding: 0.6rem 0.75rem;
+      margin-bottom: 0.75rem;
+      outline: none;
+    }
+
+    .suggestion-textarea {
+      min-height: 88px;
+      resize: vertical;
+    }
+
+    .suggestion-input:focus,
+    .suggestion-textarea:focus {
+      border-color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 0.6rem;
+      justify-content: flex-end;
+    }
+
+    .submit-suggestion-btn {
+      background: rgba(255, 45, 120, 0.85);
+      border: 1px solid var(--primary);
+      color: #ffffff;
+      font-family: var(--font-label);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 0.6rem 1rem;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: var(--glow-primary);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .submit-suggestion-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .submit-suggestion-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .suggestion-status {
+      margin-top: 0.65rem;
+      font-size: 0.82rem;
+      min-height: 1.1em;
+      color: var(--secondary);
+    }
+
+    .suggestion-status.error {
+      color: #ff85b3;
+    }
+
+    header {
+      max-width: 900px;
+      width: 100%;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    h1 {
+      font-family: var(--font-headline);
+      font-size: clamp(1.45rem, 1.15rem + 1.2vw, 1.95rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.45rem;
+      color: var(--text);
+      text-shadow: 0 0 18px rgba(255, 45, 120, 0.35), 0 1px 4px rgba(0, 0, 0, 0.9);
+      text-align: center;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 68ch;
+      margin: 0 auto;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .amboss-note {
+      margin-top: 0.55rem;
+      display: inline-block;
+      font-family: var(--font-label);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+      background: rgba(0, 255, 204, 0.08);
+      border: 1px solid rgba(0, 255, 204, 0.35);
+      border-radius: 999px;
+      padding: 0.22rem 0.75rem;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .controls {
+      max-width: 900px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      text-align: center;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .tab-btn {
+      background: var(--card);
+      backdrop-filter: blur(2px);
+      border: 1px solid rgba(0, 255, 204, 0.25);
+      color: var(--text);
+      padding: 0.5rem 0.95rem;
+      border-radius: 999px;
+      font-family: var(--font-label);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--secondary);
+      color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+    }
+
+    .tab-btn.active {
+      background: rgba(255, 45, 120, 0.82);
+      border-color: var(--primary);
+      color: #ffffff;
+      box-shadow: var(--glow-primary);
+    }
+
+    .search-input {
+      background: var(--card);
+      backdrop-filter: blur(2px);
+      border: 1px solid rgba(0, 255, 204, 0.28);
+      color: var(--text);
+      padding: 0.55rem 0.95rem;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      width: min(340px, 100%);
+      text-align: center;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+    }
+
+    .list {
+      max-width: 900px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .list-item {
+      background: var(--card);
+      backdrop-filter: blur(2px);
+      border: 1px solid rgba(255, 45, 120, 0.35);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 0.45rem;
+      box-shadow: inset 0 0 12px rgba(255, 45, 120, 0.06);
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    }
+
+    .list-item:hover,
+    .list-item:focus-visible {
+      background: var(--card-hover);
+      border-color: var(--secondary);
+      box-shadow: var(--glow-secondary), inset 0 0 14px rgba(0, 255, 204, 0.12);
+      transform: translateY(-2px);
+      outline: none;
+    }
+
+    .list-main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 0.25rem;
+      min-width: 0;
+    }
+
+    .list-top {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    .badge {
+      display: inline-block;
+      font-family: var(--font-label);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tertiary);
+      background: rgba(255, 224, 74, 0.12);
+      border: 1px solid rgba(255, 224, 74, 0.4);
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      white-space: nowrap;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .list-item h2 {
+      font-family: var(--font-headline);
+      font-size: 1.05rem;
+      font-weight: 600;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    .list-item p {
+      font-size: 0.8rem;
+      color: var(--muted);
+      word-break: break-all;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    .launch {
+      font-family: var(--font-label);
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="xr-bg-canvas" aria-hidden="true"></canvas>
+
+  <div class="top-bar-wrapper">
+    <button
+      id="donate-modal-btn"
+      class="donate-btn"
+      type="button"
+      aria-label="Donate on Ko-fi or suggest question topics"
+      title="Donate & Suggest Questions ($)"
+    >$</button>
+
+    <nav class="top-menu" aria-label="Primary Navigation">
+      <div class="menu-brand">
+        <span>FBJ Learns</span>
+      </div>
+    </nav>
+
+    <div class="vote-group" aria-label="Site feedback buttons">
+      <button id="like-btn" class="vote-btn" type="button" aria-pressed="false" aria-label="Like FBJ Learns">
+        <span>👍</span>
+        <span id="like-count" class="vote-count">0</span>
+      </button>
+      <button id="dislike-btn" class="vote-btn" type="button" aria-pressed="false" aria-label="Dislike FBJ Learns">
+        <span>👎</span>
+        <span id="dislike-count" class="vote-count">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Support & Question Suggestion Modal -->
+  <div id="support-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="support-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="support-modal-title" class="modal-title">Support FBJ Learns &amp; Request Questions</h2>
+        <button id="close-support-modal" class="modal-close" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Want to chip in for server/study costs? Donate on Ko-fi below, and drop a note on what high-yield COMLEX topics or question styles you want generated next.
+      </p>
+
+      <a
+        id="kofi-donate-link"
+        class="kofi-cta"
+        href="https://ko-fi.com/fbjlearns"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <span>$</span>
+        <span>Donate on Ko-fi</span>
+      </a>
+
+      <form id="suggestion-form">
+        <label class="suggestion-label" for="suggestion-topic">Block / Topic (Optional)</label>
+        <input
+          id="suggestion-topic"
+          class="suggestion-input"
+          type="text"
+          maxlength="120"
+          placeholder="e.g., Renal Pharmacology, OMM Viscerosomatics, Neuro Vignettes"
+        />
+
+        <label class="suggestion-label" for="suggestion-message">What questions should I generate?</label>
+        <textarea
+          id="suggestion-message"
+          class="suggestion-textarea"
+          maxlength="600"
+          required
+          placeholder="Tell me what concepts, vignettes, or tricky distractors you want more practice on..."
+        ></textarea>
+
+        <div class="modal-actions">
+          <button id="submit-suggestion-btn" class="submit-suggestion-btn" type="submit">
+            Send Suggestion
+          </button>
+        </div>
+        <div id="suggestion-status" class="suggestion-status" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+  </div>
+
+  <header>
+    <h1>COMLEX Block Runner For People On the Go</h1>
+    <p class="subtitle">Select a COMLEX-USA block, Pathology, Microbiology, Virology, Genetics/Biochem, Pharmacology, or DBV module to launch your study runner.</p>
+    <span class="amboss-note">(AMBOSS Extension Friendly)</span>
+  </header>
+
+  <section class="controls" aria-label="Filter and search modules">
+    <div class="tabs" id="category-tabs">
+      <button class="tab-btn active" data-category="All">All (81)</button>
+      <button class="tab-btn" data-category="COMLEX">COMLEX Blocks</button>
+      <button class="tab-btn" data-category="DBV">Drugs, Bugs, Viruses</button>
+      <button class="tab-btn" data-category="Genetics, Biochem">Genetics, Biochem</button>
+      <button class="tab-btn" data-category="Microbio">Microbio</button>
+      <button class="tab-btn" data-category="Pathology">Pathology</button>
+      <button class="tab-btn" data-category="Pharmacology">Pharmacology</button>
+      <button class="tab-btn" data-category="Viruses">Viruses</button>
+    </div>
+    <input
+      type="search"
+      id="search-box"
+      class="search-input"
+      placeholder="Search topics (e.g. Gout, Renal)..."
+      aria-label="Search study modules"
+    />
+  </section>
+
+  <main class="list" id="module-list"></main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      onValue,
+      runTransaction,
+      push
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+    // Replace with your actual Ko-fi URL if different
+    const KOFI_URL = "https://ko-fi.com/fbjlearns";
+    const kofiLink = document.getElementById("kofi-donate-link");
+    if (kofiLink) kofiLink.href = KOFI_URL;
+
+    // Your Firebase Realtime Database config
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyC54z8-bevM-X47Dt7vgcSUOt0HxbOyJBc",
+      authDomain: "fbj-learns.firebaseapp.com",
+      databaseURL: "https://fbj-learns-default-rtdb.firebaseio.com",
+      projectId: "fbj-learns",
+      storageBucket: "fbj-learns.firebasestorage.app",
+      messagingSenderId: "334771591701",
+      appId: "1:334771591701:web:3ac0ceca025ad94f20cc1c",
+      measurementId: "G-S6S19E4N7Q"
+    };
+
+    const likeBtn = document.getElementById("like-btn");
+    const dislikeBtn = document.getElementById("dislike-btn");
+    const likeCountEl = document.getElementById("like-count");
+    const dislikeCountEl = document.getElementById("dislike-count");
+
+    const USER_VOTE_KEY = "fbjlearns_user_vote_v1";
+    let currentUserVote = localStorage.getItem(USER_VOTE_KEY);
+
+    function syncVoteButtonStyles() {
+      likeBtn.classList.toggle("active-like", currentUserVote === "like");
+      likeBtn.setAttribute("aria-pressed", String(currentUserVote === "like"));
+      dislikeBtn.classList.toggle("active-dislike", currentUserVote === "dislike");
+      dislikeBtn.setAttribute("aria-pressed", String(currentUserVote === "dislike"));
+    }
+
+    syncVoteButtonStyles();
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const db = getDatabase(app);
+    const votesRef = ref(db, "votes");
+    const suggestionsRef = ref(db, "suggestions");
+
+    onValue(votesRef, (snapshot) => {
+      const data = snapshot.val() || {};
+      likeCountEl.textContent = Number(data.likes || 0);
+      dislikeCountEl.textContent = Number(data.dislikes || 0);
+    });
+
+    async function handleVote(nextType) {
+      const previousVote = currentUserVote;
+      let deltaLikes = 0;
+      let deltaDislikes = 0;
+
+      if (previousVote === nextType) {
+        currentUserVote = null;
+        if (nextType === "like") deltaLikes = -1;
+        if (nextType === "dislike") deltaDislikes = -1;
+      } else {
+        if (previousVote === "like") deltaLikes = -1;
+        if (previousVote === "dislike") deltaDislikes = -1;
+        currentUserVote = nextType;
+        if (nextType === "like") deltaLikes += 1;
+        if (nextType === "dislike") deltaDislikes += 1;
+      }
+
+      if (currentUserVote) {
+        localStorage.setItem(USER_VOTE_KEY, currentUserVote);
+      } else {
+        localStorage.removeItem(USER_VOTE_KEY);
+      }
+      syncVoteButtonStyles();
+
+      await runTransaction(votesRef, (currentData) => {
+        const safe = currentData || { likes: 0, dislikes: 0 };
+        return {
+          likes: Math.max(0, Number(safe.likes || 0) + deltaLikes),
+          dislikes: Math.max(0, Number(safe.dislikes || 0) + deltaDislikes)
+        };
+      });
+    }
+
+    likeBtn.addEventListener("click", () => handleVote("like"));
+    dislikeBtn.addEventListener("click", () => handleVote("dislike"));
+
+    // Support Modal & Question Suggestion Handler
+    const openModalBtn = document.getElementById("donate-modal-btn");
+    const closeModalBtn = document.getElementById("close-support-modal");
+    const supportModal = document.getElementById("support-modal");
+    const suggestionForm = document.getElementById("suggestion-form");
+    const topicInput = document.getElementById("suggestion-topic");
+    const messageInput = document.getElementById("suggestion-message");
+    const submitSuggestionBtn = document.getElementById("submit-suggestion-btn");
+    const suggestionStatus = document.getElementById("suggestion-status");
+
+    function openSupportModal() {
+      supportModal.classList.add("open");
+      suggestionStatus.textContent = "";
+      suggestionStatus.classList.remove("error");
+      messageInput.focus();
+    }
+
+    function closeSupportModal() {
+      supportModal.classList.remove("open");
+      openModalBtn.focus();
+    }
+
+    openModalBtn.addEventListener("click", openSupportModal);
+    closeModalBtn.addEventListener("click", closeSupportModal);
+
+    supportModal.addEventListener("click", (e) => {
+      if (e.target === supportModal) closeSupportModal();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && supportModal.classList.contains("open")) {
+        closeSupportModal();
+      }
+    });
+
+    suggestionForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const topic = topicInput.value.trim();
+      const message = messageInput.value.trim();
+
+      if (!message) {
+        suggestionStatus.textContent = "Please enter a question suggestion first.";
+        suggestionStatus.classList.add("error");
+        return;
+      }
+
+      submitSuggestionBtn.disabled = true;
+      suggestionStatus.textContent = "Sending...";
+      suggestionStatus.classList.remove("error");
+
+      const entry = {
+        topic: topic || "General",
+        message,
+        createdAt: new Date().toISOString()
+      };
+
+      try {
+        await push(suggestionsRef, entry);
+        suggestionForm.reset();
+        suggestionStatus.textContent = "Saved! Thanks for helping shape the next question set.";
+      } catch (err) {
+        suggestionStatus.textContent = "Could not save right now. Make sure you clicked Publish on your Firebase Rules.";
+        suggestionStatus.classList.add("error");
+      } finally {
+        submitSuggestionBtn.disabled = false;
+      }
+    });
+  </script>
+
+  <script>
+    const STUDY_MODULES = [
+      {
+        category: "Pathology",
+        block: "Pathology 01",
+        title: "GI Pathology",
+        file: "Pathology/01._GI_Pathology_(1)_(v3.8).html"
+      },
+      {
+        category: "Pathology",
+        block: "Pathology 02",
+        title: "Cardio Pathology",
+        file: "Pathology/02._Cardio_Pathology_(1)_(v3.8).html"
+      },
+      {
+        category: "Pathology",
+        block: "Pathology 03",
+        title: "Renal Pathology",
+        file: "Pathology/03._Renal_Pathology_(1)_(v3.8).html"
+      },
+      {
+        category: "Pathology",
+        block: "Pathology 04",
+        title: "Respiratory Pathology",
+        file: "Pathology/04._Respiratory_Pathology_(1)_(v3.8).html"
+      },
+      {
+        category: "Pathology",
+        block: "Pathology 05",
+        title: "MSK Pathology",
+        file: "Pathology/05._MSK_Pathology_(1)_(v3.8).html"
+      },
+      {
+        category: "Pathology",
+        block: "Pathology 06",
+        title: "Endocrine & Reproductive Pathology",
+        file: "Pathology/06._Endo_Repro_Pathology_-_(v3.8).html"
+      },
+      {
+        category: "Pathology",
+        block: "Pathology 07",
+        title: "Neuro Pathology",
+        file: "Pathology/07._Neuro_Pathology_-_(v3.8).html"
+      },
+      {
+        category: "Pathology",
+        block: "Pathology 08",
+        title: "Psychiatry & Behavioral Medicine Pathology",
+        file: "Pathology/08._Psychiatry_Behavioral_Medicine_Pathology_-_(v3.8).html"
+      },
+      {
+        category: "Pathology",
+        block: "Pathology 09",
+        title: "Immunology, Hematology & Lymphatics Pathology",
+        file: "Pathology/09._Immunology_Hematology_Lymphatics_Pathology_-_(v3.8).html"
+      },
+      {
+        category: "Pathology",
+        block: "Pathology 10",
+        title: "General Pathology Overview",
+        file: "Pathology/10._General_Pathology_Overview_Pathology_-_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 01",
+        title: "GI Viruses",
+        file: "Viruses/01._GI_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 02",
+        title: "Cardio Viruses",
+        file: "Viruses/02._Cardio_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 03",
+        title: "Renal Viruses",
+        file: "Viruses/03._Renal_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 04",
+        title: "Respiratory Viruses",
+        file: "Viruses/04._Respiratory_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 05",
+        title: "MSK Viruses",
+        file: "Viruses/05._MSK_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 06",
+        title: "Endocrine & Reproductive Viruses",
+        file: "Viruses/06._Endocrine_Reproductive_Viruses_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 07",
+        title: "Neuro Viruses",
+        file: "Viruses/07._Neuro_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 08",
+        title: "Psychiatry & Behavioral Medicine Viruses",
+        file: "Viruses/08._Psychiatry_Behavioral_Medicine_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 09",
+        title: "Immunology, Hematology & Lymphatics Viruses",
+        file: "Viruses/09._Immunology_Hematology_Lymphatics_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "Viruses",
+        block: "Viruses 10",
+        title: "General Pathology Overview Viruses",
+        file: "Viruses/10._General_Pathology_Overview_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 01",
+        title: "GI Microbiology",
+        file: "Microbio/01._GI_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 02",
+        title: "Cardio Microbiology",
+        file: "Microbio/02._Cardio_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 03",
+        title: "Renal Microbiology",
+        file: "Microbio/03._Renal_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 04",
+        title: "Respiratory Microbiology",
+        file: "Microbio/04._Respiratory_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 05",
+        title: "MSK Microbiology",
+        file: "Microbio/05._MSK_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 06",
+        title: "Endocrine & Reproductive Microbiology",
+        file: "Microbio/06._Endocrine_Reproductive_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 07",
+        title: "Neuro Microbiology",
+        file: "Microbio/07._Neuro_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 08",
+        title: "Psychiatry & Behavioral Medicine Microbiology",
+        file: "Microbio/08._Psychiatry_Behavioral_Medicine_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 09",
+        title: "Immunology, Hematology & Lymphatics Microbiology",
+        file: "Microbio/09._Immunology_Hematology_Lymphatics_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Microbio",
+        block: "Microbio 10",
+        title: "General Pathology Overview Microbiology",
+        file: "Microbio/10._General_Pathology_Overview_Microbiology_-_(v3.8).html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 01",
+        title: "GI Genetics, Biochemistry",
+        file: "Genetics, Biochem/01._GI_Genetics_Biochemistry_(v3.8).html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 02",
+        title: "Cardiovascular Genetics, Biochemistry",
+        file: "Genetics, Biochem/02._Cardiovascular_Genetics_Biochemistry_(v3.8).html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 03",
+        title: "Renal Genetics & Biochemistry",
+        file: "Genetics, Biochem/03._Renal_Genetics___Biochemistry_(v3.8).html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 04",
+        title: "Respiratory Genetics, Biochemistry, Embryology",
+        file: "Genetics, Biochem/04._Respiratory_Genetics,_Biochemistry_Embryology_(v3.8).html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 05",
+        title: "MSK Genetics, Biochemistry",
+        file: "Genetics, Biochem/05_MSK_Genetics_Biochemistry_(v3.8).html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 06",
+        title: "Endocrine & Reproductive Genetics & Biochemistry",
+        file: "Genetics, Biochem/06._Endocrine_Reproductive_Genetics___Biochemistry_(Set_2).html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 07",
+        title: "Neuro Genetics & Biochemistry",
+        file: "Genetics, Biochem/07._Neuro_Genetics___Biochemistry_-_(v3.8).html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 08",
+        title: "Psychiatry & Behavioral Medicine Genetics & Biochemistry",
+        file: "Genetics, Biochem/08._Psychiatry_Behavioral_Medicine_Genetics___Biochemistry.html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 09",
+        title: "Immunology, Hematology & Lymphatics Genetics & Biochemistry",
+        file: "Genetics, Biochem/09._Immunology_Hematology_Lymphatics_Genetics___Biochemist.html"
+      },
+      {
+        category: "Genetics, Biochem",
+        block: "Genetics, Biochem 10",
+        title: "General Pathophysiology Overview Genetics & Biochemistry",
+        file: "Genetics, Biochem/10._General_Pathophysiology_Overview_Genetics_Biochem_v3.8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 01",
+        title: "GI System",
+        file: "COMLEX/01. GI_system(1)_comlex_usa_v3_8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 01 (Set 2)",
+        title: "GI System (Set 2)",
+        file: "COMLEX/01._GI_COMLEX-USA_(2)_v3.8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 02",
+        title: "Cardiology",
+        file: "COMLEX/02._Cardiology(1)_COMLEX-USA_v3_8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 02 (Set 2)",
+        title: "Cardiology (Set 2)",
+        file: "COMLEX/02._Cardiology_COMLEX-USA_(2)_V3.8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 03",
+        title: "Renal",
+        file: "COMLEX/03._Renal(1)_COMLEX-USA_v3_8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 03 (Set 2)",
+        title: "Renal (Set 2)",
+        file: "COMLEX/03._Renal_COMLEX-USA_(2)_V3.8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 04",
+        title: "Respiratory",
+        file: "COMLEX/04._Respiratory(1)_COMLEX-USA_v3_8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 04 (Set 2)",
+        title: "Respiratory (Set 2)",
+        file: "COMLEX/04._Respiratory_COMLEX-USA_(2)_v3.8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 05",
+        title: "MSK & Rheumatology",
+        file: "COMLEX/05. msk_rheumatology(1)_COMLEX_v3_8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 05 (Set 2)",
+        title: "MSK Clinical & Diagnostic (Set 2)",
+        file: "COMLEX/05._MSK_Clinical___Diagnostic_(2)_v3.8.html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 06",
+        title: "Endocrine & Reproductive Viruses",
+        file: "COMLEX/06._Endocrine_Reproductive_Viruses_-_(v3.8).html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 06 (Set 2)",
+        title: "Endocrine & Reproductive Pathology (Set 2)",
+        file: "COMLEX/06._Endocrine_Reproductive_Pathology_(Set_2)_-_(v3.8).html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 07",
+        title: "Neuro Pathology",
+        file: "COMLEX/07._Neuro_Pathology_-_(v3.8).html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 07 (Set 2)",
+        title: "Neuro Pathology (Set 2)",
+        file: "COMLEX/07._Neuro_Pathology_(Set_2)_-_(v3.8).html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 08",
+        title: "Psychiatry & Behavioral Medicine",
+        file: "COMLEX/08._Psychiatry_Behavioral_Medicine_-_(v3.8).html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 08 (Set 2)",
+        title: "Psychiatry & Behavioral Medicine (Set 2)",
+        file: "COMLEX/08._Psychiatry_Behavioral_Medicine_(Set_2)_-_(v3.8).html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 09",
+        title: "Immunology, Hematology & Lymphatics",
+        file: "COMLEX/09._Immunology_Hematology_Lymphatics_-_(v3.8).html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 09 (Set 2)",
+        title: "Immunology, Hematology & Lymphatics (Set 2)",
+        file: "COMLEX/09._Immunology_Hematology_Lymphatics_(Set_2)_-_(v3.8).html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 10",
+        title: "General Pathophysiology Overview",
+        file: "COMLEX/10._General_Pathophysiology_Overview_-_(v3.8).html"
+      },
+      {
+        category: "COMLEX",
+        block: "Block 10 (Set 2)",
+        title: "General Pathophysiology Overview (Set 2)",
+        file: "COMLEX/10._General_Pathophysiology_Overview_(Set_2)_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 01",
+        title: "GI Pharmacology",
+        file: "Pharm/01._GI_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 02",
+        title: "Cardiovascular Pharmacology",
+        file: "Pharm/02._Cardiovascular_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 03",
+        title: "Renal Pharmacology",
+        file: "Pharm/03._Renal_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 04",
+        title: "Respiratory Pharmacology",
+        file: "Pharm/04._Respiratory_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 05",
+        title: "MSK Pharmacology",
+        file: "Pharm/05._MSK_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 06",
+        title: "Endocrine & Reproductive Pharmacology",
+        file: "Pharm/06._Endocrine_Reproductive_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 07",
+        title: "Neuro Pharmacology",
+        file: "Pharm/07._Neuro_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 08",
+        title: "Psychiatry & Behavioral Medicine Pharmacology",
+        file: "Pharm/08._Psychiatry_Behavioral_Medicine_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 09",
+        title: "Immunology, Hematology & Lymphatics Pharmacology",
+        file: "Pharm/09._Immunology_Hematology_Lymphatics_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "Pharmacology",
+        block: "Pharm 10",
+        title: "Pathophysiology Overview Pharmacology",
+        file: "Pharm/10._Pathophysiology_Overview_Pharmacology_-_(v3.8).html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 01",
+        title: "GI Pharmacology, Bugs and Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/01._GI_Pharmacology,_Bugs_and_Viruses_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 02",
+        title: "Cardiovascular Pharmacology, Bugs & Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/02._Cardiovascular_Pharmacology,_Bugs_Viruses_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 03 (1)",
+        title: "Renal Pharmacology, Bugs & Viruses (1)",
+        file: "Blocks -Drugs, Bugs, Viruses/03._Renal_Pharmacology,_Bugs_Viruses_(1)_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 03 (2)",
+        title: "Renal Pharmacology, Bugs & Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/03._Renal_Pharmacology___Viruses_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 04",
+        title: "Respiratory Pharmacology, Bugs & Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/04._Respiratory_Pharmacology,_Bugs___Viruses_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 05",
+        title: "MSK Pharmacology, Bugs & Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/05._MSK_Pharmacology,_Bugs_Viruses_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 06",
+        title: "Endocrine & Reproductive Pharmacology, Bugs & Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/06._Endo_Repro_Pharm,_Bugs_Viruses_-_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 07",
+        title: "Neuro Pharmacology, Bugs & Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/07._Neuro_Pharmacology,_Bugs___Viruses_-_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 08",
+        title: "Psychiatry & Behavioral Medicine Pharmacology, Bugs & Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/08._Psych_Behavioral_Med_Pharm,_Bugs_Viruses_-_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 09",
+        title: "Immunology, Hematology & Lymphatics Pharmacology, Bugs & Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/09._Immunology_Hematology_Lymphatics_Pharm,_Bugs_-_v3.8.html"
+      },
+      {
+        category: "DBV",
+        block: "DBV 10",
+        title: "General Pathophysiology Overview Pharmacology, Bugs & Viruses",
+        file: "Blocks -Drugs, Bugs, Viruses/10._Gen_Path_Overview_Pharm,_Bugs_Viruses_-_v3.8.html"
+      }
+    ];
+
+    const list = document.getElementById("module-list");
+    const tabsContainer = document.getElementById("category-tabs");
+    const searchBox = document.getElementById("search-box");
+
+    let activeCategory = "All";
+    let searchQuery = "";
+
+    function renderModules() {
+      list.innerHTML = "";
+      const filtered = STUDY_MODULES.filter((mod) => {
+        const matchesCategory = activeCategory === "All" || mod.category === activeCategory;
+        const matchesSearch =
+          mod.title.toLowerCase().includes(searchQuery) ||
+          mod.block.toLowerCase().includes(searchQuery) ||
+          mod.file.toLowerCase().includes(searchQuery);
+        return matchesCategory && matchesSearch;
+      });
+
+      filtered.forEach((mod) => {
+        const link = document.createElement("a");
+        link.className = "list-item";
+        link.href = mod.file;
+        let actionText = "Launch Runner &rarr;";
+        if (mod.category === "Cornell") actionText = "Open Notes &rarr;";
+        link.innerHTML = `
+          <div class="list-main">
+            <div class="list-top">
+              <span class="badge">${mod.block}</span>
+              <h2>${mod.title}</h2>
+            </div>
+            <p>${mod.file}</p>
+          </div>
+          <span class="launch">${actionText}</span>
+        `;
+        list.appendChild(link);
+      });
+    }
+
+    tabsContainer.addEventListener("click", (e) => {
+      if (!e.target.classList.contains("tab-btn")) return;
+      document.querySelectorAll(".tab-btn").forEach((btn) => btn.classList.remove("active"));
+      e.target.classList.add("active");
+      activeCategory = e.target.dataset.category;
+      renderModules();
+    });
+
+    searchBox.addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      renderModules();
+    });
+
+    // Synthwave background grid + 330 full-screen rainbow square pixel-dust particles
+    (function initRunnerBackdrop() {
+      const bgCanvas = document.getElementById("xr-bg-canvas");
+      if (!bgCanvas) return;
+      const bctx = bgCanvas.getContext("2d");
+      if (!bctx) return;
+
+      const RAINBOW_COLORS = [
+        "rgba(255, 45, 120, 0.78)",
+        "rgba(255, 138, 43, 0.78)",
+        "rgba(255, 224, 74, 0.78)",
+        "rgba(0, 255, 136, 0.78)",
+        "rgba(0, 255, 204, 0.78)",
+        "rgba(56, 189, 248, 0.78)",
+        "rgba(179, 136, 255, 0.78)"
+      ];
+
+      const dust = Array.from({ length: 330 }, (_, i) => ({
+        x: (Math.random() - 0.5) * 2.4,
+        y: (Math.random() - 0.5) * 2.2,
+        z: 0.04 + ((i + 0.5) / 330) * 0.96,
+        size: 1.6 + (i % 3) * 1.15,
+        color: RAINBOW_COLORS[i % RAINBOW_COLORS.length]
+      }));
+
+      let offset = 0;
+      let animId = null;
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        bgCanvas.width = Math.floor(window.innerWidth * dpr);
+        bgCanvas.height = Math.floor(window.innerHeight * dpr);
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function draw() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const horizonY = h * 0.38;
+        const centerX = w * 0.5;
+        const centerY = h * 0.5;
+
+        bctx.fillStyle = "#0a0a12";
+        bctx.fillRect(0, 0, w, h);
+
+        offset = (offset + 0.008) % 1;
+        bctx.strokeStyle = "rgba(0, 255, 204, 0.14)";
+        bctx.lineWidth = 1;
+
+        for (let i = -12; i <= 12; i++) {
+          bctx.beginPath();
+          bctx.moveTo(centerX + i * 24, horizonY);
+          bctx.lineTo(centerX + i * 175, h);
+          bctx.stroke();
+        }
+
+        for (let r = 0; r < 12; r++) {
+          const t = Math.pow((r + offset) / 12, 2.0);
+          const y = horizonY + t * (h - horizonY);
+          bctx.beginPath();
+          bctx.moveTo(0, y);
+          bctx.lineTo(w, y);
+          bctx.stroke();
+        }
+
+        for (let i = 0; i < dust.length; i++) {
+          const p = dust[i];
+          p.z -= 0.004;
+          if (p.z <= 0.04) {
+            p.z = 1;
+            p.x = (Math.random() - 0.5) * 2.4;
+            p.y = (Math.random() - 0.5) * 2.2;
+          }
+          const scale = 1 / p.z;
+          const px = centerX + p.x * (w * 0.45) * scale * 0.16;
+          const py = centerY + p.y * (h * 0.48) * scale * 0.16;
+          if (px >= -10 && px <= w + 10 && py >= -10 && py <= h + 10) {
+            const s = Math.max(1.5, Math.min(4.5, p.size * (1.15 - p.z * 0.6)));
+            bctx.fillStyle = p.color;
+            bctx.fillRect(Math.round(px), Math.round(py), s, s);
+          }
+        }
+
+        animId = requestAnimationFrame(draw);
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && animId) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        } else if (!document.hidden && !animId) {
+          animId = requestAnimationFrame(draw);
+        }
+      });
+
+      resize();
+      window.addEventListener("resize", resize);
+      animId = requestAnimationFrame(draw);
+    })();
+
+    renderModules();
+  </script>
+</body>
+</html>
+```[cite: 1, 14, 15]
