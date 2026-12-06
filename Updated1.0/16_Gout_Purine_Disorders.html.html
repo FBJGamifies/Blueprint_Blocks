@@ -1,0 +1,2354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>[INSERT LECTURE NUMBER &amp; TITLE HERE] — Diagnostic Runner (v4.3 Modular)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (SMALL MENU BUTTON + COMPACT READOUTS ONLY) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false" aria-controls="top-menu-drawer">☰ MENU</button>
+    <div class="mini-telemetry" aria-label="Game Status">
+      <span class="tele-chip is-hp" id="hp-chip">HP <span id="hp-text">100</span></span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/6</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE (3s AUTO-FADING BADGES + OPTIONAL LABS [L]) -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION → DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem amboss-scan-target" id="q-stem-text">Loading diagnostic corridor…</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0"
+           onmouseenter="XRRunner.previewLaneTarget(0)" onpointerenter="XRRunner.previewLaneTarget(0)" onfocus="XRRunner.previewLaneTarget(0)"
+           onclick="XRRunner.selectLaneAndResolve(0)"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.selectLaneAndResolve(0);}">
+        <div class="lane-card-head">
+          <span class="lane-portal-name">LEFT PORTAL</span>
+          <span class="lane-key-label">1 / A / ←</span>
+        </div>
+        <div class="lane-choice-body"><span id="lane-0-text" class="amboss-scan-target">Option A</span></div>
+        <span class="fusion-lock-tag">5M FUSION LOCK</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0"
+           onmouseenter="XRRunner.previewLaneTarget(1)" onpointerenter="XRRunner.previewLaneTarget(1)" onfocus="XRRunner.previewLaneTarget(1)"
+           onclick="XRRunner.selectLaneAndResolve(1)"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.selectLaneAndResolve(1);}">
+        <div class="lane-card-head">
+          <span class="lane-portal-name">CENTER PORTAL</span>
+          <span class="lane-key-label">2 / W / ↑</span>
+        </div>
+        <div class="lane-choice-body"><span id="lane-1-text" class="amboss-scan-target">Option B</span></div>
+        <span class="fusion-lock-tag">5M FUSION LOCK</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0"
+           onmouseenter="XRRunner.previewLaneTarget(2)" onpointerenter="XRRunner.previewLaneTarget(2)" onfocus="XRRunner.previewLaneTarget(2)"
+           onclick="XRRunner.selectLaneAndResolve(2)"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.selectLaneAndResolve(2);}">
+        <div class="lane-card-head">
+          <span class="lane-portal-name">RIGHT PORTAL</span>
+          <span class="lane-key-label">3 / D / →</span>
+        </div>
+        <div class="lane-choice-body"><span id="lane-2-text" class="amboss-scan-target">Option C</span></div>
+        <span class="fusion-lock-tag">5M FUSION LOCK</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+    <div class="heal-toast" id="heal-toast">✚ STREAK BONUS +25 HP</div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <div class="hints-inner">
+      <div class="hints-header-row">
+        <span class="hints-tag">💡 HINT [H]</span>
+        <span class="hints-subtag" id="hints-meta-ref">LO 1 • Phase 1</span>
+      </div>
+      <p class="hints-text amboss-scan-target" id="q-clue-text">—</p>
+    </div>
+  </div>
+</div>
+
+<!-- MENU & SKILL TREE DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="menu-top-header">
+      <div class="menu-title-stack">
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // Interactive XR Raid</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Ready to track miss patterns &amp; latency.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div>
+      <div class="menu-section-label">Quick Actions &amp; Session Controls</div>
+      <div class="menu-actions-grid">
+        <button type="button" class="btn-neon is-cyan" id="menu-prev-gate-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Review Last Gate [B]</button>
+        <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+        <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+        <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+        <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+        <button type="button" class="btn-neon" onclick="XRRunner.startTimedSession()">⚡ Start 85s Timed Run</button>
+        <button type="button" class="btn-neon is-yellow" id="master-sound-btn" onclick="XRRunner.toggleMasterSound()">🔊 Sound: ON</button>
+        <button type="button" class="btn-neon is-cyan" id="audio-toggle-btn" onclick="XRRunner.toggleSfx()">🔊 SFX: ON</button>
+        <button type="button" class="btn-neon is-purple" id="menu-bgm-btn" onclick="XRRunner.toggleBgm()">🎵 Zombies BGM: OFF</button>
+        <button type="button" class="btn-neon is-cyan" onclick="document.getElementById('bgm-file-input').click()">📂 Custom MP3/WAV</button>
+        <button type="button" class="btn-neon is-purple" id="upload-bg-btn" onclick="document.getElementById('bg-file-input').click()">🖼 Custom BG Image</button>
+        <button type="button" class="btn-neon" id="clear-bg-btn" disabled onclick="XRRunner.clearCustomBg()">🧹 Clear BG Image</button>
+        <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Ordered</button>
+        <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle Deck</button>
+        <button type="button" class="btn-neon is-yellow" id="reset-run-btn" onclick="XRRunner.handleResetMastery(this)">⚠ Reset Mastery</button>
+      </div>
+      <input type="file" id="bgm-file-input" accept="audio/*" style="display:none" onchange="XRRunner.handleCustomBgmUpload(event)">
+      <input type="file" id="bg-file-input" accept="image/*" style="display:none" onchange="XRRunner.handleCustomBgUpload(event)">
+    </div>
+
+    <hr class="menu-divider">
+
+    <div class="controls-strip">
+      <div class="control-field">
+        <label for="sector-filter">Dungeon Sector (LO / Review Queue)</label>
+        <select id="sector-filter" class="neon-select" onchange="XRRunner.applyFilters()">
+          <option value="all">All Sectors</option>
+        </select>
+      </div>
+      <div class="control-field">
+        <label for="angle-filter">Question Angle</label>
+        <select id="angle-filter" class="neon-select" onchange="XRRunner.applyFilters()">
+          <option value="all">All 3 Angles</option>
+          <option value="Presentation -> Diagnosis">Angle 1: Presentation → Diagnosis</option>
+          <option value="Mechanism -> Pathophysiology">Angle 2: Mechanism → Pathophysiology</option>
+          <option value="Hallmarks -> Management">Angle 3: Hallmarks → Management</option>
+        </select>
+      </div>
+      <div class="control-field">
+        <label for="times-up-select">Time's Up Mode (85s Timer)</label>
+        <select id="times-up-select" class="neon-select" onchange="XRRunner.applyTimerSettings()">
+          <option value="fail">Time's Up = Wrong → Review Screen</option>
+          <option value="hold">Hold at 0s (No Penalty)</option>
+        </select>
+      </div>
+      <div class="control-field">
+        <label for="bgm-volume-slider">BGM Volume</label>
+        <div class="volume-row">
+          <input type="range" id="bgm-volume-slider" class="volume-slider" min="0" max="100" value="35" oninput="XRRunner.updateBgmVolume(this.value)">
+          <span style="font-family:var(--font-label);font-size:0.74rem;color:var(--secondary)" id="bgm-vol-label">35%</span>
+        </div>
+      </div>
+      <div class="control-field">
+        <label for="bg-dim-slider">Custom BG Dimming</label>
+        <div class="volume-row">
+          <input type="range" id="bg-dim-slider" class="volume-slider" min="0" max="85" value="42" oninput="XRRunner.updateCustomBgDim(this.value)">
+          <span style="font-family:var(--font-label);font-size:0.74rem;color:var(--secondary)" id="bg-dim-label">42%</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="menu-section-label">Phase Distribution Filter (30% / 35% / 35%)</div>
+      <div class="phase-mix-strip">
+        <button type="button" class="phase-mix-pill is-selected" data-phase="all" onclick="XRRunner.setPhaseFilter('all')">All Phases (30/35/35%)</button>
+        <button type="button" class="phase-mix-pill" data-phase="Phase 1: Pathogenesis" onclick="XRRunner.setPhaseFilter('Phase 1: Pathogenesis')">Phase 1: Pathogenesis (30%)</button>
+        <button type="button" class="phase-mix-pill" data-phase="Phase 2: Histology / Structure" onclick="XRRunner.setPhaseFilter('Phase 2: Histology / Structure')">Phase 2: Histology / Structure (35%)</button>
+        <button type="button" class="phase-mix-pill" data-phase="Phase 3: Clinical & Management" onclick="XRRunner.setPhaseFilter('Phase 3: Clinical & Management')">Phase 3: Clinical &amp; Management (35%)</button>
+      </div>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg" role="status" aria-live="polite"></div>
+    <hr class="menu-divider">
+
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;flex-wrap:wrap;gap:0.4rem;">
+        <span class="menu-section-label" style="margin:0;">Objective Skill Tree (Tap to Deploy)</span>
+        <span style="font-family:var(--font-label);font-size:0.7rem;color:var(--on-surface-variant);" id="mastery-summary">Mastered: 0 / 0 LOs • Accuracy: --%</span>
+      </div>
+      <div class="skill-tree-grid" id="skill-tree-grid"></div>
+    </div>
+
+    <div class="hotkey-guide">
+      <strong>Keyboard Shortcuts:</strong> [1 / 2 / 3] or [A / W / D] or [← / ↑ / →] Select Portal • [B] Review Completed Gate • [L] Lab Values • [H] Toggle Bottom Hints • [M] Menu • [C] Loot Codex • [S] Skip • [T] Toggle 85s Timer • [Space / Enter] Continue
+    </div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" aria-labelledby="lab-modal-title" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-legend-row">
+      <span class="lab-legend-pill status-normal">GREEN = NORMAL / NEGATIVE</span>
+      <span class="lab-legend-pill status-low">YELLOW = LOW / DECREASED</span>
+      <span class="lab-legend-pill status-high">RED = HIGH / ELEVATED / POSITIVE</span>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.closeLabModal()">▶ Return to Corridor [Esc / L]</button>
+    </div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (WITH BACKWARD COMPLETED REVIEW [B]) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true" aria-labelledby="outcome-verdict">
+  <div id="outcome-popup-modal">
+    <div class="popup-header popup-header-centered">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [SHORT ANSWER]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">Original Board Vignette</span>
+      <p class="popup-question-pin-text amboss-scan-target" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box">
+            <span class="choice-box-tag">Your Selected Lane</span>
+            <p id="your-choice-text" class="amboss-scan-target"></p>
+          </div>
+          <div class="choice-box is-right">
+            <span class="choice-box-tag">Correct Answer</span>
+            <p id="correct-choice-text" class="amboss-scan-target"></p>
+          </div>
+        </div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3>
+        <div id="dossier-explanation" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3>
+        <div id="dossier-board-clue" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis Pearls (Phase 1)</h3>
+        <div id="dossier-pathogenesis" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structural Hallmarks (Phase 2)</h3>
+        <div id="dossier-morphology" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">6. Guild Master's Secret &amp; Clinical Management (Phase 3)</h3>
+        <div id="dossier-epi-tx" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card">
+            <strong>Phase 1: Pathogenesis</strong>
+            <div id="dossier-angle-1" class="amboss-scan-target"></div>
+          </div>
+          <div class="angle-mini-card">
+            <strong>Phase 2: Histology / Structure</strong>
+            <div id="dossier-angle-2" class="amboss-scan-target"></div>
+          </div>
+          <div class="angle-mini-card">
+            <strong>Phase 3: Clinical / Tx</strong>
+            <div id="dossier-angle-3" class="amboss-scan-target"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev Completed [B]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.scrollOutcomeBody(-180)">▲ Up</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.scrollOutcomeBody(180)">▼ Down</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6-COLUMN MASTER RAID LOOT CODEX MODAL -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" aria-labelledby="codex-title">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Raid Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-controls">
+      <div class="control-field" style="flex:1 1 240px;">
+        <label for="codex-search">Search Entity, Mechanism, Sign, or Countermeasure</label>
+        <input type="text" id="codex-search" class="codex-search-input" placeholder="Search keyword…" oninput="XRRunner.renderCodexTable()">
+      </div>
+      <div class="phase-mix-strip" id="codex-tag-strip"></div>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr>
+            <th>LO &amp; Entity / Boss</th>
+            <th>Etiology / Trigger</th>
+            <th>Pathogenesis Cascade</th>
+            <th>Gross &amp; Histology Hallmarks</th>
+            <th>Clinical Presentation</th>
+            <th>Management &amp; Guild Secret</th>
+          </tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- END-OF-RUN PERFORMANCE SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" aria-labelledby="summary-title">
+  <div id="run-summary-modal">
+    <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+    <p class="summary-subtitle" id="summary-subtitle">[INSERT LECTURE NUMBER &amp; TITLE HERE]</p>
+    <div class="summary-metrics">
+      <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+      <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+      <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+    </div>
+    <div class="missed-review-list" id="missed-review-list"></div>
+    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.5rem;">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed Gates</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart In Order</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+  </div>
+</div>
+
+<audio id="custom-bgm-audio" loop></audio>
+<api-shim></api-shim>
+
+<!-- =========================================================================
+     PER-LECTURE DATA PAYLOAD (ONLY SECTION POPULATED BY NOTEBOOKLM / LLM)
+     ========================================================================= -->
+<script>
+window.LECTURE_DATA = {
+ config: {
+    title: "Lecture 16: Biochemistry of Gout and Other Purine Related Disorders — Diagnostic Runner",
+    kicker: "MSK 2 // Interactive XR Raid",
+    lectureTag: "MSK2_L16_GoutPurines",
+    timerSeconds: 85,
+    metaFadeMs: 3000
+  },
+
+  codexTags: [
+    { id: "cat_1", label: "Catabolism & Inborn Errors" },
+    { id: "cat_2", label: "TLS & Crystallography" },
+    { id: "cat_3", label: "Excretion, Diet & URAT1" }
+  ],
+
+  themes: {
+    1: { tag: "PURINE CASCADE", particleColor: "#00ffcc", gridRgb: "0, 255, 204", railColor: "#34a88f" },
+    2: { tag: "TUMOR LYSIS DECK", particleColor: "#ff2d78", gridRgb: "255, 45, 120", railColor: "#34a88f" },
+    3: { tag: "ADA IMMUNODEFICIENCY", particleColor: "#9d4edd", gridRgb: "157, 78, 221", railColor: "#34a88f" },
+    4: { tag: "PODAGRA ARCH", particleColor: "#ffe04a", gridRgb: "255, 224, 74", railColor: "#34a88f" },
+    5: { tag: "THERMAL GRADIENT", particleColor: "#38bdf8", gridRgb: "56, 189, 248", railColor: "#34a88f" },
+    6: { tag: "HYPERURICEMIA SECTOR", particleColor: "#f97316", gridRgb: "249, 115, 22", railColor: "#34a88f" },
+    7: { tag: "HGPRT SALVAGE", particleColor: "#ec4899", gridRgb: "236, 72, 153", railColor: "#34a88f" },
+    8: { tag: "ETHANOL & URAT1", particleColor: "#10b981", gridRgb: "16, 185, 129", railColor: "#34a88f" }
+  },
+
+  codex: [
+    {
+      lo: 1,
+      tag: "cat_1",
+      entity: "Purine Degradation Cascade & Xanthine Oxidase",
+      badgeMeta: "Rate-Limiting Catabolism",
+      etiology: "Cell turnover, dietary purine intake, and nucleic acid breakdown across all somatic cell lines.",
+      pathogenesis: "AMP, IMP, and GMP are dephosphorylated and deaminated to inosine and guanosine; PNP removes ribose to yield hypoxanthine and guanine; guanase yields xanthine; xanthine oxidase sequentially oxidizes hypoxanthine to xanthine, and xanthine to uric acid.",
+      hallmarks: "Retention of the rigid, poorly soluble purine double-ring structure; lack of functional urate oxidase in humans due to a chromosome 1p22 exon 5 nonsense mutation.",
+      clinical: "Asymptomatic hyperuricemia or stone formation; uncoupling of catabolism drives systemic urate loading.",
+      management: "Allopurinol or febuxostat competitive inhibition of xanthine oxidase; recombinant urate oxidase (rasburicase or pegloticase) provides enzymatic ring cleavage to soluble allantoin. GUILD MASTER'S SECRET: Urate oxidase opens the purine ring into allantoin; humans retain the gene on 1p22, but a nonsense mutation in exon 5 silences it across all hominids."
+    },
+    {
+      lo: 2,
+      tag: "cat_2",
+      entity: "Tumor Lysis Syndrome & Electrolyte Collapse",
+      badgeMeta: "Oncologic Emergency",
+      etiology: "Chemotherapeutic cytolysis of high-burden, rapidly proliferating hematologic malignancies (Burkitt lymphoma, ALL).",
+      pathogenesis: "Massive acute cancer cell death dumps RNA/DNA into circulation, causing purine degradation overload and hyperuricemia; cellular acidosis (uric acid pKa 5.4) promotes renal tubular precipitation; nucleotide dephosphorylation releases inorganic phosphate causing hyperphosphatemia and reciprocal hypocalcemia; intracellular potassium leakage drives hyperkalemia.",
+      hallmarks: "Severe hyperuricemia, hyperkalemia, hyperphosphatemia, hypocalcemia, and acute uric acid nephropathy with high anion gap metabolic acidosis.",
+      clinical: "Oliguria, flank pain, neuromuscular irritability, tetany, and fatal ventricular arrhythmias within 12–72 hours of induction chemotherapy.",
+      management: "Vigorous pre-chemotherapy IV hydration, rasburicase (recombinant urate oxidase) to rapidly clear uric acid, urinary alkalinization, and aggressive potassium/phosphate binders. GUILD MASTER'S SECRET: The most rapidly lethal component of tumor lysis syndrome is hyperkalemia causing fatal ventricular arrhythmias; acute hypocalcemia is driven by calcium phosphate precipitation."
+    },
+    {
+      lo: 3,
+      tag: "cat_1",
+      entity: "Adenosine Deaminase (ADA) Deficiency & SCID",
+      badgeMeta: "Immunodeficiency Cascade",
+      etiology: "Autosomal recessive loss-of-function mutation in the ADA gene on chromosome 20q13.",
+      pathogenesis: "Absence of ADA halts conversion of adenosine and deoxyadenosine to inosine and deoxyinosine; toxic accumulation of deoxyadenosine in lymphocyte precursors is phosphorylated by cellular kinases to dATP; elevated dATP allosterically inhibits ribonucleotide reductase; failure to convert NTPs to dNTPs depletes dCDP, dGDP, and dTDP; DNA replication ceases, arresting lymphocytes in S-phase and inducing widespread apoptosis.",
+      hallmarks: "Marked elevation of intracellular dATP; profound lymphopenia with absent T-cells, B-cells, and NK-cells; severe thymic involution.",
+      clinical: "Failure to thrive, recurrent opportunistic fungal/viral infections (e.g., Pneumocystis, Candida), chronic diarrhea, and infant death before age 2 if untreated.",
+      management: "Hematopoietic stem cell transplantation, pegylated adenosine deaminase enzyme replacement therapy (PEG-ADA), or retroviral gene therapy. GUILD MASTER'S SECRET: Ribonucleotide reductase is stimulated by ATP but shut down by dATP; toxic dATP accumulation in ADA deficiency freezes DNA synthesis by starving lymphocytes of the other 3 dNTPs."
+    },
+    {
+      lo: 4,
+      tag: "cat_2",
+      entity: "Gout Presentation & Monosodium Urate Crystallography",
+      badgeMeta: "Crystal Arthropathy",
+      etiology: "Chronic persistent hyperuricemia exceeding the plasma saturation threshold (~7.0 mg/dL at 37°C) over decades.",
+      pathogenesis: "Free urate associates with abundant extracellular sodium (140 mM) to form monosodium urate (MSU); exceeding the solubility product (Ksp = 4.0 x 10^-5) triggers crystal nucleation; synovial fluid precipitation leads to phagocytosis by neutrophils and macrophages; rigid needle crystals mechanically puncture phagolysosomes, triggering cell lysis and the NLRP3 inflammasome cascade.",
+      hallmarks: "Needle-shaped, negatively birefringent crystals under compensated polarized light microscopy (yellow parallel to the slow axis, blue perpendicular).",
+      clinical: "Sudden-onset, excruciating monoarticular arthritis classically targeting the first metatarsophalangeal joint (podagra), marked by severe erythema, warmth, and exquisite swelling.",
+      management: "Acute flare control with NSAIDs, colchicine (inhibiting microtubule-dependent leukocyte chemotaxis), or intra-articular glucocorticoids; followed by long-term urate-lowering therapy once the flare has subsided. GUILD MASTER'S SECRET: Gout is caused by monosodium urate salt crystals in joints, not pure uric acid crystals, which primarily precipitate in the acid environment of the renal collecting system."
+    },
+    {
+      lo: 5,
+      tag: "cat_2",
+      entity: "Thermal Gradients & MSU Solubility Dynamics",
+      badgeMeta: "Biophysical Precipitation",
+      etiology: "Peripheral anatomic cooling gradients, exposure to cold environments, winter seasonal temperature drops, and aging microvasculature.",
+      pathogenesis: "Monosodium urate solubility is directly temperature-dependent; core body temperature (37°C) supports ~7.0 mg/dL urate solubility, which drops progressively as temperature decreases to 33°C in the patella and 29°C in the ankle and great toe; local cooling reduces the solubility product, driving crystal precipitation at normal plasma concentrations.",
+      hallmarks: "Peripheral synovial hypothermia (29°C at the 1st MTP); normal population reference range (3.0–8.2 mg/dL) overlapping the 7.0 mg/dL saturation threshold.",
+      clinical: "Predilection for first clinical gout flares to strike the first MTP joint, ankles, and distal digits, particularly overnight or in cold ambient environments.",
+      management: "Joint warming, systemic urate lowering to maintain plasma levels well below 6.0 mg/dL, and avoiding cold exposure. GUILD MASTER'S SECRET: The human reference range for uric acid is 3.0 to 8.2 mg/dL, meaning the upper 15% of the normal population lives above the 7.0 mg/dL physiological saturation point."
+    },
+    {
+      lo: 6,
+      tag: "cat_3",
+      entity: "Hyperuricemia Classification: Excretion vs. Production",
+      badgeMeta: "Pathophysiologic Stratification",
+      etiology: "Impaired renal organic anion excretion (~90% of cases) versus excessive de novo purine synthesis or cell turnover (~10% of cases).",
+      pathogenesis: "Underexcretion occurs via renal tubular dysfunction, volume depletion, thiazide/loop diuretics, or competitive organic acidemia (lactate, beta-hydroxybutyrate, acetoacetate); overproduction occurs via inborn enzymatic abnormalities (PRPP synthetase hyperactivity, HGPRT deficiency) or high-turnover hematologic/myeloproliferative disorders.",
+      hallmarks: "24-hour urinary uric acid quantification (<600 mg/day indicates underexcretion on a purine-restricted diet; >800 mg/day indicates overproduction).",
+      clinical: "Clinical gout in middle-aged men and postmenopausal women; association with metabolic syndrome, hypertension, and diuretic use.",
+      management: "Uricosuric agents (probenecid) for underexcreters with normal renal function; xanthine oxidase inhibitors (allopurinol, febuxostat) for overproducers and underexcreters alike. GUILD MASTER'S SECRET: Fully 90% of all clinical gout is caused by decreased renal uric acid excretion, whereas primary overproduction accounts for only 10% of cases."
+    },
+    {
+      lo: 7,
+      tag: "cat_1",
+      entity: "Lesch-Nyhan Syndrome & Purine Salvage Abolition",
+      badgeMeta: "X-Linked Inborn Error",
+      etiology: "X-linked recessive loss-of-function mutation in the HGPRT (HPRT1) gene on chromosome Xq26.",
+      pathogenesis: "Severe deficiency of hypoxanthine-guanine phosphoribosyltransferase abolishes purine salvage of hypoxanthine to IMP and guanine to GMP; un-salvaged purines are 100% shunted into the degradation funnel, driving massive urate production; loss of salvage fails to consume PRPP, causing PRPP accumulation which superinduces PRPP amidotransferase and escalates de novo purine synthesis.",
+      hallmarks: "Massive hyperuricemia, hyperuricosuria with orange 'sand' (uric acid crystals) in diapers, and elevated PRPP levels.",
+      clinical: "Developmental delay, dystonia, choreoathetosis, severe compulsive self-injurious behavior (lip and fingertip biting), nephrolithiasis, and premature gouty tophi.",
+      management: "Allopurinol or febuxostat to prevent nephropathy and tophaceous gout; protective physical restraints and behavioral interventions (neurologic symptoms do not respond to urate lowering). GUILD MASTER'S SECRET: Lesch-Nyhan is an overproduction disorder because un-salvaged bases are shunted into urate, and unconsumed PRPP superinduces the first committed step of de novo synthesis."
+    },
+    {
+      lo: 8,
+      tag: "cat_3",
+      entity: "Ethanol Metabolism, Craft Beer & Renal URAT1 Transport",
+      badgeMeta: "Dietary Transporter Overload",
+      etiology: "High consumption of alcoholic beverages, particularly unfiltered craft beers, paired with purine-rich diets.",
+      pathogenesis: "Ethanol catabolism by alcohol dehydrogenase and aldehyde dehydrogenase generates massive cytosolic NADH in hepatocytes; high NADH/NAD+ ratio forces pyruvate conversion to lactate via lactate dehydrogenase; circulating lactate loads proximal renal tubular cells via the basolateral membrane; intracellular lactate is exchanged for luminal urate by apical URAT1, enhancing urate reabsorption and suppressing excretion; unfiltered beer simultaneously supplies an exogenous purine load from lysed brewer's yeast.",
+      hallmarks: "Elevated serum lactate, elevated hepatic NADH/NAD+ ratio, reduced fractional excretion of uric acid, and acidic urine pH (<5.0).",
+      clinical: "Acute podagra attacks within 12–24 hours of heavy alcohol ingestion, especially craft beer or binge drinking episodes.",
+      management: "Dietary abstinence from beer and distilled spirits, hydration, avoidance of starvation ketosis, and URAT1-modulating uricosurics or xanthine oxidase inhibitors. GUILD MASTER'S SECRET: Beer is a metabolic 'double whammy' because it directly delivers a heavy purine load from yeast cell lysis while its ethanol metabolism produces lactate that stimulates URAT1 urate reabsorption."
+    }
+  ],
+
+  questions: [
+    // -------------------------------------------------------------------------
+    // LO 1: PURINE CATABOLISM & XANTHINE OXIDASE (GATES 1-6)
+    // -------------------------------------------------------------------------
+    {
+      id: "LO01-Q1",
+      lo: 1,
+      loTitle: "LO 1: Purine Degradation Cascade",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Xanthine_Oxidase", "Purine_Catabolism_Endproduct"],
+      shortAnswer: "Excess Uric Acid Production",
+      stem: "A 56-year-old man with a history of recurrent nephrolithiasis and painful joint swelling undergoes biochemical evaluation. Analysis of his purine catabolism pathway reveals that free hypoxanthine and guanine are being rapidly shunted into oxidative degradation rather than entering nucleotide recycling. Which end-product of purine degradation will accumulate in the plasma of this patient?",
+      clue: "Follow the sequential enzymatic oxidation of purine rings by xanthine oxidase in hominids.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Uric acid",
+        "Allantoin",
+        "Inosine monophosphate"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: In humans and higher primates, the terminal product of purine catabolism is uric acid because humans lack functional urate oxidase. Distractor exclusion: Allantoin cannot be produced in humans due to an evolutionary nonsense mutation; IMP is a nucleotide intermediate of synthesis and salvage, not the terminal degradation product.",
+      secondOrderClue: "Recall which degradation step is blocked in humans compared to other mammals.",
+      phase1Pearl: "Xanthine oxidase sequentially oxidizes hypoxanthine to xanthine, and xanthine to uric acid.",
+      phase2Hallmark: "The purine double-ring structure remains intact and poorly soluble in uric acid.",
+      phase3Secret: "Allopurinol blocks xanthine oxidase, shifting purines to more soluble hypoxanthine and xanthine.",
+      dossierBullets: {
+        p1: [
+          "• Nucleotide dephosphorylation and deamination funnel AMP and GMP into hypoxanthine and guanine.",
+          "• Inosine is cleaved by purine nucleoside phosphorylase (PNP) to release free hypoxanthine base."
+        ],
+        p2: [
+          "• Xanthine oxidase catalyzes two consecutive oxidation reactions generating hydrogen peroxide.",
+          "• The double-ring core of uric acid has very low aqueous solubility compared to single-ring metabolites."
+        ],
+        p3: [
+          "• Uric acid is the obligate endpoint of purine catabolism in humans due to absent urate oxidase.",
+          "• Pharmacologic inhibition of xanthine oxidase causes accumulation of hypoxanthine and xanthine."
+        ]
+      }
+    },
+    {
+      id: "LO01-Q2",
+      lo: 1,
+      loTitle: "LO 1: Purine Degradation Cascade",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Urate_Oxidase_Silencing", "Chromosome_1p22_Exon5"],
+      shortAnswer: "Exon 5 Nonsense Mutation",
+      stem: "A molecular genetics team evaluates the human urate oxidase (uricase) gene locus on chromosome 1p22 to understand why humans stop purine degradation at uric acid rather than forming water-soluble allantoin. What specific genetic lesion accounts for the universal loss of urate oxidase expression in humans and apes?",
+      clue: "Consider the specific coding mutation in the hominid urate oxidase gene identified in lecture.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Nonsense mutation in exon 5",
+        "Large chromosomal deletion of the promoter",
+        "Trinucleotide repeat expansion in intron 1"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Humans and apes possess two copies of the urate oxidase gene on chromosome 1p22, but a nonsense mutation in exon 5 introduces a premature stop codon that abolishes enzyme expression. Distractor exclusion: The gene is not deleted or modified by promoter deletions or repeat expansions; it is intact but silenced by an exon 5 nonsense mutation.",
+      secondOrderClue: "The human pseudogene is present in all somatic cells but prematurely terminated during translation.",
+      phase1Pearl: "Urate oxidase normally hydrolyzes the purine double ring, converting uric acid to allantoin.",
+      phase2Hallmark: "Absence of functional urate oxidase limits human urate solubility to 7.0 mg/dL in plasma.",
+      phase3Secret: "Rasburicase and pegloticase provide exogenous recombinant urate oxidase to bypass this mutation.",
+      dossierBullets: {
+        p1: [
+          "• The urate oxidase gene resides on chromosome 1p22 with two copies present in every human cell.",
+          "• A point mutation in exon 5 creates a premature stop (nonsense) codon shared across all hominids."
+        ],
+        p2: [
+          "• Loss of urate oxidase prevents the open-ring conversion of uric acid into highly soluble allantoin.",
+          "• As a result, humans maintain plasma urate levels close to the physiological solubility tipping point."
+        ],
+        p3: [
+          "• Recombinant Aspergillus uricase (rasburicase) provides transient enzymatic ring cleavage.",
+          "• PEGylated uricase (pegloticase) provides prolonged half-life for treatment-refractory tophaceous gout."
+        ]
+      }
+    },
+    {
+      id: "LO01-Q3",
+      lo: 1,
+      loTitle: "LO 1: Purine Degradation Cascade",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["Adenosine_Deamination", "Inosine_Generation"],
+      shortAnswer: "Removal of the Amine Group",
+      stem: "During the catabolism of adenosine monophosphate (AMP), cellular enzymes can either remove the phosphate first to generate adenosine, or remove an amine group to generate inosine monophosphate (IMP). What fundamental biochemical difference distinguishes adenosine from inosine in this purine breakdown cascade?",
+      clue: "Identify the functional group removed by adenosine deaminase.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Presence of an amine group on adenosine",
+        "Attachment of an extra phosphate on inosine",
+        "Cleavage of the ribose sugar ring in inosine"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Adenosine contains an amine group that is hydrolytically removed by adenosine deaminase to yield inosine. Distractor exclusion: Inosine does not possess an extra phosphate (that would be IMP); neither molecule has had its ribose cleaved yet (which occurs downstream via purine nucleoside phosphorylase).",
+      secondOrderClue: "The enzyme name 'adenosine deaminase' explicitly describes the exact chemical modification.",
+      phase1Pearl: "Deamination of adenosine forms inosine; deamination of AMP forms IMP.",
+      phase2Hallmark: "Both adenosine and inosine retain their ribose moiety until cleaved by PNP to form hypoxanthine.",
+      phase3Secret: "Deoxyadenosine follows the identical deamination pathway to form deoxyinosine.",
+      dossierBullets: {
+        p1: [
+          "• AMP is dephosphorylated by 5'-nucleotidase to adenosine, or deaminated by AMP deaminase to IMP.",
+          "• Adenosine deaminase removes the C6 amine group from adenosine, converting it into inosine."
+        ],
+        p2: [
+          "• Inosine consists of the purine base hypoxanthine linked to a ribose sugar via an N-glycosidic bond.",
+          "• Purine nucleoside phosphorylase (PNP) subsequently removes ribose-1-phosphate to release free base."
+        ],
+        p3: [
+          "• Both RNA-derived and DNA-derived purine nucleosides utilize this common deamination route.",
+          "• Failure of this deamination step causes toxic accumulation of upstream purine intermediates."
+        ]
+      }
+    },
+    {
+      id: "LO01-Q4",
+      lo: 1,
+      loTitle: "LO 1: Purine Degradation Cascade",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["Guanine_Catabolism", "Guanase_Xanthine"],
+      shortAnswer: "Conversion to Xanthine by Guanase",
+      stem: "In the catabolic breakdown of guanosine monophosphate (GMP), the nucleotide is first dephosphorylated to guanosine and then cleaved by purine nucleoside phosphorylase to yield free guanine. Through which intermediate step is guanine integrated into the final common pathway before uric acid synthesis?",
+      clue: "Name the enzyme that deaminates guanine into the direct substrate of xanthine oxidase.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Deamination to xanthine by guanase",
+        "Direct oxidation to uric acid by xanthine oxidase",
+        "Phosphorolysis to hypoxanthine by PNP"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Guanine is deaminated by guanase to form xanthine, which enters the final oxidation step catalyzed by xanthine oxidase to yield uric acid. Distractor exclusion: Xanthine oxidase cannot act directly on guanine without prior deamination to xanthine; PNP cleaves nucleosides, not free bases.",
+      secondOrderClue: "Both AMP (via hypoxanthine) and GMP (via guanine) converge at xanthine before reaching uric acid.",
+      phase1Pearl: "Guanase deaminates guanine to xanthine, releasing ammonia.",
+      phase2Hallmark: "Xanthine represents the shared confluence point for both adenine and guanine catabolism.",
+      phase3Secret: "Xanthine oxidase inhibitors prevent both AMP- and GMP-derived purines from forming uric acid.",
+      dossierBullets: {
+        p1: [
+          "• GMP is converted to guanosine by 5'-nucleotidase, releasing inorganic phosphate.",
+          "• Purine nucleoside phosphorylase (PNP) removes ribose-1-phosphate from guanosine to yield guanine."
+        ],
+        p2: [
+          "• Guanase catalyzes the hydrolytic deamination of guanine directly into xanthine.",
+          "• Xanthine oxidase then performs the final oxidation of xanthine into uric acid."
+        ],
+        p3: [
+          "• Hypoxanthine from AMP degradation requires two xanthine oxidase steps; guanine requires only one.",
+          "• Blocking xanthine oxidase elevates both hypoxanthine and xanthine in equal physiological measure."
+        ]
+      }
+    },
+    {
+      id: "LO01-Q5",
+      lo: 1,
+      loTitle: "LO 1: Purine Degradation Cascade",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Xanthine_Oxidase_Inhibition", "Hypoxanthine_Solubility"],
+      shortAnswer: "Increased Hypoxanthine and Xanthine",
+      stem: "A 52-year-old patient with chronic tophaceous gout is started on allopurinol. Following initiation of therapy, biochemical monitoring reveals a sharp decline in plasma uric acid accompanied by a significant rise in upstream purine metabolites. What physical property of these accumulating precursors makes this pharmacological shift therapeutically beneficial?",
+      clue: "Compare the aqueous solubility of hypoxanthine and xanthine to that of uric acid.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Significantly higher aqueous solubility than uric acid",
+        "Spontaneous non-enzymatic degradation into carbon dioxide",
+        "Complete renal tubular reabsorption preventing excretion"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Inhibiting xanthine oxidase causes hypoxanthine and xanthine to accumulate; both intermediates are considerably more water-soluble than uric acid and are easily cleared by the kidneys without crystallizing. Distractor exclusion: Purine bases do not degrade non-enzymatically to gas; they are excreted in urine rather than completely reabsorbed.",
+      secondOrderClue: "The therapeutic efficacy of xanthine oxidase inhibition relies on distributing purine waste across more soluble compounds.",
+      phase1Pearl: "Allopurinol is metabolized by xanthine oxidase into oxypurinol (alloxanthine), a suicide inhibitor.",
+      phase2Hallmark: "Hypoxanthine and xanthine have open hydrogen bonding sites that prevent crystalline lattice formation.",
+      phase3Secret: "Dividing total purine excretion across hypoxanthine, xanthine, and uric acid prevents precipitation.",
+      dossierBullets: {
+        p1: [
+          "• Allopurinol acts as a competitive substrate for xanthine oxidase and is converted to alloxanthine.",
+          "• Alloxanthine tightly binds the molybdenum-pterin active site, inactivating the enzyme."
+        ],
+        p2: [
+          "• Upstream precursors hypoxanthine and xanthine exhibit aqueous solubility vastly exceeding uric acid.",
+          "• Urinary excretion of more soluble oxypurines prevents stone formation and synovial deposition."
+        ],
+        p3: [
+          "• Serum urate falls progressively, allowing established monosodium urate tophi to slowly dissolve.",
+          "• Sudden shifts in urate concentration during initiation can paradoxically trigger acute gout flares."
+        ]
+      }
+    },
+    {
+      id: "LO01-Q6",
+      lo: 1,
+      loTitle: "LO 1: Purine Degradation Cascade",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Rasburicase_Mechanism", "Uricase_Allantoin"],
+      shortAnswer: "Recombinant Urate Oxidase Therapy",
+      stem: "A patient with refractory chronic tophaceous gout and renal impairment fails maximally tolerated oral xanthine oxidase inhibitor therapy. The rheumatology team prescribes pegloticase. What specific enzymatic conversion does this intravenous therapeutic agent perform that human physiology naturally lacks?",
+      clue: "Identify the reaction catalyzed by pegylated recombinant uricase.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Oxidation of uric acid into soluble allantoin",
+        "Direct deamination of adenosine into inosine",
+        "Inhibition of proximal renal URAT1 anion exchange"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Pegloticase is a recombinant pegylated mammalian urate oxidase that oxidizes poorly soluble uric acid into highly water-soluble allantoin, which is freely cleared in urine. Distractor exclusion: It does not deaminate adenosine (that is ADA); it does not inhibit URAT1 (which is the mechanism of probenecid/lesinurad).",
+      secondOrderClue: "Pegylation prolongs circulating half-life and reduces immunogenicity during chronic administration.",
+      phase1Pearl: "Allantoin is formed by oxidative cleavage of the purine 5-membered imidazole ring.",
+      phase2Hallmark: "Allantoin has 5- to 10-fold higher aqueous solubility than monosodium urate.",
+      phase3Secret: "Pegloticase is reserved for severe refractory gout; anti-drug antibody formation can cause infusion reactions.",
+      dossierBullets: {
+        p1: [
+          "• Urate oxidase consumes molecular oxygen and water to convert uric acid to allantoin and hydrogen peroxide.",
+          "• The opened ring structure of allantoin eliminates crystal-forming non-covalent planar stacking."
+        ],
+        p2: [
+          "• Conjugation with monomethoxypolyethylene glycol (PEG) protects the porcine enzyme from rapid proteolysis.",
+          "• Plasma urate drops to near-undetectable levels (<1 mg/dL) within hours of infusion."
+        ],
+        p3: [
+          "• Indicated specifically for severe, debilitating chronic tophaceous gout failing conventional therapy.",
+          "• Loss of response and rising urate levels during therapy herald the development of neutralizing anti-PEG antibodies."
+        ]
+      }
+    },
+
+    // -------------------------------------------------------------------------
+    // LO 2: TUMOR LYSIS SYNDROME & ELECTROLYTE COLLAPSE (GATES 7-12)
+    // -------------------------------------------------------------------------
+    {
+      id: "LO02-Q1",
+      lo: 2,
+      loTitle: "LO 2: Tumor Lysis Syndrome",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Burkitt_Lymphoma_TLS", "TLS_Clinical_Tetrad"],
+      shortAnswer: "Tumor Lysis Syndrome",
+      stem: "A 14-year-old boy with newly diagnosed stage IV Burkitt lymphoma receives his first cycle of multi-agent induction chemotherapy. Eighteen hours later, he develops lethargy, muscular cramping, flank tenderness, and oliguria. Review his emergency stat laboratory panel. What clinical diagnosis explains this metabolic constellation?",
+      hasLabs: true,
+      labs: [
+        { category: "Serum Chemistry", name: "Uric Acid", value: "15.4 mg/dL", ref: "3.5–7.2 mg/dL", status: "high" },
+        { category: "Serum Chemistry", name: "Potassium", value: "6.8 mEq/L", ref: "3.5–5.0 mEq/L", status: "high" },
+        { category: "Serum Chemistry", name: "Phosphorus", value: "8.9 mg/dL", ref: "2.5–4.5 mg/dL", status: "high" },
+        { category: "Serum Chemistry", name: "Calcium", value: "6.1 mg/dL", ref: "8.5–10.2 mg/dL", status: "low" },
+        { category: "Renal Function", name: "Creatinine", value: "2.6 mg/dL", ref: "0.6–1.2 mg/dL", status: "high" }
+      ],
+      choices: [
+        "Tumor lysis syndrome",
+        "Acute post-streptococcal glomerulonephritis",
+        "Primary hyperparathyroidism crisis"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: The classic metabolic tetrad of tumor lysis syndrome consists of hyperuricemia, hyperkalemia, hyperphosphatemia, and hypocalcemia following cytotoxic treatment of high-burden hematologic cancers. Distractor exclusion: Glomerulonephritis does not cause massive hyperuricemia or hyperphosphatemia; hyperparathyroidism presents with hypercalcemia and hypophosphatemia.",
+      secondOrderClue: "Chemotherapy-induced rapid lysis of millions of neoplastic cells releases intracellular nucleotides, potassium, and phosphate.",
+      phase1Pearl: "Rapid nucleic acid catabolism swamps xanthine oxidase, driving uric acid synthesis and systemic acidosis.",
+      phase2Hallmark: "High urinary uric acid combined with tubular acidosis causes acute intratubular crystal precipitation.",
+      phase3Secret: "Hyperkalemia is the most rapidly lethal component of TLS due to fatal cardiac conduction arrest.",
+      dossierBullets: {
+        p1: [
+          "• High-grade malignancies with elevated mitotic rates (Burkitt lymphoma, ALL) have enormous intracellular purine stores.",
+          "• Chemotherapy triggers synchronized apoptotic and necrotic cytolysis across the tumor mass."
+        ],
+        p2: [
+          "• Massive purine release drives exponential uric acid production, overwhelming renal clearance mechanisms.",
+          "• Intracellular organic phosphate dumps into plasma, binding free ionized calcium to precipitate in tissues."
+        ],
+        p3: [
+          "• Clinical presentation involves oliguric acute kidney injury, muscular tetany, and cardiac irritability.",
+          "• Mortality can reach 20% if not anticipated and managed with pre-chemotherapy prophylaxis."
+        ]
+      }
+    },
+    {
+      id: "LO02-Q2",
+      lo: 2,
+      loTitle: "LO 2: Tumor Lysis Syndrome",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Ventricular_Arrhythmia_TLS", "Hyperkalemic_Lethality"],
+      shortAnswer: "Hyperkalemic Ventricular Arrhythmia",
+      stem: "A 9-year-old girl undergoing induction therapy for acute lymphoblastic leukemia (ALL) develops peaked T-waves, PR prolongation, and widening of the QRS complex on telemetry. What specific electrolyte derangement in tumor lysis syndrome represents the most immediate threat to this patient's life?",
+      clue: "Identify the intracellular cation that leaks into plasma and disrupts cardiac resting membrane potential.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Hyperkalemia driving fatal ventricular conduction arrest",
+        "Hypophosphatemia causing respiratory muscle paralysis",
+        "Hypercalcemia inducing vascular smooth muscle spasm"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Intracellular potassium concentration is ~135–140 mM compared to 4 mM extracellularly; massive cytolysis dumps potassium into plasma, causing life-threatening hyperkalemia that can trigger fatal ventricular arrhythmias. Distractor exclusion: Tumor lysis syndrome causes hyperphosphatemia (not hypo) and hypocalcemia (not hyper).",
+      secondOrderClue: "Potassium is the chief intracellular cation; its acute unbuffered release directly depolarizes cardiac myocytes.",
+      phase1Pearl: "Cellular lysis releases potassium, bypassing normal renal tubular excretion capacity.",
+      phase2Hallmark: "Serum potassium >6.5 mEq/L generates progressive EKG changes culminating in sine-wave arrest.",
+      phase3Secret: "Intravenous calcium gluconate must be given immediately to stabilize the cardiac myocyte membrane.",
+      dossierBullets: {
+        p1: [
+          "• Intracellular potassium stores (140 mM) are normally maintained by the Na+/K+ ATPase pump.",
+          "• Cytotoxic disruption of plasma membranes releases massive potassium loads into the extracellular fluid."
+        ],
+        p2: [
+          "• Acute hyperkalemia decreases the resting membrane potential of cardiac myocytes toward threshold.",
+          "• EKG manifestations progress from tall peaked T-waves to PR prolongation, QRS widening, and ventricular fibrillation."
+        ],
+        p3: [
+          "• Immediate treatment requires membrane stabilization with IV calcium gluconate.",
+          "• Intracellular shifting with insulin/dextrose and beta-2 agonists must accompany emergent hemodialysis."
+        ]
+      }
+    },
+    {
+      id: "LO02-Q3",
+      lo: 2,
+      loTitle: "LO 2: Tumor Lysis Syndrome",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["pKa_5.4_Precipitation", "Uric_Acid_Nephropathy"],
+      shortAnswer: "Tubular Acidification Below pKa 5.4",
+      stem: "A patient developing tumor lysis syndrome exhibits worsening metabolic acidosis with arterial pH 7.22 and urine pH 4.8. As uric acid filters through the renal collecting system, what biophysical principle governs its rapid precipitation within the renal tubules?",
+      clue: "Compare the ambient urinary pH to the pKa of uric acid (5.4).",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Urinary pH below 5.4 shifts urate to poorly soluble non-ionized uric acid",
+        "Tubular alkalinization forces urate to associate with luminal sodium",
+        "Hypercalcemia directly catalyzes xanthine oxidase activity in tubular cells"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Uric acid has a pKa of 5.4; at physiological pH 7.4, >99% exists as soluble urate, but as tubular urine acidifies below 5.4, the molecule protonates into non-ionized uric acid, which is insoluble and precipitates into obstructing tubular casts. Distractor exclusion: Alkalinization increases solubility (preventing precipitation); hypercalcemia does not activate xanthine oxidase.",
+      secondOrderClue: "Dr. Gardner emphasized in lecture that the true pKa of uric acid is 5.4, meaning acidic urine shifts equilibrium toward the insoluble acid form.",
+      phase1Pearl: "Urate is the conjugate base; uric acid is the uncharged, poorly soluble protonated acid form.",
+      phase2Hallmark: "Intrarenal crystal deposition produces widespread tubular obstruction, interstitial edema, and acute anuria.",
+      phase3Secret: "Maintaining urine volume with aggressive isotonic fluids prevents tubular urate concentration.",
+      dossierBullets: {
+        p1: [
+          "• Uric acid dissociates according to the Henderson-Hasselbalch equation with a physiological pKa of 5.4.",
+          "• At normal blood pH (7.4), 99% of purine waste circulates as dissociated urate anion."
+        ],
+        p2: [
+          "• In acidic distal nephron segments (pH 4.5–5.5), protons bind urate to generate un-ionized uric acid.",
+          "• Un-ionized uric acid has an aqueous solubility of only 15 mg/L, causing rapid intraluminal precipitation."
+        ],
+        p3: [
+          "• Precipitated microcrystals obstruct collecting ducts, increasing proximal tubular back-pressure.",
+          "• Intravenous rasburicase degrades circulating uric acid before it reaches acidifying nephron segments."
+        ]
+      }
+    },
+    {
+      id: "LO02-Q4",
+      lo: 2,
+      loTitle: "LO 2: Tumor Lysis Syndrome",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["Hyperphosphatemia_Hypocalcemia", "Calcium_Phosphate_Precipitation"],
+      shortAnswer: "Calcium Phosphate Salt Precipitation",
+      stem: "In a patient experiencing acute tumor lysis syndrome, the release of massive amounts of inorganic phosphate from lysed neoplastic nucleotides leads to serum phosphate levels of 11.2 mg/dL. Why does this acute hyperphosphatemia inevitably produce profound secondary hypocalcemia?",
+      clue: "Consider the solubility product of calcium and phosphate in extracellular fluid.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Excess phosphate binds ionized calcium to precipitate as calcium phosphate crystals",
+        "Phosphate directly inhibits parathyroid hormone release from chief cells",
+        "Phosphate competitively blocks intestinal calcium channels in the duodenum"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Catabolism of cellular nucleic acids releases vast quantities of inorganic phosphate; when the calcium-phosphate solubility product is exceeded, calcium binds phosphate and precipitates in soft tissues and kidneys, depleting free ionized serum calcium. Distractor exclusion: Hypocalcemia is not caused by direct PTH suppression or acute enterocyte blockade; it is a physicochemical precipitation phenomenon.",
+      secondOrderClue: "The product of serum calcium and phosphate concentrations exceeding 55–60 mg^2/dL^2 triggers rapid tissue precipitation.",
+      phase1Pearl: "Dephosphorylation of AMP and GMP by 5'-nucleotidase releases high stoichiometric amounts of Pi.",
+      phase2Hallmark: "Metastatic calcium phosphate calcification deposits in renal parenchyma, contributing to acute renal failure.",
+      phase3Secret: "Hypocalcemia in TLS should only be treated with IV calcium if the patient exhibits life-threatening tetany or arrhythmias.",
+      dossierBullets: {
+        p1: [
+          "• Tumor cells contain four times higher organic and inorganic phosphate concentrations than normal lymphocytes.",
+          "• Massive nucleic acid degradation releases overwhelming amounts of free inorganic phosphate (Pi)."
+        ],
+        p2: [
+          "• High circulating phosphate complexes with free ionized calcium (Ca2+), exceeding the solubility product.",
+          "• Insoluble calcium phosphate crystals precipitate into renal tubules, myocardium, and microvasculature."
+        ],
+        p3: [
+          "• Depletion of free ionized calcium triggers neuromuscular irritability, Chvostek's sign, and tetany.",
+          "• Administering exogenous calcium can worsen metastatic calcification unless cardiac arrest is imminent."
+        ]
+      }
+    },
+    {
+      id: "LO02-Q5",
+      lo: 2,
+      loTitle: "LO 2: Tumor Lysis Syndrome",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Rasburicase_TLS_Prophylaxis", "Recombinant_Uricase"],
+      shortAnswer: "Intravenous Rasburicase Administration",
+      stem: "A 12-year-old boy with T-cell acute lymphoblastic leukemia and a baseline white blood cell count of 180,000/µL is admitted for induction therapy. To prevent uric acid nephropathy and tumor lysis syndrome before starting chemotherapy, which agent should be administered to enzymatically degrade uric acid into a highly soluble excretable metabolite?",
+      clue: "Select the recombinant urate oxidase enzyme approved for acute TLS prevention.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Rasburicase",
+        "Probenecid",
+        "Colchicine"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Rasburicase is a recombinant urate oxidase that rapidly converts circulating uric acid to allantoin (which is 10 times more soluble), making it the primary agent for TLS prevention and treatment. Distractor exclusion: Probenecid is a uricosuric contraindicated in acute renal loading because it increases tubular urate concentration; colchicine treats acute gout flares by inhibiting microtubules and has no role in TLS.",
+      secondOrderClue: "Unlike allopurinol (which only blocks new uric acid synthesis), rasburicase actively breaks down existing uric acid.",
+      phase1Pearl: "Rasburicase catalyzes: Uric acid + O2 + H2O -> Allantoin + CO2 + H2O2.",
+      phase2Hallmark: "Plasma uric acid levels drop by >85% within 4 hours of rasburicase infusion.",
+      phase3Secret: "Blood samples drawn for uric acid monitoring must be placed on ice immediately, or rasburicase continues degrading urate in the test tube.",
+      dossierBullets: {
+        p1: [
+          "• Rasburicase is a genetically engineered recombinant urate oxidase derived from Aspergillus flavus.",
+          "• It provides human patients with the functional uricase activity lost during primate evolution."
+        ],
+        p2: [
+          "• Rapid enzymatic conversion of uric acid into allantoin prevents crystallization in the renal collecting system.",
+          "• Unlike allopurinol, rasburicase rapidly clears massive pre-existing urate pools within hours."
+        ],
+        p3: [
+          "• Administered as an intravenous infusion prior to and during the first days of cytotoxic chemotherapy.",
+          "• Contraindicated in patients with G6PD deficiency because the reaction produces hydrogen peroxide, risking methemoglobinemia."
+        ]
+      }
+    },
+    {
+      id: "LO02-Q6",
+      lo: 2,
+      loTitle: "LO 2: Tumor Lysis Syndrome",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Uric_Acid_Crystals_Nephron", "Intratubular_Cast_Obstruction"],
+      shortAnswer: "Obstructive Amorphous Tubular Casts",
+      stem: "A renal biopsy is performed on a patient who developed anuric acute renal failure following chemotherapy for aggressive lymphoma without urate-lowering prophylaxis. Histopathologic examination of the renal cortex and medulla under polarized light demonstrates widespread deposition within the distal tubules and collecting ducts. What microscopic finding confirms acute uric acid nephropathy?",
+      clue: "Identify the histologic appearance of precipitated uric acid in the renal collecting system.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Intraluminal collections of birefringent uric acid crystals with tubular dilatation",
+        "Linear IgG immune complex deposition along the glomerular basement membrane",
+        "Diffuse necrotizing granulomas containing Langhans multinucleated giant cells"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Acute uric acid nephropathy in TLS is characterized by the physical precipitation of birefringent uric acid crystals within the lumens of distal tubules and collecting ducts, creating obstructive casts and secondary tubular necrosis. Distractor exclusion: Linear IgG deposition occurs in anti-GBM disease (Goodpasture); granulomas occur in tuberculosis or fungal infections.",
+      secondOrderClue: "The acidic environment of the distal nephron selectively drives uric acid out of solution, sparing the proximal tubules from primary crystallization.",
+      phase1Pearl: "Precipitation occurs predominantly in distal tubules where active proton secretion drops luminal pH below 5.4.",
+      phase2Hallmark: "Polarized light microscopy reveals needle- and plate-shaped uric acid crystals forming obstructive plugs.",
+      phase3Secret: "The urinary uric acid-to-creatinine ratio typically exceeds 1.0 in acute uric acid nephropathy.",
+      dossierBullets: {
+        p1: [
+          "• Massive circulating urate loads undergo glomerular filtration into the renal tubular lumen.",
+          "• Water reabsorption in the loop of Henle and collecting duct concentrates luminal urate by tenfold."
+        ],
+        p2: [
+          "• Distal tubular acidification protonates urate into insoluble un-ionized uric acid.",
+          "• Birefringent crystal aggregates form intraluminal casts that block tubular fluid outflow."
+        ],
+        p3: [
+          "• Increased intratubular pressure reduces glomerular filtration rate, culminating in oliguric renal failure.",
+          "• Prompt urinary alkalinization and rasburicase therapy dissolve intratubular obstructions."
+        ]
+      }
+    },
+
+    // -------------------------------------------------------------------------
+    // LO 3: ADENOSINE DEAMINASE (ADA) DEFICIENCY & SCID (GATES 13-18)
+    // -------------------------------------------------------------------------
+    {
+      id: "LO03-Q1",
+      lo: 3,
+      loTitle: "LO 3: ADA Deficiency & SCID",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["ADA_Deficiency_SCID", "Opportunistic_Infections_Infancy"],
+      shortAnswer: "Adenosine Deaminase Deficiency SCID",
+      stem: "A 5-month-old female infant is admitted with failure to thrive, persistent oral candidiasis, chronic intractable diarrhea, and Pneumocystis jirovecii pneumonia. Flow cytometry demonstrates an almost complete absence of circulating CD3+ T-cells, CD19+ B-cells, and CD56+ NK-cells. Genetic testing reveals a homozygous mutation in an enzyme involved in purine degradation. What is the diagnosis?",
+      clue: "Identify the autosomal recessive purine catabolic defect causing severe combined immunodeficiency.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Adenosine deaminase (ADA) deficiency",
+        "Hypoxanthine-guanine phosphoribosyltransferase (HGPRT) deficiency",
+        "Xanthine oxidase deficiency"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: ADA deficiency is an autosomal recessive inborn error of purine metabolism that causes ~15% of all SCID cases, characterized by pan-lymphopenia (loss of T, B, and NK cells) and early death from opportunistic infections if untreated. Distractor exclusion: HGPRT deficiency causes Lesch-Nyhan syndrome with neurological dysfunction and hyperuricemia (not SCID); xanthine oxidase deficiency causes xanthinuria (not immunodeficiency).",
+      secondOrderClue: "Lymphocytes have the highest endogenous activity of ADA in the human body, making them exquisitely vulnerable to its loss.",
+      phase1Pearl: "ADA deaminates adenosine to inosine and deoxyadenosine to deoxyinosine.",
+      phase2Hallmark: "Marked depletion of all lymphocyte lineages (T-, B-, and NK-cells) distinguishes ADA deficiency from X-linked SCID.",
+      phase3Secret: "Without bone marrow transplantation or gene therapy, infants with ADA deficiency rarely survive beyond age 2.",
+      dossierBullets: {
+        p1: [
+          "• ADA deficiency is an autosomal recessive disorder caused by loss-of-function mutations in the ADA gene (20q13).",
+          "• Lymphocyte progenitors require high ADA activity to clear toxic deoxyadenosine generated during development."
+        ],
+        p2: [
+          "• Loss of ADA leads to catastrophic metabolic arrest, destroying T-cell, B-cell, and NK-cell lineages.",
+          "• The thymus appears profoundly hypoplastic with complete absence of Hassall's corpuscles."
+        ],
+        p3: [
+          "• Patients present in the first months of life with severe, recurrent opportunistic infections.",
+          "• Curative options include allogeneic hematopoietic stem cell transplantation or retroviral gene therapy."
+        ]
+      }
+    },
+    {
+      id: "LO03-Q2",
+      lo: 3,
+      loTitle: "LO 3: ADA Deficiency & SCID",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["dATP_Accumulation", "Lymphocyte_Precursor_Panel"],
+      shortAnswer: "Toxic dATP Accumulation",
+      stem: "A 2-year-old child being evaluated for severe combined immunodeficiency has bone marrow and peripheral blood mononuclear cells analyzed for purine nucleotide intermediates. Review the specialized nucleotide and cellular profile. What toxic metabolic hallmark directly explains the selective failure of lymphocyte proliferation in this patient?",
+      hasLabs: true,
+      labs: [
+        { category: "Nucleotide Profile", name: "Intracellular dATP", value: "245 pmol/10^6 cells", ref: "< 5 pmol/10^6 cells", status: "high" },
+        { category: "Nucleotide Profile", name: "Intracellular dGTP", value: "0.2 pmol/10^6 cells", ref: "2.0–5.0 pmol/10^6 cells", status: "low" },
+        { category: "Nucleotide Profile", name: "Intracellular dCTP", value: "0.4 pmol/10^6 cells", ref: "3.0–6.0 pmol/10^6 cells", status: "low" },
+        { category: "Flow Cytometry", name: "Absolute Lymphocyte Count", value: "180 /µL", ref: "2,000–6,000 /µL", status: "low" }
+      ],
+      choices: [
+        "Intracellular accumulation of toxic deoxyadenosine triphosphate (dATP)",
+        "Overproduction of extracellular monosodium urate microcrystals",
+        "Complete exhaustion of cellular adenosine triphosphate (ATP)"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: In ADA deficiency, un-cleared deoxyadenosine is phosphorylated by cellular kinases into dATP, which accumulates to toxic levels within lymphocyte precursors and starves the cell of other dNTPs. Distractor exclusion: MSU crystals cause gout, not SCID; ATP is not depleted—specifically dATP accumulates to pathologic levels.",
+      secondOrderClue: "The diagnostic lab hallmark of ADA deficiency is massive dATP accumulation paired with marked reduction of dGTP, dCTP, and dTDP.",
+      phase1Pearl: "Deoxycytidine kinase and adenylate kinase phosphorylate accumulating deoxyadenosine into dATP.",
+      phase2Hallmark: "High dATP allosterically binds the activity site of ribonucleotide reductase, shutting off all dNTP synthesis.",
+      phase3Secret: "Monitoring red blood cell dATP levels serves as the primary biochemical surveillance marker during therapy.",
+      dossierBullets: {
+        p1: [
+          "• Inability to deaminate deoxyadenosine forces it through salvage kinases into deoxyadenosine monophosphate.",
+          "• Further phosphorylation generates massive intracellular concentrations of deoxyadenosine triphosphate (dATP)."
+        ],
+        p2: [
+          "• High dATP acts as a potent negative allosteric effector of ribonucleotide reductase.",
+          "• Starvation of dCTP, dGTP, and dTTP halts the replication fork during S-phase of the cell cycle."
+        ],
+        p3: [
+          "• Lymphocyte progenitors undergo p53-independent apoptotic death, ablating cellular and humoral immunity.",
+          "• RBC dATP levels >50-fold above normal confirm the diagnosis prior to genetic sequencing."
+        ]
+      }
+    },
+    {
+      id: "LO03-Q3",
+      lo: 3,
+      loTitle: "LO 3: ADA Deficiency & SCID",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["Ribonucleotide_Reductase_Shutdown", "Allosteric_Inhibition_dATP"],
+      shortAnswer: "Ribonucleotide Reductase Inhibition",
+      stem: "In an infant with severe combined immunodeficiency secondary to adenosine deaminase deficiency, toxic levels of dATP accumulate within developing thymocytes. What critical enzyme of nucleotide biosynthesis is allosterically inhibited by high dATP, directly arresting DNA replication?",
+      clue: "Identify the rate-limiting enzyme that converts ribonucleoside diphosphates into deoxyribonucleoside diphosphates.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Ribonucleotide reductase",
+        "DNA polymerase alpha",
+        "Thymidylate synthase"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Ribonucleotide reductase (RNR) converts ribonucleotides (NDPs) to deoxyribonucleotides (dNDPs); dATP binds to its overall activity site to completely shut down enzyme function, preventing synthesis of all four dNTPs required for DNA replication. Distractor exclusion: Neither DNA polymerase nor thymidylate synthase is the primary allosteric target of dATP.",
+      secondOrderClue: "ATP stimulates ribonucleotide reductase activity, but dATP serves as its master off-switch.",
+      phase1Pearl: "RNR reduces the 2'-hydroxyl group of ribose to a hydrogen atom using reducing equivalents from thioredoxin.",
+      phase2Hallmark: "Depletion of dCTP, dGTP, and dTTP causes replication fork collapse and double-strand DNA breaks.",
+      phase3Secret: "Rapidly dividing immature lymphocytes are uniquely sensitive because mature somatic cells maintain lower kinase activity.",
+      dossierBullets: {
+        p1: [
+          "• Ribonucleotide reductase converts ADP, GDP, CDP, and UDP into their corresponding 2'-deoxy forms.",
+          "• The enzyme features an overall activity site that binds ATP (activating) or dATP (inactivating)."
+        ],
+        p2: [
+          "• When dATP accumulates to micromolar levels in ADA deficiency, it occupies the activity site, locking RNR in an inactive state.",
+          "• De novo synthesis of dCDP, dGDP, and dTDP drops to near zero, depleting the precursor pools for DNA synthesis."
+        ],
+        p3: [
+          "• Lymphocyte progenitors attempting clonal expansion become trapped in S-phase and trigger apoptosis.",
+          "• Mature resting somatic cells survive because they do not require active DNA replication."
+        ]
+      }
+    },
+    {
+      id: "LO03-Q4",
+      lo: 3,
+      loTitle: "LO 3: ADA Deficiency & SCID",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["Substrate_Buildup_ADA", "Kinase_Trapping"],
+      shortAnswer: "Phosphorylation of Deoxyadenosine",
+      stem: "When adenosine deaminase activity is completely absent in an infant with autosomal recessive SCID, which direct substrate of the enzyme accumulates and is subsequently trapped inside cells via phosphorylation by deoxycytidine kinase?",
+      clue: "Identify the deoxynucleoside that cannot be converted to deoxyinosine.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Deoxyadenosine",
+        "Inosine monophosphate",
+        "Hypoxanthine"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Deoxyadenosine is the direct deoxynucleoside substrate of ADA; when ADA is deficient, deoxyadenosine accumulates and is phosphorylated by deoxycytidine kinase and other cellular kinases into dAMP, leading to massive dATP buildup. Distractor exclusion: IMP and hypoxanthine are downstream intermediates of salvage and degradation and are decreased, not accumulated, when ADA is blocked.",
+      secondOrderClue: "ADA deaminates two substrates: adenosine (to inosine) and deoxyadenosine (to deoxyinosine).",
+      phase1Pearl: "Deoxyadenosine cannot cross cell membranes once phosphorylated into charged nucleotides.",
+      phase2Hallmark: "Cellular accumulation is most pronounced in lymphoid tissues due to high baseline nucleoside kinase expression.",
+      phase3Secret: "Enzyme replacement therapy with PEG-ADA lowers plasma deoxyadenosine, relieving the intracellular kinase trap.",
+      dossierBullets: {
+        p1: [
+          "• DNA breakdown from physiological cell turnover generates large quantities of free deoxyadenosine.",
+          "• Normally, adenosine deaminase rapidly converts deoxyadenosine into harmless deoxyinosine."
+        ],
+        p2: [
+          "• In ADA deficiency, un-metabolized deoxyadenosine enters lymphoid cells via equilibrative nucleoside transporters.",
+          "• Deoxycytidine kinase, highly active in immature lymphocytes, phosphorylates deoxyadenosine into dAMP."
+        ],
+        p3: [
+          "• Intracellular trapping drives progressive conversion of dAMP to dADP and ultimately toxic dATP.",
+          "• Adenosine also accumulates, increasing AMP and disrupting S-adenosylhomocysteine (SAH) methylation reactions."
+        ]
+      }
+    },
+    {
+      id: "LO03-Q5",
+      lo: 3,
+      loTitle: "LO 3: ADA Deficiency & SCID",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["PEG_ADA_Enzyme_Replacement", "SCID_Therapeutics"],
+      shortAnswer: "Pegylated Adenosine Deaminase Replacement",
+      stem: "A 4-month-old infant with confirmed ADA-deficient SCID is waiting for an HLA-matched sibling bone marrow donor. To prevent fatal opportunistic infection and reduce circulating toxic purines while awaiting transplantation, what pharmacologic bridging therapy should be administered?",
+      clue: "Identify the pegylated bovine enzyme approved for systemic ADA replacement.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Pegylated bovine adenosine deaminase (PEG-ADA)",
+        "Daily allopurinol and urinary alkalinization",
+        "High-dose intravenous immunoglobulin monotherapy"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Intramuscular injection of PEG-ADA (pegylated adenosine deaminase) provides circulating enzyme that degrades extracellular adenosine and deoxyadenosine, depleting toxic intracellular dATP pools in lymphocytes. Distractor exclusion: Allopurinol blocks xanthine oxidase and does not treat ADA deficiency; IVIG provides antibodies but cannot restore lymphocyte genesis or fix the metabolic defect.",
+      secondOrderClue: "Pegylation shields the bovine enzyme from rapid immune clearance, allowing weekly or biweekly dosing.",
+      phase1Pearl: "Extracellular degradation of deoxyadenosine creates a concentration gradient, drawing toxic nucleosides out of cells.",
+      phase2Hallmark: "Within 2–4 weeks of PEG-ADA therapy, RBC dATP levels decline and peripheral lymphocyte counts rebound.",
+      phase3Secret: "PEG-ADA is typically utilized as a stabilizing bridge to definitive allogeneic stem cell transplantation or gene therapy.",
+      dossierBullets: {
+        p1: [
+          "• Bovine adenosine deaminase is chemically conjugated to polyethylene glycol (PEG) to enhance stability.",
+          "• Intramuscular administration maintains high circulating enzyme activity in plasma."
+        ],
+        p2: [
+          "• Circulating PEG-ADA breaks down plasma deoxyadenosine into deoxyinosine before it enters lymphoid cells.",
+          "• This clears the intracellular dATP bottleneck, restoring ribonucleotide reductase function."
+        ],
+        p3: [
+          "• T-cell and B-cell numbers increase significantly, providing partial to near-complete immune reconstitution.",
+          "• Used primarily as an interim stabilizing bridge before definitive hematopoietic stem cell transplantation."
+        ]
+      }
+    },
+    {
+      id: "LO03-Q6",
+      lo: 3,
+      loTitle: "LO 3: ADA Deficiency & SCID",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["PNP_Deficiency_Differential", "T_Cell_Specific_Defect"],
+      shortAnswer: "Purine Nucleoside Phosphorylase Deficiency",
+      stem: "A 3-year-old boy presents with recurrent respiratory infections, progressive ataxia, and developmental delay. Laboratory testing reveals marked T-cell lymphopenia with normal B-cell numbers and normal serum immunoglobulin levels. Cellular purine analysis reveals defective cleavage of inosine and guanosine into their respective free bases. What inborn error of purine metabolism is responsible?",
+      clue: "Identify the purine catabolic enzyme downstream of ADA that specifically impairs T-cell immunity.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Purine nucleoside phosphorylase (PNP) deficiency",
+        "Adenosine deaminase (ADA) deficiency",
+        "HGPRT deficiency"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: PNP deficiency is a rarer autosomal recessive disorder of purine catabolism; it selectively impairs T-cell development (leaving B-cells intact) and is uniquely associated with neurodevelopmental delay and ataxia. Distractor exclusion: ADA deficiency causes pan-lymphopenia affecting T, B, and NK cells; HGPRT deficiency causes Lesch-Nyhan syndrome without primary immunodeficiency.",
+      secondOrderClue: "Dr. Gardner's slides explicitly contrast ADA deficiency (T-, B-, and NK-cell loss) with PNP deficiency (primarily T-cell loss with neurologic delay).",
+      phase1Pearl: "PNP catalyzes: Inosine + Pi -> Hypoxanthine + Ribose-1-P, and Guanosine + Pi -> Guanine + Ribose-1-P.",
+      phase2Hallmark: "Accumulation of dGTP in PNP deficiency selectively triggers apoptosis in immature thymocytes.",
+      phase3Secret: "Unlike ADA deficiency, patients with PNP deficiency frequently present with prominent neurological abnormalities.",
+      dossierBullets: {
+        p1: [
+          "• Purine nucleoside phosphorylase (PNP) operates immediately downstream of ADA in purine catabolism.",
+          "• Deficiency leads to accumulation of inosine, guanosine, and deoxyguanosine."
+        ],
+        p2: [
+          "• Cellular kinases phosphorylate deoxyguanosine to dGTP, which inhibits ribonucleotide reductase in thymocytes.",
+          "• Unlike ADA, the metabolic toxicity of dGTP is relatively restricted to T-lymphocytes, sparing B-cell lineages."
+        ],
+        p3: [
+          "• Clinical presentation features recurrent viral and fungal infections paired with spasticity and motor delay.",
+          "• Serum and urinary uric acid levels are characteristically low due to the catabolic blockade."
+        ]
+      }
+    },
+
+    // -------------------------------------------------------------------------
+    // LO 4: GOUT CLINICAL PRESENTATION & MONOSODIUM URATE CRYSTALS (GATES 19-24)
+    // -------------------------------------------------------------------------
+    {
+      id: "LO04-Q1",
+      lo: 4,
+      loTitle: "LO 4: Gout & Urate Solubility",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Podagra_1st_MTP", "Acute_Gout_Presentation"],
+      shortAnswer: "Acute Gouty Arthritis (Podagra)",
+      stem: "A 54-year-old man wakes up at 3:00 AM with excruciating pain, redness, and swelling in his right big toe. The pain is so severe that he cannot tolerate the weight of a bedsheet touching the joint. He has no prior history of trauma. Physical examination shows a tense, erythematous, exquisitely tender first metatarsophalangeal joint. What is the classic clinical diagnosis?",
+      clue: "Name the classical monoarticular presentation of gout affecting the first MTP joint.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Acute gouty arthritis (podagra)",
+        "Pseudogout (calcium pyrophosphate deposition)",
+        "Osteoarthritis flare with Heberden nodes"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Acute gout classic initial presentation is podagra, an excruciating inflammatory monoarthritis of the first metatarsophalangeal joint, triggered by monosodium urate crystal precipitation. Distractor exclusion: Pseudogout characteristically targets the knee and wrist with rhomboid crystals; osteoarthritis presents with chronic deep aching and nodes on distal interphalangeal joints without sudden nocturnal erythema.",
+      secondOrderClue: "The historic 1799 caricature of 'The Gout' depicted a ferocious demon biting the inflamed great toe.",
+      phase1Pearl: "Precipitation requires chronic hyperuricemia exceeding the plasma saturation threshold over decades.",
+      phase2Hallmark: "Synovial fluid demonstrates abundant needle-shaped crystals with strong negative birefringence.",
+      phase3Secret: "Treat acute flares immediately with indomethacin, colchicine, or intra-articular steroids—never start allopurinol during an acute flare.",
+      dossierBullets: {
+        p1: [
+          "• Podagra represents the initial clinical manifestation in over 50% of patients with symptomatic gout.",
+          "• Crystals nucleate and deposit within articular cartilage, epiphyseal bone, and periarticular synovial tissues."
+        ],
+        p2: [
+          "• Sudden nocturnal onset is driven by overnight synovial fluid reabsorption and lower peripheral extremity temperatures.",
+          "• The joint exhibits classic cardinal signs of acute inflammation: calor, rubor, tumor, and intense dolor."
+        ],
+        p3: [
+          "• Arthrocentesis is mandatory to definitively rule out infectious septic arthritis.",
+          "• Serum urate levels can paradoxically be normal during an acute attack due to systemic stress-induced uricosuria."
+        ]
+      }
+    },
+    {
+      id: "LO04-Q2",
+      lo: 4,
+      loTitle: "LO 4: Gout & Urate Solubility",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Negative_Birefringence", "Polarized_Light_Microscopy"],
+      shortAnswer: "Needle-Shaped Negatively Birefringent Crystals",
+      stem: "Arthrocentesis of a warm, swollen, erythematous knee yields cloudy synovial fluid with 48,000 white blood cells/µL (92% neutrophils). Compensated polarized light microscopy is performed. When aligned parallel to the slow axis of the red compensator, the crystals appear bright yellow; when aligned perpendicular, they appear blue. What crystal type is present?",
+      hasLabs: true,
+      labs: [
+        { category: "Synovial Fluid", name: "Appearance", value: "Cloudy / Translucent", ref: "Clear", status: "high" },
+        { category: "Synovial Fluid", name: "WBC Count", value: "48,000 /µL", ref: "< 200 /µL", status: "high" },
+        { category: "Synovial Fluid", name: "Neutrophils", value: "92%", ref: "< 25%", status: "high" },
+        { category: "Polarimetry", name: "Parallel Alignment", value: "Bright Yellow", ref: "None", status: "high" },
+        { category: "Polarimetry", name: "Perpendicular Alignment", value: "Bright Blue", ref: "None", status: "high" }
+      ],
+      choices: [
+        "Monosodium urate crystals (negative birefringence)",
+        "Calcium pyrophosphate crystals (positive birefringence)",
+        "Cholesterol crystals (maltese cross birefringence)"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Monosodium urate crystals are needle-shaped and exhibit strong negative birefringence under polarized light (yellow when parallel to the compensator axis, blue when perpendicular). Distractor exclusion: Calcium pyrophosphate dihydrate (CPPD) crystals are rhomboid and weakly positively birefringent (blue when parallel); cholesterol crystals show maltese-cross lipid birefringence.",
+      secondOrderClue: "Yellow parallel = Urate (Yellow and parallel both have the letter 'l'); Blue perpendicular = Urate.",
+      phase1Pearl: "MSU crystals form when plasma urate and sodium exceed the solubility product constant Ksp.",
+      phase2Hallmark: "Needle-shaped crystals are visible inside and outside neutrophils on synovial wet prep.",
+      phase3Secret: "Intracellular phagocytosed crystals confirm active crystalline synovitis rather than incidental asymptomatic hyperuricemia.",
+      dossierBullets: {
+        p1: [
+          "• Monosodium urate exists as long, slender, sharp-ended needle-like crystalline structures.",
+          "• The refractive index along the crystal axis is less than that perpendicular to it (negative birefringence)."
+        ],
+        p2: [
+          "• Under a red compensator filter, light vibrating parallel to the needle slows down, displaying yellow color.",
+          "• Rotating the crystal 90 degrees perpendicular causes transmitted light to appear vivid blue."
+        ],
+        p3: [
+          "• Differentiates gout from pseudogout (calcium pyrophosphate dihydrate), which displays positive birefringence.",
+          "• Definitive gold standard for the diagnosis of acute and chronic tophaceous gouty arthritis."
+        ]
+      }
+    },
+    {
+      id: "LO04-Q3",
+      lo: 4,
+      loTitle: "LO 4: Gout & Urate Solubility",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["Neutrophil_Phagocytosis_Lysis", "NLRP3_Inflammasome"],
+      shortAnswer: "Phagolysosomal Mechanical Membrane Rupture",
+      stem: "During an acute attack of gout, neutrophils and macrophages migrate into the synovial space and actively phagocytose monosodium urate crystals. Why does this cellular engulfment trigger a massive, painful wave of acute inflammation rather than safely clearing the debris?",
+      clue: "Think about what happens to a lipid bilayer when it tries to digest rigid, sharp needles.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Needle-shaped crystals mechanically rupture phagolysosomes, lysing cells and releasing proteases",
+        "Urate crystals enzymatically degrade cellular DNA to produce hydrogen cyanide",
+        "MSU crystals bind bacterial endotoxin receptors to induce septic shock"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: As Dr. Gardner noted, cells trying to digest sharp needle-shaped MSU crystals experience mechanical rupture of their phagolysosomes; this lyses the phagocytes, spilling lysosomal proteases and activating the NLRP3 inflammasome, which drives interleukin-1beta release and intense pain. Distractor exclusion: MSU crystals do not produce cyanide or act as bacterial endotoxins.",
+      secondOrderClue: "Engulfing rigid crystalline needles causes physical membrane puncture and inflammatory cytolysis.",
+      phase1Pearl: "Release of lysosomal enzymes into the joint space directly erodes articular cartilage and stimulates nociceptors.",
+      phase2Hallmark: "Synovial fluid contains abundant degranulated necrotic neutrophils and free extracellular crystals.",
+      phase3Secret: "Colchicine works specifically by binding tubulin to block neutrophil motility and crystal phagocytosis.",
+      dossierBullets: {
+        p1: [
+          "• Neutrophils recognize MSU crystals via toll-like receptors and cell-surface scavenger proteins.",
+          "• Phagocytic internalization envelopes the rigid needle crystal within an intracellular phagolysosome."
+        ],
+        p2: [
+          "• The physical rigidity and sharp geometry of the crystal mechanically puncture the phagolysosomal membrane.",
+          "• Lysosomal contents leak into the cytoplasm, assembling the NLRP3 inflammasome and activating caspase-1."
+        ],
+        p3: [
+          "• Caspase-1 cleaves pro-IL-1beta into mature interleukin-1beta, recruiting massive secondary neutrophil waves.",
+          "• Lysis of dying neutrophils releases additional free crystals, perpetuating a self-amplifying inflammatory cycle."
+        ]
+      }
+    },
+    {
+      id: "LO04-Q4",
+      lo: 4,
+      loTitle: "LO 4: Gout & Urate Solubility",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Ksp_Solubility_Product", "Sodium_Concentration_Plasma"],
+      shortAnswer: "High Extracellular Sodium Lowering Urate Saturation",
+      stem: "The aqueous solubility of monosodium urate in pure water is approximately 110 mg/dL, whereas its solubility in human plasma at 37°C drops dramatically to only 7.0 mg/dL. What physiological factor accounts for this massive reduction in urate solubility in blood?",
+      clue: "Consider the solubility product equation: Ksp = [Na+][Urate] = 4.0 x 10^-5.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "High extracellular sodium concentration (~140 mM) drives the solubility product past Ksp",
+        "Albumin actively binds and precipitates urate out of circulation",
+        "Physiological blood pH of 7.4 neutralizes urate into insoluble uric acid"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: The solubility product constant Ksp for monosodium urate is [Na+][Urate] = 4.0 x 10^-5; because plasma contains a very high sodium concentration (~140 mM), the maximal concentration of urate that can remain dissolved before precipitating is reduced from 110 mg/dL (in sodium-free water) down to ~7.0 mg/dL. Distractor exclusion: Albumin stabilizes urate in solution rather than precipitating it; pH 7.4 maintains urate in its soluble ionized form.",
+      secondOrderClue: "The high sodium concentration in extracellular fluid shifts the common-ion equilibrium toward salt precipitation.",
+      phase1Pearl: "MSU precipitation is governed by the common-ion effect of extracellular sodium.",
+      phase2Hallmark: "At 140 mM Na+, any plasma urate level exceeding 7.0 mg/dL enters the supersaturated state.",
+      phase3Secret: "This narrow thermodynamic margin explains why mild elevations in urate can trigger crystallization.",
+      dossierBullets: {
+        p1: [
+          "• In pure water, monosodium urate dissolves until reaching its intrinsic saturation threshold of 110 mg/dL.",
+          "• In plasma, the solubility product is constrained by Ksp = [Na+][Urate] = 4.0 x 10^-5."
+        ],
+        p2: [
+          "• Normal extracellular fluid maintains an abundant sodium concentration of approximately 140 mM.",
+          "• High [Na+] forces [Urate] to remain below 7.0 mg/dL to prevent exceeding the solubility constant."
+        ],
+        p3: [
+          "• When plasma urate exceeds 7.0 mg/dL, the solution becomes supersaturated and unstable.",
+          "• Microenvironmental triggers (temperature drop, mechanical trauma) prompt spontaneous crystal nucleation."
+        ]
+      }
+    },
+    {
+      id: "LO04-Q5",
+      lo: 4,
+      loTitle: "LO 4: Gout & Urate Solubility",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Tamm_Horsfall_Uromodulin", "Colloidal_Stabilization"],
+      shortAnswer: "Colloidal Protein Crystal Stabilization",
+      stem: "Many individuals with chronic serum urate levels of 8.5 to 9.0 mg/dL never experience crystal precipitation or clinical gout. What physiological protective factor present in biological fluids, analogous to uromodulin (Tamm-Horsfall protein) in urine, helps maintain urate in a soluble colloidal state above its chemical Ksp?",
+      clue: "Identify the protective macromolecules that inhibit urate nucleation in supersaturated solutions.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Colloidal plasma proteins and mucopolysaccharides that inhibit crystal nucleation",
+        "Constitutive low extracellular sodium levels in synovial cavities",
+        "Active phagocytic destruction of soluble urate monomers by synoviocytes"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: As Dr. Gardner discussed, macromolecules such as uromodulin (Tamm-Horsfall protein) and synovial fluid proteoglycans act as protective colloids that inhibit crystal nucleation and growth, allowing individuals to carry supersaturated urate concentrations without precipitation. Distractor exclusion: Synovial fluid sodium is identical to plasma (~140 mM); synoviocytes cannot phagocytose dissolved monomers.",
+      secondOrderClue: "Biological fluids use specialized colloidal proteins to prevent crystal lattice nucleation in supersaturated conditions.",
+      phase1Pearl: "Supersaturation is necessary but not solely sufficient for crystal nucleation.",
+      phase2Hallmark: "Loss or degradation of protective synovial matrix proteins permits spontaneous crystal nucleation.",
+      phase3Secret: "Differences in protective colloidal proteins explain why some hyperuricemic patients never develop clinical gout.",
+      dossierBullets: {
+        p1: [
+          "• Chemical supersaturation above 7.0 mg/dL represents a metastable state requiring nucleation energy.",
+          "• Soluble plasma proteins, glycosaminoglycans, and uromodulin coat embryonic crystal nuclei."
+        ],
+        p2: [
+          "• This colloidal shielding prevents microscopic crystal clusters from aggregating into mature needles.",
+          "• Disruption of synovial proteoglycans during trauma or osteoarthritis accelerates crystal precipitation."
+        ],
+        p3: [
+          "• In urine, Tamm-Horsfall protein similarly prevents urate and oxalate stones from nucleating.",
+          "• Variations in colloidal chaperone capacity explain individual susceptibility to clinical gout flares."
+        ]
+      }
+    },
+    {
+      id: "LO04-Q6",
+      lo: 4,
+      loTitle: "LO 4: Gout & Urate Solubility",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Tophi_Histopathology", "Foreign_Body_Granuloma"],
+      shortAnswer: "Foreign-Body Granulomatous Tophi",
+      stem: "A 68-year-old man with a 20-year history of poorly controlled hyperuricemia presents with firm, painless, chalky white nodular swellings on the helix of his ears, olecranon bursa, and Achilles tendons. Biopsy of one of these nodules reveals crystalline aggregates surrounded by palisading histiocytes and multinucleated foreign-body giant cells. What structural hallmark of chronic gout is present?",
+      clue: "Identify the pathognomonic chalky crystalline deposit found in advanced chronic gout.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Chronic gouty tophi",
+        "Rheumatoid nodules with central fibrinoid necrosis",
+        "Calcinosis cutis secondary to scleroderma"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Tophi are the pathognomonic lesion of chronic tophaceous gout, consisting of large aggregated deposits of monosodium urate crystals surrounded by a chronic granulomatous foreign-body reaction with multinucleated giant cells. Distractor exclusion: Rheumatoid nodules show central fibrinoid necrosis without needle crystals; calcinosis cutis contains amorphous calcium phosphate deposits.",
+      secondOrderClue: "Tophi represent the long-term structural complication of decades of uncorrected hyperuricemia.",
+      phase1Pearl: "Tophi form when continuous crystallization exceeds the capacity of the body to clear or encapsulate crystals.",
+      phase2Hallmark: "Alcohol fixation is required to preserve tophi histology because routine formalin dissolves urate crystals.",
+      phase3Secret: "Tophi can slowly erode surrounding bone, creating classic 'punched-out' or 'rat-bite' radiographic erosions with overhanging rims.",
+      dossierBullets: {
+        p1: [
+          "• Tophi develop typically after 10–20 years of unmanaged chronic hyperuricemia.",
+          "• Large crystalline masses accumulate within articular cartilage, ligaments, tendons, and subchondral bone."
+        ],
+        p2: [
+          "• Histology reveals central amorphous or crystalline monosodium urate surrounded by a chronic inflammatory rim.",
+          "• Macrophages, fibroblasts, and foreign-body multinucleated giant cells form an encapsulating granuloma."
+        ],
+        p3: [
+          "• Tophi can cause severe joint destruction, secondary deformity, nerve entrapment, and skin ulceration.",
+          "• Lowering serum urate below 5.0 mg/dL with pegloticase or high-dose allopurinol gradually resorbs tophaceous deposits."
+        ]
+      }
+    },
+
+    // -------------------------------------------------------------------------
+    // LO 5: TEMPERATURE & MONOSODIUM URATE SOLUBILITY DYNAMICS (GATES 25-30)
+    // -------------------------------------------------------------------------
+    {
+      id: "LO05-Q1",
+      lo: 5,
+      loTitle: "LO 5: Temperature & MSU Solubility",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Thermal_Gradient_Joints", "Peripheral_Hypothermia"],
+      shortAnswer: "Lower Temperature Reducing MSU Solubility",
+      stem: "A 66-year-old man presents to the clinic with an acute gout flare in his right great toe. He mentions that his attacks always occur in his toes or ankles and seem much worse during cold winter months. Physical examination confirms acute podagra. What biophysical relationship between temperature and monosodium urate solubility explains this clinical pattern?",
+      clue: "Review formative question FQ 1: how does cooling a solution alter solute solubility?",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Area of lower temperature exhibits lower monosodium urate solubility",
+        "Area of lower temperature exhibits higher monosodium urate solubility",
+        "Temperature changes alter purine degradation without affecting crystal solubility"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Solute solubility is directly proportional to temperature; in peripheral extremities, lower tissue temperatures drastically reduce the solubility of monosodium urate, precipitating crystals even at normal plasma concentrations. Distractor exclusion: Lower temperature reduces solubility (it does not increase it); temperature directly alters physical crystallization in the joint.",
+      secondOrderClue: "Just like salt precipitates more easily in an iced beaker than a heated one, MSU precipitates in cold peripheral joints.",
+      phase1Pearl: "Cooling decreases the kinetic energy of water molecules, reducing their ability to solvate urate and sodium ions.",
+      phase2Hallmark: "The core oral temperature is 37°C, but drops to 33°C at the knee and 29°C at the ankle and toes.",
+      phase3Secret: "Winter temperatures and poor peripheral circulation in the elderly compound this thermal precipitation risk.",
+      dossierBullets: {
+        p1: [
+          "• Dissolution of monosodium urate is an endothermic process requiring thermal energy.",
+          "• Lowering ambient tissue temperature reduces the thermodynamic solubility product of MSU."
+        ],
+        p2: [
+          "• Under-the-tongue core temperature is 37°C; patellar temperature is 33°C; ankle/toe temperature is ~29°C.",
+          "• At 29°C, urate saturation drops well below 6.0 mg/dL, causing spontaneous nucleation."
+        ],
+        p3: [
+          "• Explains why over 50% of initial gout attacks localize to the first metatarsophalangeal joint (podagra).",
+          "• Elderly patients with peripheral vascular disease experience enhanced cooling and increased flare frequency."
+        ]
+      }
+    },
+    {
+      id: "LO05-Q2",
+      lo: 5,
+      loTitle: "LO 5: Temperature & MSU Solubility",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Reference_Range_Tipping_Point", "Population_Precipitation_Risk"],
+      shortAnswer: "Population Range Exceeding Saturation",
+      stem: "A laboratory reports a patient's plasma uric acid level as 7.8 mg/dL, noting that the laboratory reference range is 3.0 to 8.2 mg/dL. Given that the physical solubility limit of urate in plasma at 37°C is 7.0 mg/dL, what critical physiological deduction must the clinician make regarding this 'normal' result?",
+      clue: "Determine where the upper limit of the population reference range lies relative to the 7.0 mg/dL saturation point.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "The upper end of the normal reference range already exceeds the physical saturation threshold",
+        "The patient is biochemically protected from gout because the value is within the reference range",
+        "Urate precipitation cannot physically occur unless plasma levels exceed 110 mg/dL"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: As Dr. Gardner emphasized, the standard reference range (3.0–8.2 mg/dL) captures 95% of the population, but its upper portion sits entirely above the 7.0 mg/dL physical solubility limit, meaning humans exist right at a precarious tipping point for crystal precipitation. Distractor exclusion: Values between 7.0 and 8.2 mg/dL are supersaturated and carry crystal risk; 110 mg/dL is the solubility in pure water, not plasma.",
+      secondOrderClue: "A patient can be within the 'normal' laboratory reference range and still be supersaturated with monosodium urate.",
+      phase1Pearl: "Plasma urate solubility at 37°C is constrained to 7.0 mg/dL by 140 mM extracellular sodium.",
+      phase2Hallmark: "At 7.8 mg/dL, plasma is supersaturated; peripheral cooling to 29°C in the toes will trigger rapid precipitation.",
+      phase3Secret: "Target serum urate in treated gout patients is maintained well below 6.0 mg/dL (or <5.0 mg/dL in tophaceous disease).",
+      dossierBullets: {
+        p1: [
+          "• The standard clinical laboratory reference range for serum uric acid is 3.0 to 8.2 mg/dL.",
+          "• The physical solubility threshold of monosodium urate in plasma at 37°C is approximately 7.0 mg/dL."
+        ],
+        p2: [
+          "• Approximately 15% of healthy individuals maintain serum urate levels between 7.0 and 8.2 mg/dL.",
+          "• This supersaturated state means that even minor environmental shifts can initiate crystal precipitation."
+        ],
+        p3: [
+          "• Laboratory 'normal' does not equate to 'physiologically safe' from crystal nucleation.",
+          "• Therapeutic goal for gout management is lowering urate below 6.0 mg/dL to ensure net crystal dissolution."
+        ]
+      }
+    },
+    {
+      id: "LO05-Q3",
+      lo: 5,
+      loTitle: "LO 5: Temperature & MSU Solubility",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["Beaker_Flame_Ice_Analogy", "Endothermic_Solvation"],
+      shortAnswer: "Endothermic Enthalpy of Dissolution",
+      stem: "In lecture, Dr. Gardner compared dissolving salt in a beaker heated by a flame versus a beaker chilled with an ice cube. In which container can a greater amount of monosodium urate be dissolved, and what thermodynamic principle governs this phenomenon in human joints?",
+      clue: "Relate temperature to the solubility of salts with a positive enthalpy of solution.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Heated beaker, because higher thermal energy increases the solubility product of MSU",
+        "Chilled beaker, because cold temperatures compact water molecules around urate ions",
+        "Both beakers hold identical solute amounts because Ksp is independent of temperature"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Monosodium urate has a positive heat of solution (endothermic dissolution); therefore, raising temperature (heated beaker) shifts equilibrium toward dissolved ions, while cooling (chilled beaker) reduces solubility and drives crystallization. Distractor exclusion: Cold temperatures decrease solubility; Ksp is strictly temperature-dependent.",
+      secondOrderClue: "Heating increases the solubility of crystalline salts; cooling forces them out of solution as precipitates.",
+      phase1Pearl: "Thermal agitation disrupts the crystal lattice, favoring dissolved hydrated ions.",
+      phase2Hallmark: "Cold synovial joints act like the chilled beaker, forcing supersaturated urate into solid needles.",
+      phase3Secret: "Local joint hypothermia overnight explains why the vast majority of acute gout attacks awaken patients from sleep.",
+      dossierBullets: {
+        p1: [
+          "• Dissolution of crystalline monosodium urate into sodium and urate ions has an endothermic enthalpy.",
+          "• Increasing temperature supplies enthalpy, driving the dissolution equilibrium toward free aqueous ions."
+        ],
+        p2: [
+          "• Decreasing temperature removes thermal energy, drastically reducing the effective solubility product Ksp.",
+          "• Synovial fluid in the peripheral joints cools to 29°C–33°C, mimicking the chilled beaker scenario."
+        ],
+        p3: [
+          "• In contrast, core organs (liver, brain, heart at 37°C) rarely if ever develop monosodium urate precipitation.",
+          "• This biophysical property accounts for the strict anatomical localization of primary gout to distal joints."
+        ]
+      }
+    },
+    {
+      id: "LO05-Q4",
+      lo: 5,
+      loTitle: "LO 5: Temperature & MSU Solubility",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Anatomic_Thermal_Mapping", "First_MTP_Vulnerability"],
+      shortAnswer: "Ankle and Toe Temperature of 29°C",
+      stem: "A physiology research team measures skin and intra-articular temperatures across different anatomical sites in healthy volunteers. While sublingual oral temperature measures 37°C, what are the typical resting temperatures measured at the knee and the ankle/great toe, respectively?",
+      clue: "Recall the temperature gradient values presented on Dr. Gardner's slides.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "33°C at the knee, and 29°C at the ankle and great toe",
+        "37°C at the knee, and 35°C at the ankle and great toe",
+        "28°C at the knee, and 22°C at the ankle and great toe"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Measured resting temperatures drop progressively from 37°C at the core/tongue down to approximately 33°C at the knee and 29°C at the ankle and great toe. Distractor exclusion: The knee is not 37°C (it is 33°C); 22°C represents severe freezing hypothermia, not resting human joint physiology.",
+      secondOrderClue: "The 8-degree temperature drop between the core (37°C) and the distal toe (29°C) cuts MSU solubility almost in half.",
+      phase1Pearl: "Peripheral cooling creates an anatomic susceptibility zone for crystal nucleation.",
+      phase2Hallmark: "At 29°C, urate solubility falls to ~4.5–5.0 mg/dL, rendering even normal blood levels supersaturated.",
+      phase3Secret: "Older age and peripheral vascular disease further depress baseline extremity temperatures.",
+      dossierBullets: {
+        p1: [
+          "• Core internal body temperature is homeostatically regulated at 37.0°C (98.6°F).",
+          "• Radiative and convective heat loss creates a steep temperature gradient along the lower extremity."
+        ],
+        p2: [
+          "• Intra-articular patellar temperature stabilizes at 33°C; distal tarsal and MTP joints drop to ~29°C.",
+          "• This persistent 8°C thermal deficit reduces the kinetic solubility of monosodium urate salt."
+        ],
+        p3: [
+          "• Cold winter months and nighttime exposure outside blankets exacerbate local extremity cooling.",
+          "• This temperature gradient provides the definitive anatomical explanation for the localization of podagra."
+        ]
+      }
+    },
+    {
+      id: "LO05-Q5",
+      lo: 5,
+      loTitle: "LO 5: Temperature & MSU Solubility",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Winter_Gout_Exacerbation", "Geriatric_Thermal_Vulnerability"],
+      shortAnswer: "Winter Season and Advanced Age",
+      stem: "An 82-year-old nursing home resident experiences repeated wintertime flares of acute podagra despite maintaining a consistent, modest diet. His serum uric acid is stable at 7.2 mg/dL. Why are elderly individuals and winter seasonal conditions specifically associated with an increased frequency of acute gout flares?",
+      clue: "Consider how age and winter ambient temperatures affect peripheral joint temperature.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Advanced age and cold weather lower peripheral joint temperatures, further reducing MSU solubility",
+        "Cold weather directly activates hepatic xanthine oxidase to double purine synthesis",
+        "Aging halts intestinal purine excretion, forcing 100% of urate into joints"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: As Dr. Gardner highlighted, joint temperatures in the knee, ankle, and toes are significantly lower in elderly patients and during winter months, driving local MSU solubility even further below baseline and triggering crystal precipitation. Distractor exclusion: Cold does not activate xanthine oxidase; intestinal urate elimination is not completely halted in the elderly.",
+      secondOrderClue: "Impaired microvascular thermoregulation in older adults exacerbates distal joint hypothermia.",
+      phase1Pearl: "Peripheral vasoconstriction in cold environments shunts warm blood away from distal synovial capsules.",
+      phase2Hallmark: "Microvascular cooling drops toe temperature below 28°C, initiating spontaneous crystalline nucleation.",
+      phase3Secret: "Keeping extremities warm and lowering target serum urate below 6.0 mg/dL prevents seasonal recurrence.",
+      dossierBullets: {
+        p1: [
+          "• Geriatric microvasculature exhibits diminished cutaneous vasodilation and blunted autonomic warming.",
+          "• Peripheral extremity baseline temperatures in older individuals run 1°C–2°C cooler than in young adults."
+        ],
+        p2: [
+          "• Cold winter ambient temperatures accelerate heat loss from unprotected hands, feet, and ankles.",
+          "• Lower joint temperatures lower the local solubility threshold, triggering acute precipitation."
+        ],
+        p3: [
+          "• Clinical flares peak during seasonal cold transitions and early morning hours.",
+          "• Preventive strategies include wearing warm footwear and maintaining aggressive urate-lowering therapy."
+        ]
+      }
+    },
+    {
+      id: "LO05-Q6",
+      lo: 5,
+      loTitle: "LO 5: Temperature & MSU Solubility",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Therapeutic_Urate_Target", "Dissolution_Threshold"],
+      shortAnswer: "Serum Urate Below 6.0 mg/dL",
+      stem: "A rheumatologist reviews the treatment plan for a 58-year-old patient who has suffered three debilitating attacks of podagra over the past year. What is the established long-term target serum uric acid concentration required to ensure that monosodium urate crystals can fully dissolve even within cold peripheral joints?",
+      clue: "Identify the therapeutic target level that remains below the saturation point at reduced peripheral temperatures.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Serum uric acid strictly below 6.0 mg/dL (or < 5.0 mg/dL for tophi)",
+        "Serum uric acid maintained between 7.0 and 8.2 mg/dL",
+        "Serum uric acid reduced to exactly zero to prevent purine synthesis"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Clinical guidelines mandate maintaining serum urate strictly below 6.0 mg/dL (and <5.0 mg/dL in patients with tophi) to ensure that blood remains unsaturated even at the lower temperatures (29°C–33°C) found in peripheral joints, allowing existing crystals to dissolve. Distractor exclusion: 7.0–8.2 mg/dL is supersaturated; zero urate is impossible and unnecessary since uric acid acts as a physiological antioxidant.",
+      secondOrderClue: "The 6.0 mg/dL threshold provides a crucial safety buffer against peripheral thermal crystal precipitation.",
+      phase1Pearl: "Maintaining urate below 6.0 mg/dL creates a concentration gradient driving crystals back into solution.",
+      phase2Hallmark: "Sustained sub-saturation leads to gradual shrinkage and eventual disappearance of tophi on ultrasound.",
+      phase3Secret: "Ditrate allopurinol upward every 2–4 weeks until serum urate falls below the 6.0 mg/dL target.",
+      dossierBullets: {
+        p1: [
+          "• Chemical saturation at 37°C is 7.0 mg/dL, but falls to ~5.0 mg/dL at the cooler 29°C temperature of the toes.",
+          "• Lowering systemic serum urate to <6.0 mg/dL ensures that peripheral blood remains undersaturated."
+        ],
+        p2: [
+          "• Under-saturated synovial fluid draws urate molecules away from the surface of pre-existing crystals.",
+          "• Crystalline deposits slowly dissolve over 6–24 months of consistent target maintenance."
+        ],
+        p3: [
+          "• In patients with severe tophaceous gout, the target is tightened to <5.0 mg/dL to accelerate debulking.",
+          "• Therapy must be lifelong; stopping urate-lowering medication allows urate to rebound and recrystallize."
+        ]
+      }
+    },
+
+    // -------------------------------------------------------------------------
+    // LO 6: HYPERURICEMIA CLASSIFICATION: OVERPRODUCTION VS. UNDEREXCRETION (GATES 31-36)
+    // -------------------------------------------------------------------------
+    {
+      id: "LO06-Q1",
+      lo: 6,
+      loTitle: "LO 6: Hyperuricemia Classification",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Underexcretion_90_Percent", "Gout_Etiology_Split"],
+      shortAnswer: "Impaired Renal Uric Acid Excretion",
+      stem: "An internal medicine attending asks an MS2 student on hospital rounds: 'In approximately 90% of all primary and secondary gout cases seen in clinical practice, what is the underlying physiological mechanism responsible for the patient's hyperuricemia?' What is the correct answer?",
+      clue: "Recall the 90% vs. 10% epidemiological distribution emphasized by Dr. Gardner.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Decreased renal excretion of uric acid (underexcretion)",
+        "Accelerated de novo purine biosynthesis (overproduction)",
+        "Dietary consumption of high-purine organ meats and shellfish"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Fully 90% of all cases of hyperuricemia and gout are caused by decreased renal clearance and impaired excretion of uric acid; overproduction accounts for only ~10% of cases. Distractor exclusion: Overproduction represents only 10% of cases; diet contributes as a modifier, but underlying renal underexcretion is the dominant defect in 90% of patients.",
+      secondOrderClue: "If asked on clinical rounds or board exams why a typical patient has hyperuricemia, the default answer is underexcretion.",
+      phase1Pearl: "The kidney clears two-thirds of daily urate production; the intestine clears the remaining one-third.",
+      phase2Hallmark: "A 24-hour urine collection on a purine-restricted diet yielding <600 mg of uric acid confirms underexcretion.",
+      phase3Secret: "Uricosuric medications like probenecid specifically target the underexcretion defect by blocking URAT1.",
+      dossierBullets: {
+        p1: [
+          "• Normal human physiology produces ~600–800 mg of uric acid daily from endogenous turnover and diet.",
+          "• Approximately two-thirds is cleared by renal glomerular filtration and proximal tubular processing."
+        ],
+        p2: [
+          "• In 90% of patients with hyperuricemia, renal fractional excretion of urate is pathologically decreased.",
+          "• Overproduction accounts for the remaining 10%, seen in inborn errors and myeloproliferative disorders."
+        ],
+        p3: [
+          "• Causes of underexcretion include renal insufficiency, metabolic acidosis, volume contraction, and diuretics.",
+          "• Differentiating the two mechanisms guides whether uricosuric or production-inhibiting drugs are preferred."
+        ]
+      }
+    },
+    {
+      id: "LO06-Q2",
+      lo: 6,
+      loTitle: "LO 6: Hyperuricemia Classification",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Diuretic_Induced_Gout", "Volume_Depletion_Reabsorption"],
+      shortAnswer: "Thiazide Diuretic-Induced Volume Depletion",
+      stem: "A 62-year-old woman with well-controlled hypertension treated with hydrochlorothiazide presents with sudden-onset swelling, erythema, and severe pain in her right knee. Arthrocentesis confirms monosodium urate crystals. She has no family history of gout and eats a balanced diet. What mechanism explains the association between thiazide diuretics and her acute gout attack?",
+      clue: "Consider how diuretics affect plasma volume and proximal tubular solute reabsorption.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Diuretic-induced volume contraction enhances proximal tubular urate reabsorption",
+        "Hydrochlorothiazide directly stimulates hepatic xanthine oxidase activity",
+        "Thiazides are metabolized into purine rings that undergo catabolism to uric acid"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Thiazide and loop diuretics cause volume contraction, which triggers a compensatory increase in proximal tubular sodium and water reabsorption; urate reabsorption is coupled to this process, decreasing renal uric acid excretion and triggering hyperuricemia. Distractor exclusion: Diuretics do not stimulate xanthine oxidase or metabolize into purine rings.",
+      secondOrderClue: "Diuretics are one of the most common iatrogenic causes of secondary gout via the underexcretion pathway.",
+      phase1Pearl: "Volume depletion stimulates angiotensin II and renal sodium transport, co-stimulating urate reabsorption.",
+      phase2Hallmark: "Laboratory testing demonstrates mild hemoconcentration, elevated BUN/creatinine ratio, and hyperuricemia.",
+      phase3Secret: "Switching hypertensive gout patients from thiazides to losartan is advantageous because losartan possesses mild intrinsic URAT1 uricosuric activity.",
+      dossierBullets: {
+        p1: [
+          "• Thiazide and loop diuretics promote renal sodium and water excretion, decreasing effective arterial volume.",
+          "• The proximal tubule compensates by upregulating apical reabsorption of sodium and co-transported anions."
+        ],
+        p2: [
+          "• Enhanced proximal tubular reabsorption decreases the net renal clearance of filtered uric acid.",
+          "• Serum urate rises progressively over weeks to months, precipitating crystal formation in vulnerable joints."
+        ],
+        p3: [
+          "• Represents one of the leading modifiable risk factors for secondary gout in geriatric populations.",
+          "• Management involves dose reduction, discontinuation if feasible, or adding a xanthine oxidase inhibitor."
+        ]
+      }
+    },
+    {
+      id: "LO06-Q3",
+      lo: 6,
+      loTitle: "LO 6: Hyperuricemia Classification",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["Ketoacidosis_Underexcretion", "URAT1_Organic_Acid_Loading"],
+      shortAnswer: "Organic Acid Anion Loading of URAT1",
+      stem: "A 28-year-old patient with type 1 diabetes is admitted with diabetic ketoacidosis. Laboratory analysis reveals elevated acetoacetate and beta-hydroxybutyrate along with marked hyperuricemia (9.4 mg/dL). Through what specific renal tubular transport mechanism do circulating ketone bodies reduce uric acid excretion?",
+      clue: "Recall the bidirectional anion exchange mechanism of the URAT1 transporter in proximal tubular cells.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Ketone anions load proximal tubular cells, stimulating URAT1 to exchange intracellular ketones for luminal urate",
+        "Ketones directly bind filtered urate in the tubular fluid to form an insoluble crystalline precipitate",
+        "Ketoacids enter liver cells and activate PRPP amidotransferase to accelerate de novo purine synthesis"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Circulating organic acids like beta-hydroxybutyrate and acetoacetate enter renal proximal tubular cells; their high intracellular concentration drives the apical URAT1 antiporter to pump ketones out into the lumen in exchange for reabsorbing urate back into the body, causing hyperuricemia via underexcretion. Distractor exclusion: Ketones do not bind urate directly in lumen; ketones do not activate hepatic purine synthesis.",
+      secondOrderClue: "Any state of metabolic organic acidemia (lactic acidosis, DKA, starvation ketosis) forces URAT1 into hyperactive urate reabsorption.",
+      phase1Pearl: "URAT1 (SLC22A12) is an electroneutral organic anion exchanger on the apical brush border membrane.",
+      phase2Hallmark: "Urine shows high levels of excreted organic acids paired with a profoundly depressed fractional excretion of urate.",
+      phase3Secret: "Resolving the underlying ketoacidosis with insulin and fluids normalizes URAT1 exchange and rapidly lowers urate.",
+      dossierBullets: {
+        p1: [
+          "• Acetoacetate and beta-hydroxybutyrate dissociate at blood pH into organic anion conjugate bases.",
+          "• Proximal tubular basolateral monocarboxylate transporters take up circulating ketones into tubular epithelial cells."
+        ],
+        p2: [
+          "• The apical URAT1 exchanger utilizes the outward intracellular-to-luminal anion gradient to power urate reabsorption.",
+          "• High intracellular ketone levels drive rapid exchange, pulling filtered urate from urine back into the bloodstream."
+        ],
+        p3: [
+          "• The net result is increased urinary ketone excretion accompanied by profound retention of uric acid.",
+          "• Explains why fasting, starvation ketosis, and poorly controlled diabetes frequently provoke acute gout attacks."
+        ]
+      }
+    },
+    {
+      id: "LO06-Q4",
+      lo: 6,
+      loTitle: "LO 6: Hyperuricemia Classification",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["Lactic_Acidosis_URAT1", "Competitive_Excretion"],
+      shortAnswer: "Lactate-Stimulated Proximal Urate Reabsorption",
+      stem: "A marathon runner collapses at the finish line and is found to have severe lactic acidosis secondary to tissue hypoperfusion. Concurrent laboratory testing demonstrates an acute spike in serum uric acid. Why does elevated systemic lactate acutely decrease renal uric acid clearance?",
+      clue: "Identify the shared renal transporter linking lactic acid clearance to urate retention.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Intracellular lactate loads proximal tubular cells and drives apical URAT1 urate reabsorption",
+        "Lactate competitively inhibits glomerular filtration of all low-molecular-weight purines",
+        "Lactic acid denatures circulating albumin, releasing massive pools of bound urate"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Lactate is a primary organic acid substrate for the URAT1 exchanger; high intracellular lactate in proximal tubular cells is pumped out into the tubular lumen in exchange for reabsorbing luminal urate, drastically diminishing net uric acid excretion. Distractor exclusion: Lactate does not block glomerular filtration; lactic acid does not displace urate from albumin to drive hyperuricemia.",
+      secondOrderClue: "Lactate and ketones act through the identical URAT1 exchange mechanism to drive secondary hyperuricemia.",
+      phase1Pearl: "URAT1 exchange couples inward urate transport directly to outward organic anion movement.",
+      phase2Hallmark: "High urinary lactate excretion mirrors a simultaneous drop in urinary uric acid excretion.",
+      phase3Secret: "Rehydrating and clearing the lactic acidosis immediately restores normal renal urate clearance.",
+      dossierBullets: {
+        p1: [
+          "• Anaerobic glycolysis generates large amounts of lactic acid, which dissociates into lactate and protons.",
+          "• Renal proximal tubular epithelial cells rapidly extract circulating lactate across their basolateral membranes."
+        ],
+        p2: [
+          "• Apical URAT1 transporters exchange this high intracellular lactate for filtered urate in the tubular lumen.",
+          "• Urate is returned to peritubular capillary blood, while lactate is preferentially eliminated in urine."
+        ],
+        p3: [
+          "• This transcellular counter-transport directly depresses the fractional excretion of uric acid below 5%.",
+          "• Provides the biochemical mechanism linking intense anaerobic exercise, seizures, and shock to acute hyperuricemia."
+        ]
+      }
+    },
+    {
+      id: "LO06-Q5",
+      lo: 6,
+      loTitle: "LO 6: Hyperuricemia Classification",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Salicylate_Biphasic_Dosing", "Low_Dose_Aspirin_Gout"],
+      shortAnswer: "Low-Dose Aspirin Inhibiting Urate Excretion",
+      stem: "An 70-year-old man with stable coronary artery disease takes 81 mg of aspirin daily. He is admitted for an acute podagra attack. Harrison's Table 417-2 in Dr. Gardner's slides lists salicylates (<2 g/day) under decreased uric acid excretion, whereas high-dose aspirin (>4 g/day) is uricosuric. Why does low-dose aspirin paradoxically elevate serum urate?",
+      clue: "Think about the biphasic effect of salicylates on renal tubular urate transporters.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Low-dose salicylate selectively blocks tubular urate secretion while sparing reabsorption",
+        "Low-dose aspirin directly converts into benzoic acid crystals inside joint cavities",
+        "Aspirin stimulates HGPRT to break down purine salvage intermediates"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Salicylates exhibit a notorious biphasic renal effect: low doses (<2 g/day, including baby aspirin 81 mg) selectively inhibit secretory organic anion transporters, reducing urate secretion and causing retention; high doses (>4–5 g/day) block apical URAT1 reabsorption, producing a uricosuric effect. Distractor exclusion: Aspirin does not form benzoic crystals in joints; aspirin does not stimulate HGPRT.",
+      secondOrderClue: "Low-dose aspirin impairs urate excretion; high-dose aspirin promotes urate excretion.",
+      phase1Pearl: "Renal handling of urate involves four steps: filtration, reabsorption, secretion, and post-secretory reabsorption.",
+      phase2Hallmark: "Low-dose aspirin reduces fractional clearance of urate, elevating serum levels by 1–2 mg/dL.",
+      phase3Secret: "Do not stop low-dose aspirin in cardiovascular patients having a gout flare; treat the flare with colchicine instead.",
+      dossierBullets: {
+        p1: [
+          "• Renal proximal tubules perform bidirectional urate transport involving both reabsorption and active secretion.",
+          "• Low-dose salicylates (<2 g/day) selectively antagonize basolateral organic anion transporters mediating secretion."
+        ],
+        p2: [
+          "• Net tubular secretion drops while apical reabsorption remains intact, leading to systemic urate retention.",
+          "• At high doses (>4–5 g/day), salicylates saturate and inhibit apical URAT1, reversing the effect into uricosuria."
+        ],
+        p3: [
+          "• Baby aspirin (81 mg) is a common trigger for unmasking latent hyperuricemia in elderly patients.",
+          "• Cardiovascular indications for aspirin override gout risks; co-administer allopurinol if necessary."
+        ]
+      }
+    },
+    {
+      id: "LO06-Q6",
+      lo: 6,
+      loTitle: "LO 6: Hyperuricemia Classification",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Probenecid_URAT1_Blockade", "Uricosuric_Therapy"],
+      shortAnswer: "URAT1 Inhibition by Probenecid",
+      stem: "A 45-year-old man with recurrent gout is determined by 24-hour urine collection to be an underexcreter (<400 mg/24 hr) with normal renal function and no history of kidney stones. He is prescribed probenecid. What is the molecular target and mechanism of action of this uricosuric medication?",
+      clue: "Identify the apical renal tubular transporter blocked by probenecid.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Inhibition of the apical URAT1 transporter to block renal urate reabsorption",
+        "Direct suicide inhibition of hepatic xanthine oxidase",
+        "Enzymatic oxidation of uric acid into allantoin in circulating plasma"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Probenecid is a classical uricosuric agent that competitively inhibits the URAT1 (and GLUT9) anion exchanger on the apical membrane of proximal tubular cells, blocking urate reabsorption and increasing urinary uric acid excretion. Distractor exclusion: Allopurinol/febuxostat inhibit xanthine oxidase; rasburicase/pegloticase oxidize uric acid to allantoin.",
+      secondOrderClue: "Probenecid is only effective in underexcreters with normal renal function (GFR >60 mL/min) and is contraindicated in patients with nephrolithiasis.",
+      phase1Pearl: "Blocking URAT1 prevents tubular cells from pulling filtered urate back into the peritubular capillaries.",
+      phase2Hallmark: "Urinary uric acid excretion increases sharply within hours of probenecid administration.",
+      phase3Secret: "Patients taking probenecid must maintain vigorous oral hydration to prevent uric acid stone precipitation in acidic urine.",
+      dossierBullets: {
+        p1: [
+          "• Probenecid acts as a competitive antagonist of the apical URAT1 (SLC22A12) transporter in proximal tubules.",
+          "• By preventing urate-anion exchange, it traps filtered urate in the tubular lumen for urinary elimination."
+        ],
+        p2: [
+          "• Fractional excretion of urate increases from <5% to >15%, driving systemic plasma levels downward.",
+          "• High luminal urate concentrations increase the risk of acute nephrolithiasis and urolithiasis."
+        ],
+        p3: [
+          "• Indicated strictly for documented underexcreters with preserved glomerular filtration (GFR >60 mL/min).",
+          "• Contraindicated in patients with active kidney stones or known purine overproduction."
+        ]
+      }
+    },
+
+    // -------------------------------------------------------------------------
+    // LO 7: LESCH-NYHAN SYNDROME & PURINE SALVAGE (GATES 37-42)
+    // -------------------------------------------------------------------------
+    {
+      id: "LO07-Q1",
+      lo: 7,
+      loTitle: "LO 7: Lesch-Nyhan Syndrome",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Lesch_Nyhan_Presentation", "Self_Mutilation_Choreoathetosis"],
+      shortAnswer: "Lesch-Nyhan Syndrome",
+      stem: "A 10-month-old male infant is brought to the clinic for delayed developmental milestones and extreme irritability. The mother notes involuntary writhing movements of his arms and legs and reports finding orange, sand-like crystals in his diapers. At 2 years of age, he exhibits severe, compulsive self-injurious behavior, including biting his lips and fingertips. What inborn error of metabolism is the primary diagnosis?",
+      clue: "Name the X-linked recessive disorder characterized by orange diaper crystals, choreoathetosis, and self-mutilation.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Lesch-Nyhan syndrome",
+        "Adenosine deaminase deficiency",
+        "Gaucher disease type 2"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Lesch-Nyhan syndrome is an X-linked recessive disorder caused by severe HGPRT deficiency, characterized by massive hyperuricemia (orange sand in diapers), dystonia, choreoathetosis, and pathognomonic compulsive self-mutilation. Distractor exclusion: ADA deficiency causes SCID without self-mutilation; Gaucher disease is a lysosomal storage lipidosis.",
+      secondOrderClue: "The orange sand in the diaper consists of precipitated sodium urate and uric acid crystals.",
+      phase1Pearl: "HGPRT salvages hypoxanthine into IMP and guanine into GMP using PRPP.",
+      phase2Hallmark: "Hyperuricemia and elevated 24-hour urinary uric acid are present from birth.",
+      phase3Secret: "Allopurinol completely prevents uric acid nephropathy and tophi, but has zero effect on the neurological and self-mutilation symptoms.",
+      dossierBullets: {
+        p1: [
+          "• Lesch-Nyhan syndrome is an X-linked recessive inborn error caused by complete loss-of-function mutations in HPRT1.",
+          "• Affects almost exclusively hemizygous males; carrier females are typically asymptomatic."
+        ],
+        p2: [
+          "• Massive urinary excretion of insoluble uric acid produces pathognomonic 'orange sand' in diapers during infancy.",
+          "• Neurologic manifestations emerge between 6–18 months: hypotonia progressing to severe spasticity and choreoathetosis."
+        ],
+        p3: [
+          "• Compulsive self-mutilation (lip, finger, and buccal biting) develops in early childhood requiring dental extraction.",
+          "• Early allopurinol therapy is essential to prevent renal failure and premature death from urolithiasis."
+        ]
+      }
+    },
+    {
+      id: "LO07-Q2",
+      lo: 7,
+      loTitle: "LO 7: Lesch-Nyhan Syndrome",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Overproduction_Classification", "Funnel_Analogy_Lesch_Nyhan"],
+      shortAnswer: "Urate Overproduction via Shunted Degradation",
+      stem: "In lecture, Dr. Gardner displayed Harrison's Table 417-2 and emphasized the metabolic funnel: purine bases have only two fates—salvage or degradation to urate. When asked whether Lesch-Nyhan syndrome is a disorder of urate overproduction or underexcretion, how must it be categorized and why?",
+      clue: "Review LO 7: does losing the salvage pathway increase or decrease total urate synthesis?",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Overproduction, because un-salvaged purines are shunted 100% into the degradation funnel",
+        "Underexcretion, because HGPRT normally clears uric acid across the renal collecting duct",
+        "Combined, because defective salvage simultaneously paralyzes the URAT1 renal transporter"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Lesch-Nyhan syndrome is a classic disorder of urate overproduction; normally ~90% of free purine bases are recycled via the salvage pathway, but without functional HGPRT, salvage drops to near zero and all un-recycled purines are shunted into degradation, flooding the body with excess uric acid. Distractor exclusion: HGPRT is an intracellular enzyme, not a renal transporter; URAT1 is unaffected.",
+      secondOrderClue: "In Lesch-Nyhan, 90% of nucleotide recycling is lost, leaving degradation as the sole remaining exit path.",
+      phase1Pearl: "Loss of salvage funnels virtually all daily purine turnover directly into xanthine oxidase.",
+      phase2Hallmark: "Serum and urinary uric acid levels are elevated three- to tenfold above normal adult levels.",
+      phase3Secret: "This massive overproduction leads to early tophi and severe gouty nephropathy in young children.",
+      dossierBullets: {
+        p1: [
+          "• Normally, the purine salvage pathway recycles ~90% of daily free purine bases back into nucleotides.",
+          "• In Lesch-Nyhan syndrome, severe loss-of-function HGPRT mutations reduce salvage to 1–2% of normal."
+        ],
+        p2: [
+          "• Free hypoxanthine and guanine cannot be salvaged and are 100% routed through the degradation funnel.",
+          "• This enormous substrate influx overwhelms xanthine oxidase, producing massive excess urate."
+        ],
+        p3: [
+          "• Classified definitively as an overproduction disorder in Harrison's and all clinical rheumatology frameworks.",
+          "• Kidney excretion is actually markedly elevated (hyperuricosuria) attempting to clear the overproduced load."
+        ]
+      }
+    },
+    {
+      id: "LO07-Q3",
+      lo: 7,
+      loTitle: "LO 7: Lesch-Nyhan Syndrome",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["PRPP_Superinduction", "PRPP_Amidotransferase_Activation"],
+      shortAnswer: "PRPP Accumulation Superinducing De Novo Synthesis",
+      stem: "In patients with Lesch-Nyhan syndrome, the complete lack of HGPRT enzyme activity not only prevents purine salvage but also triggers massive 'superinduction' of de novo purine biosynthesis. What intracellular metabolite accumulates due to lack of salvage and directly superinduces the rate-limiting enzyme PRPP amidotransferase?",
+      clue: "Review formative question FQ 4: identify the high-energy phosphoribosyl donor that accumulates.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "5-Phosphoribosyl-1-pyrophosphate (PRPP)",
+        "Inosine monophosphate (IMP)",
+        "Guanosine diphosphate (GDP)"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: HGPRT normally consumes PRPP to reattach ribose-5-phosphate onto hypoxanthine and guanine; when HGPRT is absent, PRPP accumulates to very high levels, allosterically superinducing glutamine:PRPP amidotransferase (the first committed step of de novo purine synthesis) while salvage-derived feedback inhibitors (IMP, GMP) are simultaneously depleted. Distractor exclusion: IMP and GDP are decreased in HGPRT deficiency, removing negative feedback.",
+      secondOrderClue: "Accumulated PRPP feeds the furnace of de novo synthesis, creating a double mechanism of urate overproduction.",
+      phase1Pearl: "PRPP amidotransferase is allosterically activated by its substrate PRPP and inhibited by AMP/GMP.",
+      phase2Hallmark: "Intracellular PRPP levels in Lesch-Nyhan erythrocytes are up to 20 times higher than normal.",
+      phase3Secret: "The combination of high substrate (PRPP) and absent inhibitors (IMP/GMP) drives relentless purine synthesis.",
+      dossierBullets: {
+        p1: [
+          "• The salvage reaction catalyzed by HGPRT is: Base + PRPP -> Purine Nucleotide + PPi.",
+          "• Absence of HGPRT halts PRPP consumption, causing intracellular PRPP concentrations to skyrocket."
+        ],
+        p2: [
+          "• PRPP is a potent feedforward allosteric activator of glutamine:PRPP amidotransferase.",
+          "• Concurrently, levels of downstream feedback inhibitors (IMP, GMP, AMP) are significantly reduced."
+        ],
+        p3: [
+          "• This dual defect causes massive 'superinduction' of de novo purine nucleotide synthesis.",
+          "• Newly synthesized nucleotides are rapidly turned over and degraded, multiplying total urate production."
+        ]
+      }
+    },
+    {
+      id: "LO07-Q4",
+      lo: 7,
+      loTitle: "LO 7: Lesch-Nyhan Syndrome",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["HGPRT_Enzymatic_Reaction", "Ribose_Donor_PRPP"],
+      shortAnswer: "PRPP (5-Phosphoribosyl-1-Pyrophosphate)",
+      stem: "During normal cellular purine recycling, the hypoxanthine-guanine phosphoribosyltransferase (HGPRT) enzyme salvages free hypoxanthine into inosine monophosphate (IMP). Which activated high-energy molecule serves as the obligate ribose sugar and phosphate donor for this salvage reaction?",
+      clue: "Review formative question FQ 2: name the donor of the 5-phosphoribosyl moiety.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "PRPP (5-phosphoribosyl-1-pyrophosphate)",
+        "Ribose-5-phosphate",
+        "N10-formyltetrahydrofolate"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: PRPP (5-phosphoribosyl-1-pyrophosphate) provides the activated ribose-5-phosphate moiety transferred onto the purine base by HGPRT, releasing pyrophosphate (PPi). Distractor exclusion: Free ribose-5-phosphate lacks the high-energy pyrophosphate leaving group required by HGPRT; N10-formyl-THF donates one-carbon formyl units during de novo synthesis, not salvage.",
+      secondOrderClue: "PRPP is synthesized from ribose-5-phosphate and ATP by PRPP synthetase.",
+      phase1Pearl: "Hydrolysis of the released pyrophosphate by inorganic pyrophosphatase drives the salvage reaction forward.",
+      phase2Hallmark: "Failure of this reaction in Lesch-Nyhan leaves both hypoxanthine and PRPP unconsumed.",
+      phase3Secret: "Adenine is salvaged by a separate enzyme, APRT (adenine phosphoribosyltransferase), which also uses PRPP.",
+      dossierBullets: {
+        p1: [
+          "• Purine salvage requires an activated ribose donor to reconstruct a complete nucleotide from a free base.",
+          "• PRPP synthetase adds a pyrophosphate from ATP to ribose-5-phosphate to generate active PRPP."
+        ],
+        p2: [
+          "• HGPRT catalyzes the transfer of the 5-phosphoribosyl group to the N9 position of hypoxanthine or guanine.",
+          "• The displacement of pyrophosphate makes the salvage reaction thermodynamically irreversible in vivo."
+        ],
+        p3: [
+          "• This single step recycles over 90% of the body's daily purine requirement without de novo expenditure.",
+          "• In HGPRT deficiency, purine bases cannot be re-ribosylated and must enter degradation."
+        ]
+      }
+    },
+    {
+      id: "LO07-Q5",
+      lo: 7,
+      loTitle: "LO 7: Lesch-Nyhan Syndrome",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Allopurinol_Neurologic_Limitation", "Dopaminergic_Basal_Ganglia"],
+      shortAnswer: "No Effect on Neurologic Symptoms",
+      stem: "A 3-year-old boy with genetically confirmed Lesch-Nyhan syndrome is placed on allopurinol therapy. Within two weeks, his serum uric acid normalizes and orange crystal precipitation in his urine ceases entirely. However, the parents are distressed that his severe dystonia and compulsive lip biting persist unchanged. What explains this clinical limitation of allopurinol?",
+      clue: "Does allopurinol cross-correct the underlying basal ganglia dopaminergic deficit caused by absent purine salvage?",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Allopurinol lowers uric acid but cannot restore purine salvage in the dopaminergic basal ganglia",
+        "Allopurinol does not penetrate the blood-brain barrier under any circumstances",
+        "Compulsive biting is caused by psychological habit rather than biochemical pathology"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Allopurinol successfully inhibits xanthine oxidase to clear systemic hyperuricemia, protecting the kidneys and joints; however, the neurological dysfunction and self-mutilation in Lesch-Nyhan stem from intrinsic purine salvage failure and profound dopamine depletion in the basal ganglia, which is completely uncorrected by lowering peripheral uric acid. Distractor exclusion: Allopurinol and oxypurinol do enter the CNS, but lowering urate does not restore missing purine nucleotides; self-mutilation is an organic biochemical compulsion, not a behavioral habit.",
+      secondOrderClue: "Lowering uric acid treats the nephrology and rheumatology of Lesch-Nyhan, but not the neurology.",
+      phase1Pearl: "The basal ganglia relies almost exclusively on purine salvage rather than de novo synthesis.",
+      phase2Hallmark: "PET and autopsy studies demonstrate severe loss of dopamine transporters in the striatum.",
+      phase3Secret: "Physical restraints and dental extraction are often necessary to protect the patient from severe self-injury.",
+      dossierBullets: {
+        p1: [
+          "• Brain tissue, particularly the striatum, has very low de novo purine synthesis and depends on HGPRT salvage.",
+          "• Lack of HGPRT severely impairs dopamine synthesis and arborization in the caudate and putamen."
+        ],
+        p2: [
+          "• Systemic allopurinol blocks xanthine oxidase, normalizing plasma urate and preventing nephropathy.",
+          "• However, uric acid is not the cause of the neurologic phenotype; missing purine nucleotides are."
+        ],
+        p3: [
+          "• Choreoathetosis, spasticity, and compulsive self-mutilation persist despite pristine serum urate control.",
+          "• Supportive management requires protective arm splints, soft restraints, and gabapentin/baclofen."
+        ]
+      }
+    },
+    {
+      id: "LO07-Q6",
+      lo: 7,
+      loTitle: "LO 7: Lesch-Nyhan Syndrome",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Orange_Sand_Diapers", "Hyperuricosuria_Nephrolithiasis"],
+      shortAnswer: "Precipitated Sodium Urate and Uric Acid Crystals",
+      stem: "A mother brings a cloth diaper to the pediatric clinic containing distinctive gritty, orange-colored crystalline deposits produced by her 4-month-old infant son. Microscopic analysis of these 'orange sand' granules under polarizing light confirms they are composed of purine catabolism products. What is the chemical composition of these pathognomonic granules?",
+      clue: "Identify the crystalline substance that precipitates in large quantities in infant diapers in Lesch-Nyhan.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Precipitated monosodium urate and uric acid crystals",
+        "Bilirubin diglucuronide and bile salt stones",
+        "Calcium oxalate monohydrate crystals"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: The pathognomonic 'orange sand' found in the diapers of infants with Lesch-Nyhan syndrome is composed of macroscopic precipitates of monosodium urate and uric acid crystals caused by severe hyperuricosuria. Distractor exclusion: Bilirubin forms dark amber stains, not gritty orange crystalline sand; calcium oxalate causes urolithiasis but does not produce the classic orange sand diaper sign.",
+      secondOrderClue: "The orange color is caused by the adsorption of urinary pigments (uroerythrin) onto the surface of massive urate precipitates.",
+      phase1Pearl: "Hyperuricosuria is present immediately after birth due to uninhibited fetal and neonatal purine breakdown.",
+      phase2Hallmark: "Crystalluria can cause painless hematuria, obstructive uropathy, or palpable renal stones in infancy.",
+      phase3Secret: "Recognizing 'orange sand' in infancy allows early allopurinol initiation before irreversible renal damage occurs.",
+      dossierBullets: {
+        p1: [
+          "• Immature neonatal kidneys must excrete enormous daily urate loads generated by un-salvaged purines.",
+          "• Urate concentration in collecting ducts vastly exceeds solubility, driving immediate crystallization."
+        ],
+        p2: [
+          "• Urochrome and uroerythrin pigments bind to the crystal lattice, imparting a characteristic bright orange hue.",
+          "• Granules collect in diapers as a gritty, sand-like deposit noticed by parents within months of birth."
+        ],
+        p3: [
+          "• Unrecognized hyperuricosuria leads to obstructive uric acid nephrolithiasis and juvenile renal failure.",
+          "• High fluid intake and allopurinol therapy dissolve the sand and clear the urinary sediment."
+        ]
+      }
+    },
+
+    // -------------------------------------------------------------------------
+    // LO 8: ALCOHOL METABOLISM, CRAFT BEER & RENAL URAT1 TRANSPORT (GATES 43-48)
+    // -------------------------------------------------------------------------
+    {
+      id: "LO08-Q1",
+      lo: 8,
+      loTitle: "LO 8: Alcohol, Craft Beer & URAT1",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Craft_Beer_Double_Whammy", "Unfiltered_Yeast_Purines"],
+      shortAnswer: "Craft Beer Ingestion (Double Whammy)",
+      stem: "A 64-year-old woman presents to her primary care provider with acute, excruciating pain in her left great toe. Social history reveals that she loves seafood and regularly brews and consumes her own unfiltered craft beer. Urinalysis demonstrates a low urine pH of 4.5. Why does unfiltered craft beer carry the highest statistical risk of precipitating an acute gout flare among all alcoholic beverages?",
+      clue: "Review formative question FQ 5: what does unfiltered brewer's yeast supply alongside ethanol?",
+      hasLabs: true,
+      labs: [
+        { category: "Urinalysis", name: "Urine pH", value: "4.5", ref: "4.5–8.0", status: "low" },
+        { category: "Serum Chemistry", name: "Uric Acid", value: "9.6 mg/dL", ref: "3.0–8.2 mg/dL", status: "high" },
+        { category: "Metabolic Profile", name: "Serum Lactate", value: "3.8 mmol/L", ref: "0.5–2.0 mmol/L", status: "high" }
+      ],
+      choices: [
+        "It delivers a double whammy: rich yeast purines plus ethanol-derived lactate that blocks excretion",
+        "It contains high concentrations of preformed uric acid crystals in suspension",
+        "The hops used in brewing selectively destroy renal proximal tubular cells"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Unfiltered craft beer delivers a metabolic 'double whammy': 1) lysed brewer's yeast provides an enormous exogenous purine load, while 2) ethanol catabolism generates high cytosolic NADH that drives pyruvate to lactate, which stimulates renal URAT1 to reabsorb urate and block its excretion. Distractor exclusion: Beer does not contain preformed crystals; hops do not cause tubular necrosis.",
+      secondOrderClue: "Dr. Gardner emphasized his favorite 'Hazy Little Thing IPA' to explain how unfiltered yeast purines compound the ethanol lactate effect.",
+      phase1Pearl: "Fermentation yeast contains dense nucleic acid stores that break down directly into free purine bases.",
+      phase2Hallmark: "High NADH from ethanol oxidation shifts the lactate dehydrogenase equilibrium far toward lactate.",
+      phase3Secret: "Distilled spirits lack yeast purines (ethanol effect only); moderate wine consumption carries the lowest gout risk.",
+      dossierBullets: {
+        p1: [
+          "• Brewer's yeast (Saccharomyces cerevisiae) used in fermentation contains dense RNA and DNA nucleotide pools.",
+          "• Unfiltered, hazy beers retain these lysed yeast cells, delivering a massive dietary purine bolus."
+        ],
+        p2: [
+          "• Simulataneously, ethanol catabolism produces high NADH, forcing pyruvate conversion to lactic acid.",
+          "• Circulating lactate stimulates apical URAT1 antiporters in proximal tubules to reabsorb filtered urate."
+        ],
+        p3: [
+          "• This combination of enhanced production and crippled excretion makes beer the strongest dietary trigger.",
+          "• Wine contains virtually no residual purines and does not carry the same epidemiological hazard."
+        ]
+      }
+    },
+    {
+      id: "LO08-Q2",
+      lo: 8,
+      loTitle: "LO 8: Alcohol, Craft Beer & URAT1",
+      angle: "Presentation -> Diagnosis",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Beverage_Risk_Hierarchy", "Wine_vs_Beer_Risk"],
+      shortAnswer: "Beer Highest, Spirits Intermediate, Wine Lowest",
+      stem: "A patient with recurrent gout asks his physician to explain the relative risks associated with different types of alcoholic beverages. Based on the biochemical mechanisms presented in Dr. Gardner's lecture, what is the correct hierarchy of gout flare risk among alcoholic drinks?",
+      clue: "Compare unfiltered fermented beer to distilled spirits and wine.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Beer carries the highest risk, distilled spirits intermediate, and wine the lowest",
+        "Distilled spirits carry the highest risk, wine intermediate, and beer the lowest",
+        "All alcoholic beverages carry identical risk because alcohol concentration is the sole variable"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Clinical and biochemical studies show that beer carries the highest risk (purine load + lactate effect), distilled spirits carry intermediate risk (ethanol lactate effect only, purines removed by distillation), and moderate wine carries the lowest risk (no purines, minimal impact). Distractor exclusion: Distilled spirits are not higher than beer; risk is not identical because beer uniquely delivers purines from yeast.",
+      secondOrderClue: "Distillation eliminates purines; brewing fermentation concentrates them.",
+      phase1Pearl: "Distilled liquors (vodka, whiskey) contain negligible purines but still generate lactate via alcohol dehydrogenase.",
+      phase2Hallmark: "Beer uniquely spikes both serum adenosine/purine catabolites and circulating lactate simultaneously.",
+      phase3Secret: "Patients who refuse complete alcohol abstinence should be advised that switching from beer to wine markedly reduces flare risk.",
+      dossierBullets: {
+        p1: [
+          "• Beer carries the highest risk because fermentation leaves substantial yeast nucleic acid content intact.",
+          "• Distilled spirits (gin, vodka, whiskey) have zero purine content due to the physical distillation process."
+        ],
+        p2: [
+          "• However, distilled spirits still deliver ethanol, generating NADH and lactate to impair urate excretion.",
+          "• Moderate wine consumption consistently demonstrates the lowest epidemiological risk of provoking gout attacks."
+        ],
+        p3: [
+          "• Total volume and drinking patterns matter: binge drinking of any alcohol triggers dehydration and hyperuricemia.",
+          "• Complete elimination of beer is the single most effective dietary modification for gout patients."
+        ]
+      }
+    },
+    {
+      id: "LO08-Q3",
+      lo: 8,
+      loTitle: "LO 8: Alcohol, Craft Beer & URAT1",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["NADH_Generation_Ethanol", "LDH_Pyruvate_Lactate_Shift"],
+      shortAnswer: "Massive Hepatic Cytosolic NADH Generation",
+      stem: "A 50-year-old man consumes a six-pack of beer during a football game. In his liver, ethanol is catabolized to acetate by alcohol dehydrogenase and aldehyde dehydrogenase. What critical co-factor change occurs during this two-step oxidative pathway, and how does it divert pyruvate metabolism?",
+      clue: "Review formative question FQ 5: each ethanol oxidation step reduces NAD+ to which co-factor?",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Massive increase in cytosolic NADH forces lactate dehydrogenase to reduce pyruvate to lactate",
+        "Complete depletion of cytosolic NADH forces pyruvate into immediate gluconeogenesis",
+        "Massive increase in NADPH activates xanthine oxidase in the hepatic cytoplasm"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Catabolism of each ethanol molecule generates 2 molecules of NADH; the resulting massive rise in cytosolic NADH shifts the lactate dehydrogenase equilibrium toward lactate, converting pyruvate into high concentrations of lactic acid. Distractor exclusion: NADH is increased, not depleted; gluconeogenesis is inhibited (not stimulated); NADPH does not activate xanthine oxidase.",
+      secondOrderClue: "High NADH/NAD+ ratio blocks gluconeogenesis from pyruvate and diverts it into lactic acidosis.",
+      phase1Pearl: "Ethanol + NAD+ -> Acetaldehyde + NADH (via ADH); Acetaldehyde + NAD+ -> Acetate + NADH (via ALDH).",
+      phase2Hallmark: "Elevated lactate in systemic circulation directly competes for renal tubular anion excretion.",
+      phase3Secret: "High NADH also diverts oxaloacetate to malate, explaining alcohol-induced fasting hypoglycemia.",
+      dossierBullets: {
+        p1: [
+          "• Oxidation of ethanol to acetaldehyde by alcohol dehydrogenase (ADH) reduces one NAD+ to NADH.",
+          "• Oxidation of acetaldehyde to acetate by aldehyde dehydrogenase (ALDH) reduces a second NAD+ to NADH."
+        ],
+        p2: [
+          "• The resulting surge in cytosolic NADH sharply elevates the hepatic [NADH]/[NAD+] redox ratio.",
+          "• To regenerate NAD+ for glycolysis, lactate dehydrogenase rapidly reduces pyruvate to lactate."
+        ],
+        p3: [
+          "• Lactate accumulates in hepatocytes and diffuses into circulating plasma, inducing hyperlactatemia.",
+          "• Elevated circulating lactate travels directly to the renal proximal tubules, triggering urate retention."
+        ]
+      }
+    },
+    {
+      id: "LO08-Q4",
+      lo: 8,
+      loTitle: "LO 8: Alcohol, Craft Beer & URAT1",
+      angle: "Mechanism -> Pathophysiology",
+      phaseFocus: "Phase 1: Pathogenesis",
+      errorTags: ["URAT1_Lactate_Antiport", "Proximal_Tubule_Transporter"],
+      shortAnswer: "Apical URAT1 Urate-Lactate Counter-Transport",
+      stem: "Following heavy alcohol consumption, elevated circulating lactate reaches the renal proximal tubule. By what precise cellular transport mechanism does this organic anion stimulate the kidney to reabsorb uric acid from the tubular lumen back into the blood?",
+      clue: "Describe the function of the URAT1 antiporter on the apical brush border membrane.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Intracellular lactate is exchanged across the apical membrane for luminal urate via URAT1",
+        "Lactate forms a covalent chelate with uric acid that easily diffuses across the lipid bilayer",
+        "Lactate opens paracellular tight junctions, allowing bulk solvent drag of urate into capillaries"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: URAT1 is an organic anion exchanger on the apical brush border of proximal tubular cells; high intracellular lactate (loaded from blood) is pumped out into the tubular lumen down its concentration gradient in exchange for pulling filtered urate into the cell, which then exits into blood via basolateral transporters. Distractor exclusion: Lactate does not form covalent chelates with urate; transport is transcellular through URAT1, not paracellular solvent drag.",
+      secondOrderClue: "URAT1 couples the excretion of organic acid anions directly to the reabsorption of urate.",
+      phase1Pearl: "URAT1 is encoded by the SLC22A12 gene and is the target of modern uricosuric pharmaceuticals.",
+      phase2Hallmark: "Urinary excretion of lactate increases while urinary clearance of uric acid is sharply depressed.",
+      phase3Secret: "Acetoacetate and beta-hydroxybutyrate utilize the identical URAT1 exchange mechanism during diabetic or starvation ketosis.",
+      dossierBullets: {
+        p1: [
+          "• Renal proximal tubular cells take up circulating lactate from peritubular capillaries across the basolateral membrane.",
+          "• This loads the intracellular compartment with a high concentration of monocarboxylate anions."
+        ],
+        p2: [
+          "• Apical URAT1 antiporters exchange intracellular lactate for filtered urate present in the tubular lumen.",
+          "• Lactate is discarded into urine, while urate is captured and transported back into systemic circulation."
+        ],
+        p3: [
+          "• Net urinary urate excretion drops precipitously, driving rapid elevation of serum uric acid.",
+          "• This direct transporter-mediated effect explains why alcohol consumption acutely reduces renal urate clearance."
+        ]
+      }
+    },
+    {
+      id: "LO08-Q5",
+      lo: 8,
+      loTitle: "LO 8: Alcohol, Craft Beer & URAT1",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 2: Histology / Structure",
+      errorTags: ["Acetaldehyde_Hangover_Pathology", "ALDH_Inhibition"],
+      shortAnswer: "Acetaldehyde Accumulation",
+      stem: "During the lecture, an MS2 student asked Dr. Gardner whether the metabolic pathway of ethanol catabolism is responsible for the symptoms of a hangover. According to the biochemical pathways discussed, what intermediate metabolite accumulates when alcohol dehydrogenase oxidizes ethanol faster than aldehyde dehydrogenase can clear it?",
+      clue: "Identify the toxic aldehyde intermediate in ethanol catabolism.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Acetaldehyde",
+        "Lactic acid",
+        "Acetic acid"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Acetaldehyde is the direct metabolic intermediate of ethanol oxidation by alcohol dehydrogenase; when ADH activity exceeds aldehyde dehydrogenase capacity, acetaldehyde accumulates, causing flushing, nausea, tachycardia, and the physical symptoms of a hangover. Distractor exclusion: Lactic acid causes metabolic acidosis and URAT1 loading but not the classic hangover toxicity; acetic acid (acetate) is the non-toxic final product.",
+      secondOrderClue: "Disulfiram (Antabuse) therapeutically inhibits aldehyde dehydrogenase, intentionally causing severe acetaldehyde accumulation upon alcohol ingestion.",
+      phase1Pearl: "Acetaldehyde is a reactive electrophile that forms covalent adducts with cellular proteins and DNA.",
+      phase2Hallmark: "High blood acetaldehyde levels trigger peripheral vasodilation, facial flushing, and headache.",
+      phase3Secret: "Acetaldehyde accumulation does not directly trigger gout, but marks high-flux ethanol catabolism producing NADH and lactate.",
+      dossierBullets: {
+        p1: [
+          "• The first step of ethanol catabolism catalyzed by ADH converts ethanol into toxic acetaldehyde.",
+          "• The second step catalyzed by mitochondrial ALDH converts acetaldehyde into innocuous acetate."
+        ],
+        p2: [
+          "• During heavy drinking, ALDH becomes saturated, causing a temporary surge in circulating acetaldehyde.",
+          "• Acetaldehyde is cytotoxic, stimulating histamine release, vasodilation, headache, and gastrointestinal distress."
+        ],
+        p3: [
+          "• Genetic polymorphisms in ALDH2 (common in East Asian populations) slow clearance, amplifying toxicity.",
+          "• Concurrently, the massive NADH generated during these two steps fuels the lactic acidosis that triggers gout."
+        ]
+      }
+    },
+    {
+      id: "LO08-Q6",
+      lo: 8,
+      loTitle: "LO 8: Alcohol, Craft Beer & URAT1",
+      angle: "Hallmarks -> Management",
+      phaseFocus: "Phase 3: Clinical & Management",
+      errorTags: ["Comprehensive_Gout_Prophylaxis", "Dietary_Pharmacologic_Triage"],
+      shortAnswer: "Beer Elimination and Urate-Lowering Therapy",
+      stem: "A 56-year-old male homebrewer with chronic tophaceous gout, hypertension, and a baseline serum urate of 9.8 mg/dL experiences recurrent quarterly podagra attacks despite taking intermittent colchicine. What comprehensive management strategy combining lifestyle modification and targeted pharmacology will permanently halt his recurrent crystal arthropathy?",
+      clue: "Address both the dietary yeast/ethanol trigger and the long-term systemic urate target.",
+      hasLabs: false,
+      labs: [],
+      choices: [
+        "Elimination of unfiltered craft beer, initiation of allopurinol with anti-inflammatory flare prophylaxis, and titration to urate < 6.0 mg/dL",
+        "Transitioning from craft beer to whiskey without starting urate-lowering medication",
+        "Starting high-dose probenecid while continuing unrestricted beer consumption"
+      ],
+      correctIndex: 0,
+      explanation: "Correct: Definitive management requires eliminating unfiltered beer (stopping both the yeast purine load and ethanol-lactate URAT1 reabsorption) paired with daily allopurinol (titrated to achieve serum urate <6.0 mg/dL) co-administered with low-dose colchicine or NSAIDs for 3–6 months to prevent mobilization flares. Distractor exclusion: Switching to whiskey removes purines but still generates lactate; probenecid monotherapy without dietary change will fail and risks kidney stones in tophaceous disease.",
+      secondOrderClue: "Urate-lowering therapy must always be paired with temporary anti-inflammatory flare prophylaxis during the first 3–6 months.",
+      phase1Pearl: "Allopurinol blocks xanthine oxidase; stopping beer eliminates exogenous purines and lactate-mediated URAT1 reabsorption.",
+      phase2Hallmark: "Serum urate below 6.0 mg/dL promotes progressive dissolution of articular and tophaceous crystalline deposits.",
+      phase3Secret: "Rapid lowering of serum urate can destabilize crystal surfaces and trigger acute flares unless bridged with colchicine.",
+      dossierBullets: {
+        p1: [
+          "• Eliminating unfiltered beer cuts off both the major exogenous purine source and ethanol-induced hyperlactatemia.",
+          "• This immediately relieves the renal proximal tubular URAT1 exchanger of excessive inward urate drive."
+        ],
+        p2: [
+          "• Long-term xanthine oxidase inhibition with allopurinol or febuxostat curtails endogenous urate synthesis.",
+          "• Medication is titrated every 2–4 weeks until serum urate falls comfortably below the 6.0 mg/dL target."
+        ],
+        p3: [
+          "• Concomitant low-dose colchicine (0.6 mg daily) provides essential flare prophylaxis during initial dissolution.",
+          "• Sustained compliance prevents joint destruction, resolves tophi, and abolishes future acute podagra attacks."
+        ]
+      }
+    }
+  ]
+};
+</script>
+<script src="./xr-runner-engine-v4_3.js"></script>
+</body>
+</html>
