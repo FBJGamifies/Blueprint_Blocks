@@ -1,0 +1,2730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>05. MSK - COMLEX — Diagnostic Runner (v4.3 Modular)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (SMALL MENU BUTTON + COMPACT READOUTS ONLY) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false" aria-controls="top-menu-drawer">☰ MENU</button>
+    <div class="mini-telemetry" aria-label="Game Status">
+      <span class="tele-chip is-hp" id="hp-chip">HP <span id="hp-text">100</span></span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/6</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE (3s AUTO-FADING BADGES + OPTIONAL LABS [L]) -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION → DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem amboss-scan-target" id="q-stem-text">Loading diagnostic corridor…</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0"
+           onmouseenter="XRRunner.previewLaneTarget(0)" onpointerenter="XRRunner.previewLaneTarget(0)" onfocus="XRRunner.previewLaneTarget(0)"
+           onclick="XRRunner.selectLaneAndResolve(0)"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.selectLaneAndResolve(0);}">
+        <div class="lane-card-head">
+          <span class="lane-portal-name">LEFT PORTAL</span>
+          <span class="lane-key-label">1 / A / ←</span>
+        </div>
+        <div class="lane-choice-body"><span id="lane-0-text" class="amboss-scan-target">Option A</span></div>
+        <span class="fusion-lock-tag">5M FUSION LOCK</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0"
+           onmouseenter="XRRunner.previewLaneTarget(1)" onpointerenter="XRRunner.previewLaneTarget(1)" onfocus="XRRunner.previewLaneTarget(1)"
+           onclick="XRRunner.selectLaneAndResolve(1)"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.selectLaneAndResolve(1);}">
+        <div class="lane-card-head">
+          <span class="lane-portal-name">CENTER PORTAL</span>
+          <span class="lane-key-label">2 / W / ↑</span>
+        </div>
+        <div class="lane-choice-body"><span id="lane-1-text" class="amboss-scan-target">Option B</span></div>
+        <span class="fusion-lock-tag">5M FUSION LOCK</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0"
+           onmouseenter="XRRunner.previewLaneTarget(2)" onpointerenter="XRRunner.previewLaneTarget(2)" onfocus="XRRunner.previewLaneTarget(2)"
+           onclick="XRRunner.selectLaneAndResolve(2)"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.selectLaneAndResolve(2);}">
+        <div class="lane-card-head">
+          <span class="lane-portal-name">RIGHT PORTAL</span>
+          <span class="lane-key-label">3 / D / →</span>
+        </div>
+        <div class="lane-choice-body"><span id="lane-2-text" class="amboss-scan-target">Option C</span></div>
+        <span class="fusion-lock-tag">5M FUSION LOCK</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+    <div class="heal-toast" id="heal-toast">✚ STREAK BONUS +25 HP</div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <div class="hints-inner">
+      <div class="hints-header-row">
+        <span class="hints-tag">💡 HINT [H]</span>
+        <span class="hints-subtag" id="hints-meta-ref">LO 1 • Phase 1</span>
+      </div>
+      <p class="hints-text amboss-scan-target" id="q-clue-text">—</p>
+    </div>
+  </div>
+</div>
+
+<!-- MENU & SKILL TREE DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="menu-top-header">
+      <div class="menu-title-stack">
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // Interactive XR Raid</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Ready to track miss patterns &amp; latency.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div>
+      <div class="menu-section-label">Quick Actions &amp; Session Controls</div>
+      <div class="menu-actions-grid">
+        <button type="button" class="btn-neon is-cyan" id="menu-prev-gate-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Review Last Gate [B]</button>
+        <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+        <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+        <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+        <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+        <button type="button" class="btn-neon" onclick="XRRunner.startTimedSession()">⚡ Start 85s Timed Run</button>
+        <button type="button" class="btn-neon is-yellow" id="master-sound-btn" onclick="XRRunner.toggleMasterSound()">🔊 Sound: ON</button>
+        <button type="button" class="btn-neon is-cyan" id="audio-toggle-btn" onclick="XRRunner.toggleSfx()">🔊 SFX: ON</button>
+        <button type="button" class="btn-neon is-purple" id="menu-bgm-btn" onclick="XRRunner.toggleBgm()">🎵 Zombies BGM: OFF</button>
+        <button type="button" class="btn-neon is-cyan" onclick="document.getElementById('bgm-file-input').click()">📂 Custom MP3/WAV</button>
+        <button type="button" class="btn-neon is-purple" id="upload-bg-btn" onclick="document.getElementById('bg-file-input').click()">🖼 Custom BG Image</button>
+        <button type="button" class="btn-neon" id="clear-bg-btn" disabled onclick="XRRunner.clearCustomBg()">🧹 Clear BG Image</button>
+        <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Ordered</button>
+        <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle Deck</button>
+        <button type="button" class="btn-neon is-yellow" id="reset-run-btn" onclick="XRRunner.handleResetMastery(this)">⚠ Reset Mastery</button>
+      </div>
+      <input type="file" id="bgm-file-input" accept="audio/*" style="display:none" onchange="XRRunner.handleCustomBgmUpload(event)">
+      <input type="file" id="bg-file-input" accept="image/*" style="display:none" onchange="XRRunner.handleCustomBgUpload(event)">
+    </div>
+
+    <hr class="menu-divider">
+
+    <div class="controls-strip">
+      <div class="control-field">
+        <label for="sector-filter">Dungeon Sector (LO / Review Queue)</label>
+        <select id="sector-filter" class="neon-select" onchange="XRRunner.applyFilters()">
+          <option value="all">All Sectors</option>
+        </select>
+      </div>
+      <div class="control-field">
+        <label for="angle-filter">Question Angle</label>
+        <select id="angle-filter" class="neon-select" onchange="XRRunner.applyFilters()">
+          <option value="all">All 3 Angles</option>
+          <option value="Presentation -> Diagnosis">Angle 1: Presentation → Diagnosis</option>
+          <option value="Mechanism -> Pathophysiology">Angle 2: Mechanism → Pathophysiology</option>
+          <option value="Hallmarks -> Management">Angle 3: Hallmarks → Management</option>
+        </select>
+      </div>
+      <div class="control-field">
+        <label for="times-up-select">Time's Up Mode (85s Timer)</label>
+        <select id="times-up-select" class="neon-select" onchange="XRRunner.applyTimerSettings()">
+          <option value="fail">Time's Up = Wrong → Review Screen</option>
+          <option value="hold">Hold at 0s (No Penalty)</option>
+        </select>
+      </div>
+      <div class="control-field">
+        <label for="bgm-volume-slider">BGM Volume</label>
+        <div class="volume-row">
+          <input type="range" id="bgm-volume-slider" class="volume-slider" min="0" max="100" value="35" oninput="XRRunner.updateBgmVolume(this.value)">
+          <span style="font-family:var(--font-label);font-size:0.74rem;color:var(--secondary)" id="bgm-vol-label">35%</span>
+        </div>
+      </div>
+      <div class="control-field">
+        <label for="bg-dim-slider">Custom BG Dimming</label>
+        <div class="volume-row">
+          <input type="range" id="bg-dim-slider" class="volume-slider" min="0" max="85" value="42" oninput="XRRunner.updateCustomBgDim(this.value)">
+          <span style="font-family:var(--font-label);font-size:0.74rem;color:var(--secondary)" id="bg-dim-label">42%</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="menu-section-label">Phase Distribution Filter (30% / 35% / 35%)</div>
+      <div class="phase-mix-strip">
+        <button type="button" class="phase-mix-pill is-selected" data-phase="all" onclick="XRRunner.setPhaseFilter('all')">All Phases (30/35/35%)</button>
+        <button type="button" class="phase-mix-pill" data-phase="Phase 1: Pathogenesis" onclick="XRRunner.setPhaseFilter('Phase 1: Pathogenesis')">Phase 1: Pathogenesis (30%)</button>
+        <button type="button" class="phase-mix-pill" data-phase="Phase 2: Histology / Structure" onclick="XRRunner.setPhaseFilter('Phase 2: Histology / Structure')">Phase 2: Histology / Structure (35%)</button>
+        <button type="button" class="phase-mix-pill" data-phase="Phase 3: Clinical & Management" onclick="XRRunner.setPhaseFilter('Phase 3: Clinical & Management')">Phase 3: Clinical &amp; Management (35%)</button>
+      </div>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg" role="status" aria-live="polite"></div>
+    <hr class="menu-divider">
+
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;flex-wrap:wrap;gap:0.4rem;">
+        <span class="menu-section-label" style="margin:0;">Objective Skill Tree (Tap to Deploy)</span>
+        <span style="font-family:var(--font-label);font-size:0.7rem;color:var(--on-surface-variant);" id="mastery-summary">Mastered: 0 / 0 LOs • Accuracy: --%</span>
+      </div>
+      <div class="skill-tree-grid" id="skill-tree-grid"></div>
+    </div>
+
+    <div class="hotkey-guide">
+      <strong>Keyboard Shortcuts:</strong> [1 / 2 / 3] or [A / W / D] or [← / ↑ / →] Select Portal • [B] Review Completed Gate • [L] Lab Values • [H] Toggle Bottom Hints • [M] Menu • [C] Loot Codex • [S] Skip • [T] Toggle 85s Timer • [Space / Enter] Continue
+    </div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" aria-labelledby="lab-modal-title" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-legend-row">
+      <span class="lab-legend-pill status-normal">GREEN = NORMAL / NEGATIVE</span>
+      <span class="lab-legend-pill status-low">YELLOW = LOW / DECREASED</span>
+      <span class="lab-legend-pill status-high">RED = HIGH / ELEVATED / POSITIVE</span>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.closeLabModal()">▶ Return to Corridor [Esc / L]</button>
+    </div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (WITH BACKWARD COMPLETED REVIEW [B]) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true" aria-labelledby="outcome-verdict">
+  <div id="outcome-popup-modal">
+    <div class="popup-header popup-header-centered">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [SHORT ANSWER]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">Original Board Vignette</span>
+      <p class="popup-question-pin-text amboss-scan-target" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box">
+            <span class="choice-box-tag">Your Selected Lane</span>
+            <p id="your-choice-text" class="amboss-scan-target"></p>
+          </div>
+          <div class="choice-box is-right">
+            <span class="choice-box-tag">Correct Answer</span>
+            <p id="correct-choice-text" class="amboss-scan-target"></p>
+          </div>
+        </div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3>
+        <div id="dossier-explanation" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3>
+        <div id="dossier-board-clue" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis Pearls (Phase 1)</h3>
+        <div id="dossier-pathogenesis" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structural Hallmarks (Phase 2)</h3>
+        <div id="dossier-morphology" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block">
+        <h3 class="dossier-block-title">6. Guild Master's Secret &amp; Clinical Management (Phase 3)</h3>
+        <div id="dossier-epi-tx" class="amboss-scan-target"></div>
+      </div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card">
+            <strong>Phase 1: Pathogenesis</strong>
+            <div id="dossier-angle-1" class="amboss-scan-target"></div>
+          </div>
+          <div class="angle-mini-card">
+            <strong>Phase 2: Histology / Structure</strong>
+            <div id="dossier-angle-2" class="amboss-scan-target"></div>
+          </div>
+          <div class="angle-mini-card">
+            <strong>Phase 3: Clinical / Tx</strong>
+            <div id="dossier-angle-3" class="amboss-scan-target"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev Completed [B]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.scrollOutcomeBody(-180)">▲ Up</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.scrollOutcomeBody(180)">▼ Down</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6-COLUMN MASTER RAID LOOT CODEX MODAL -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" aria-labelledby="codex-title">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Raid Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-controls">
+      <div class="control-field" style="flex:1 1 240px;">
+        <label for="codex-search">Search Entity, Mechanism, Sign, or Countermeasure</label>
+        <input type="text" id="codex-search" class="codex-search-input" placeholder="Search keyword…" oninput="XRRunner.renderCodexTable()">
+      </div>
+      <div class="phase-mix-strip" id="codex-tag-strip"></div>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr>
+            <th>LO &amp; Entity / Boss</th>
+            <th>Etiology / Trigger</th>
+            <th>Pathogenesis Cascade</th>
+            <th>Gross &amp; Histology Hallmarks</th>
+            <th>Clinical Presentation</th>
+            <th>Management &amp; Guild Secret</th>
+          </tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- END-OF-RUN PERFORMANCE SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" aria-labelledby="summary-title">
+  <div id="run-summary-modal">
+    <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+    <p class="summary-subtitle" id="summary-subtitle">[INSERT LECTURE NUMBER &amp; TITLE HERE]</p>
+    <div class="summary-metrics">
+      <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+      <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+      <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+    </div>
+    <div class="missed-review-list" id="missed-review-list"></div>
+    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.5rem;">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed Gates</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart In Order</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+  </div>
+</div>
+
+<audio id="custom-bgm-audio" loop></audio>
+<api-shim></api-shim>
+
+<!-- =========================================================================
+     PER-LECTURE DATA PAYLOAD (ONLY SECTION POPULATED BY NOTEBOOKLM / LLM)
+     ========================================================================= -->
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "11. Musculoskeletal & OMM — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-5 // Interactive XR Raid",
+    "lectureTag": "Block_11_MSK_50Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Axial Spine, Pelvis & OMT"
+    },
+    {
+      "id": "cat_2",
+      "label": "Extremity Ortho & Plexus"
+    },
+    {
+      "id": "cat_3",
+      "label": "Arthritis, Bone & Neoplasms"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "AXIAL SPINE & FRYETTE",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 60",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "PELVIS, RIBS & OMT",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "UPPER EXTREMITY & PLEXUS",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "LOWER EXTREMITY & KNEE",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "CRYSTAL & SEPTIC JOINTS",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "SPONDYLOARTHROPATHY & MYOPATHY",
+      "particleColor": "#ffa502",
+      "gridRgb": "160, 105, 45",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "METABOLIC BONE DISEASE",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "BONE & SOFT TISSUE TUMORS",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 80, 120",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Axial Spine, Fryette Mechanics & Sacral Torsions",
+      "badgeMeta": "CP 5.1 • Axial / Fryette",
+      "etiology": "Postural strain, disk herniation, spondylolisthesis, or asymmetric piriformis/psoas tension.",
+      "pathogenesis": "Fryette Type I (neutral, ≥3 segments, S & R opposite); Type II (flexed/extended, 1 segment, S & R same); Type III (motion in 1 plane reduces other two). C2-C7 always S & R same.",
+      "hallmarks": "L5-S1 disc compresses S1 (↓Achilles reflex, lateral foot numbness). L4-L5 compresses L5 (weak great toe dorsiflexion). Forward sacral torsion: (+) seated flexion on oblique axis side, deep sulcus opposite.",
+      "clinical": "Cauda equina: saddle anesthesia, bowel/bladder retention, ↓rectal tone. Spinal stenosis: neurogenic claudication relieved by leaning forward (shopping cart sign).",
+      "management": "Cauda equina: emergent MRI + surgical decompression. Backward sacral torsion (L on R): Muscle Energy with patient Sims position. Guild Master's Secret: Seated flexion (+) side = side of sacral dysfunction, OPPOSITE the oblique axis in forward torsion."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Innominates, Rib Dysfunctions & OMT Principles",
+      "badgeMeta": "CP 5.2 • Pelvis / Ribs / OMT",
+      "etiology": "Fall on ischial tuberosity (innominate upslip), leg length discrepancy, COPD/asthma (exhalation rib restriction), or acute muscle spasm.",
+      "pathogenesis": "Biceps femoris pulls posterior innominate; rectus femoris/iliacus pulls anterior innominate. Pump-handle ribs (1-5) ↑AP diameter; bucket-handle (6-10) ↑transverse diameter.",
+      "hallmarks": "Innominate upslip: (+) standing flexion, high ASIS + high PSIS + high medial malleolus on same side. Inhalation rib: bottom rib of group is key rib (won't go down).",
+      "clinical": "Rib 1 inhalation dysfunction compresses subclavian/brachial plexus (TOS). Counterstrain: passive position of comfort held 90 sec.",
+      "management": "Anterior innominate: ME with hip flexion against resistance (hamstrings pull posterior). Rib inhalation: treat bottom rib (BITE: Bottom Inhaled, Top Exhaled). Guild Master's Secret: High ASIS + Low PSIS = Posterior innominate; Low ASIS + High PSIS = Anterior innominate."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_2",
+      "entity": "Upper Extremity Trauma, Plexus & Entrapment Neuropathies",
+      "badgeMeta": "CP 5.4 • Upper Extremity",
+      "etiology": "FOOSH (scaphoid, distal radius, supracondylar), Erb-Duchenne (C5-C6 traction), Klumpke (C8-T1 traction), or repetitive wrist flexion (carpal tunnel).",
+      "pathogenesis": "Supraspinatus tears impair first 15° abduction. Radial nerve injury at spiral groove paralyzes wrist extensors (wrist drop). Ulnar injury at Guyon canal spares dorsal cutaneous branch.",
+      "hallmarks": "Scaphoid fracture: anatomic snuffbox tenderness (avascular necrosis risk due to retrograde blood supply). Carpal tunnel: (+) Phalen/Tinel, thenar atrophy.",
+      "clinical": "Erb palsy: waiter's tip (adducted, internally rotated, pronated). Klumpke: claw hand + Horner syndrome. Nursemaid elbow: annular ligament subluxation.",
+      "management": "Nursemaid elbow: hyperpronation or supination-flexion. Scaphoid: thumb spica cast even if initial X-ray normal. Guild Master's Secret: Midshaft humeral fracture = radial nerve (wrist drop); surgical neck = axillary nerve (deltoid)."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Lower Extremity Orthopedics, Hip & Knee Trauma",
+      "badgeMeta": "CP 5.9 • Lower Extremity",
+      "etiology": "Pediatric hip (DDH, Legg-Calvé-Perthes, SCFE), adolescent tibial tubercle traction (Osgood-Schlatter), or sports pivoting (ACL/meniscus).",
+      "pathogenesis": "SCFE: obese adolescent, Salter-Harris type I slip of femoral epiphysis posteriorly/inferiorly. Compartment syndrome: ↑pressure >30 mmHg impairs capillary perfusion.",
+      "hallmarks": "ACL tear: (+) Lachman & anterior drawer, rapid hemarthrosis. Meniscus: (+) McMurray/Thessaly, joint-line tenderness, locking. DDH: (+) Barlow/Ortolani.",
+      "clinical": "SCFE: hip pain + obligatory external rotation during passive hip flexion. Unhappy triad: ACL + MCL + medial meniscus.",
+      "management": "SCFE: immediate NWB + surgical pinning. Compartment syndrome: emergent fasciotomy. Guild Master's Secret: Rapid knee swelling (<2h) + pop = ACL; delayed swelling (24h) + locking = Meniscus."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_3",
+      "entity": "Crystal, Degenerative & Infectious Arthropathies",
+      "badgeMeta": "CP 5.5 • Crystal / Septic",
+      "etiology": "Gout: monosodium urate (underexcretion 90% or Lesch-Nyhan). CPPD: calcium pyrophosphate. Septic arthritis: S. aureus (adults), N. gonorrhoeae (young sexually active).",
+      "pathogenesis": "MSU crystals activate NLRP3 inflammasome -> IL-1β neutrophil recruitment. Septic arthritis destroys articular cartilage via bacterial & neutrophil proteases within hours.",
+      "hallmarks": "Gout: needle-shaped, negatively birefringent (yellow when parallel). CPPD: rhomboid, positively birefringent (blue when parallel), chondrocalcinosis. Septic: synovial WBC >50,000 (>75% PMNs).",
+      "clinical": "Podagra (1st MTP) after alcohol/red meat/thiazides. Osteoarthritis: Heberden (DIP) & Bouchard (PIP) nodes, worse with use, morning stiffness <30 min.",
+      "management": "Acute gout: NSAIDs, colchicine, or steroids (never start allopurinol acutely). Septic joint: emergent arthrocentesis + IV vancomycin/ceftriaxone + drainage. Guild Master's Secret: Yellow parallel = Gout (MSU); Blue parallel = Pseudogout (CPPD)."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_3",
+      "entity": "Seronegative Spondyloarthropathies & Inflammatory Myopathies",
+      "badgeMeta": "CP 5.5 • SpA / Myopathy",
+      "etiology": "HLA-B27 (PAIR: Psoriatic, Ankylosing spondylitis, IBD-arthritis, Reactive). Polymyositis/Dermatomyositis (autoimmune). PMR (elderly, linked to GCA).",
+      "pathogenesis": "Ankylosing spondylitis: enthesitis + sacroiliac ossification. Dermatomyositis: perimysial CD4+ T cells + perifascicular atrophy + complement-mediated capillary damage.",
+      "hallmarks": "AS: bamboo spine, ↓Schober test, uveitis. Psoriatic: pencil-in-cup DIP, dactylitis. PM/DM: ↑CK, ↑aldolase, anti-Jo-1 / anti-Mi-2. PMR: ↑↑ESR/CRP with NORMAL CK.",
+      "clinical": "AS: young man with morning back stiffness >1h that IMPROVES with exercise. DM: Gottron papules + heliotrope rash + proximal weakness (screen for occult malignancy).",
+      "management": "AS: NSAIDs + TNF-α inhibitors (etanercept/adalimumab). PMR: low-dose prednisone (15-20 mg). DM/PM: high-dose steroids. Guild Master's Secret: Proximal weakness + ↑CK = Myositis; Proximal pain/stiffness + ↑ESR + NORMAL CK = PMR."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Metabolic Bone Diseases (Osteoporosis, Osteomalacia, Paget, OI)",
+      "badgeMeta": "CP 5.6 • Metabolic Bone",
+      "etiology": "Osteoporosis: ↓estrogen, steroids, age. Osteomalacia/Rickets: Vit D deficiency. Paget: ↑osteoclast then ↑osteoblast activity (SQSTM1). OI: COL1A1/COL1A2.",
+      "pathogenesis": "Osteoporosis: ↑RANKL / ↓OPG -> trabecular thinning with normal mineralization. Paget: lytic -> mixed -> sclerotic mosaic bone with hypervascularity.",
+      "hallmarks": "Osteoporosis: DEXA T-score ≤ -2.5, normal Ca/PO4/PTH/ALP. Osteomalacia: ↓Ca, ↓PO4, ↑PTH, ↑ALP, Looser zones. Paget: isolated ↑↑ALP, normal Ca/PO4, mosaic lamellar bone.",
+      "clinical": "Paget: ↑hat size, CN VIII deafness, high-output heart failure, osteosarcoma risk. OI: blue sclerae, multiple fractures, dentinogenesis imperfecta.",
+      "management": "Osteoporosis: bisphosphonates (alendronate; inhibit osteoclast farnesyl pyrophosphate synthase). Paget: zoledronic acid. Guild Master's Secret: Normal Ca/PO4/ALP = Osteoporosis; ↓Ca/↓PO4/↑ALP = Osteomalacia; Normal Ca/PO4 + ↑↑ALP = Paget."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Bone & Soft Tissue Neoplasms",
+      "badgeMeta": "CP 5.12 • Bone Tumors",
+      "etiology": "Osteosarcoma: bimodal (adolescent Rb/p53 mutation; elderly Paget). Ewing: t(11;22) EWS-FLI1. GCT: epiphyseal osteoclast-like giant cells.",
+      "pathogenesis": "Ewing sarcoma: t(11;22) fusion transcription factor drives small round blue neuroectodermal cells in diaphysis.",
+      "hallmarks": "Osteosarcoma: metaphysis of distal femur/proximal tibia, Codman triangle, sunburst pattern. Ewing: diaphysis, onion-skinning periosteal reaction. GCT: epiphysis, soap-bubble appearance.",
+      "clinical": "Osteoid osteoma: <2 cm cortical bone pain worse at night, relieved by NSAIDs/aspirin. Osteochondroma: cartilage-capped bony exostosis pointing away from joint.",
+      "management": "Osteosarcoma/Ewing: neoadjuvant chemo + limb-sparing surgery. GCT: curettage/denosumab. Guild Master's Secret: Metaphysis + Sunburst = Osteosarcoma; Diaphysis + Onion-skin + t(11;22) = Ewing; Epiphysis + Soap-bubble = Giant Cell Tumor."
+    }
+  ],
+  "questions": [
+    {
+      "id": "MS01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Axial Spine & Fryette Mechanics",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Lumbar_Radiculopathy",
+        "Dermatome_Reflex"
+      ],
+      "shortAnswer": "L5 radiculopathy (L4-L5 disc)",
+      "stem": "A 42-year-old mover develops acute low back pain radiating down the posterolateral thigh and lateral leg into the dorsum of the foot after lifting a refrigerator. Physical exam reveals weakness with great toe dorsiflexion and normal patellar and Achilles reflexes. Which nerve root is compressed?",
+      "clue": "Great toe dorsiflexion (extensor hallucis longus) + dorsum of foot sensation = L5.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "L5 nerve root (L4-L5 disc herniation)",
+        "L4 nerve root (L3-L4 disc herniation)",
+        "S1 nerve root (L5-S1 disc herniation)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: L4-L5 posterolateral disc herniation compresses the traversing L5 root, causing weak great toe dorsiflexion and dorsal foot numbness with preserved reflexes. Distractor exclusion: L4 causes weak quadriceps and ↓patellar reflex; S1 causes weak plantarflexion and ↓Achilles reflex.",
+      "secondOrderClue": "L4 = knee extension/patellar; L5 = great toe dorsiflexion; S1 = plantarflexion/Achilles.",
+      "phase1Pearl": "Posterolateral herniation compresses the traversing nerve root below the disc level.",
+      "phase2Hallmark": "Straight-leg raise reproduces radicular pain between 30° and 70°.",
+      "phase3Secret": "Conservative NSAIDs + PT first; emergent MRI only if red flags (cauda equina).",
+      "dossierBullets": {
+        "p1": [
+          "Nucleus pulposus herniates through posterolateral annulus fibrosus",
+          "L4-L5 disc affects traversing L5 root"
+        ],
+        "p2": [
+          "Weakness of extensor hallucis longus (great toe)",
+          "Preserved patellar (L4) and Achilles (S1) reflexes"
+        ],
+        "p3": [
+          "First-line: NSAIDs and physical therapy",
+          "Red flags (saddle anesthesia, retention) require emergent decompression"
+        ]
+      }
+    },
+    {
+      "id": "MS01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Axial Spine & Fryette Mechanics",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Fryette_Mechanics",
+        "Thoracic_Somatic"
+      ],
+      "shortAnswer": "Type II somatic dysfunction",
+      "stem": "A 29-year-old runner presents with localized acute mid-back pain at T6 after twisting while reaching down to tie his shoe. Segmental palpation reveals T6 is extended, rotated right, and sidebent right (ERSR), and improves with flexion. Which Fryette principle governs this dysfunction?",
+      "clue": "Single segment + non-neutral (flexed/extended) + rotation & sidebending to SAME side.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Fryette Type II (single segment, non-neutral, S & R same)",
+        "Fryette Type I (group curve, neutral, S & R opposite)",
+        "Fryette Type III (motion in one plane reduces other planes)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fryette Type II applies to a single vertebral segment in flexion or extension where rotation and sidebending occur to the same side (ERSR). Distractor exclusion: Type I involves ≥3 segments in neutral with opposite S and R; Type III states introducing motion in one plane reduces motion in the other two.",
+      "secondOrderClue": "Type II = 1 segment, F or E, S & R SAME side.",
+      "phase1Pearl": "Facet engagement in flexion or extension couples rotation and sidebending ipsilaterally.",
+      "phase2Hallmark": "Posteriorly rotated transverse process is prominent on the right in extension.",
+      "phase3Secret": "Treat with Muscle Energy or HVLA into flexion, left rotation, and left sidebending.",
+      "dossierBullets": {
+        "p1": [
+          "Type I: neutral, ≥3 segments, S & R opposite",
+          "Type II: non-neutral (F/E), 1 segment, S & R same"
+        ],
+        "p2": [
+          "T6 ERSR becomes more symmetric in flexion",
+          "Right transverse process is posterior in neutral/extension"
+        ],
+        "p3": [
+          "Muscle Energy engages barrier in F, SL, RL",
+          "Corrects single-segment non-neutral facet lock"
+        ]
+      }
+    },
+    {
+      "id": "MS01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Axial Spine & Fryette Mechanics",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Sacral_Torsion",
+        "Sphinx_Test"
+      ],
+      "shortAnswer": "Left-on-Right (L on R) backward torsion",
+      "stem": "A 34-year-old pregnant woman has low back pain. Structural exam shows a positive seated flexion test on the left, a deep left sacral sulcus, a posterior/inferior left ILA, and a positive sphinx test (asymmetry worsens in extension). What is her sacral diagnosis?",
+      "clue": "Seated flexion (+) on left + sphinx (+) (backward torsion) -> L on R.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Left-on-Right (L on R) backward sacral torsion",
+        "Left-on-Left (L on L) forward sacral torsion",
+        "Right unilateral sacral flexion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Positive seated flexion on the left places the dysfunction on the left; a positive sphinx test indicates a backward torsion (deep sulcus and posterior ILA on the same side—left), so the oblique axis is opposite (Right): L on R. Distractor exclusion: L on L has a negative sphinx test and deep sulcus opposite the seated flexion; unilateral flexion has deep sulcus and inferior ILA on the same side with negative sphinx.",
+      "secondOrderClue": "Backward torsion = Sphinx (+), deep sulcus & posterior ILA on SAME side, axis OPPOSITE seated flexion.",
+      "phase1Pearl": "Backward sacral torsions occur around an oblique axis opposite the side of dysfunction.",
+      "phase2Hallmark": "Deep left sacral sulcus + posterior/inferior left ILA + (+) left seated flexion + (+) sphinx.",
+      "phase3Secret": "Treat L on R in right Sims position (axis side down) with patient looking up/right.",
+      "dossierBullets": {
+        "p1": [
+          "Seated flexion (+) identifies side of sacral dysfunction",
+          "Backward torsion = oblique axis opposite dysfunction side"
+        ],
+        "p2": [
+          "Sphinx test worsens sacral asymmetry in extension",
+          "Deep sulcus and posterior ILA are ipsilateral in backward torsions"
+        ],
+        "p3": [
+          "Position patient in Sims on the axis side (right side down)",
+          "Engage left hip flexion/abduction barrier for Muscle Energy"
+        ]
+      }
+    },
+    {
+      "id": "MS01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Axial Spine & Fryette Mechanics",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cauda_Equina",
+        "Red_Flags"
+      ],
+      "shortAnswer": "Cauda equina syndrome; emergent MRI",
+      "stem": "A 54-year-old man with chronic low back pain presents to the ED with acute urinary overflow incontinence, bilateral sciatica, and numbness over his perineum and buttocks. Rectal exam shows diminished anal sphincter tone. What is the immediate next step?",
+      "clue": "Saddle anesthesia + urinary retention + ↓rectal tone = surgical emergency.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Emergent lumbosacral MRI and neurosurgical decompression",
+        "Oral prednisone taper and outpatient physical therapy",
+        "Lumbar HVLA and muscle relaxants"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Saddle anesthesia, bowel/bladder dysfunction, and decreased rectal tone indicate cauda equina syndrome, requiring emergent MRI and surgical decompression to prevent permanent paralysis/incontinence. Distractor exclusion: Outpatient steroids or HVLA delay care and risk irreversible neurologic injury.",
+      "secondOrderClue": "Saddle anesthesia + urinary retention + ↓anal tone = Cauda Equina -> Emergent MRI + Surgery.",
+      "phase1Pearl": "Massive central disc herniation (L4-L5 or L5-S1) compresses lumbosacral nerve roots below conus medullaris.",
+      "phase2Hallmark": "Post-void residual >100-200 mL and absent bulbocavernosus reflex.",
+      "phase3Secret": "HVLA is strictly contraindicated in cauda equina syndrome.",
+      "dossierBullets": {
+        "p1": [
+          "Central disc herniation compresses cauda equina roots (L2-S5)",
+          "Bilateral lower motor neuron deficits"
+        ],
+        "p2": [
+          "Saddle (S2-S5) sensory loss + ↓anal sphincter tone",
+          "Elevated post-void residual volume"
+        ],
+        "p3": [
+          "Emergent MRI within 1 hour + surgical laminectomy/discectomy",
+          "Contraindication to OMM HVLA"
+        ]
+      }
+    },
+    {
+      "id": "MS01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Axial Spine & Fryette Mechanics",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cervical_Mechanics",
+        "Atlantoaxial"
+      ],
+      "shortAnswer": "Atlantoaxial (AA) joint — 50% rotation",
+      "stem": "A 26-year-old woman wakes up with severe neck stiffness after sleeping awkwardly and cannot turn her head to the left. OMT testing reveals restricted left rotation when the cervical spine is maximally flexed to lock out C2-C7. Which joint is responsible for this motion?",
+      "clue": "Maximal cervical flexion locks C2-C7 and isolates C1-C2.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Atlantoaxial (AA / C1-C2) joint",
+        "Atlanto-occipital (OA / C0-C1) joint",
+        "C4-C5 facet joint"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The AA (C1-C2) joint's primary motion is rotation (accounting for ~50% of all cervical rotation), tested with the neck fully flexed to lock C2-C7. Distractor exclusion: OA primarily performs flexion/extension ('nodding'); C2-C7 performs coupled ipsilateral sidebending and rotation.",
+      "secondOrderClue": "OA = Nodding (50% F/E); AA = Shaking 'No' (50% Rotation); C2-C7 = S & R SAME.",
+      "phase1Pearl": "Dens of C2 pivots within the anterior arch of C1 and transverse ligament.",
+      "phase2Hallmark": "Tested in full cervical flexion to isolate C1-C2 rotation.",
+      "phase3Secret": "Avoid AA HVLA in Down syndrome or RA due to transverse ligament laxity.",
+      "dossierBullets": {
+        "p1": [
+          "AA accounts for 50% of cervical rotation",
+          "OA accounts for 50% of cervical flexion/extension"
+        ],
+        "p2": [
+          "Full cervical flexion locks C2-C7 facets",
+          "Restricted rotation to one side indicates AA dysfunction"
+        ],
+        "p3": [
+          "Screen for atlantoaxial instability in RA and Trisomy 21",
+          "Treat with Muscle Energy or gentle myofascial release"
+        ]
+      }
+    },
+    {
+      "id": "MS01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Axial Spine & Fryette Mechanics",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Spinal_Stenosis",
+        "Neurogenic_Claudication"
+      ],
+      "shortAnswer": "Lumbar spinal stenosis",
+      "stem": "A 71-year-old man reports bilateral calf and buttock cramping when walking two blocks through the grocery store. His pain completely resolves when he leans forward over his shopping cart or sits down. Pedal pulses are 2+ bilaterally. What is the most likely diagnosis?",
+      "clue": "Pseudoclaudication relieved by lumbar flexion (shopping cart sign) + intact pulses.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Lumbar spinal stenosis",
+        "Peripheral arterial disease (vascular claudication)",
+        "Leriche syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lumbar spinal stenosis narrows the central canal during extension (walking upright) and widens it during flexion (leaning on a shopping cart), distinguishing neurogenic claudication from vascular claudication alongside intact pedal pulses. Distractor exclusion: PAD/Leriche improves simply by standing still and presents with diminished pulses.",
+      "secondOrderClue": "Shopping cart sign (flexion relieves, extension worsens) + 2+ pulses = Spinal stenosis.",
+      "phase1Pearl": "Facet hypertrophy and ligamentum flavum thickening narrow the central spinal canal.",
+      "phase2Hallmark": "MRI shows central canal narrowing (<10 mm AP diameter) and redundant nerve roots.",
+      "phase3Secret": "Treat with physical therapy (flexion-based), epidural steroids, or laminectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Degenerative facet osteophytes + thickened ligamentum flavum",
+          "Lumbar extension further buckles ligamentum flavum inward"
+        ],
+        "p2": [
+          "Intact pedal pulses rules out PAD",
+          "MRI lumbar spine confirms central canal stenosis"
+        ],
+        "p3": [
+          "Flexion-biased physical therapy (Williams flexion)",
+          "Decompressive laminectomy for refractory neurogenic claudication"
+        ]
+      }
+    },
+    {
+      "id": "MS02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Innominates, Ribs & OMT Principles",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Innominate_Upslip",
+        "Standing_Flexion"
+      ],
+      "shortAnswer": "Right innominate superior shear (upslip)",
+      "stem": "A 30-year-old construction worker stepped into a pothole and landed hard on his right heel. On exam, he has a positive right standing flexion test, a superior right ASIS, a superior right PSIS, and a superior right medial malleolus. What is his somatic dysfunction?",
+      "clue": "All three landmarks (ASIS, PSIS, medial malleolus) are HIGH on the same side.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Right innominate superior shear (upslip)",
+        "Right posterior innominate rotation",
+        "Right anterior innominate rotation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: An axial impact on the heel/ischium drives the entire innominate superiorly, elevating the ASIS, PSIS, and medial malleolus together on the side of the positive standing flexion test. Distractor exclusion: Posterior rotation causes high ASIS/low PSIS; anterior rotation causes low ASIS/high PSIS.",
+      "secondOrderClue": "High ASIS + High PSIS + High Medial Malleolus = Innominate Upslip.",
+      "phase1Pearl": "Axial compressive force shears the sacroiliac joint superiorly.",
+      "phase2Hallmark": "Standing flexion test positive on right; all bony landmarks elevated.",
+      "phase3Secret": "Treat with longitudinal traction (tug/respiratory assist) after unlocking SI joint.",
+      "dossierBullets": {
+        "p1": [
+          "Heel strike or fall onto ischial tuberosity shears SI joint cephalad",
+          "Quadratus lumborum and psoas spasm maintains superior shear"
+        ],
+        "p2": [
+          "ASIS, PSIS, and medial malleolus all superior on affected side",
+          "Positive standing flexion test on affected side"
+        ],
+        "p3": [
+          "Treat with caudal traction + internal rotation of hip",
+          "Never treat with anterior/posterior rotation ME until upslip is reduced"
+        ]
+      }
+    },
+    {
+      "id": "MS02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Innominates, Ribs & OMT Principles",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Rib_Dysfunction",
+        "BITE_Rule"
+      ],
+      "shortAnswer": "Inhalation dysfunction; treat Rib 7",
+      "stem": "A 45-year-old patient with COPD has restricted motion of ribs 5–7 on the right. During respiratory excursion testing, ribs 5–7 move freely upward on inhalation but fail to descend fully during exhalation. Which rib is the key rib to treat?",
+      "clue": "Ribs stuck UP (won't go down) = Inhalation dysfunction; BITE = Bottom Inhaled.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Rib 7 (bottom rib of an inhalation dysfunction)",
+        "Rib 5 (top rib of an exhalation dysfunction)",
+        "Rib 6 (middle rib of the group)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ribs stuck in inhalation fail to descend on exhalation; per the BITE rule (Bottom Inhaled, Top Exhaled), the bottom rib of the group (Rib 7) holds the group up and must be treated first. Distractor exclusion: Treating the top rib applies to exhalation dysfunctions; middle ribs are secondary.",
+      "secondOrderClue": "BITE: Bottom Inhaled (treat bottom rib), Top Exhaled (treat top rib).",
+      "phase1Pearl": "Hypertonic scalenes/pectoralis minor/serratus anterior hold ribs elevated.",
+      "phase2Hallmark": "Ribs 6-10 move primarily in bucket-handle (transverse diameter) motion.",
+      "phase3Secret": "Use Muscle Energy with patient exhaling while engaging the inferior/exhalation barrier.",
+      "dossierBullets": {
+        "p1": [
+          "Inhalation dysfunction: ribs move easily into inhalation, restricted in exhalation",
+          "Bottom rib blocks descent of ribs above it"
+        ],
+        "p2": [
+          "Ribs 1-5: pump-handle (AP); Ribs 6-10: bucket-handle (transverse)",
+          "Key rib = Rib 7 (lowest restricted rib)"
+        ],
+        "p3": [
+          "Engage exhalation barrier using latissimus dorsi/quadratus lumborum/pectoralis",
+          "Treat thoracic spine somatic dysfunction first before ribs"
+        ]
+      }
+    },
+    {
+      "id": "MS02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Innominates, Ribs & OMT Principles",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Muscle_Energy",
+        "Innominate_Rotation"
+      ],
+      "shortAnswer": "Hip extension against resistance (hamstrings)",
+      "stem": "A 24-year-old soccer player has a right anterior innominate rotation (positive right standing flexion test, low right ASIS, high right PSIS). When setting up Muscle Energy to correct this dysfunction, what muscle contraction should the physician ask the patient to perform?",
+      "clue": "Anterior innominate needs POSTERIOR rotation -> pull ischial tuberosity down with hamstrings.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Right hip extension against resistance (hamstring contraction)",
+        "Right hip flexion against resistance (iliopsoas/rectus femoris)",
+        "Right hip abduction against resistance (gluteus medius)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: To rotate an anterior innominate posteriorly, the hip is flexed to the restrictive barrier and the patient extends the hip against resistance, firing the hamstrings (biceps femoris) to pull the ischial tuberosity inferiorly/anteriorly. Distractor exclusion: Hip flexion pulls the ASIS inferiorly (used to treat posterior innominates); abduction treats pubic shears.",
+      "secondOrderClue": "Anterior innominate -> flex hip to barrier -> patient EXTENDS hip (hamstrings).",
+      "phase1Pearl": "Post-isometric relaxation and reciprocal inhibition relax tight hip flexors.",
+      "phase2Hallmark": "Low ASIS + High PSIS + apparent long leg on affected side.",
+      "phase3Secret": "Hold isometric contraction 3-5 seconds, relax, and take up new flexion barrier x3-5.",
+      "dossierBullets": {
+        "p1": [
+          "Rectus femoris/iliacus hypertonicity rotates innominate anteriorly",
+          "Hamstrings attach to ischial tuberosity to rotate innominate posteriorly"
+        ],
+        "p2": [
+          "Right ASIS inferior, right PSIS superior",
+          "Apparent longer right leg in supine position"
+        ],
+        "p3": [
+          "Flex right hip to feather edge of barrier",
+          "Patient pushes thigh into physician's shoulder (hip extension)"
+        ]
+      }
+    },
+    {
+      "id": "MS02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Innominates, Ribs & OMT Principles",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Counterstrain",
+        "Tender_Points"
+      ],
+      "shortAnswer": "90 seconds in position of maximal comfort",
+      "stem": "A 38-year-old man presents with acute torticollis and a severe anterior cervical (AC4) counterstrain tender point. The physician passively flexes, rotates, and sidebends the patient's neck away from the tender point until pain drops from 10/10 to 0/10. How long must this position be held?",
+      "clue": "Counterstrain is an indirect, passive technique with a strict hold duration.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "90 seconds followed by slow passive return to neutral",
+        "5 seconds with maximal patient isometric contraction",
+        "30 seconds with rapid high-velocity thrust"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Strain-Counterstrain requires holding the passive position of maximal comfort (≥70% pain reduction) for 90 seconds to reset inappropriate gamma motor neuron/muscle spindle activity, then slowly returning to neutral. Distractor exclusion: 3-5 seconds isometric contraction describes Muscle Energy; rapid thrust describes HVLA.",
+      "secondOrderClue": "Counterstrain = Indirect, passive, F-S-R (fold toward), hold 90 sec, slow return.",
+      "phase1Pearl": "Resets hyperactive muscle spindle Ia afferent firing via extrafusal shortening.",
+      "phase2Hallmark": "Anterior cervical tender points are treated with flexion (AC1-AC6) + sidebending/rotation away.",
+      "phase3Secret": "Always return the patient slowly and passively so the spindle does not re-fire.",
+      "dossierBullets": {
+        "p1": [
+          "Muscle spindle hypertonicity maintains somatic dysfunction",
+          "Passive shortening silences Ia afferent discharge"
+        ],
+        "p2": [
+          "Tender point pain reduces by at least 70% in mobile point",
+          "AC1-AC6: F SARA (except AC1 rotation away)"
+        ],
+        "p3": [
+          "Hold 90 seconds without patient assistance",
+          "Reassess tender point after slow passive return to neutral"
+        ]
+      }
+    },
+    {
+      "id": "MS02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Innominates, Ribs & OMT Principles",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "OMT_Contraindications",
+        "HVLA"
+      ],
+      "shortAnswer": "Absolute contraindication to HVLA",
+      "stem": "A 68-year-old woman with severe osteoporosis (DEXA T-score -3.4) and rheumatoid arthritis presents with neck and upper back pain. Which OMT modality is strictly contraindicated in her cervical spine?",
+      "clue": "Osteoporosis + RA (transverse ligament laxity) + high-velocity thrust.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "High-Velocity Low-Amplitude (HVLA) thrust",
+        "Myofascial Release (MFR)",
+        "Strain-Counterstrain"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Severe osteoporosis (fracture risk) and rheumatoid arthritis affecting the cervical spine (atlantoaxial instability) are absolute contraindications to HVLA. Distractor exclusion: Indirect and gentle techniques like Counterstrain and MFR are safe alternatives.",
+      "secondOrderClue": "RA cervical spine + Severe Osteoporosis = Absolute contraindication to HVLA.",
+      "phase1Pearl": "Forceful cervical rotation/thrust can fracture osteoporotic bone or subluxate C1-C2.",
+      "phase2Hallmark": "RA pannus erodes the transverse ligament of the atlas, risking spinal cord compression.",
+      "phase3Secret": "Use gentle indirect MFR, Counterstrain, or BLT instead.",
+      "dossierBullets": {
+        "p1": [
+          "Osteoporotic trabecular thinning reduces fracture threshold",
+          "RA synovitis weakens transverse ligament of atlas"
+        ],
+        "p2": [
+          "T-score ≤ -2.5 indicates osteoporosis",
+          "Lateral flexion-extension C-spine X-ray assesses AA instability"
+        ],
+        "p3": [
+          "Absolute contraindications to HVLA: fracture, osteoporosis, RA C-spine, osteomyelitis, malignancy",
+          "Choose indirect/gentle OMT"
+        ]
+      }
+    },
+    {
+      "id": "MS02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Innominates, Ribs & OMT Principles",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Rib_1_TOS",
+        "Thoracic_Outlet"
+      ],
+      "shortAnswer": "First rib inhalation dysfunction (scalene hypertonicity)",
+      "stem": "A 31-year-old swimmer reports tingling in her right 4th and 5th digits and arm fatigue when reaching overhead. Adson test reproduces her symptoms and diminishes her right radial pulse. Which somatic dysfunction most directly narrows the interscalene triangle?",
+      "clue": "Positive Adson test + ulnar (C8-T1) paresthesias = Thoracic Outlet Syndrome.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Elevated right 1st rib (inhalation dysfunction)",
+        "Depressed right 1st rib (exhalation dysfunction)",
+        "Right 12th rib exhalation dysfunction"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: An elevated (inhaled) 1st rib pulled superiorly by hypertonic anterior/middle scalenes narrows the interscalene triangle and costoclavicular space, compressing the brachial plexus (C8-T1) and subclavian artery. Distractor exclusion: Exhalation dysfunction depresses the rib; 12th rib is nowhere near the thoracic outlet.",
+      "secondOrderClue": "Thoracic Outlet Syndrome: (+) Adson/Roos -> Elevated 1st rib + Scalene spasm.",
+      "phase1Pearl": "Anterior and middle scalenes insert on the 1st rib and elevate it during inhalation.",
+      "phase2Hallmark": "Adson test: extend/abduct arm, extend neck, turn head TOWARD affected side, deep breath.",
+      "phase3Secret": "Treat with 1st rib Muscle Energy (patient turns head toward/inhales or depresses rib on exhalation) + scalene MFR.",
+      "dossierBullets": {
+        "p1": [
+          "Subclavian artery and lower trunk (C8-T1) pass between anterior and middle scalenes",
+          "Elevated 1st rib compresses neurovascular bundle"
+        ],
+        "p2": [
+          "(+) Adson test = ↓radial pulse",
+          "Ulnar distribution (C8-T1) paresthesias"
+        ],
+        "p3": [
+          "First-line: OMT to depress 1st rib + scalene stretching",
+          "Rule out cervical rib or Pancoast tumor on CXR"
+        ]
+      }
+    },
+    {
+      "id": "MS03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Upper Extremity & Plexus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Radial_Nerve",
+        "Humeral_Fracture"
+      ],
+      "shortAnswer": "Radial nerve injury (wrist drop)",
+      "stem": "A 27-year-old motorcyclist sustains a closed midshaft fracture of the right humerus. In the ED, he is unable to extend his wrist or fingers at the MCP joints and has sensory loss over the dorsal first web space. Which nerve is injured?",
+      "clue": "Midshaft humeral fracture (spiral groove) + wrist drop + dorsal 1st web space.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Radial nerve",
+        "Axillary nerve",
+        "Median nerve"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The radial nerve courses directly in the spiral (radial) groove of the midshaft humerus; injury causes wrist drop (loss of extensors) and numbness over the dorsal 1st web space. Distractor exclusion: Axillary nerve is injured at the surgical neck (deltoid paralysis); median nerve is injured at supracondylar fracture/carpal tunnel.",
+      "secondOrderClue": "Midshaft humerus = Radial nerve (wrist drop); Surgical neck = Axillary; Medial epicondyle = Ulnar.",
+      "phase1Pearl": "Posterior cord of brachial plexus (C5-T1) supplies all posterior arm/forearm extensors.",
+      "phase2Hallmark": "Triceps may be spared in midshaft fractures because branches arise proximally.",
+      "phase3Secret": "Immobilize in coaptation splint with wrist cock-up splint; most neuropraxias recover.",
+      "dossierBullets": {
+        "p1": [
+          "Radial nerve lies directly against periosteum in spiral groove",
+          "Innervates brachioradialis and wrist/finger extensors"
+        ],
+        "p2": [
+          "Wrist drop + weak supination",
+          "Sensory loss over dorsal 1st web space"
+        ],
+        "p3": [
+          "Cock-up wrist splint prevents extensor contracture",
+          "Monitor for return of function; surgical exploration if open/transected"
+        ]
+      }
+    },
+    {
+      "id": "MS03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Upper Extremity & Plexus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Scaphoid_Fracture",
+        "AVN_Risk"
+      ],
+      "shortAnswer": "Retrograde blood supply (AVN of proximal pole)",
+      "stem": "A 22-year-old skateboarder falls onto an outstretched hand and has tenderness in the anatomic snuffbox. Initial wrist radiographs are completely normal. Why must he still be placed in a thumb spica cast and re-imaged in 10–14 days?",
+      "clue": "Anatomic snuffbox tenderness = scaphoid fracture until proven otherwise.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Retrograde blood supply risks avascular necrosis of the proximal pole",
+        "Anterior interosseous nerve entrapment causes immediate thumb paralysis",
+        "Lunate dislocation compresses the ulnar nerve in Guyon canal"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The radial artery enters the scaphoid distally and supplies it in a distal-to-proximal (retrograde) direction; fractures of the scaphoid waist interrupt flow to the proximal pole, causing avascular necrosis (AVN) and nonunion if unimmobilized. Distractor exclusion: AIN is injured in supracondylar fractures; lunate dislocation compresses the median nerve in the carpal tunnel.",
+      "secondOrderClue": "Snuffbox tenderness + normal initial X-ray -> Thumb spica cast (scaphoid retrograde blood supply -> AVN).",
+      "phase1Pearl": "Dorsal carpal branch of radial artery enters scaphoid distally.",
+      "phase2Hallmark": "Initial radiographs miss up to 20% of nondisplaced scaphoid waist fractures.",
+      "phase3Secret": "Thumb spica cast for 10-14 days then repeat X-ray or MRI.",
+      "dossierBullets": {
+        "p1": [
+          "Distal-to-proximal intraosseous vascularity",
+          "Proximal pole lacks independent arterial supply"
+        ],
+        "p2": [
+          "Tenderness in anatomic snuffbox (between EPL and EPB/APL)",
+          "Axial load of thumb reproduces pain"
+        ],
+        "p3": [
+          "Immobilize immediately in thumb spica cast",
+          "MRI or repeat X-ray at 2 weeks"
+        ]
+      }
+    },
+    {
+      "id": "MS03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Upper Extremity & Plexus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Carpal_Tunnel",
+        "Median_Nerve"
+      ],
+      "shortAnswer": "Carpal tunnel syndrome (median nerve)",
+      "stem": "A 46-year-old typist with hypothyroidism reports nocturnal burning and numbness in her thumb, index, middle, and lateral ring fingers, relieved by shaking her hand. Tapping the volar wrist reproduces tingling, and there is flattening of the thenar eminence. Which nerve and site are involved?",
+      "clue": "Nocturnal paresthesias of lateral 3.5 digits + thenar atrophy + (+) Tinel/Phalen.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Median nerve compression under the transverse carpal ligament",
+        "Ulnar nerve compression in Guyon canal",
+        "Radial nerve compression in the arcade of Frohse"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Compression of the median nerve beneath the flexor retinaculum (transverse carpal ligament) causes paresthesias in the palmar lateral 3.5 digits and thenar muscle atrophy (recurrent branch), while sparing the palmar cutaneous branch (which travels superficial to the tunnel). Distractor exclusion: Ulnar affects medial 1.5 digits and hypothenar muscles; radial affects dorsal hand extensors.",
+      "secondOrderClue": "Thenar atrophy + lateral 3.5 digits + (+) Phalen/Tinel = Carpal tunnel (median nerve).",
+      "phase1Pearl": "9 flexor tendons + 1 median nerve pass through the rigid carpal tunnel.",
+      "phase2Hallmark": "Positive Phalen (wrist flexion 60s) and Tinel (percussion over volar wrist).",
+      "phase3Secret": "Nighttime neutral wrist splint; treat underlying hypothyroidism; surgical release if thenar atrophy.",
+      "dossierBullets": {
+        "p1": [
+          "Fluid retention in hypothyroidism/pregnancy narrows carpal tunnel",
+          "Palmar cutaneous branch travels superficial to flexor retinaculum"
+        ],
+        "p2": [
+          "Thenar eminence wasting (APB, opponens pollicis)",
+          "Nerve conduction study shows prolonged distal motor/sensory latency"
+        ],
+        "p3": [
+          "Neutral wrist splinting at night + corticosteroid injection",
+          "Carpal tunnel release for progressive thenar atrophy"
+        ]
+      }
+    },
+    {
+      "id": "MS03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Upper Extremity & Plexus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Rotator_Cuff",
+        "Supraspinatus"
+      ],
+      "shortAnswer": "Supraspinatus tendon tear",
+      "stem": "A 58-year-old painter presents with right shoulder pain worse when reaching overhead and sleeping on his right side. On exam, he cannot initiate abduction of his arm from 0° to 15°, has pain with the empty-can (Jobe) test, and his arm drops suddenly when lowered from 90° abduction. Which muscle is torn?",
+      "clue": "0-15° abduction initiation + (+) empty-can + (+) drop-arm test.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Supraspinatus",
+        "Infraspinatus",
+        "Subscapularis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The supraspinatus initiates the first 15° of shoulder abduction (before deltoid takes over) and is tested via the empty-can (Jobe) and drop-arm tests. Distractor exclusion: Infraspinatus/teres minor perform external rotation; subscapularis performs internal rotation (tested by lift-off/belly-press).",
+      "secondOrderClue": "Supraspinatus = 0-15° abduction + Empty-can + Drop-arm.",
+      "phase1Pearl": "Impingement occurs beneath the coracoacromial arch in the critical hypovascular zone.",
+      "phase2Hallmark": "MRI shows full-thickness tendon disruption at the greater tubercle.",
+      "phase3Secret": "Physical therapy and NSAIDs for partial tears; arthroscopic repair for full-thickness tears.",
+      "dossierBullets": {
+        "p1": [
+          "Rotator cuff (SITS) depresses humeral head in glenoid",
+          "Supraspinatus tendon hypovascular ~1 cm proximal to greater tubercle"
+        ],
+        "p2": [
+          "(+) Empty-can (Jobe) and Hawkins-Kennedy impingement signs",
+          "(+) Drop-arm test indicates full-thickness tear"
+        ],
+        "p3": [
+          "Initial: NSAIDs, PT, subacromial steroid injection",
+          "Surgical arthroscopic repair for complete tears"
+        ]
+      }
+    },
+    {
+      "id": "MS03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Upper Extremity & Plexus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Erb_Palsy",
+        "Brachial_Plexus"
+      ],
+      "shortAnswer": "Upper trunk (C5-C6) traction — Erb-Duchenne",
+      "stem": "A newborn delivered after shoulder dystocia keeps his right arm adducted against his side, extended at the elbow, internally rotated at the shoulder, and pronated at the forearm ('waiter's tip' posture). Moro reflex is absent on the right, while grasp reflex is intact. Which roots are injured?",
+      "clue": "Shoulder dystocia + waiter's tip posture + intact grasp reflex.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "C5-C6 (upper trunk — Erb-Duchenne palsy)",
+        "C8-T1 (lower trunk — Klumpke palsy)",
+        "C5-C7 (long thoracic nerve — winged scapula)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lateral traction on the head during difficult delivery stretches the upper trunk (C5-C6), paralyzing deltoid/supraspinatus (abduction), infraspinatus (external rotation), and biceps/brachioradialis (flexion/supination), producing the classic waiter's tip posture with intact hand grasp (C8-T1). Distractor exclusion: Klumpke (C8-T1) causes claw hand and absent grasp; long thoracic causes winged scapula.",
+      "secondOrderClue": "Erb (C5-C6) = Waiter's tip, intact grasp; Klumpke (C8-T1) = Claw hand + Horner.",
+      "phase1Pearl": "Erb point traction injures suprascapular, musculocutaneous, and axillary nerve fibers.",
+      "phase2Hallmark": "Asymmetric Moro reflex with preserved palmar grasp.",
+      "phase3Secret": "Gentle passive ROM exercises and reassurance; most recover spontaneously.",
+      "dossierBullets": {
+        "p1": [
+          "Traction widens angle between head and shoulder",
+          "Paralyzes abductors, external rotators, and elbow flexors/supinators"
+        ],
+        "p2": [
+          "Waiter's tip: adducted, internally rotated, extended, pronated",
+          "Intact C8-T1 palmar grasp reflex"
+        ],
+        "p3": [
+          "Reassurance + gentle passive physical therapy",
+          "Surgical nerve grafting only if no recovery by 3-6 months"
+        ]
+      }
+    },
+    {
+      "id": "MS03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Upper Extremity & Plexus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "De_Quervain",
+        "Finkelstein"
+      ],
+      "shortAnswer": "De Quervain tenosynovitis (APL & EPB)",
+      "stem": "A 32-year-old new mother presents with radial-sided wrist pain aggravated by lifting her infant. Placing her thumb inside her fist and ulnar-deviating the wrist reproduces sharp pain over the radial styloid. Which tendons are inflamed?",
+      "clue": "New mother + radial styloid pain + (+) Finkelstein test.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Abductor pollicis longus (APL) and extensor pollicis brevis (EPB)",
+        "Flexor carpi radialis and palmaris longus",
+        "Extensor pollicis longus (EPL) and extensor indicis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: De Quervain tenosynovitis is stenosing tenosynovitis of the 1st dorsal extensor compartment containing the APL and EPB tendons, diagnosed by a positive Finkelstein test. Distractor exclusion: FCR/palmaris are volar flexors; EPL is in the 3rd dorsal compartment.",
+      "secondOrderClue": "De Quervain = 1st dorsal compartment (APL + EPB) + (+) Finkelstein test.",
+      "phase1Pearl": "Repetitive thumb abduction/extension thickens the 1st extensor retinacular sheath.",
+      "phase2Hallmark": "Positive Finkelstein maneuver (ulnar deviation with thumb tucked in fist).",
+      "phase3Secret": "Thumb spica splint, NSAIDs, and corticosteroid injection into 1st dorsal compartment.",
+      "dossierBullets": {
+        "p1": [
+          "Stenosing tenosynovitis of 1st dorsal wrist compartment",
+          "Mechanical friction at radial styloid"
+        ],
+        "p2": [
+          "Tenderness over radial styloid process",
+          "(+) Finkelstein test"
+        ],
+        "p3": [
+          "Thumb spica brace + NSAIDs",
+          "Local steroid injection if refractory"
+        ]
+      }
+    },
+    {
+      "id": "MS03-Q7",
+      "lo": 3,
+      "loTitle": "LO 3: Upper Extremity & Plexus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Nursemaid_Elbow",
+        "Annular_Ligament"
+      ],
+      "shortAnswer": "Radial head subluxation (hyperpronation)",
+      "stem": "A 3-year-old girl refuses to move her left arm after her father pulled her upward by the hand to keep her from falling off a curb. She holds her arm slightly flexed and pronated against her abdomen without swelling or deformity. What is the definitive treatment?",
+      "clue": "Toddler pulled by arm + held pronated/flexed + no swelling/deformity.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Closed reduction via hyperpronation (or supination-flexion)",
+        "Long-arm posterior splint and orthopedic surgery",
+        "X-ray of the clavicle and sling immobilization"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Axial traction on an extended pronated forearm pulls the radial head partially out of the annular ligament (nursemaid elbow); closed reduction by hyperpronation (or supination and flexion) immediately restores full arm use. Distractor exclusion: No X-ray or surgical pinning is needed unless reduction fails or trauma suggests fracture.",
+      "secondOrderClue": "Pulled arm in toddler + arm held pronated = Nursemaid elbow -> Hyperpronation reduction.",
+      "phase1Pearl": "Immature annular ligament slips over the radial head during longitudinal traction.",
+      "phase2Hallmark": "No bony tenderness or swelling; radiographs are unnecessary.",
+      "phase3Secret": "Immediate use of arm within 5-15 minutes confirms successful reduction.",
+      "dossierBullets": {
+        "p1": [
+          "Longitudinal traction tears/slips annular ligament over radial head",
+          "Most common in ages 1-4 years"
+        ],
+        "p2": [
+          "Child holds elbow slightly flexed and forearm pronated",
+          "No focal bony tenderness or ecchymosis"
+        ],
+        "p3": [
+          "Hyperpronation of forearm (highest first-attempt success)",
+          "Alternative: supination followed by elbow flexion"
+        ]
+      }
+    },
+    {
+      "id": "MS04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Lower Extremity & Knee",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "SCFE",
+        "Pediatric_Hip"
+      ],
+      "shortAnswer": "Slipped capital femoral epiphysis (SCFE)",
+      "stem": "A 13-year-old obese boy presents with a 3-week history of right groin pain and a limp. On physical exam, passive flexion of his right hip causes obligatory external rotation and abduction. Frog-leg lateral hip radiograph shows the femoral head displaced posteriorly and inferiorly ('ice cream falling off a cone'). What is the immediate management?",
+      "clue": "Obese adolescent + obligatory external rotation on hip flexion + ice cream off cone.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Strict non-weight-bearing and urgent surgical pinning",
+        "NSAIDs, physical therapy, and Pavlik harness",
+        "Observation and repeat X-ray in 6 weeks"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Slipped capital femoral epiphysis (SCFE) is a Salter-Harris type I fracture through the proximal femoral physis requiring immediate non-weight-bearing (crutches/wheelchair) and urgent in-situ screw fixation to prevent AVN and chondrolysis. Distractor exclusion: Pavlik harness is for infant DDH; observation risks catastrophic slip progression.",
+      "secondOrderClue": "Obese teen + obligatory external rotation + ice cream off cone = SCFE -> NWB + Pinning.",
+      "phase1Pearl": "Weakened hypertrophic zone of physis during pubertal growth spurt + mechanical shear from obesity.",
+      "phase2Hallmark": "Klein line fails to intersect the lateral epiphysis on AP/frog-leg X-ray.",
+      "phase3Secret": "Assess contralateral hip as 20-40% are bilateral; screen for hypothyroidism if atypical age.",
+      "dossierBullets": {
+        "p1": [
+          "Salter-Harris type I physeal slip (metaphysis moves anterosuperiorly)",
+          "Obesity increases shear stress across open physis"
+        ],
+        "p2": [
+          "Obligatory external rotation with passive hip flexion",
+          "AP/frog-leg X-ray: 'ice cream slipping off cone'"
+        ],
+        "p3": [
+          "Immediate non-weight-bearing",
+          "Urgent single-screw in-situ pinning"
+        ]
+      }
+    },
+    {
+      "id": "MS04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Lower Extremity & Knee",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "ACL_Tear",
+        "Knee_Trauma"
+      ],
+      "shortAnswer": "Anterior cruciate ligament (ACL) tear",
+      "stem": "A 20-year-old female soccer player plants her foot and pivots, hearing a loud 'pop' followed by knee swelling within 2 hours. On exam, there is increased anterior translation of the tibia on the femur at 30° of knee flexion with a soft endpoint. Which structure is torn?",
+      "clue": "Pivoting + pop + rapid hemarthrosis (<2h) + (+) Lachman at 30°.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Anterior cruciate ligament (ACL)",
+        "Posterior cruciate ligament (PCL)",
+        "Medial collateral ligament (MCL)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The ACL prevents anterior tibial translation and internal rotation; non-contact pivoting injury with rapid hemarthrosis and a positive Lachman test (most sensitive at 30° flexion) confirms an ACL tear. Distractor exclusion: PCL tears cause posterior sag/drawer; MCL tears cause valgus laxity.",
+      "secondOrderClue": "Non-contact pivot + 'pop' + rapid hemarthrosis + (+) Lachman = ACL tear.",
+      "phase1Pearl": "ACL originates on posteromedial lateral femoral condyle and inserts on anterior intercondylar tibia.",
+      "phase2Hallmark": "Lachman test at 20-30° flexion is the most sensitive physical exam maneuver.",
+      "phase3Secret": "Often part of the 'unhappy triad' (ACL + MCL + medial meniscus).",
+      "dossierBullets": {
+        "p1": [
+          "Non-contact deceleration/valgus-internal rotation tears ACL",
+          "Vascularized synovium causes rapid intra-articular hemarthrosis"
+        ],
+        "p2": [
+          "(+) Lachman and anterior drawer tests",
+          "MRI confirms discontinuity of ACL fibers"
+        ],
+        "p3": [
+          "RICE + physical therapy",
+          "Surgical autograft reconstruction for active/pivoting athletes"
+        ]
+      }
+    },
+    {
+      "id": "MS04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Lower Extremity & Knee",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Compartment_Syndrome",
+        "Tibial_Fracture"
+      ],
+      "shortAnswer": "Emergent surgical fasciotomy",
+      "stem": "A 28-year-old man underwent closed reduction and casting of a tibial shaft fracture 6 hours ago. He now has severe, escalating leg pain unresponsive to IV morphine and excruciating pain with passive dorsiflexion of his toes. Pedal pulses are still palpable. What is the immediate treatment?",
+      "clue": "Pain out of proportion + pain with passive stretch = Compartment syndrome (do NOT wait for pulselessness).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Remove cast immediately and perform emergent surgical fasciotomy",
+        "Elevate the leg above heart level and apply ice packs",
+        "Order Doppler ultrasound and wait for loss of pedal pulses"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pain out of proportion and pain on passive stretch are the earliest signs of acute compartment syndrome; pulselessness is a late sign. Immediate cast/dressing removal and emergent fasciotomy are required to prevent muscle necrosis and Volkmann contracture. Distractor exclusion: Elevation reduces arterial perfusion pressure; waiting for pulselessness causes irreversible ischemia.",
+      "secondOrderClue": "Pain out of proportion + passive stretch pain -> Remove cast + Emergent fasciotomy (pulses are late!).",
+      "phase1Pearl": "Edema/hemorrhage inside unyielding fascial compartment raises pressure >30 mmHg (or ΔP <30 mmHg from DBP), collapsing capillaries.",
+      "phase2Hallmark": "Normal pulses do NOT exclude compartment syndrome.",
+      "phase3Secret": "Keep limb at heart level (never elevate) prior to emergent fasciotomy.",
+      "dossierBullets": {
+        "p1": [
+          "Venous/capillary collapse precedes arterial occlusion",
+          "Ischemic muscle necrosis releases myoglobin -> rhabdomyolysis"
+        ],
+        "p2": [
+          "Pain with passive stretch is most sensitive early sign",
+          "Compartment pressure >30 mmHg or DBP - ICP <30 mmHg"
+        ],
+        "p3": [
+          "Remove all constrictive dressings/casts immediately",
+          "Emergent four-compartment fasciotomy"
+        ]
+      }
+    },
+    {
+      "id": "MS04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Lower Extremity & Knee",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "DDH",
+        "Barlow_Ortolani"
+      ],
+      "shortAnswer": "Developmental dysplasia of the hip (DDH); Pavlik harness",
+      "stem": "During a routine newborn exam of a breech-delivered baby girl, adducting the flexed hip with posterior pressure produces a palpable 'clunk' of dislocation, and abducting with anterior lift reduces it back into the acetabulum. What is the diagnosis and treatment?",
+      "clue": "Breech female + (+) Barlow (dislocates) & (+) Ortolani (reduces).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Developmental dysplasia of the hip; Pavlik harness",
+        "Legg-Calvé-Perthes disease; crutches",
+        "Transient synovitis; ibuprofen"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Positive Barlow (adduct/push posterior to dislocate) and Ortolani (abduct/lift anterior to reduce) maneuvers in a breech female newborn diagnose DDH, treated with a Pavlik harness (maintains hip flexion and abduction) in infants <6 months. Distractor exclusion: Perthes and transient synovitis occur in older children (4-8 years).",
+      "secondOrderClue": "Breech female + (+) Barlow/Ortolani -> Hip US (<4-6 mo) + Pavlik harness.",
+      "phase1Pearl": "Shallow acetabulum and capsular laxity (maternal relaxin, breech positioning).",
+      "phase2Hallmark": "Hip ultrasound is preferred <4-6 months because femoral head is cartilaginous (unossified).",
+      "phase3Secret": "Pavlik harness holds hips in flexion and abduction to stimulate acetabular remodeling.",
+      "dossierBullets": {
+        "p1": [
+          "Swaddling with hips extended/adducted worsens dysplasia",
+          "Breech + firstborn + female + oligohydramnios = risk factors"
+        ],
+        "p2": [
+          "(+) Barlow/Ortolani, asymmetric thigh skinfolds, Galeazzi sign",
+          "Ultrasound <4-6 mo; X-ray >4-6 mo"
+        ],
+        "p3": [
+          "Pavlik harness for infants <6 months",
+          "Closed/open reduction + spica cast if >6 months"
+        ]
+      }
+    },
+    {
+      "id": "MS04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Lower Extremity & Knee",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Common_Fibular",
+        "Fibular_Neck"
+      ],
+      "shortAnswer": "Common fibular (peroneal) nerve (L4-S2)",
+      "stem": "A 35-year-old man fractures his lateral proximal fibular neck in a car accident. He develops inability to dorsiflex or evert his right foot, resulting in a high-stepping gait, along with numbness over the dorsum of the foot. Which nerve is injured?",
+      "clue": "Fibular neck fracture + foot drop + loss of eversion.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Common fibular (peroneal) nerve",
+        "Tibial nerve",
+        "Femoral nerve"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The common fibular nerve wraps superficially around the fibular neck; injury paralyzes both the deep fibular (dorsiflexion -> foot drop) and superficial fibular (eversion) compartments. Distractor exclusion: Tibial nerve injury impairs plantarflexion and inversion; femoral nerve impairs knee extension.",
+      "secondOrderClue": "PED: Peroneal (Fibular) = Eversion + Dorsiflexion (foot drop); TIP: Tibial = Inversion + Plantarflexion.",
+      "phase1Pearl": "Divides at fibular neck into superficial (lateral compartment: eversion) and deep (anterior compartment: dorsiflexion).",
+      "phase2Hallmark": "Steppage gait + loss of dorsal foot sensation.",
+      "phase3Secret": "Ankle-foot orthosis (AFO) prevents tripping during recovery.",
+      "dossierBullets": {
+        "p1": [
+          "Superficial course around fibular neck makes it vulnerable to trauma/casts",
+          "Supplies anterior and lateral leg compartments"
+        ],
+        "p2": [
+          "Loss of dorsiflexion (foot drop) + loss of eversion",
+          "Preserved plantarflexion and Achilles reflex"
+        ],
+        "p3": [
+          "Ankle-foot orthosis (AFO) splint",
+          "Avoid tight casts or prolonged leg crossing at fibular head"
+        ]
+      }
+    },
+    {
+      "id": "MS04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Lower Extremity & Knee",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Meniscal_Tear",
+        "McMurray_Test"
+      ],
+      "shortAnswer": "Medial meniscus tear",
+      "stem": "A 34-year-old basketball player has medial knee pain and intermittent 'locking' when climbing stairs, with swelling that developed 24 hours after twisting his knee. Rotating the tibia externally while extending the flexed knee with valgus stress produces a painful click at the medial joint line. What is injured?",
+      "clue": "Delayed swelling (24h) + locking + (+) McMurray test.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Medial meniscus",
+        "Lateral collateral ligament (LCL)",
+        "Patellar tendon"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Delayed effusion (24h, due to avascular inner meniscus), mechanical locking, joint-line tenderness, and a painful click on McMurray testing diagnose a meniscal tear. Distractor exclusion: LCL causes lateral varus instability; patellar tendon causes inability to extend knee with high-riding patella.",
+      "secondOrderClue": "Delayed effusion (24h) + locking + (+) McMurray/Thessaly = Meniscal tear.",
+      "phase1Pearl": "Outer 1/3 ('red zone') is vascularized; inner 2/3 ('white zone') is avascular.",
+      "phase2Hallmark": "Positive McMurray and Thessaly tests; MRI shows intrameniscal signal extending to articular surface.",
+      "phase3Secret": "Conservative PT for degenerative tears; arthroscopic repair (red zone) or partial meniscectomy (white zone) for locking.",
+      "dossierBullets": {
+        "p1": [
+          "Medial meniscus is C-shaped and firmly attached to MCL (torn more often)",
+          "Avascular inner zone heals poorly"
+        ],
+        "p2": [
+          "Delayed 24h synovial effusion + joint-line tenderness",
+          "(+) McMurray and Apley grind tests"
+        ],
+        "p3": [
+          "Peripheral red-zone tears: arthroscopic suture repair",
+          "Inner white-zone bucket-handle tears with locking: partial meniscectomy"
+        ]
+      }
+    },
+    {
+      "id": "MS04-Q7",
+      "lo": 4,
+      "loTitle": "LO 4: Lower Extremity & Knee",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Legg_Calve_Perthes",
+        "Pediatric_AVN"
+      ],
+      "shortAnswer": "Legg-Calvé-Perthes disease",
+      "stem": "A 6-year-old boy (normal weight) presents with a painless limp and mild hip stiffness for 2 months. On exam, hip internal rotation and abduction are limited. Pelvic radiograph shows a flattened, fragmented, and sclerotic left femoral head epiphysis. What is the diagnosis?",
+      "clue": "Thin/normal-weight 4-8 yo boy + insidious painless limp + fragmented femoral epiphysis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Legg-Calvé-Perthes disease (idiopathic AVN of femoral head)",
+        "Slipped capital femoral epiphysis (SCFE)",
+        "Septic arthritis of the hip"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Legg-Calvé-Perthes is idiopathic avascular necrosis of the capital femoral epiphysis occurring classically in boys aged 4–8 years, presenting with insidious painless limp and epiphyseal flattening/fragmentation. Distractor exclusion: SCFE occurs in obese adolescents (11–15y); septic arthritis presents acutely with fever, severe pain, and inability to bear weight.",
+      "secondOrderClue": "Boy 4-8y + painless limp + fragmented femoral epiphysis = Legg-Calvé-Perthes.",
+      "phase1Pearl": "Idiopathic interruption of medial circumflex femoral artery supply to ossific nucleus.",
+      "phase2Hallmark": "X-ray shows subchondral crescent sign, epiphyseal flattening, and sclerosis.",
+      "phase3Secret": "Bracing/casting to keep femoral head contained in acetabulum; younger age (<6y) has better prognosis.",
+      "dossierBullets": {
+        "p1": [
+          "Infarction of capital femoral epiphysis followed by creeping substitution",
+          "Boys affected 4x more often than girls"
+        ],
+        "p2": [
+          "Limited abduction and internal rotation",
+          "Sclerotic, flattened femoral epiphysis on AP/frog-leg X-ray"
+        ],
+        "p3": [
+          "Maintain femoral head containment (abduction bracing or osteotomy)",
+          "Good prognosis if onset <6 years"
+        ]
+      }
+    },
+    {
+      "id": "MS05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Crystal & Septic Joints",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Gout",
+        "Polarimetry"
+      ],
+      "shortAnswer": "Acute gout (monosodium urate)",
+      "stem": "A 56-year-old man taking hydrochlorothiazide wakes up with an exquisitely painful, erythematous, swollen right first metatarsophalangeal joint after a Thanksgiving steak and beer dinner. Synovial fluid analysis shows needle-shaped crystals that appear yellow when aligned parallel to the compensator axis. What is the diagnosis?",
+      "clue": "1st MTP podagra + thiazide/alcohol + needle-shaped, negatively birefringent (yellow parallel).",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Synovial Fluid",
+          "name": "WBC Count",
+          "value": "32,000 /mm3",
+          "ref": "<200 /mm3",
+          "status": "high"
+        },
+        {
+          "category": "Synovial Polarimetry",
+          "name": "Crystals",
+          "value": "Needle, Negatively Birefringent",
+          "ref": "None",
+          "status": "high"
+        },
+        {
+          "category": "Serum",
+          "name": "Uric Acid",
+          "value": "9.4 mg/dL",
+          "ref": "3.5-7.2 mg/dL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Acute gouty arthritis (monosodium urate)",
+        "Pseudogout (CPPD)",
+        "Septic arthritis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Needle-shaped, negatively birefringent crystals (yellow parallel, blue perpendicular) confirm acute gout, classically triggered in the 1st MTP (podagra) by thiazides, alcohol, or purine-rich meals. Distractor exclusion: CPPD shows rhomboid, positively birefringent crystals (blue parallel); septic arthritis has >50,000 WBCs with bacteria on Gram stain.",
+      "secondOrderClue": "Needle + Negatively birefringent (Yellow parallel) = Gout (MSU).",
+      "phase1Pearl": "Thiazides compete with uric acid for OAT secretion in proximal tubule; alcohol ↑lactate (competes for excretion).",
+      "phase2Hallmark": "Synovial WBC 2,000-50,000 (PMN-predominant) + needle-shaped negatively birefringent crystals.",
+      "phase3Secret": "Treat acutely with NSAIDs (indomethacin), colchicine, or prednisone; do NOT start/stop allopurinol acutely.",
+      "dossierBullets": {
+        "p1": [
+          "NLRP3 inflammasome activation by MSU crystals -> IL-1β release",
+          "90% of gout is due to renal uric acid underexcretion"
+        ],
+        "p2": [
+          "Needle-shaped, negatively birefringent crystals",
+          "Rat-bite punched-out erosions with overhanging edges in chronic tophaceous gout"
+        ],
+        "p3": [
+          "Acute: Indomethacin, colchicine, or steroids",
+          "Chronic prophylaxis: Allopurinol or febuxostat (xanthine oxidase inhibitors)"
+        ]
+      }
+    },
+    {
+      "id": "MS05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Crystal & Septic Joints",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "CPPD_Pseudogout",
+        "Chondrocalcinosis"
+      ],
+      "shortAnswer": "Calcium pyrophosphate dihydrate (CPPD)",
+      "stem": "A 74-year-old woman with hemochromatosis develops acute swelling and warmth of her right knee. Knee X-ray demonstrates linear calcifications within the meniscal articular cartilage. Arthrocentesis reveals rhomboid-shaped crystals that appear blue when parallel to the slow ray of the compensator. What is the crystal composition?",
+      "clue": "Knee + chondrocalcinosis + rhomboid, positively birefringent (blue parallel).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Calcium pyrophosphate dihydrate (CPPD)",
+        "Monosodium urate (MSU)",
+        "Hydroxyapatite"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pseudogout (CPPD) is associated with age, hemochromatosis, and hyperparathyroidism; it shows chondrocalcinosis on X-ray and rhomboid, positively birefringent crystals (blue when parallel). Distractor exclusion: MSU is needle-shaped and negatively birefringent; hydroxyapatite is non-birefringent.",
+      "secondOrderClue": "Rhomboid + Positively birefringent (Blue parallel) + Chondrocalcinosis = Pseudogout (CPPD).",
+      "phase1Pearl": "Excess pyrophosphate in cartilage matrix complexes with calcium (linked to hemochromatosis, hyperPTH, hypomagnesemia).",
+      "phase2Hallmark": "Chondrocalcinosis of knee meniscus or triangular fibrocartilage of wrist.",
+      "phase3Secret": "Treat with intra-articular steroids, NSAIDs, or colchicine.",
+      "dossierBullets": {
+        "p1": [
+          "Pyrophosphate deposition in hyaline and fibrocartilage",
+          "Screen younger CPPD patients for hemochromatosis/hyperparathyroidism"
+        ],
+        "p2": [
+          "Rhomboid-shaped, weakly positively birefringent crystals",
+          "Linear cartilage calcification (chondrocalcinosis)"
+        ],
+        "p3": [
+          "Intra-articular glucocorticoids or oral NSAIDs",
+          "Address underlying metabolic disorder"
+        ]
+      }
+    },
+    {
+      "id": "MS05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Crystal & Septic Joints",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Septic_Arthritis",
+        "Arthrocentesis"
+      ],
+      "shortAnswer": "Synovial WBC 84,000 (>85% PMNs); IV antibiotics + drainage",
+      "stem": "A 23-year-old sexually active woman presents with fever, migratory polyarthralgias, tenosynovitis, and a painful, swollen right knee with painless pustular skin lesions on her hands. Arthrocentesis is performed. Which synovial profile and management are expected?",
+      "clue": "Young sexually active adult + migratory arthralgia + tenosynovitis + pustules = Disseminated gonococcal septic arthritis.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Synovial Fluid",
+          "name": "WBC Count",
+          "value": "84,000 /mm3",
+          "ref": "<200 /mm3",
+          "status": "high"
+        },
+        {
+          "category": "Synovial Fluid",
+          "name": "PMN %",
+          "value": "91%",
+          "ref": "<25%",
+          "status": "high"
+        },
+        {
+          "category": "Synovial Fluid",
+          "name": "Glucose",
+          "value": "28 mg/dL",
+          "ref": "~Serum (>60)",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "WBC 84,000/mm3 (>85% PMNs); IV ceftriaxone + joint drainage",
+        "WBC 1,200/mm3 (mononuclear); oral NSAIDs",
+        "WBC 18,000/mm3 with negative birefringence; colchicine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Septic arthritis presents with synovial WBC >50,000/mm3 (>75% PMNs) and low glucose; in a young sexually active adult with dermatitis-tenosynovitis-polyarthralgia triad, N. gonorrhoeae is most likely, requiring IV ceftriaxone (+ azithromycin/doxycycline for Chlamydia) and joint drainage. Distractor exclusion: <2,000 WBC is non-inflammatory (OA); negatively birefringent crystals indicate gout.",
+      "secondOrderClue": "Synovial WBC >50,000 (>75% PMNs) = Septic arthritis -> IV antibiotics + surgical drainage.",
+      "phase1Pearl": "Hematogenous seeding of synovium triggers rapid protease-mediated cartilage destruction.",
+      "phase2Hallmark": "Thayer-Martin culture or NAAT confirms N. gonorrhoeae (Gram stain often negative in DGI).",
+      "phase3Secret": "Emergent joint drainage + IV ceftriaxone (use vancomycin + ceftriaxone if S. aureus suspected).",
+      "dossierBullets": {
+        "p1": [
+          "Neisseria gonorrhoeae disseminates in complement (C5-C9) deficiency or menstruation",
+          "S. aureus is #1 overall cause of nongonococcal septic arthritis"
+        ],
+        "p2": [
+          "Purulent synovial fluid: WBC >50,000, >75% PMNs, ↓glucose",
+          "Pustular skin lesions + tenosynovitis"
+        ],
+        "p3": [
+          "IV ceftriaxone + joint aspiration/washout",
+          "Treat partner and co-treat Chlamydia"
+        ]
+      }
+    },
+    {
+      "id": "MS05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Crystal & Septic Joints",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osteoarthritis",
+        "Heberden_Bouchard"
+      ],
+      "shortAnswer": "Osteoarthritis (wear and tear)",
+      "stem": "A 66-year-old retired carpenter presents with bilateral knee and hand pain that worsens throughout the day and improves with rest. Morning stiffness lasts 15 minutes. Exam reveals bony enlargements at the DIP (Heberden) and PIP (Bouchard) joints with joint crepitus. What is the diagnosis?",
+      "clue": "Pain worse with use + stiffness <30 min + Heberden/Bouchard nodes.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Osteoarthritis",
+        "Rheumatoid arthritis",
+        "Psoriatic arthritis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteoarthritis presents with use-related joint pain, morning stiffness <30 minutes, DIP (Heberden) and PIP (Bouchard) osteophytes, and asymmetric joint space narrowing/subchondral sclerosis on X-ray. Distractor exclusion: RA spares the DIPs and has morning stiffness >1 hour; psoriatic arthritis is inflammatory with nail pitting and pencil-in-cup erosions.",
+      "secondOrderClue": "Stiffness <30 min + DIP/PIP nodes + worse with use = OA; Stiffness >1h + MCP/PIP (spares DIP) = RA.",
+      "phase1Pearl": "Mechanical wear degrades articular proteoglycans and type II collagen -> subchondral eburnation.",
+      "phase2Hallmark": "X-ray: Joint space narrowing, Subchondral sclerosis, Subchondral cysts, Osteophytes.",
+      "phase3Secret": "First-line: weight loss, physical therapy, topical/oral NSAIDs, acetaminophen.",
+      "dossierBullets": {
+        "p1": [
+          "Chondrocyte degradation exceeds matrix synthesis",
+          "Non-inflammatory synovial fluid (WBC <2,000)"
+        ],
+        "p2": [
+          "Heberden (DIP) and Bouchard (PIP) osteophytes",
+          "X-ray: osteophytes + subchondral sclerosis + asymmetric narrowing"
+        ],
+        "p3": [
+          "Weight loss + low-impact exercise + topical/oral NSAIDs",
+          "Joint arthroplasty for end-stage refractory pain"
+        ]
+      }
+    },
+    {
+      "id": "MS05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Crystal & Septic Joints",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Colchicine_Mechanism",
+        "Gout_Pharm"
+      ],
+      "shortAnswer": "Inhibits microtubule polymerization (β-tubulin)",
+      "stem": "A 60-year-old man with acute podagra and stage 3 CKD is prescribed colchicine. By what molecular mechanism does colchicine abort an acute gout flare?",
+      "clue": "Colchicine binds tubulin -> halts neutrophil chemotaxis/phagocytosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Binds β-tubulin to inhibit microtubule polymerization and neutrophil migration",
+        "Inhibits xanthine oxidase to block hypoxanthine-to-uric-acid conversion",
+        "Inhibits URAT1 in the proximal tubule to increase uric acid excretion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Colchicine binds intracellular tubulin, preventing microtubule assembly and halting neutrophil chemotaxis, degranulation, and phagocytosis of MSU crystals. Distractor exclusion: Xanthine oxidase inhibition describes allopurinol/febuxostat; URAT1 inhibition describes probenecid (both are chronic urate-lowering drugs, not acute).",
+      "secondOrderClue": "Colchicine = Microtubule inhibitor (acute gout); Allopurinol = Xanthine oxidase inhibitor (chronic).",
+      "phase1Pearl": "Disrupting microtubules blocks neutrophil migration and inflammasome assembly.",
+      "phase2Hallmark": "Adverse effect: severe diarrhea/GI toxicity (dose-limiting).",
+      "phase3Secret": "Avoid or reduce dose in severe renal/hepatic impairment or with strong CYP3A4/P-gp inhibitors.",
+      "dossierBullets": {
+        "p1": [
+          "Binds β-tubulin -> blocks spindle and cytoskeleton polymerization",
+          "Decreases neutrophil adhesion and LTB4 release"
+        ],
+        "p2": [
+          "Rapidly relieves acute gout if given within 24-36 hours",
+          "GI toxicity (nausea, vomiting, diarrhea) common"
+        ],
+        "p3": [
+          "Use low-dose regimen (1.2 mg then 0.6 mg 1h later)",
+          "Contraindicated with clarithromycin/cyclosporine in renal disease"
+        ]
+      }
+    },
+    {
+      "id": "MS05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Crystal & Septic Joints",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Osteomyelitis",
+        "Sickle_Cell_Bone"
+      ],
+      "shortAnswer": "Salmonella spp. osteomyelitis; MRI",
+      "stem": "An 11-year-old boy with sickle cell disease develops fever, point tenderness over his left femur, and refusal to walk. Plain radiographs of the femur are unremarkable, and ESR/CRP are markedly elevated. Which pathogen is uniquely associated with his condition and what is the most sensitive diagnostic imaging?",
+      "clue": "Sickle cell + bone pain/fever -> Salmonella (though S. aureus is #1 overall) + MRI.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Salmonella spp.; MRI of the femur",
+        "Pseudomonas aeruginosa; plain X-ray",
+        "Streptococcus pyogenes; bone scan"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: While S. aureus is the #1 cause of osteomyelitis overall, patients with sickle cell disease are uniquely predisposed to Salmonella osteomyelitis due to intestinal microinfarcts and autosplenectomy; MRI is the most sensitive imaging modality early (plain X-rays take 10-14 days to show lytic changes). Distractor exclusion: Pseudomonas is linked to puncture wounds through sneakers; plain X-rays are insensitive early.",
+      "secondOrderClue": "Sickle cell osteomyelitis = Salmonella; Sneaker puncture = Pseudomonas; IVDU = S. aureus/Pseudomonas; #1 overall = S. aureus.",
+      "phase1Pearl": "Metaphyseal sluggish blood flow + autosplenectomy impair clearance of encapsulated Salmonella.",
+      "phase2Hallmark": "MRI shows bone marrow edema and subperiosteal abscess within 24-48 hours.",
+      "phase3Secret": "Obtain blood/bone cultures before starting empiric IV vancomycin + ceftriaxone.",
+      "dossierBullets": {
+        "p1": [
+          "Infarcted bone marrow serves as nidus for hematogenous seeding",
+          "Sequestrum (dead bone) and involucrum (new periosteal bone) in chronic disease"
+        ],
+        "p2": [
+          "MRI is gold-standard imaging (90-100% sensitive)",
+          "Elevated ESR, CRP, and leukocytosis"
+        ],
+        "p3": [
+          "Bone biopsy/blood cultures -> 4-6 weeks targeted IV antibiotics",
+          "Surgical debridement for sequestrum or abscess"
+        ]
+      }
+    },
+    {
+      "id": "MS06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Spondyloarthropathies & Myopathies",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Ankylosing_Spondylitis",
+        "HLA_B27"
+      ],
+      "shortAnswer": "Ankylosing spondylitis (HLA-B27)",
+      "stem": "A 26-year-old man presents with 6 months of insidious low back stiffness lasting 90 minutes each morning that improves with hot showers and exercise. Exam reveals loss of lumbar lordosis, limited forward flexion (positive Schober test), and painful red eye (anterior uveitis). Pelvic X-ray shows bilateral sacroiliac joint fusion. What is the diagnosis?",
+      "clue": "Young man + back stiffness >1h improved by exercise + uveitis + sacroiliitis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Ankylosing spondylitis",
+        "Lumbar disc herniation",
+        "Osteoarthritis of the spine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ankylosing spondylitis is an HLA-B27 seronegative spondyloarthropathy causing inflammatory back pain (worse with rest, better with exercise), sacroiliitis, bamboo spine, positive Schober test, and anterior uveitis. Distractor exclusion: Disc herniation and OA worsen with activity and lack sacroiliac fusion or uveitis.",
+      "secondOrderClue": "Young man + morning stiffness >1h + improves with exercise + uveitis + bamboo spine = Ankylosing Spondylitis.",
+      "phase1Pearl": "HLA-B27 misfolding/immune activation drives enthesitis and syndesmophyte ossification.",
+      "phase2Hallmark": "Bilateral sacroiliitis -> bamboo spine on X-ray; ↓Schober test (<5 cm expansion).",
+      "phase3Secret": "First-line: NSAIDs + physical therapy; add TNF-α inhibitors (etanercept/adalimumab) if refractory.",
+      "dossierBullets": {
+        "p1": [
+          "Enthesitis (inflammation at tendon/ligament insertion into bone)",
+          "Associated with aortic regurgitation and apical pulmonary fibrosis"
+        ],
+        "p2": [
+          "Sacroiliitis and bridging syndesmophytes ('bamboo spine')",
+          "HLA-B27 positive in ~90%; RF negative"
+        ],
+        "p3": [
+          "NSAIDs + daily stretching/exercise",
+          "TNF-α or IL-17 inhibitors for axial disease refractory to NSAIDs"
+        ]
+      }
+    },
+    {
+      "id": "MS06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Spondyloarthropathies & Myopathies",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Dermatomyositis",
+        "Perifascicular_Atrophy"
+      ],
+      "shortAnswer": "CD4+ T-cell / complement-mediated perifascicular atrophy",
+      "stem": "A 52-year-old woman presents with symmetric proximal muscle weakness (difficulty combing her hair and climbing stairs), a violaceous periorbital rash, and scaly erythematous plaques over her MCP/PIP joints. Serum CK is 3,200 U/L. What is the pathophysiologic mechanism seen on muscle biopsy?",
+      "clue": "Proximal weakness + heliotrope rash + Gottron papules = Dermatomyositis.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Muscle Enzymes",
+          "name": "Creatine Kinase (CK)",
+          "value": "3,200 U/L",
+          "ref": "30-200 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Serology",
+          "name": "Anti-Mi-2 / ANA",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Inflammatory",
+          "name": "ESR",
+          "value": "54 mm/hr",
+          "ref": "<20 mm/hr",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "CD4+ T-cell and complement-mediated perimysial capillary injury with perifascicular atrophy",
+        "CD8+ cytotoxic T-cell invasion of healthy endomysial muscle fibers",
+        "Non-caseating granulomas infiltrating peripheral nerve fascicles"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Dermatomyositis is a humoral/complement-mediated microangiopathy driven by perimysial CD4+ T cells and B cells, producing characteristic perifascicular atrophy on muscle biopsy. Distractor exclusion: Endomysial CD8+ T-cell invasion of non-necrotic fibers characterizes polymyositis (no rash).",
+      "secondOrderClue": "Dermatomyositis = Perimysial CD4+ + Perifascicular atrophy; Polymyositis = Endomysial CD8+.",
+      "phase1Pearl": "Membrane attack complex (C5b-9) deposits in endomysial capillaries -> ischemia of outer fascicle fibers.",
+      "phase2Hallmark": "Heliotrope rash, Gottron papules, shawl sign, mechanic's hands; anti-Mi-2 or anti-Jo-1.",
+      "phase3Secret": "High-dose corticosteroids + age-appropriate malignancy screening (ovarian, lung, breast, GI).",
+      "dossierBullets": {
+        "p1": [
+          "Microangiopathy causes dropout of capillaries at periphery of fascicles",
+          "Strong paraneoplastic association with occult adenocarcinoma"
+        ],
+        "p2": [
+          "Perifascicular atrophy + perimysial CD4+ infiltrate",
+          "Elevated CK, aldolase, AST/ALT, LDH"
+        ],
+        "p3": [
+          "Prednisone 1 mg/kg/day + methotrexate/azathioprine",
+          "Mandatory age-appropriate cancer screening"
+        ]
+      }
+    },
+    {
+      "id": "MS06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Spondyloarthropathies & Myopathies",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Polymyalgia_Rheumatica",
+        "GCA_Link"
+      ],
+      "shortAnswer": "Polymyalgia rheumatica (normal CK, ↑↑ESR); low-dose prednisone",
+      "stem": "A 70-year-old woman reports severe pain and morning stiffness in her neck, shoulders, and pelvic girdle for 6 weeks, making it hard to get out of bed. Strength testing is normal (pain-limited only), CK is 85 U/L, and ESR is 88 mm/hr. She denies headache or jaw claudication. What is the diagnosis and treatment?",
+      "clue": "Elderly + shoulder/hip pain/stiffness + ↑↑ESR + NORMAL CK.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Inflammatory",
+          "name": "ESR",
+          "value": "88 mm/hr",
+          "ref": "<30 mm/hr",
+          "status": "high"
+        },
+        {
+          "category": "Muscle Enzymes",
+          "name": "Creatine Kinase (CK)",
+          "value": "85 U/L",
+          "ref": "30-200 U/L",
+          "status": "normal"
+        },
+        {
+          "category": "Serology",
+          "name": "RF / Anti-CCP",
+          "value": "Negative",
+          "ref": "Negative",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Polymyalgia rheumatica; low-dose oral prednisone (15 mg/day)",
+        "Polymyositis; high-dose IV methylprednisolone",
+        "Fibromyalgia; duloxetine and graded exercise"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Polymyalgia rheumatica (PMR) presents in adults >50 with symmetric shoulder/hip girdle pain and stiffness, markedly elevated ESR/CRP, and a NORMAL CK (distinguishing it from myositis), showing dramatic response to low-dose prednisone. Distractor exclusion: Polymyositis has markedly elevated CK and true weakness; fibromyalgia has normal ESR/CRP.",
+      "secondOrderClue": "PMR: >50y + shoulder/hip stiffness + ↑↑ESR + NORMAL CK -> Low-dose prednisone (screen for GCA!).",
+      "phase1Pearl": "Synovitis and bursitis of proximal joints mediated by IL-6; strongly associated with Giant Cell Arteritis (15-20%).",
+      "phase2Hallmark": "Normal CK/aldolase + ESR often >50-100 mm/hr.",
+      "phase3Secret": "Always ask about temporal headache, jaw claudication, or vision loss (GCA requires high-dose steroids).",
+      "dossierBullets": {
+        "p1": [
+          "IL-6-driven periarticular inflammation without muscle fiber necrosis",
+          "Shares HLA-DR4 association with Giant Cell Arteritis"
+        ],
+        "p2": [
+          "Normal serum CK + markedly elevated ESR/CRP",
+          "Pain-limited motion rather than true neurogenic/myopathic weakness"
+        ],
+        "p3": [
+          "Dramatic improvement within days on low-dose prednisone (15-20 mg/day)",
+          "Escalate to 40-60 mg + temporal artery biopsy if GCA symptoms arise"
+        ]
+      }
+    },
+    {
+      "id": "MS06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Spondyloarthropathies & Myopathies",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Reactive_Arthritis",
+        "Triad"
+      ],
+      "shortAnswer": "Reactive arthritis (Chlamydia / GI trigger)",
+      "stem": "A 25-year-old man presents 3 weeks after a bout of bloody diarrhea with asymmetric swelling of his left knee and right ankle, painful bilateral conjunctivitis, and dysuria with urethral discharge. What is the most likely diagnosis?",
+      "clue": "Post-GI or Chlamydia infection -> Arthritis + Conjunctivitis + Urethritis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Reactive arthritis (HLA-B27 seronegative spondyloarthropathy)",
+        "Disseminated gonococcal infection",
+        "Systemic lupus erythematosus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Reactive arthritis follows Chlamydia trachomatis or enteric bacterial infections (Campylobacter, Salmonella, Shigella, Yersinia) and presents with asymmetric oligoarthritis, conjunctivitis/uveitis, urethritis, and keratoderma blennorrhagicum. Distractor exclusion: Gonorrhea presents with pustular skin lesions and tenosynovitis rather than conjunctivitis/enthesitis; SLE has positive ANA/dsDNA.",
+      "secondOrderClue": "Can't see (conjunctivitis), can't pee (urethritis), can't climb a tree (arthritis) = Reactive arthritis.",
+      "phase1Pearl": "Molecular mimicry in HLA-B27+ hosts after mucosal Chlamydia or enteric infection.",
+      "phase2Hallmark": "Sterile synovial fluid (culture negative) + circinate balanitis + keratoderma blennorrhagicum.",
+      "phase3Secret": "NSAIDs for arthritis; treat active Chlamydia if present; sulfasalazine/TNF-inhibitors if chronic.",
+      "dossierBullets": {
+        "p1": [
+          "Immune-mediated sterile synovitis triggered by prior mucosal infection",
+          "Associated with Achilles enthesitis and dactylitis ('sausage digit')"
+        ],
+        "p2": [
+          "Culture-negative inflammatory synovial fluid",
+          "HLA-B27 positive in ~50-80%"
+        ],
+        "p3": [
+          "First-line: NSAIDs",
+          "DMARDs (sulfasalazine) if persistent >6 months"
+        ]
+      }
+    },
+    {
+      "id": "MS06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Spondyloarthropathies & Myopathies",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Psoriatic_Arthritis",
+        "Pencil_In_Cup"
+      ],
+      "shortAnswer": "Psoriatic arthritis (DIP + nail pitting)",
+      "stem": "A 40-year-old man with silvery, scaly plaques on his extensor elbows develops asymmetric swelling of his entire right index finger ('sausage digit') and DIP joint pain with nail pitting. Hand X-ray shows central bone erosion with whittling of the distal phalanx ('pencil-in-cup' deformity). What is the diagnosis?",
+      "clue": "Extensor plaques + nail pitting + dactylitis + pencil-in-cup DIP deformity.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Psoriatic arthritis",
+        "Rheumatoid arthritis",
+        "Osteoarthritis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Psoriatic arthritis is an HLA-B27 spondyloarthropathy affecting DIP joints, causing dactylitis ('sausage digits'), nail pitting/onycholysis, and classic 'pencil-in-cup' deformities on X-ray. Distractor exclusion: RA spares the DIPs; OA causes bony osteophytes (Heberden nodes) rather than erosive pencil-in-cup changes.",
+      "secondOrderClue": "Psoriasis + nail pitting + dactylitis + DIP pencil-in-cup = Psoriatic arthritis.",
+      "phase1Pearl": "IL-17/IL-23 and TNF-α drive simultaneous bone erosion and entheseal new bone formation.",
+      "phase2Hallmark": "Nail pitting/onycholysis correlates strongly with DIP joint involvement.",
+      "phase3Secret": "Treat with NSAIDs, methotrexate, or biologics (TNF-α, IL-17, or IL-12/23 inhibitors).",
+      "dossierBullets": {
+        "p1": [
+          "Entheseal inflammation spreads to adjacent DIP synovium and nail bed",
+          "RF and anti-CCP negative"
+        ],
+        "p2": [
+          "'Pencil-in-cup' DIP erosions on hand radiograph",
+          "Dactylitis ('sausage digit') and nail pitting"
+        ],
+        "p3": [
+          "First-line DMARD: Methotrexate or TNF-α/IL-17 inhibitors",
+          "Avoid systemic steroids (risk of pustular psoriasis rebound)"
+        ]
+      }
+    },
+    {
+      "id": "MS06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Spondyloarthropathies & Myopathies",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Duchenne_MD",
+        "Gowers_Sign"
+      ],
+      "shortAnswer": "Duchenne muscular dystrophy (X-linked frameshift)",
+      "stem": "A 4-year-old boy has progressive difficulty climbing stairs and uses his hands to 'walk' up his thighs when rising from the floor. Exam shows enlarged, firm calves. Serum CK is 14,500 U/L. Which genetic defect causes this condition?",
+      "clue": "Young boy + Gowers sign + calf pseudohypertrophy + massive ↑CK.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "X-linked frameshift deletion in the dystrophin (DMD) gene",
+        "Autosomal dominant CTG trinucleotide repeat expansion",
+        "X-linked missense mutation with partially functional dystrophin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Duchenne muscular dystrophy (DMD) is caused by an X-linked recessive frameshift mutation resulting in absent dystrophin, presenting before age 5 with Gowers sign, calf pseudohypertrophy (fibrofatty replacement), and dilated cardiomyopathy. Distractor exclusion: CTG repeat causes myotonic dystrophy; partially functional dystrophin (non-frameshift) causes milder Becker MD.",
+      "secondOrderClue": "Gowers sign + calf pseudohypertrophy + ↑↑CK (<5y) = Duchenne MD (absent dystrophin, frameshift).",
+      "phase1Pearl": "Dystrophin anchors intracellular actin to extracellular laminin; absence causes sarcolemmal tearing during contraction.",
+      "phase2Hallmark": "Muscle biopsy shows myofiber necrosis, regeneration, and fibrofatty replacement.",
+      "phase3Secret": "Prednisone slows progression; screen for dilated cardiomyopathy and respiratory failure.",
+      "dossierBullets": {
+        "p1": [
+          "Frameshift mutation truncates dystrophin -> complete loss of protein",
+          "Massive CK elevation from ongoing sarcolemmal breakdown"
+        ],
+        "p2": [
+          "Gowers maneuver (proximal pelvic/thigh weakness)",
+          "Calf pseudohypertrophy (fat and fibrosis replacing muscle)"
+        ],
+        "p3": [
+          "Corticosteroids (prednisone/deflazacort) prolong ambulation",
+          "Monitor echocardiogram (dilated cardiomyopathy) and PFTs"
+        ]
+      }
+    },
+    {
+      "id": "MS07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Metabolic Bone Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Paget_Disease",
+        "ALP_Elevation"
+      ],
+      "shortAnswer": "Paget disease of bone",
+      "stem": "A 69-year-old man notices his hat no longer fits and he has progressive bilateral hearing loss. Labs show normal serum calcium (9.4 mg/dL), normal phosphate (3.6 mg/dL), normal PTH, and an alkaline phosphatase of 920 U/L. Skull X-ray reveals thickened calvarium with mixed lytic and blastic 'cotton-wool' lesions. What is the diagnosis?",
+      "clue": "↑Hat size + CN VIII deafness + ↑↑ALP with NORMAL Ca/PO4 + cotton-wool skull.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Bone Panel",
+          "name": "Alkaline Phosphatase (ALP)",
+          "value": "920 U/L",
+          "ref": "44-147 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Electrolytes",
+          "name": "Calcium / Phosphate",
+          "value": "9.4 / 3.6 mg/dL",
+          "ref": "8.5-10.5 / 2.5-4.5",
+          "status": "normal"
+        },
+        {
+          "category": "Endocrine",
+          "name": "PTH",
+          "value": "42 pg/mL",
+          "ref": "10-65 pg/mL",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Paget disease of bone (osteitis deformans)",
+        "Osteomalacia",
+        "Primary hyperparathyroidism"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Paget disease causes disorganized bone remodeling (osteoclastic resorption followed by chaotic osteoblastic woven/mosaic bone), presenting with ↑hat size, CN VIII compression deafness, cotton-wool skull, and isolated ↑↑ALP with normal Ca/PO4. Distractor exclusion: Osteomalacia has ↓Ca and ↓PO4; hyperparathyroidism has ↑Ca, ↓PO4, and ↑PTH.",
+      "secondOrderClue": "Normal Ca/PO4 + ↑↑ALP + ↑hat size/deafness = Paget disease -> Bisphosphonates (zoledronic acid).",
+      "phase1Pearl": "Three phases: lytic (hyperactive osteoclasts) -> mixed -> sclerotic (mosaic lamellar bone).",
+      "phase2Hallmark": "Skull/pelvis/tibia involvement; high-output cardiac failure from hypervascular bone.",
+      "phase3Secret": "Treat with IV zoledronic acid (or oral alendronate); ~1% risk of osteosarcoma.",
+      "dossierBullets": {
+        "p1": [
+          "Excessive osteoclastic resorption coupled to chaotic osteoblastic bone formation",
+          "Mosaic pattern of cement lines on histology"
+        ],
+        "p2": [
+          "Isolated markedly elevated ALP; normal Ca, PO4, PTH",
+          "Cotton-wool skull and saber-shin tibia on X-ray"
+        ],
+        "p3": [
+          "Bisphosphonates (zoledronic acid) inhibit osteoclasts",
+          "Monitor for secondary osteosarcoma if sudden bone pain worsens"
+        ]
+      }
+    },
+    {
+      "id": "MS07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Metabolic Bone Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Osteoporosis",
+        "Bisphosphonate_Mechanism"
+      ],
+      "shortAnswer": "Osteoclast apoptosis via farnesyl pyrophosphate synthase inhibition",
+      "stem": "A 64-year-old postmenopausal woman has a DEXA T-score of -2.8 at the femoral neck and normal serum calcium, phosphate, and ALP. She is started on oral alendronate. How does this drug increase bone mineral density?",
+      "clue": "Alendronate (nitrogen-containing bisphosphonate) targets osteoclast mevalonate pathway.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Inhibits farnesyl pyrophosphate synthase in osteoclasts, inducing apoptosis",
+        "Binds RANKL directly to prevent osteoclast precursor maturation",
+        "Stimulates osteoblast PTH1R receptors when given intermittently"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Nitrogen-containing bisphosphonates (alendronate, zoledronate) bind hydroxyapatite and are ingested by osteoclasts, inhibiting farnesyl pyrophosphate synthase in the mevalonate pathway and inducing osteoclast apoptosis. Distractor exclusion: Direct RANKL binding describes denosumab; intermittent PTH1R agonism describes teriparatide.",
+      "secondOrderClue": "Bisphosphonates = Inhibit FPP synthase -> osteoclast apoptosis; Denosumab = Anti-RANKL.",
+      "phase1Pearl": "Loss of estrogen ↑IL-1/IL-6/TNF -> ↑RANKL / ↓OPG -> trabecular bone loss.",
+      "phase2Hallmark": "DEXA T-score ≤ -2.5 (osteoporosis) with normal Ca, PO4, PTH, ALP.",
+      "phase3Secret": "Take alendronate with full glass of water and stay upright 30 min to prevent pill esophagitis.",
+      "dossierBullets": {
+        "p1": [
+          "Hydroxyapatite-bound drug is released during acid resorption by osteoclasts",
+          "Mevalonate pathway blockade prevents prenylation of small GTPases"
+        ],
+        "p2": [
+          "DEXA T-score ≤ -2.5; normal serum Ca/PO4/ALP",
+          "Screen all women ≥65 years (or younger with risk factors)"
+        ],
+        "p3": [
+          "Alendronate + Calcium + Vitamin D",
+          "Rare risks: osteonecrosis of jaw, atypical subtrochanteric femur fracture"
+        ]
+      }
+    },
+    {
+      "id": "MS07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Metabolic Bone Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Osteomalacia",
+        "Vitamin_D"
+      ],
+      "shortAnswer": "↓Ca, ↓PO4, ↑PTH, ↑ALP; Looser zones",
+      "stem": "A 72-year-old housebound woman with celiac disease presents with diffuse bone pain, proximal muscle weakness, and a waddling gait. Pelvic X-ray shows transverse radiolucent bands perpendicular to the cortex (Looser pseudofractures). Which laboratory profile confirms her diagnosis?",
+      "clue": "Celiac/housebound (Vit D deficiency) + bone pain + Looser zones = Osteomalacia.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Calcium / Phosphate",
+          "value": "7.9 / 1.9 mg/dL",
+          "ref": "8.5-10.5 / 2.5-4.5",
+          "status": "low"
+        },
+        {
+          "category": "Endocrine",
+          "name": "PTH / 25-OH Vit D",
+          "value": "145 pg/mL / 7 ng/mL",
+          "ref": "10-65 / 30-100",
+          "status": "high"
+        },
+        {
+          "category": "Bone Panel",
+          "name": "Alkaline Phosphatase",
+          "value": "280 U/L",
+          "ref": "44-147 U/L",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Low Ca, low PO4, high PTH, high ALP, low 25-OH Vitamin D",
+        "Normal Ca, normal PO4, normal PTH, normal ALP",
+        "High Ca, low PO4, high PTH, high ALP"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vitamin D deficiency impairs intestinal Ca and PO4 absorption, triggering secondary hyperparathyroidism (↑PTH -> renal PO4 wasting) and compensatory osteoblastic activity (↑ALP), resulting in unmineralized osteoid (osteomalacia). Distractor exclusion: All-normal labs characterize osteoporosis; high Ca + high PTH characterizes primary hyperparathyroidism.",
+      "secondOrderClue": "Osteomalacia = ↓Ca, ↓PO4, ↑PTH, ↑ALP, ↓25-OH Vit D + Looser zones.",
+      "phase1Pearl": "Defective mineralization of osteoid matrix in adults (closed growth plates; in children = rickets).",
+      "phase2Hallmark": "Looser zones (pseudofractures) and widened unmineralized osteoid seams on biopsy.",
+      "phase3Secret": "Treat with high-dose Vitamin D (ergocalciferol/cholecalciferol) + calcium.",
+      "dossierBullets": {
+        "p1": [
+          "↓25-OH Vitamin D -> ↓intestinal Ca/PO4 absorption",
+          "Secondary ↑PTH normalizes or partially raises Ca at expense of ↓PO4"
+        ],
+        "p2": [
+          "↓Ca, ↓PO4, ↑PTH, ↑ALP",
+          "Looser pseudofractures on X-ray; rachitic rosary/bowed legs in children"
+        ],
+        "p3": [
+          "Replete Vitamin D and calcium",
+          "Treat underlying malabsorption (celiac gluten-free diet)"
+        ]
+      }
+    },
+    {
+      "id": "MS07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Metabolic Bone Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osteogenesis_Imperfecta",
+        "COL1A1"
+      ],
+      "shortAnswer": "Osteogenesis imperfecta (Type I collagen)",
+      "stem": "A 5-year-old boy presents with his third long-bone fracture after minimal trauma. On exam, he has blue sclerae, opalescent translucent teeth, and mild conductive hearing loss. What is the underlying molecular defect?",
+      "clue": "Recurrent fractures + blue sclerae + dentinogenesis imperfecta + hearing loss.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Autosomal dominant defect in COL1A1 or COL1A2 (type I collagen)",
+        "Autosomal recessive defect in carbonic anhydrase II (osteopetrosis)",
+        "X-linked defect in PHEX (hypophosphatemic rickets)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteogenesis imperfecta ('brittle bone disease') is most commonly caused by autosomal dominant mutations in COL1A1/COL1A2, reducing or altering type I collagen in bone, sclera (blue choroid shows through), teeth, and middle ear ossicles. Distractor exclusion: Carbonic anhydrase II deficiency causes osteopetrosis (Erlenmeyer flask, marble bone); PHEX causes X-linked hypophosphatemic rickets.",
+      "secondOrderClue": "Fractures + Blue sclerae + Hearing loss + Dental defects = Osteogenesis Imperfecta (COL1A1/2).",
+      "phase1Pearl": "Defective triple-helix formation or decreased quantity of type I collagen.",
+      "phase2Hallmark": "Multiple healed fractures in different stages (must distinguish from child abuse).",
+      "phase3Secret": "IV bisphosphonates reduce fracture rates; supportive orthopedic care.",
+      "dossierBullets": {
+        "p1": [
+          "COL1A1/COL1A2 mutations impair procollagen α-chain assembly",
+          "Thin sclera reveals underlying pigmented choroid"
+        ],
+        "p2": [
+          "Blue sclerae + dentinogenesis imperfecta + otosclerosis",
+          "Osteopenia and multiple fractures on radiograph"
+        ],
+        "p3": [
+          "Bisphosphonates (pamidronate) + physical therapy",
+          "Avoid misdiagnosing as non-accidental trauma"
+        ]
+      }
+    },
+    {
+      "id": "MS07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Metabolic Bone Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Osteopetrosis",
+        "Carbonic_Anhydrase"
+      ],
+      "shortAnswer": "Impaired osteoclast acid secretion (carbonic anhydrase II)",
+      "stem": "A 2-year-old boy presents with recurrent fractures, cranial nerve palsies, and pancytopenia with hepatosplenomegaly. Radiographs show diffusely dense, sclerotic 'marble bones' with Erlenmeyer flask deformities of the distal femurs and loss of the medullary cavity. What is the cellular defect?",
+      "clue": "Dense 'marble bones' + pancytopenia (marrow obliteration) + CN palsies = Osteopetrosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Defective osteoclast acid secretion (carbonic anhydrase II or proton pump)",
+        "Excessive osteoblastic RANKL secretion",
+        "Defective type I collagen cross-linking"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteopetrosis ('marble bone disease') is caused by mutations (such as carbonic anhydrase II) that prevent osteoclasts from acidifying the resorption lacuna, resulting in thick, brittle bone that obliterates the marrow (pancytopenia) and narrows cranial foramina. Distractor exclusion: Excess RANKL increases osteoclasts; type I collagen causes osteogenesis imperfecta.",
+      "secondOrderClue": "Dense brittle 'marble bone' + pancytopenia + CN palsies = Osteopetrosis (bad osteoclasts).",
+      "phase1Pearl": "Osteoclasts cannot generate H+ via carbonic anhydrase II to dissolve hydroxyapatite.",
+      "phase2Hallmark": "Bone-within-bone appearance, Erlenmeyer flask femurs, extramedullary hematopoiesis.",
+      "phase3Secret": "Bone marrow (hematopoietic stem cell) transplant is curative (provides functional monocyte-derived osteoclasts).",
+      "dossierBullets": {
+        "p1": [
+          "Failure of osteoclast ruffled border acidification",
+          "Lack of bone remodeling leaves brittle woven bone"
+        ],
+        "p2": [
+          "Diffuse osteosclerosis ('marble bone') + marrow crowding",
+          "Pancytopenia + hepatosplenomegaly"
+        ],
+        "p3": [
+          "Bone marrow transplantation (osteoclasts derive from monocyte/macrophage lineage)",
+          "IFN-γ1b in select cases"
+        ]
+      }
+    },
+    {
+      "id": "MS07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Metabolic Bone Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Avascular_Necrosis",
+        "Femoral_Head"
+      ],
+      "shortAnswer": "Avascular necrosis (osteonecrosis) of femoral head; MRI",
+      "stem": "A 41-year-old man with SLE treated with high-dose prednisone for 8 months develops insidious, deep right groin pain worse with weight-bearing. Plain hip radiographs are normal. What is the most likely diagnosis and the best diagnostic test?",
+      "clue": "Chronic steroids + groin pain + normal initial X-ray = Femoral head AVN.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Avascular necrosis of the femoral head; MRI of the hip",
+        "Septic arthritis; immediate arthrocentesis",
+        "Osteoarthritis; repeat X-ray in 6 months"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic corticosteroid use (and alcoholism, sickle cell, trauma) causes avascular necrosis of the femoral head via fat emboli/intravascular coagulation; MRI is the gold standard because early X-rays are normal before subchondral collapse ('crescent sign'). Distractor exclusion: Septic arthritis presents acutely with fever; OA shows joint narrowing on initial X-ray.",
+      "secondOrderClue": "Steroids/Sickle cell/Alcohol + groin pain + normal X-ray = Femoral head AVN -> MRI.",
+      "phase1Pearl": "Impaired medial circumflex femoral artery perfusion causes osteocyte necrosis and subchondral collapse.",
+      "phase2Hallmark": "MRI shows 'double-line sign' on T2; late X-ray shows crescent sign.",
+      "phase3Secret": "Core decompression before collapse; total hip arthroplasty after subchondral collapse.",
+      "dossierBullets": {
+        "p1": [
+          "Corticosteroids promote marrow adipocyte hypertrophy and fat microemboli",
+          "Subchondral bone weakens and collapses under load"
+        ],
+        "p2": [
+          "MRI is 99% sensitive for early osteonecrosis",
+          "Crescent sign on X-ray indicates late subchondral fracture"
+        ],
+        "p3": [
+          "Early (pre-collapse): core decompression",
+          "Late (post-collapse): total hip arthroplasty"
+        ]
+      }
+    },
+    {
+      "id": "MS08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Bone & Soft Tissue Tumors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osteosarcoma",
+        "Sunburst_Codman"
+      ],
+      "shortAnswer": "Osteosarcoma",
+      "stem": "A 16-year-old boy with a history of bilateral retinoblastoma in infancy presents with progressive left knee pain and swelling worse at night. Knee X-ray shows a destructive lesion in the distal femoral metaphysis with a lifted periosteum ('Codman triangle') and a 'sunburst' appearance. What is the diagnosis?",
+      "clue": "Teenager + Rb history + distal femoral metaphysis + Codman triangle + sunburst.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Osteosarcoma",
+        "Ewing sarcoma",
+        "Giant cell tumor"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteosarcoma peaks in adolescents at the metaphysis around the knee (distal femur/proximal tibia), is linked to Rb and p53 (Li-Fraumeni) mutations, and forms a Codman triangle and sunburst periosteal reaction. Distractor exclusion: Ewing sarcoma occurs in the diaphysis with onion-skinning; GCT occurs in the epiphysis with soap-bubble appearance.",
+      "secondOrderClue": "Teenager + Rb/Paget + Metaphysis + Sunburst/Codman = Osteosarcoma.",
+      "phase1Pearl": "Malignant mesenchymal osteoblasts produce pleomorphic osteoid matrix.",
+      "phase2Hallmark": "Biopsy shows pleomorphic spindle cells producing malignant osteoid.",
+      "phase3Secret": "Neoadjuvant chemotherapy + wide surgical resection (limb-sparing when possible).",
+      "dossierBullets": {
+        "p1": [
+          "RB1 and TP53 tumor suppressor loss drives osteoblastic malignancy",
+          "Second peak in elderly patients with Paget disease"
+        ],
+        "p2": [
+          "Metaphyseal lytic/blastic lesion + Codman triangle + sunburst",
+          "Malignant osteoid on histopathology"
+        ],
+        "p3": [
+          "Neoadjuvant chemo + wide surgical excision",
+          "Chest CT to stage for pulmonary metastases"
+        ]
+      }
+    },
+    {
+      "id": "MS08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Bone & Soft Tissue Tumors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Ewing_Sarcoma",
+        "t_11_22"
+      ],
+      "shortAnswer": "t(11;22) EWSR1-FLI1 translocation",
+      "stem": "A 12-year-old boy presents with fever, leukocytosis, elevated ESR, and mid-thigh pain. Femur X-ray reveals a lytic lesion in the diaphysis with concentric 'onion-skin' periosteal layering. Biopsy shows sheets of small, round blue cells. Which genetic translocation drives this tumor?",
+      "clue": "Child + diaphysis + onion-skinning + mimics osteomyelitis + small round blue cells.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "t(11;22) creating the EWSR1-FLI1 fusion protein",
+        "t(9;22) creating the BCR-ABL fusion kinase",
+        "t(14;18) upregulating BCL-2"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ewing sarcoma is driven by t(11;22)(q24;q12) producing the EWSR1-FLI1 fusion transcription factor; it occurs in the diaphysis of long bones/pelvis, mimics osteomyelitis (fever, ↑WBC, ↑ESR), and shows onion-skinning and small round blue cells (Homer-Wright rosettes). Distractor exclusion: t(9;22) is CML; t(14;18) is follicular lymphoma.",
+      "secondOrderClue": "Diaphysis + Onion-skin + Small round blue cells + Fever = Ewing sarcoma -> t(11;22).",
+      "phase1Pearl": "EWSR1-FLI1 fusion acts as an aberrant transcription factor driving neuroectodermal proliferation.",
+      "phase2Hallmark": "CD99-positive small round blue cells; diaphyseal onion-skinning.",
+      "phase3Secret": "Multi-agent chemotherapy + surgery and/or radiation.",
+      "dossierBullets": {
+        "p1": [
+          "t(11;22) fuses EWSR1 on chr 22 with FLI1 on chr 11",
+          "Rapidly outgrows blood supply causing necrosis/fever"
+        ],
+        "p2": [
+          "Concentric 'onion-skin' periosteal reaction in diaphysis",
+          "Sheets of small round blue cells (CD99+)"
+        ],
+        "p3": [
+          "Neoadjuvant chemo + surgical resection or radiation",
+          "Very chemosensitive and radiosensitive"
+        ]
+      }
+    },
+    {
+      "id": "MS08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Bone & Soft Tissue Tumors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Giant_Cell_Tumor",
+        "Soap_Bubble"
+      ],
+      "shortAnswer": "Giant cell tumor of bone",
+      "stem": "A 29-year-old woman presents with chronic knee pain. Radiograph reveals an eccentric, expansile radiolucent lesion with a 'soap-bubble' appearance located in the epiphysis of the distal femur, extending directly to the subchondral bone. Biopsy shows multinucleated osteoclast-like giant cells. What is the diagnosis?",
+      "clue": "Young adult (20-40y) + epiphysis around knee + soap-bubble + giant cells.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Giant cell tumor of bone",
+        "Osteoid osteoma",
+        "Osteosarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Giant cell tumor occurs in young adults (20-40y, closed physes) in the epiphysis around the knee, producing a classic 'soap-bubble' radiographic appearance and multinucleated osteoclast-like giant cells expressing RANK. Distractor exclusion: Osteoid osteoma is <2 cm in the cortex; osteosarcoma is metaphyseal with malignant osteoid.",
+      "secondOrderClue": "20-40yo + Epiphysis + Soap-bubble + Multinucleated giant cells = Giant Cell Tumor.",
+      "phase1Pearl": "Neoplastic mononuclear stromal cells overexpress RANKL, recruiting osteoclast-like giant cells.",
+      "phase2Hallmark": "Eccentric epiphyseal lytic lesion with 'soap-bubble' trabeculation.",
+      "phase3Secret": "Intralesional curettage (locally aggressive with high recurrence); denosumab (anti-RANKL) if unresectable.",
+      "dossierBullets": {
+        "p1": [
+          "Mononuclear stromal cells drive RANKL-mediated osteolysis",
+          "Benign but locally aggressive; rare lung metastases"
+        ],
+        "p2": [
+          "Epiphyseal location (closed growth plate) + soap-bubble X-ray",
+          "Multinucleated giant cells in vascular spindle stroma"
+        ],
+        "p3": [
+          "Curettage + bone cement/grafting",
+          "Denosumab (anti-RANKL) for unresectable lesions"
+        ]
+      }
+    },
+    {
+      "id": "MS08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Bone & Soft Tissue Tumors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osteoid_Osteoma",
+        "NSAID_Relief"
+      ],
+      "shortAnswer": "Osteoid osteoma",
+      "stem": "A 19-year-old college student has dull left thigh pain that consistently wakes him up at night and completely resolves within 20 minutes of taking ibuprofen. X-ray shows a 1.0 cm radiolucent nidus surrounded by dense cortical sclerosis in the proximal femoral diaphysis. What is the diagnosis?",
+      "clue": "Young adult + nocturnal bone pain relieved by NSAIDs + <2 cm nidus.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Osteoid osteoma",
+        "Osteoblastoma",
+        "Chondrosarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteoid osteoma is a benign bone-forming tumor (<2 cm) of the cortex of long bones that produces prostaglandins (PGE2), causing nocturnal pain dramatically relieved by NSAIDs/aspirin. Distractor exclusion: Osteoblastoma is >2 cm, occurs in the posterior spine, and does NOT respond to NSAIDs; chondrosarcoma is a malignant cartilaginous tumor of older adults.",
+      "secondOrderClue": "Nocturnal pain relieved by NSAIDs + <2 cm cortical nidus = Osteoid osteoma.",
+      "phase1Pearl": "Tumor osteoblasts secrete PGE2, sensitizing local nerve fibers in cortical bone.",
+      "phase2Hallmark": "Radiolucent nidus <2 cm surrounded by thick reactive cortical sclerosis.",
+      "phase3Secret": "NSAIDs or CT-guided radiofrequency ablation (RFA).",
+      "dossierBullets": {
+        "p1": [
+          "PGE2 production causes vasodilation and nocturnal pain",
+          "Size <2 cm distinguishes it from osteoblastoma (>2 cm)"
+        ],
+        "p2": [
+          "<2 cm radiolucent nidus + surrounding sclerosis",
+          "Dramatic pain relief with aspirin/NSAIDs"
+        ],
+        "p3": [
+          "CT-guided radiofrequency ablation (definitive)",
+          "Oral NSAIDs for symptomatic control"
+        ]
+      }
+    },
+    {
+      "id": "MS08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Bone & Soft Tissue Tumors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Osteochondroma",
+        "Exostosis"
+      ],
+      "shortAnswer": "Osteochondroma (benign cartilage-capped exostosis)",
+      "stem": "A 15-year-old boy notices a painless, hard bump near his right knee. Radiograph shows a pedunculated bony outgrowth arising from the distal femoral metaphysis whose cortex and marrow cavity are continuous with the underlying bone, pointing away from the knee joint. What is the diagnosis?",
+      "clue": "Most common benign bone tumor + continuous cortex/marrow + points away from joint.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Osteochondroma",
+        "Enchondroma",
+        "Chondrosarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteochondroma is the most common benign bone tumor, arising as a lateral metaphyseal projection with continuous cortex/marrow and a hyaline cartilage cap pointing away from the joint. Distractor exclusion: Enchondromas are intramedullary hyaline cartilage tumors in the small bones of hands/feet; chondrosarcoma is malignant in older adults.",
+      "secondOrderClue": "Most common benign bone tumor + cortex/marrow continuity + points away from joint = Osteochondroma.",
+      "phase1Pearl": "Herniation of lateral epiphyseal growth plate cartilage (EXT1/EXT2 genes).",
+      "phase2Hallmark": "Cartilage-capped bony stalk continuous with host marrow cavity.",
+      "phase3Secret": "Observation unless painful/compressing nerves; sudden growth in adulthood suggests malignant transformation to chondrosarcoma.",
+      "dossierBullets": {
+        "p1": [
+          "Lateral displacement of physeal cartilage ossifies via endochondral ossification",
+          "Multiple hereditary exostoses (EXT1/EXT2) carry ↑chondrosarcoma risk"
+        ],
+        "p2": [
+          "Cortex and medullary cavity continuous with parent bone",
+          "Hyaline cartilage cap (<2 cm thick in benign)"
+        ],
+        "p3": [
+          "Observation if asymptomatic",
+          "Surgical excision if symptomatic or cartilage cap >2 cm in adult"
+        ]
+      }
+    },
+    {
+      "id": "MS08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Bone & Soft Tissue Tumors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Rhabdomyolysis",
+        "Myoglobinuria"
+      ],
+      "shortAnswer": "Aggressive IV normal saline; rhabdomyolysis",
+      "stem": "A 31-year-old marathon runner collapses at mile 24 and develops dark, tea-colored urine and diffuse thigh pain. Urine dipstick is 3+ positive for blood, but microscopy shows 0–1 RBCs/HPF. Serum CK is 42,000 U/L and K+ is 6.1 mEq/L. What is the mechanism of his renal injury and immediate treatment?",
+      "clue": "Dark urine + dipstick (+) blood with NO RBCs on microscopy + ↑↑CK + ↑K+.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Muscle Enzymes",
+          "name": "Creatine Kinase (CK)",
+          "value": "42,000 U/L",
+          "ref": "30-200 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Electrolytes",
+          "name": "Serum Potassium",
+          "value": "6.1 mEq/L",
+          "ref": "3.5-5.0 mEq/L",
+          "status": "high"
+        },
+        {
+          "category": "Urinalysis",
+          "name": "Dipstick Blood / Micro RBC",
+          "value": "3+ / 0-1 RBC",
+          "ref": "Neg / 0-3 RBC",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Myoglobin-induced acute tubular necrosis; aggressive IV normal saline",
+        "Immune complex glomerulonephritis; IV methylprednisolone",
+        "Uric acid nephrolithiasis; oral allopurinol"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rhabdomyolysis releases myoglobin (causing false-positive dipstick blood with 0 RBCs) and intracellular potassium; myoglobin precipitates with Tamm-Horsfall protein and causes direct proximal tubular oxidative injury, treated immediately with aggressive IV normal saline (plus calcium gluconate/insulin+D50 for hyperkalemia). Distractor exclusion: GN shows RBCs/RBC casts; nephrolithiasis shows flank colic and RBCs.",
+      "secondOrderClue": "Dipstick (+) blood + 0 RBCs + ↑↑CK = Rhabdomyolysis -> Aggressive IV isotonic saline.",
+      "phase1Pearl": "Sarcolemmal injury releases myoglobin, CK, K+, PO4, and uric acid; myoglobin generates ROS in tubules.",
+      "phase2Hallmark": "Pigmented muddy brown granular casts + ↑K+, ↑PO4, ↓Ca (early sequestration in damaged muscle).",
+      "phase3Secret": "Aggressive IV isotonic saline (target UOP 200-300 mL/hr) + treat hyperkalemia.",
+      "dossierBullets": {
+        "p1": [
+          "Myoglobin heme iron catalyzes free radical tubular necrosis",
+          "Early hypocalcemia due to Ca2+ influx into necrotic myocytes"
+        ],
+        "p2": [
+          "Urine dipstick (+) heme with 0 RBCs on microscopy",
+          "Serum CK >5x upper limit (often >10,000 U/L), ↑K+"
+        ],
+        "p3": [
+          "Aggressive IV 0.9% NaCl resuscitation immediately",
+          "Stabilize cardiac membrane with IV calcium gluconate if ECG changes"
+        ]
+      }
+    }
+  ]
+};
+</script>
+<script src="../../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>
