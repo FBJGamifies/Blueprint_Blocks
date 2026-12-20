@@ -1,0 +1,2412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>07. Neuro - COMLEX Set 1 — Diagnostic Runner (v4.3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* =========================================================================
+   XR 3-LANE DIAGNOSTIC RUNNER — SHARED ENGINE STYLESHEET (v4.3 BLUEPRINT)
+   ========================================================================= */
+:root {
+  color-scheme: dark;
+  --background: #0a0a12;
+  --surface-container-low: #111118;
+  --surface-container: #141422;
+  --surface-container-high: #1e1e30;
+  --surface-overlay: rgba(10, 10, 18, 0.92);
+  --surface-glass: rgba(16, 16, 28, 0.96);
+  --surface-stem: rgba(24, 12, 26, 0.86);
+
+  --on-surface: #e8e0f0;
+  --on-surface-bright: #ffffff;
+  --on-surface-variant: #a098b0;
+  --outline: #5a5068;
+  --outline-variant: #302840;
+
+  --primary: #ff2d78;
+  --secondary: #00ffcc;
+  --tertiary: #ffe04a;
+  --data-4: #b388ff;
+  --positive: #00e6a8;
+  --warning: #ffe04a;
+  --error: #ff4444;
+  --focus: #00ffcc;
+
+  /* Tri-Color Lab Tokens */
+  --lab-normal: #2ef2a6;
+  --lab-normal-text: #d9fff0;
+  --lab-normal-border: rgba(46, 242, 166, 0.58);
+  --lab-normal-bg: linear-gradient(160deg, rgba(20, 68, 56, 0.56), rgba(12, 34, 34, 0.72));
+
+  --lab-low: #ffd452;
+  --lab-low-text: #fff5d1;
+  --lab-low-border: rgba(255, 212, 82, 0.58);
+  --lab-low-bg: linear-gradient(160deg, rgba(68, 56, 20, 0.56), rgba(34, 28, 14, 0.72));
+
+  --lab-high: #ff6b9d;
+  --lab-high-text: #ffd6e2;
+  --lab-high-border: rgba(255, 107, 157, 0.62);
+  --lab-high-bg: linear-gradient(160deg, rgba(78, 22, 48, 0.58), rgba(38, 14, 28, 0.74));
+
+  --font-headline: 'Sora', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-label: 'Space Mono', monospace;
+
+  --game-headline-size: calc(clamp(1.15rem, 1rem + 0.45vw, 1.48rem) * 1.1);
+  --game-stem-size: calc(clamp(1.04rem, 0.98rem + 0.28vw, 1.24rem) * 1.1);
+  --game-body-size: calc(clamp(0.98rem, 0.94rem + 0.16vw, 1.08rem) * 1.1);
+
+  --card-min-h: 158px;
+  --card-pad-y: 1.25rem;
+  --card-pad-x: 1.2rem;
+  --card-font: clamp(1.06rem, 1.0rem + 0.24vw, 1.24rem);
+  --card-gap: 1rem;
+  --stem-pad-y: 0.62rem;
+  --stem-pad-x: 1.1rem;
+
+  --modal-display-size: calc(clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem) * 1.1);
+  --modal-headline-size: calc(clamp(1rem, 0.94rem + 0.3vw, 1.22rem) * 1.1);
+  --modal-body-size: calc(clamp(0.875rem, 0.85rem + 0.12vw, 0.96rem) * 1.1);
+
+  --rounded: 0.18rem;
+  --rounded-lg: 0.38rem;
+  --rounded-full: 999px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+
+  --glow-text: 0 0 8px currentColor;
+  --glow-primary: 0 0 18px color-mix(in srgb, var(--primary) 48%, transparent);
+  --glow-secondary: 0 0 18px color-mix(in srgb, var(--secondary) 44%, transparent);
+  --neon-border-lit: 1px solid color-mix(in srgb, var(--primary) 58%, transparent);
+  --neon-border-cyan: 1px solid color-mix(in srgb, var(--secondary) 42%, transparent);
+  --neon-inset: inset 0 0 12px color-mix(in srgb, var(--primary) 10%, transparent);
+  --scanlines: repeating-linear-gradient(to bottom, transparent 0 3px, color-mix(in srgb, var(--on-surface) 2.5%, transparent) 3px 4px);
+  --vignette-damage: radial-gradient(circle at center, transparent 45%, color-mix(in srgb, var(--error) 65%, transparent) 100%);
+  --vignette-heal: radial-gradient(circle at center, transparent 45%, color-mix(in srgb, var(--positive) 55%, transparent) 100%);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: var(--game-body-size);
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+
+button, input, select { font-family: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+#xr-app {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--background);
+  background-image: var(--scanlines);
+  overflow: hidden;
+}
+
+#xr-app.hints-visible {
+  --card-min-h: 90px;
+  --card-pad-y: 0.6rem;
+  --card-pad-x: 0.9rem;
+  --card-font: clamp(0.94rem, 0.9rem + 0.16vw, 1.06rem);
+  --card-gap: 0.7rem;
+  --stem-pad-y: 0.4rem;
+  --stem-pad-x: 0.95rem;
+  --game-stem-size: calc(clamp(0.95rem, 0.91rem + 0.2vw, 1.1rem) * 1.1);
+}
+
+/* Curated Aesthetic Light Mode (ArrowDown or tap #hp-chip) */
+html.is-inverted {
+  color-scheme: light;
+  --background: #f1f5f9;
+  --surface-container-low: #ffffff;
+  --surface-container: #f8fafc;
+  --surface-container-high: #e2e8f0;
+  --surface-overlay: rgba(15, 23, 42, 0.45);
+  --surface-glass: rgba(255, 255, 255, 0.96);
+  --surface-stem: rgba(255, 255, 255, 0.95);
+
+  --on-surface: #1e293b;
+  --on-surface-bright: #0f172a;
+  --on-surface-variant: #475569;
+  --outline: #cbd5e1;
+  --outline-variant: #e2e8f0;
+
+  --primary: #e11d48;
+  --secondary: #0d9488;
+  --tertiary: #d97706;
+  --data-4: #7c3aed;
+  --positive: #059669;
+  --warning: #d97706;
+  --error: #dc2626;
+  --focus: #0d9488;
+
+  --lab-normal: #059669;
+  --lab-normal-text: #064e3b;
+  --lab-normal-border: rgba(5, 150, 105, 0.45);
+  --lab-normal-bg: #ecfdf5;
+
+  --lab-low: #d97706;
+  --lab-low-text: #78350f;
+  --lab-low-border: rgba(217, 119, 6, 0.45);
+  --lab-low-bg: #fffbeb;
+
+  --lab-high: #e11d48;
+  --lab-high-text: #881337;
+  --lab-high-border: rgba(225, 29, 72, 0.45);
+  --lab-high-bg: #fff1f2;
+
+  --glow-text: none;
+  --glow-primary: 0 6px 20px rgba(225, 29, 72, 0.16);
+  --glow-secondary: 0 6px 20px rgba(13, 148, 136, 0.16);
+  --neon-border-lit: 1px solid rgba(225, 29, 72, 0.35);
+  --neon-border-cyan: 1px solid rgba(13, 148, 136, 0.38);
+  --neon-inset: 0 2px 10px rgba(15, 23, 42, 0.05);
+  --scanlines: none;
+}
+
+html.is-inverted .question-stage {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  border-bottom-color: #cbd5e1;
+}
+html.is-inverted .question-stem-box {
+  background: #ffffff;
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+html.is-inverted .lab-view-btn {
+  background: #ccfbf1;
+  color: #0f766e;
+  border-color: #0d9488;
+  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.15);
+}
+html.is-inverted .lane-dom-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #cbd5e1;
+  color: #0f172a;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+html.is-inverted .lane-dom-card:hover,
+html.is-inverted .lane-dom-card.is-targeted {
+  background: #ffffff;
+  border-color: var(--lane-color);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--lane-color) 18%, rgba(15, 23, 42, 0.08));
+}
+html.is-inverted .lane-dom-card.is-holding { color: #0f172a; border-color: var(--primary); }
+html.is-inverted .lane-key-label {
+  background: #fff1f2;
+  color: #be123c;
+  border-color: rgba(225, 29, 72, 0.35);
+}
+html.is-inverted #hints-bar {
+  background: #fffbeb;
+  border-top-color: #f59e0b;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+}
+html.is-inverted .lab-category-block { background: #f8fafc; }
+html.is-inverted .menu-mini-btn,
+html.is-inverted .btn-neon {
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
+/* BAND 1: ULTRA-SLIM TOP BAR (LOCKED AT ORIGINAL SCALE) */
+.top-mini-bar {
+  flex-shrink: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: calc(0.28rem + env(safe-area-inset-top, 0px)) 0.65rem 0.28rem;
+  background: var(--surface-container-low);
+  border-bottom: 1px solid var(--outline-variant);
+  font-size: 16px;
+}
+
+.menu-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0.22rem 0.65rem;
+  background: var(--surface-container);
+  color: var(--secondary);
+  border: var(--neon-border-cyan);
+  border-radius: var(--rounded);
+  font-family: var(--font-label);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.menu-mini-btn:hover, .menu-mini-btn.is-active {
+  border-color: var(--secondary);
+  background: var(--surface-container-high);
+  box-shadow: var(--glow-secondary);
+}
+
+.mini-telemetry {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-family: var(--font-label);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+}
+.mini-telemetry::-webkit-scrollbar { display: none; }
+
+.tele-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  white-space: nowrap;
+  padding: 0.14rem 0.42rem;
+  border-radius: var(--rounded);
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+}
+.tele-chip.is-hp {
+  color: var(--positive);
+  border-color: color-mix(in srgb, var(--positive) 40%, transparent);
+  padding: 0.14rem 0.32rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tele-chip.is-hp.is-low { color: var(--error); border-color: var(--error); }
+
+/* Segmented Neon HP Lifebar (Green -> Yellow -> Orange -> Red) */
+.hp-bar-track {
+  position: relative;
+  width: 96px;
+  height: 14px;
+  padding: 2px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(6, 10, 18, 0.92);
+  box-shadow: 0 0 8px rgba(0, 255, 100, 0.25), 0 0 8px rgba(255, 30, 60, 0.2);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: stretch;
+}
+html.is-inverted .hp-bar-track {
+  border-color: rgba(15, 23, 42, 0.38);
+  background: rgba(15, 23, 42, 0.88);
+}
+.hp-bar-fill {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    #00ff2a 0%, #00ff2a 12.5%,
+    #39ff14 12.5%, #39ff14 25%,
+    #7fff00 25%, #7fff00 37.5%,
+    #c6ff00 37.5%, #c6ff00 50%,
+    #ffee00 50%, #ffee00 62.5%,
+    #ffa600 62.5%, #ffa600 75%,
+    #ff5500 75%, #ff5500 87.5%,
+    #ff172e 87.5%, #ff172e 100%
+  );
+  background-size: 92px 100%;
+  background-repeat: no-repeat;
+  transition: width 260ms var(--ease-out);
+}
+.hp-bar-fill::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 36%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.tele-chip.is-xp { color: var(--secondary); }
+.tele-chip.is-streak { color: var(--tertiary); }
+.tele-chip.is-timer {
+  color: var(--secondary);
+  border-color: color-mix(in srgb, var(--secondary) 40%, transparent);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tele-chip.is-timer.is-off { color: var(--on-surface-variant); border-color: var(--outline-variant); }
+.tele-chip.is-timer.is-urgent { color: var(--error); border-color: var(--error); }
+
+/* BAND 2: TOP QUESTION STAGE */
+.question-stage {
+  flex-shrink: 0;
+  z-index: 12;
+  background: linear-gradient(180deg, rgba(17, 17, 24, 0.96) 0%, rgba(10, 10, 18, 0.84) 100%);
+  border-bottom: 1px solid var(--outline-variant);
+  padding: 0.4rem 0.85rem 0.48rem;
+  text-align: center;
+}
+.question-container { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
+
+.question-meta-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3rem;
+  max-height: 92px; opacity: 1; margin-bottom: 0.34rem; overflow: hidden;
+  transition: opacity 400ms var(--ease-out), max-height 400ms var(--ease-out), margin-bottom 400ms var(--ease-out);
+}
+.question-meta-row.is-faded { opacity: 0; max-height: 0; margin-bottom: 0; pointer-events: none; }
+
+.meta-badge {
+  font-family: var(--font-label);
+  font-size: calc(0.62rem * 1.1);
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.14rem 0.46rem;
+  border-radius: var(--rounded);
+  border: 1px solid var(--outline);
+  background: var(--surface-container);
+  color: var(--secondary);
+}
+.meta-badge.is-angle { border-color: color-mix(in srgb, var(--primary) 54%, transparent); color: var(--primary); }
+.meta-badge.is-phase { border-color: color-mix(in srgb, var(--tertiary) 54%, transparent); color: var(--tertiary); }
+.meta-badge.is-corridor { border-color: color-mix(in srgb, var(--data-4) 55%, transparent); color: var(--data-4); }
+
+.question-stem-box {
+  width: 100%; max-width: 1020px; margin: 0 auto;
+  background: var(--surface-stem);
+  border: var(--neon-border-lit);
+  box-shadow: var(--neon-inset);
+  border-radius: var(--rounded-lg);
+  padding: var(--stem-pad-y) var(--stem-pad-x);
+  max-height: 30dvh; overflow-y: auto; text-align: center;
+}
+.question-stem {
+  margin: 0 auto;
+  font-family: var(--font-body);
+  font-size: var(--game-stem-size);
+  font-weight: 600;
+  color: var(--on-surface-bright);
+  line-height: 1.4;
+}
+
+.lab-trigger-row { display: none; justify-content: center; margin-top: 0.34rem; }
+.lab-trigger-row.is-visible { display: flex; }
+.lab-view-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 30px; padding: 0.22rem 0.8rem;
+  background: rgba(0, 255, 204, 0.1); color: var(--secondary); border: 1px solid var(--secondary);
+  border-radius: var(--rounded); font-family: var(--font-label); font-size: calc(0.72rem * 1.1);
+  font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+  box-shadow: var(--glow-secondary);
+}
+
+/* BAND 3: 3D VIEWPORT + 3 CENTERED CARDS */
+.viewport-shell { position: relative; flex: 1 1 0; min-height: 0; width: 100%; background: var(--background); overflow: hidden; }
+#xr-canvas { display: block; width: 100%; height: 100%; }
+
+.lane-overlay-container {
+  position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%);
+  width: min(1120px, calc(100% - 1.5rem));
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--card-gap);
+  z-index: 10; pointer-events: none;
+}
+
+.lane-dom-card {
+  --lane-color: var(--secondary);
+  pointer-events: auto; position: relative; overflow: hidden; isolation: isolate;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  background: rgba(14, 17, 27, 0.78); backdrop-filter: blur(8px);
+  border: 1px solid color-mix(in srgb, var(--secondary) 38%, transparent);
+  border-radius: 0.45rem; padding: var(--card-pad-y) var(--card-pad-x);
+  min-height: var(--card-min-h); text-align: center; cursor: pointer;
+  font-family: var(--font-body); font-size: var(--card-font); font-weight: 700;
+  color: var(--on-surface-bright);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  gap: 0.55rem; line-height: 1.35; touch-action: manipulation;
+  transition: transform var(--dur-micro) var(--ease-out), border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out), color 0.25s ease-out;
+}
+.lane-dom-card.lane-0 { --lane-color: var(--primary); }
+.lane-dom-card.lane-1 { --lane-color: var(--secondary); }
+.lane-dom-card.lane-2 { --lane-color: var(--tertiary); }
+.lane-dom-card > * { position: relative; z-index: 3; }
+
+/* 2-Second White-Fill Overlay */
+.lane-dom-card::before {
+  content: ""; position: absolute; inset: 0; background: #ffffff; opacity: 0; z-index: 2; pointer-events: none;
+  transition: opacity 0.16s ease-out;
+}
+.lane-dom-card.is-holding { color: #111827; border-color: #ffffff; transition: color 2s linear, border-color 2s linear; }
+.lane-dom-card.is-holding::before { opacity: 1; transition: opacity 2s linear; }
+.lane-dom-card.is-flagged-fade { color: var(--on-surface-bright); border-color: var(--tertiary); }
+.lane-dom-card.is-flagged-fade::before { opacity: 0; transition: opacity 0.35s ease-out; }
+
+.lane-dom-card:hover, .lane-dom-card.is-targeted {
+  border-color: color-mix(in srgb, var(--lane-color) 85%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--lane-color) 32%, transparent);
+  transform: translateY(-2px);
+}
+.lane-choice-body { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; width: 100%; }
+
+/* Red Bottom-Center Selector Badge (Auto-Fades after 5s) */
+.lane-key-label {
+  display: inline-flex; align-items: center; justify-content: center; align-self: center;
+  font-family: var(--font-label); font-size: calc(0.62rem * 1.1); font-weight: 700;
+  color: var(--primary); letter-spacing: 0.06em; padding: 0.12rem 0.45rem;
+  border-radius: 0.22rem; border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  background: rgba(255, 45, 120, 0.08);
+  max-height: 2rem; opacity: 1; overflow: hidden;
+  transition: opacity 400ms var(--ease-out), max-height 400ms var(--ease-out), padding 400ms var(--ease-out), border-width 400ms var(--ease-out);
+}
+.lane-key-label.is-faded { opacity: 0; max-height: 0; padding: 0; border-width: 0; pointer-events: none; }
+
+.vignette-overlay { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 12; transition: opacity var(--dur-short); }
+.vignette-overlay.is-damage { background: var(--vignette-damage); opacity: 1; }
+.vignette-overlay.is-heal { background: var(--vignette-heal); opacity: 1; }
+.vignette-overlay.is-timer-urgent { background: radial-gradient(circle at center, transparent 52%, rgba(255, 45, 75, 0.58) 100%); opacity: 1; }
+
+/* BAND 4: BOTTOM HINTS BAR [H] */
+#hints-bar {
+  flex-shrink: 0; z-index: 15; background: var(--surface-container);
+  border-top: 2px solid color-mix(in srgb, var(--tertiary) 55%, transparent);
+  padding: 0.48rem 0.85rem calc(0.48rem + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+}
+#xr-app.hints-hidden #hints-bar { display: none; }
+.hints-tag { font-family: var(--font-label); font-size: calc(0.68rem * 1.1); font-weight: 700; color: var(--tertiary); text-transform: uppercase; }
+.hints-text { margin: 0.15rem auto 0; font-size: calc(0.94rem * 1.1); color: var(--on-surface); }
+
+/* MENU DRAWER */
+.menu-backdrop {
+  position: fixed; inset: 0; z-index: 80; background: var(--surface-overlay);
+  display: none; align-items: flex-start; justify-content: center; padding: 0.75rem; overflow-y: auto;
+}
+.menu-backdrop.is-open { display: flex; }
+#top-menu-drawer {
+  width: min(1000px, 100%); max-height: calc(100dvh - 1.5rem); overflow-y: auto;
+  background: var(--surface-glass); border: 1px solid var(--secondary);
+  box-shadow: var(--glow-secondary); border-radius: var(--rounded-lg);
+  padding: 1rem 1.15rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;
+}
+.menu-top-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; border-bottom: 1px solid var(--outline-variant); padding-bottom: 0.65rem; }
+.brand-kicker { font-family: var(--font-label); font-size: calc(0.68rem * 1.1); font-weight: 700; color: var(--secondary); text-transform: uppercase; }
+.brand-title { margin: 0.2rem 0 0; font-family: var(--font-headline); font-size: var(--game-headline-size); font-weight: 800; color: var(--on-surface-bright); }
+.menu-actions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.45rem; }
+
+.btn-neon {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+  background: var(--surface-container); color: var(--primary);
+  border: var(--neon-border-lit); border-radius: var(--rounded);
+  padding: 0.42rem 0.8rem; min-height: 40px; font-family: var(--font-label);
+  font-size: calc(0.76rem * 1.1); font-weight: 700; text-transform: uppercase;
+  cursor: pointer; touch-action: manipulation;
+}
+.btn-neon:hover { border-color: var(--primary); box-shadow: var(--glow-primary); }
+.btn-neon.is-cyan { color: var(--secondary); border-color: color-mix(in srgb, var(--secondary) 48%, transparent); }
+.btn-neon.is-yellow { color: var(--tertiary); border-color: color-mix(in srgb, var(--tertiary) 48%, transparent); }
+.btn-neon.is-active { background: var(--surface-container-high); box-shadow: var(--glow-secondary); }
+
+.telemetry-banner {
+  background: var(--surface-container-low); border: 1px solid color-mix(in srgb, var(--tertiary) 42%, transparent);
+  border-radius: var(--rounded); padding: 0.55rem 0.75rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
+}
+.telemetry-banner-text { font-family: var(--font-label); font-size: calc(0.72rem * 1.1); }
+.inline-toast { font-family: var(--font-label); font-size: calc(0.74rem * 1.1); color: var(--tertiary); min-height: 1.1em; }
+
+/* MODALS */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 100; background: var(--surface-overlay);
+  display: none; align-items: center; justify-content: center; padding: 0.85rem;
+}
+.modal-backdrop.is-open { display: flex; }
+
+#outcome-popup-modal {
+  width: 90vw; height: 90vh; max-width: 1320px; max-height: 90vh;
+  background: var(--surface-container); border: var(--neon-border-lit);
+  box-shadow: var(--glow-primary); border-radius: var(--rounded-lg);
+  display: flex; flex-direction: column; overflow: hidden; text-align: center;
+  font-size: calc(var(--modal-body-size) * 1.15);
+}
+#lab-values-modal, #codex-modal, #summary-modal {
+  width: min(92vw, 1080px); max-height: 86vh;
+  background: var(--surface-container); border: var(--neon-border-cyan);
+  box-shadow: var(--glow-secondary); border-radius: var(--rounded-lg);
+  display: flex; flex-direction: column; overflow: hidden; text-align: center;
+}
+
+.popup-header {
+  flex-shrink: 0; background: var(--surface-container-high);
+  border-bottom: 1px solid var(--outline-variant); padding: 0.55rem 0.85rem;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.5rem;
+}
+.popup-verdict { margin: 0; font-family: var(--font-headline); font-size: calc(var(--modal-headline-size) * 1.15); font-weight: 800; }
+.popup-verdict.is-correct { color: var(--positive); }
+.popup-verdict.is-wrong { color: var(--error); }
+.popup-verdict.is-cyan { color: var(--secondary); }
+
+.popup-question-pin { flex-shrink: 0; background: var(--surface-container-low); border-bottom: 1px solid var(--outline-variant); padding: 0.45rem 0.85rem; max-height: 18vh; overflow-y: auto; }
+.popup-question-pin-label { display: block; font-family: var(--font-label); font-size: 0.72rem; text-transform: uppercase; color: var(--secondary); margin-bottom: 2px; }
+.popup-question-pin-text { margin: 0 auto; font-size: 0.96rem; font-weight: 600; color: var(--on-surface); }
+
+.popup-scroll-body { flex: 1 1 auto; overflow-y: auto; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.55rem; align-items: center; }
+.dossier-block { width: 100%; background: var(--surface-container-low); border: 1px solid var(--outline-variant); border-radius: var(--rounded-lg); padding: 0.65rem 0.85rem; text-align: center; }
+.dossier-block.is-highlight { border-color: color-mix(in srgb, var(--secondary) 45%, transparent); }
+.dossier-block-title { margin: 0 0 0.25rem; font-family: var(--font-label); font-size: 0.78rem; text-transform: uppercase; color: var(--secondary); }
+.dossier-line { margin: 0.15rem auto; font-size: 0.98rem; line-height: 1.5; }
+
+.choice-compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.choice-box { background: var(--surface-container); border: 1px solid var(--outline); border-radius: var(--rounded); padding: 0.5rem; }
+.choice-box.is-right { border-color: var(--positive); }
+.choice-box.is-wrong { border-color: var(--error); }
+.choice-box-tag { display: block; font-family: var(--font-label); font-size: 0.7rem; text-transform: uppercase; color: var(--on-surface-variant); margin-bottom: 2px; }
+.choice-box p,
+#your-choice-text,
+#correct-choice-text {
+  margin: 0.15rem auto;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.angle-dossier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.angle-mini-card { background: var(--surface-container); border: 1px solid var(--outline-variant); border-radius: var(--rounded); padding: 0.6rem; }
+.angle-mini-card strong { display: block; font-family: var(--font-label); font-size: 0.72rem; text-transform: uppercase; color: var(--primary); margin-bottom: 4px; }
+
+.requeue-checkbox-bar { flex-shrink: 0; background: var(--surface-container-low); border-top: 1px solid var(--outline-variant); padding: 0.45rem 0.85rem; display: flex; justify-content: center; }
+.requeue-checkbox-label {
+  display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;
+  font-family: var(--font-label); font-size: 0.82rem; font-weight: 700; color: var(--tertiary);
+  padding: 0.28rem 0.7rem; border-radius: var(--rounded);
+  border: 1px solid color-mix(in srgb, var(--tertiary) 45%, transparent);
+  background: var(--surface-container);
+}
+.requeue-checkbox-label input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--tertiary); cursor: pointer; }
+
+.popup-footer { flex-shrink: 0; background: var(--surface-container-high); border-top: 1px solid var(--outline-variant); padding: 0.5rem 0.85rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+
+/* Labs, Codex & Summary */
+.lab-panels-wrap { flex: 1 1 auto; overflow-y: auto; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.lab-category-block { background: rgba(16, 18, 32, 0.72); border: 1px solid var(--outline-variant); border-radius: var(--rounded-lg); padding: 0.65rem; }
+.lab-category-title { margin: 0 0 0.5rem; font-family: var(--font-label); font-size: 0.76rem; text-transform: uppercase; color: var(--secondary); }
+.lab-cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.5rem; }
+.lab-card { border-radius: var(--rounded-lg); padding: 0.55rem; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.lab-card.is-normal { color: var(--lab-normal-text); background: var(--lab-normal-bg); border: 1px solid var(--lab-normal-border); }
+.lab-card.is-low { color: var(--lab-low-text); background: var(--lab-low-bg); border: 1px solid var(--lab-low-border); }
+.lab-card.is-high { color: var(--lab-high-text); background: var(--lab-high-bg); border: 1px solid var(--lab-high-border); }
+
+.codex-table-wrap { flex: 1 1 auto; overflow: auto; padding: 0.55rem 0.85rem; }
+.codex-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 0.88rem; text-align: left; }
+.codex-table th { position: sticky; top: 0; background: var(--surface-container-high); color: var(--secondary); font-family: var(--font-label); font-size: 0.74rem; text-transform: uppercase; padding: 0.5rem; border-bottom: 2px solid var(--outline); }
+.codex-table td { padding: 0.5rem; border-bottom: 1px solid var(--outline-variant); vertical-align: top; }
+
+.summary-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; width: 100%; }
+.summary-tile { background: var(--surface-container-low); border: 1px solid var(--outline); border-radius: var(--rounded); padding: 0.65rem; }
+.summary-tile-val { display: block; font-family: var(--font-headline); font-size: var(--modal-display-size); font-weight: 800; color: var(--secondary); }
+.summary-tile-label { font-family: var(--font-label); font-size: 0.72rem; text-transform: uppercase; color: var(--on-surface-variant); }
+
+/* Responsive Breakpoints */
+@media (max-width: 600px) {
+  :root { --game-stem-size: 1.02rem; --card-min-h: 88px; --card-pad-y: 0.72rem; --card-pad-x: 0.85rem; --card-font: 0.96rem; --card-gap: 0.6rem; }
+  .tele-chip.is-xp { display: none; }
+  .lane-overlay-container { top: 43%; width: calc(100% - 1.1rem); grid-template-columns: 1fr; }
+  .lane-key-label { display: none; }
+  .choice-compare-grid, .angle-dossier-grid { grid-template-columns: 1fr; }
+  .summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #outcome-popup-modal, #lab-values-modal, #codex-modal, #summary-modal { width: 90vw; height: 90dvh; max-height: 90dvh; }
+}
+@media (min-width: 601px) and (max-width: 1024px) and (orientation: portrait) {
+  .lane-overlay-container { top: 48%; width: min(760px, calc(100% - 2rem)); grid-template-columns: 1fr; }
+  .lane-key-label { display: none; }
+}
+@media (min-width: 601px) and (max-width: 1199px) and (orientation: landscape) {
+  .lane-overlay-container { top: 50%; width: min(1040px, calc(100% - 1.5rem)); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/45</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: AXIAL SPINE &amp; FRYETTE</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">Loading diagnostic corridor…</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">Option A</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">Option B</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">Option C</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">—</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">COMLEX-USA LEVEL 1 / STEP 1 · NEUROLOGY // v4.3</span>
+        <h1 class="brand-title" id="drawer-title">07. Neuro - COMLEX Set 1 — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">LO Reference</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — Neurology (15 Entities)</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Run Summary — 07. Neuro - COMLEX Set 1</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = (function() {
+  const ENTITIES = [
+  { id: 1, sector: `I`, title: `MCA & ACA Cortical Strokes` },
+  { id: 2, sector: `I`, title: `PCA & Lacunar Syndromes` },
+  { id: 3, sector: `I`, title: `Intracranial Hemorrhages & Aneurysms` },
+  { id: 4, sector: `II`, title: `Adult Gliomas & Meningioma` },
+  { id: 5, sector: `II`, title: `Schwannoma & Oligodendroglioma` },
+  { id: 6, sector: `II`, title: `Pediatric Posterior Fossa & Supratentorial` },
+  { id: 7, sector: `III`, title: `Multiple Sclerosis & ODS` },
+  { id: 8, sector: `III`, title: `Guillain-Barré & Charcot-Marie-Tooth` },
+  { id: 9, sector: `III`, title: `ALS, Polio & Spinal Muscular Atrophy` },
+  { id: 10, sector: `IV`, title: `Alzheimer, Pick & Lewy Body Dementias` },
+  { id: 11, sector: `IV`, title: `Parkinson & Huntington Diseases` },
+  { id: 12, sector: `IV`, title: `Spinal Cord Tracts & Brown-Séquard` },
+  { id: 13, sector: `V`, title: `CNS Infections & Neurotropic Viruses` },
+  { id: 14, sector: `V`, title: `Neuropharmacology & Migraine/AEDs` },
+  { id: 15, sector: `V`, title: `Osteopathic Cranial PRM & SBS OMT` }
+];
+  const RAW_GATES = [
+  /* === SECTOR I: CEREBROVASCULAR PATHOLOGY, HEMORRHAGES & STROKE SYNDROMES (9 Gates) === */
+  {
+    id: 1, sector: `I`, entityId: 1, entity: `MCA & ACA Cortical Strokes`, phase: 1,
+    angle: `MCA vs. ACA Homunculus`,
+    stem: `A 68-year-old man with atrial fibrillation develops sudden right-sided weakness of his face and arm alongside nonfluent speech. Which vascular territory occlusion accounts for this distribution?`,
+    choices: [
+      `Left middle cerebral artery occlusion`,
+      `Left anterior cerebral artery occlusion`,
+      `Right posterior cerebral artery occlusion`
+    ],
+    correct: 0,
+    shortAnswer: `Left MCA Occlusion`,
+    clue: `Face + arm hemiparesis + Broca/Wernicke aphasia = lateral convexity MCA; leg weakness + abulia = medial ACA.`,
+    explanation: `• Left MCA supplies the lateral motor/sensory cortex (face, upper limb) and dominant-hemisphere Broca/Wernicke language cortices.\n• ACA infarction preferentially paralyzes the contralateral lower extremity and causes urinary incontinence.\n• PCA infarction causes contralateral homonymous hemianopia with macular sparing.`,
+    p1Pearl: `• Cardiogenic emboli from left atrial appendage thrombi in atrial fibrillation lodge most often in the M1/M2 MCA segments.`,
+    p2Pearl: `• Early noncontrast CT excludes hemorrhage; hyperdense MCA sign and sulcal effacement precede liquefactive necrosis with red neurons at 12 hours.`,
+    p3Pearl: `• Administer IV alteplase/tenecteplase within 4.5 hours if no hemorrhage; consider mechanical thrombectomy for large-vessel M1 occlusion up to 24 hours.`,
+    dossierBullets: {
+      p1: `• Embolic occlusion of dominant MCA trunk.\n• Lateral motor strip (face/arm) + language areas.`,
+      p2: `• Hyperdense MCA on CT; restricted diffusion on DWI MRI.\n• Liquefactive necrosis with microglia by days 4–7.`,
+      p3: `• Urgent noncontrast head CT before thrombolysis.\n• IV thrombolytic <4.5h + endovascular thrombectomy.`
+    }
+  },
+  {
+    id: 2, sector: `I`, entityId: 1, entity: `MCA & ACA Cortical Strokes`, phase: 2,
+    angle: `Watershed Infarct Morphology`,
+    stem: `Following prolonged intraoperative hypotension during coronary bypass, a 71-year-old woman awakens with bilateral proximal arm weakness sparing her face and legs ("man-in-a-barrel" syndrome). MRI will most likely reveal ischemic necrosis in which cortical zone?`,
+    choices: [
+      `ACA–MCA cortical border zone`,
+      `Anterior limb of internal capsule`,
+      `Paramedian pontine tegmentum`
+    ],
+    correct: 0,
+    shortAnswer: `ACA–MCA Border Zone`,
+    clue: `Systemic hypoperfusion spares distal territories last: proximal shoulder/arm belt sits right on the ACA–MCA watershed ridge.`,
+    explanation: `• Severe systemic hypotension causes watershed (border-zone) ischemia between the ACA and MCA territories, damaging the shoulder/proximal arm homunculus.\n• PCA–MCA watershed infarcts instead cause higher-order visual processing deficits.\n• Internal capsule lacunar strokes produce pure motor hemiparesis from hyaline arteriolosclerosis, not bilateral proximal arm palsy.`,
+    p1Pearl: `• Watershed zones lie at the most distal anastomotic margins of major arterial beds and are exquisitely sensitive to global hypoperfusion.`,
+    p2Pearl: `• MRI DWI shows wedge-shaped or linear cortical/subcortical hyperintensities tracing the parasagittal ACA–MCA junction.`,
+    p3Pearl: `• Restore cerebral perfusion pressure immediately with isotonic fluids and vasopressors while avoiding excessive acute blood pressure lowering.`,
+    dossierBullets: {
+      p1: `• Global hypoperfusion drops distal perfusion pressure.\n• Bilateral proximal arm motor strip at ACA–MCA margin.`,
+      p2: `• Wedge-shaped parasagittal border-zone infarcts.\n• Red neurons at 12h progressing to cystic gliosis.`,
+      p3: `• Support MAP and cerebral perfusion.\n• Avoid aggressive antihypertensives in acute watershed ischemia.`
+    }
+  },
+  {
+    id: 3, sector: `I`, entityId: 2, entity: `PCA & Lacunar Syndromes`, phase: 1,
+    angle: `Lacunar Pathogenesis`,
+    stem: `A 64-year-old man with 20 years of poorly controlled hypertension develops pure motor hemiparesis of the right face, arm, and leg with no aphasia or visual field loss. Which microvascular lesion underlies this syndrome?`,
+    choices: [
+      `Lipohyalinosis of lenticulostriate arteries`,
+      `Rupture of a middle meningeal artery`,
+      `Saccular aneurysm of anterior communicating artery`
+    ],
+    correct: 0,
+    shortAnswer: `Lenticulostriate Lipohyalinosis`,
+    clue: `Pure motor stroke (internal capsule) in chronic hypertension = small-vessel hyaline arteriolosclerosis of perforators.`,
+    explanation: `• Chronic hypertension induces hyaline arteriolosclerosis (lipohyalinosis) and microatheroma in small penetrating lenticulostriate arteries supplying the posterior limb of the internal capsule.\n• Absence of cortical signs (neglect, aphasia, hemianopia) confirms a subcortical lacunar infarct.\n• Middle meningeal artery rupture causes epidural hematoma; ACom berry aneurysm causes subarachnoid hemorrhage.`,
+    p1Pearl: `• Internal capsule lacunes cause pure motor stroke; VPL/VPM thalamic lacunes cause pure sensory stroke (and delayed Dejerine-Roussy thalamic pain).`,
+    p2Pearl: `• Chronic healed lacunar infarcts appear grossly and on MRI as small (<15 mm) fluid-filled cavities within the basal ganglia or internal capsule.`,
+    p3Pearl: `• Long-term secondary prevention centers on strict blood pressure control, antiplatelet therapy (aspirin or clopidogrel), and high-intensity statin.`,
+    dossierBullets: {
+      p1: `• Hyaline arteriolosclerosis in penetrating arterioles.\n• Posterior limb internal capsule = pure motor deficit.`,
+      p2: `• Small (<15 mm) subcortical cystic lacunes.\n• Sparing of cerebral cortex (no aphasia/neglect).`,
+      p3: `• Gradual BP control + antiplatelet + statin.\n• Avoid rapid BP drops during acute lacunar phase.`
+    }
+  },
+  {
+    id: 4, sector: `I`, entityId: 2, entity: `PCA & Lacunar Syndromes`, phase: 3,
+    angle: `PCA & Weber Syndrome`,
+    stem: `A 70-year-old man presents with left-sided hemiplegia and a right eye positioned "down and out" with ptosis and a dilated pupil. Occlusion of paramedian branches of which artery explains this midbrain syndrome?`,
+    choices: [
+      `Posterior cerebral artery (Weber syndrome)`,
+      `Posterior inferior cerebellar artery (Wallenberg)`,
+      `Anterior inferior cerebellar artery (Lateral pons)`
+    ],
+    correct: 0,
+    shortAnswer: `PCA Paramedian Branches`,
+    clue: `Ipsilateral CN III palsy + contralateral hemiplegia = midbrain cerebral peduncle + fascicles of CN III (Weber syndrome).`,
+    explanation: `• Weber syndrome arises from paramedian midbrain infarction (PCA branches) hitting the cerebral peduncle (contralateral corticospinal hemiplegia) and exiting CN III fibers (ipsilateral ptosis, mydriasis, down-and-out gaze).\n• PICA (Wallenberg) causes dysphagia, hoarseness, crossed pain/temp loss, and Horner syndrome without limb paralysis.\n• AICA causes ipsilateral facial LMN paralysis and sensorineural deafness.`,
+    p1Pearl: `• The Rule of 4s places CN III in the midbrain; damaging ventral midbrain peduncle + CN III creates a classic crossed brainstem motor syndrome.`,
+    p2Pearl: `• Occipital PCA occlusion also causes contralateral homonymous hemianopia with macular sparing (dual MCA/PCA collateral supply at occipital pole).`,
+    p3Pearl: `• Manage with acute stroke imaging, vascular risk control, and ophthalmologic/prism rehabilitation alongside antiplatelet secondary prophylaxis.`,
+    dossierBullets: {
+      p1: `• Paramedian PCA occlusion in ventral midbrain.\n• Cerebral peduncle + CN III exiting rootlets.`,
+      p2: `• Ipsilateral blown pupil/ptosis + contralateral weakness.\n• Occipital PCA = alexia without agraphia if splenium hit.`,
+      p3: `• Urgent MRI/MRA posterior circulation workup.\n• Antiplatelet + statin secondary stroke prevention.`
+    }
+  },
+  {
+    id: 5, sector: `I`, entityId: 2, entity: `PCA & Lacunar Syndromes`, phase: 2,
+    angle: `Lateral Medullary (PICA) Findings`,
+    stem: `A 59-year-old man experiences sudden vertigo, hoarseness, dysphagia, ipsilateral facial pain/temperature loss, and contralateral body pain/temperature loss. Which structure is spared because the lesion is in the lateral medulla?`,
+    choices: [
+      `Medullary pyramid (corticospinal tract)`,
+      `Nucleus ambiguus (CN IX/X)`,
+      `Descending hypothalamospinal fibers`
+    ],
+    correct: 0,
+    shortAnswer: `Medullary Pyramid (Spared)`,
+    clue: `Wallenberg syndrome = lateral medulla (PICA). Medial structures (pyramid, medial lemniscus, CN XII) are spared!`,
+    explanation: `• PICA occlusion causes lateral medullary (Wallenberg) syndrome: nucleus ambiguus (dysphagia/hoarseness, pathognomonic), vestibular nuclei (vertigo), spinal trigeminal nucleus (ipsilateral facial pain/temp), spinothalamic tract (contralateral body pain/temp), and sympathetic tract (Horner syndrome).\n• The medullary pyramid, medial lemniscus, and CN XII lie medially (supplied by ASA) and are spared.`,
+    p1Pearl: `• Vertebral artery dissection (e.g., after neck trauma/chiropractic manipulation) is a classic cause of PICA-territory Wallenberg infarction.`,
+    p2Pearl: `• DWI MRI reveals a wedge-shaped hyperintensity in the posterolateral medulla sparing the ventral pyramids.`,
+    p3Pearl: `• Perform immediate swallow evaluation (aspiration risk from nucleus ambiguus palsy) before any oral intake; anticoagulate or antiplatelet per dissection vs. thrombus.`,
+    dossierBullets: {
+      p1: `• PICA/vertebral occlusion -> lateral medulla.\n• Hits nucleus ambiguus, STT, V spinal, sympathetics.`,
+      p2: `• Spares medial pyramid, ML, and CN XII.\n• Crossed pain/temp sensory loss + Horner syndrome.`,
+      p3: `• Strict NPO until bedside swallow screen passes.\n• CTA neck to rule out vertebral artery dissection.`
+    }
+  },
+  {
+    id: 6, sector: `I`, entityId: 3, entity: `Intracranial Hemorrhages & Aneurysms`, phase: 2,
+    angle: `Epidural vs. Subdural CT`,
+    stem: `A 26-year-old cyclist struck on the temporal bone loses consciousness briefly, regains full alertness for 45 minutes, and then rapidly deteriorates with a fixed dilated ipsilateral pupil. Noncontrast head CT will characteristically show what morphology?`,
+    choices: [
+      `Biconvex hyperdensity bounded by cranial sutures`,
+      `Crescent-shaped hyperdensity crossing suture lines`,
+      `Star-shaped hyperdensity filling basal cisterns`
+    ],
+    correct: 0,
+    shortAnswer: `Biconvex Lens (Epidural)`,
+    clue: `Pterion fracture + lucid interval + middle meningeal artery rupture = epidural biconvex lens that cannot cross suture lines.`,
+    explanation: `• Fracture of the thin temporal pterion lacerates the middle meningeal artery (branch of maxillary artery), stripping the periosteal dura to form a lens-shaped (biconvex) epidural hematoma bounded by suture lines.\n• Subdural hematomas tear bridging veins and form crescents that cross suture lines.\n• Subarachnoid hemorrhage fills cisterns and sulci.`,
+    p1Pearl: `• Arterial high-pressure bleeding creates a rapid mass effect leading to uncal herniation (ipsilateral CN III compression -> blown pupil).`,
+    p2Pearl: `• CT demonstrates a hyperdense lentiform (biconvex) collection respecting coronal/lambdoid sutures, often with midline shift.`,
+    p3Pearl: `• Emergent neurosurgical craniotomy and hematoma evacuation with vessel cauterization is life-saving.`,
+    dossierBullets: {
+      p1: `• Pterion trauma tears middle meningeal artery.\n• Brief LOC -> lucid interval -> uncal herniation.`,
+      p2: `• Biconvex (lentiform) hyperdensity on head CT.\n• Tight dural attachment stops spread at sutures.`,
+      p3: `• Emergent surgical evacuation (craniotomy).\n• Elevate head of bed & hyperventilate briefly if herniating.`
+    }
+  },
+  {
+    id: 7, sector: `I`, entityId: 3, entity: `Intracranial Hemorrhages & Aneurysms`, phase: 1,
+    angle: `Berry Aneurysm Architecture`,
+    stem: `A 44-year-old woman with autosomal dominant polycystic kidney disease experiences the "worst headache of her life" with nuchal rigidity. Which structural wall defect predisposes to the most likely vascular lesion?`,
+    choices: [
+      `Absence of tunica media at arterial bifurcations`,
+      `Hyaline fibrinoid necrosis of lenticulostriates`,
+      `Beta-amyloid deposition in cortical arterioles`
+    ],
+    correct: 0,
+    shortAnswer: `Absent Tunica Media`,
+    clue: `ADPKD + thunderclap headache = ruptured saccular (berry) aneurysm at Circle of Willis bifurcation (most commonly ACom).`,
+    explanation: `• Saccular (berry) aneurysms are thin-walled outpouchings at Circle of Willis bifurcations (most commonly ACom–ACA) that lack a smooth muscle tunica media layer and internal elastic lamina.\n• Associated with ADPKD, Ehlers-Danlos, Marfan, smoking, and hypertension.\n• Hyaline arteriolosclerosis causes Charcot-Bouchard deep hemorrhages; cerebral amyloid angiopathy causes lobar hemorrhages in elderly.`,
+    p1Pearl: `• Turbulent shear stress at anterior Circle of Willis branch points balloons the deficient wall into the subarachnoid space.`,
+    p2Pearl: `• Noncontrast CT shows blood in basal cisterns; if negative after 6h, lumbar puncture reveals xanthochromia (yellow CSF bilirubin).`,
+    p3Pearl: `• Administer nimodipine (dihydropyridine CCB) to prevent delayed cerebral vasospasm alongside endovascular coiling or surgical clipping.`,
+    dossierBullets: {
+      p1: `• Absent tunica media at ACom/PCom/MCA forks.\n• Associated with ADPKD, smoking, and CTDs.`,
+      p2: `• Hyperdense basal cisterns on CT; LP xanthochromia.\n• PCom aneurysm compresses CN III (blown pupil).`,
+      p3: `• Nimodipine prevents post-SAH vasospasm.\n• Urgent endovascular coiling or microsurgical clipping.`
+    }
+  },
+  {
+    id: 8, sector: `I`, entityId: 3, entity: `Intracranial Hemorrhages & Aneurysms`, phase: 3,
+    angle: `SAH Vasospasm & Chronic Subdural`,
+    stem: `Four days after endovascular coiling of a ruptured ACom berry aneurysm, a 52-year-old man develops new confusion and focal leg weakness despite no re-bleeding on repeat CT. Which pharmacologic agent should already be on board to prevent this complication?`,
+    choices: [
+      `Nimodipine`,
+      `Mannitol`,
+      `Alteplase`
+    ],
+    correct: 0,
+    shortAnswer: `Nimodipine`,
+    clue: `Days 4–14 post-SAH neurologic decline = cerebral vasospasm triggered by blood breakdown products. Nimodipine improves outcomes!`,
+    explanation: `• Delayed cerebral ischemia from arterial vasospasm peaks 4–14 days after SAH; oral nimodipine selectively dilates cerebral arterioles and improves neurologic survival.\n• Mannitol acutely lowers ICP for herniation but does not prevent SAH vasospasm.\n• Alteplase is strictly contraindicated in intracranial hemorrhage.`,
+    p1Pearl: `• Oxyhemoglobin released from lysing subarachnoid clots scavenges nitric oxide and triggers sustained smooth muscle contraction.`,
+    p2Pearl: `• Transcranial Doppler shows elevated MCA/ACA flow velocities; CT angiography confirms segmental luminal narrowing.`,
+    p3Pearl: `• Start oral nimodipine 60 mg q4h immediately on SAH diagnosis for 21 days; maintain euvolemia and induced hypertension if spasm develops.`,
+    dossierBullets: {
+      p1: `• Blood degradation products induce arterial vasospasm.\n• Peak risk window is days 4–14 post-SAH.`,
+      p2: `• Elevated transcranial Doppler velocities.\n• New focal deficits without re-bleed on CT.`,
+      p3: `• Oral nimodipine x 21 days is standard of care.\n• Maintain euvolemia; avoid hypotension/hypovolemia.`
+    }
+  },
+  {
+    id: 9, sector: `I`, entityId: 3, entity: `Intracranial Hemorrhages & Aneurysms`, phase: 3,
+    angle: `Intraparenchymal Hypertensive Bleed`,
+    stem: `A 69-year-old man with chronic untreated hypertension collapses with acute left hemiplegia, conjugate gaze deviation toward the right, and stupor. Head CT shows a 4-cm hemorrhage in the right putamen. What is the immediate priority in medical management?`,
+    choices: [
+      `Controlled BP lowering & ICP/airway protection`,
+      `Immediate systemic IV alteplase infusion`,
+      `High-dose IV methylprednisolone pulse`
+    ],
+    correct: 0,
+    shortAnswer: `BP Control & Airway/ICP`,
+    clue: `Charcot-Bouchard microaneurysm rupture in putamen (lenticulostriate) = stop hematoma expansion via targeted SBP control & reverse anticoagulants.`,
+    explanation: `• Hypertensive intraparenchymal hemorrhages most commonly rupture Charcot-Bouchard microaneurysms of lenticulostriate vessels in the putamen/globus pallidus.\n• Priority is airway protection, reversal of any coagulopathy, and careful SBP lowering (target ~140 mmHg) to curb hematoma expansion.\n• Thrombolytics are fatal in hemorrhage; steroids worsen outcomes in stroke/ICH.`,
+    p1Pearl: `• Chronic hypertension weakens small penetrating vessels via lipohyalinosis and Charcot-Bouchard microaneurysm formation.`,
+    p2Pearl: `• Putamen > thalamus > pons > cerebellum; pontine bleeds cause pinpoint pupils, coma, and decerebrate posturing.`,
+    p3Pearl: `• Rapidly reverse warfarin (4-factor PCC + vitamin K) or DOACs; neurosurgical evacuation is reserved mainly for large cerebellar bleeds (>3 cm).`,
+    dossierBullets: {
+      p1: `• Charcot-Bouchard rupture in lenticulostriates.\n• Putamen is #1 site of hypertensive ICH.`,
+      p2: `• Gaze deviates toward side of putaminal bleed.\n• Pontine ICH = pinpoint pupils + quadriplegia.`,
+      p3: `• Reverse anticoagulants + target SBP ~140 mmHg.\n• Cerebellar ICH >3 cm needs urgent decompression.`
+    }
+  },
+  /* === SECTOR II: CNS NEOPLASMS — ADULT VS. PEDIATRIC (9 Gates: 3 P1, 3 P2, 3 P3) === */
+  {
+    id: 10, sector: `II`, entityId: 4, entity: `Adult Gliomas & Meningioma`, phase: 2,
+    angle: `Glioblastoma Histology`,
+    stem: `A 61-year-old man presents with progressive headaches, left-sided weakness, and a new focal seizure. Brain MRI shows a ring-enhancing right frontal mass crossing the corpus callosum. Biopsy is most likely to demonstrate which histologic hallmark?`,
+    choices: [
+      `Pseudopalisading pleomorphic cells around central necrosis`,
+      `Psammoma bodies with whorled spindle arachnoid cells`,
+      `Rosenthal fibers with microcysts in GFAP+ astrocytes`
+    ],
+    correct: 0,
+    shortAnswer: `Pseudopalisading Necrosis (GBM)`,
+    clue: `Butterfly glioma crossing corpus callosum in older adult = Glioblastoma (WHO grade 4 astrocytoma, GFAP+, EGFR amplification).`,
+    explanation: `• Glioblastoma multiforme (GBM) is the most common primary malignant adult CNS tumor, frequently crossing the corpus callosum ("butterfly glioma") and showing pseudopalisading necrosis with microvascular proliferation.\n• Meningiomas are extra-axial with dural tails, whorled spindle cells, and psammoma bodies.\n• Pilocytic astrocytomas are benign pediatric cerebellar tumors with Rosenthal fibers.`,
+    p1Pearl: `• GBM arises from astrocytes (GFAP+), frequently driven by EGFR amplification, TERT promoter mutation, or IDH-wildtype alterations.`,
+    p2Pearl: `• MRI shows heterogeneous central necrosis with thick irregular peripheral ring enhancement and surrounding vasogenic edema.`,
+    p3Pearl: `• Standard management combines maximal safe surgical resection, concurrent temozolomide chemotherapy, and focal radiotherapy (median survival ~15 months).`,
+    dossierBullets: {
+      p1: `• Astrocytic origin (GFAP+); EGFR amplification.\n• Crosses corpus callosum ("butterfly glioma").`,
+      p2: `• Pseudopalisading necrosis + glomeruloid vessels.\n• Ring-enhancing necrotic mass on MRI.`,
+      p3: `• Maximal surgical resection + RT + temozolomide.\n• Dexamethasone reduces acute vasogenic edema.`
+    }
+  },
+  {
+    id: 11, sector: `II`, entityId: 4, entity: `Adult Gliomas & Meningioma`, phase: 1,
+    angle: `Meningioma Cell of Origin`,
+    stem: `A 56-year-old woman undergoes brain MRI for a first-time generalized seizure, revealing a well-circumscribed extra-axial frontal mass with a "dural tail" compressing but not invading the cortex. From which cell type does this tumor originate?`,
+    choices: [
+      `Arachnoid cap cells of the meninges`,
+      `Oligodendrocytes of subcortical white matter`,
+      `Ependymal lining of the lateral ventricles`
+    ],
+    correct: 0,
+    shortAnswer: `Arachnoid Cap Cells`,
+    clue: `Extra-axial dural-based mass with dural tail, female predominance, whorled pattern + psammoma bodies = Meningioma.`,
+    explanation: `• Meningioma is the most common benign primary adult CNS tumor, arising from arachnoid cap cells (often expressing progesterone receptors, explaining female predominance).\n• Oligodendrogliomas are intra-axial calcified frontal white matter tumors.\n• Ependymomas arise from ventricular ependyma (4th ventricle in children).`,
+    p1Pearl: `• Loss of NF2 (merlin) on chromosome 22q is the most frequent genetic driver in sporadic and NF2-associated meningiomas.`,
+    p2Pearl: `• Histology features concentric whorls of meningothelial spindle cells and laminated calcified psammoma bodies.`,
+    p3Pearl: `• Small asymptomatic lesions are observed with serial MRI; symptomatic or growing tumors undergo complete surgical resection (including dural attachment).`,
+    dossierBullets: {
+      p1: `• Arachnoid cap cell origin; NF2 (chr 22) loss.\n• Expresses progesterone receptors (F > M).`,
+      p2: `• Extra-axial mass with dural tail on MRI.\n• Whorled spindle cells + psammoma bodies.`,
+      p3: `• Observe small incidental lesions.\n• Surgical resection or stereotactic radiosurgery.`
+    }
+  },
+  {
+    id: 12, sector: `II`, entityId: 4, entity: `Adult Gliomas & Meningioma`, phase: 3,
+    angle: `CNS Metastases vs. Primary`,
+    stem: `A 67-year-old heavy smoker presents with subacute headache and confusion. Brain MRI reveals three discrete ring-enhancing lesions located precisely at the gray–white matter junction. What is the most appropriate immediate systemic diagnostic workup?`,
+    choices: [
+      `CT chest/abdomen/pelvis to locate primary lung or renal malignancy`,
+      `Immediate lumbar puncture for CSF oligoclonal IgG bands`,
+      `Empirical oral pyrimethamine and sulfadiazine without imaging`
+    ],
+    correct: 0,
+    shortAnswer: `Systemic CT for Primary Tumor`,
+    clue: `Multiple well-circumscribed lesions at the gray–white junction = hematogenous CNS metastases (Lung > Breast > Kidney > Melanoma).`,
+    explanation: `• Multiple well-circumscribed cortical/subcortical lesions at the gray–white junction represent metastatic tumor emboli (most commonly lung, breast, RCC, melanoma, GI).\n• Lumbar puncture is contraindicated with mass effect due to herniation risk.\n• Toxoplasmosis causes ring-enhancing basal ganglia lesions in advanced HIV (CD4 <100), not a smoker with gray–white metastases.`,
+    p1Pearl: `• Metastatic tumor cells lodge at the abrupt caliber narrowing of arterioles at the gray–white matter border.`,
+    p2Pearl: `• Grossly and on MRI, metastases are sharply demarcated from adjacent parenchyma with disproportionate vasogenic edema.`,
+    p3Pearl: `• Start dexamethasone for symptomatic vasogenic edema, obtain staging CT to identify the primary, and evaluate for stereotactic radiosurgery vs. resection.`,
+    dossierBullets: {
+      p1: `• Hematogenous spread; Lung #1 primary source.\n• Lodges at gray–white junction vascular taper.`,
+      p2: `• Multiple well-circumscribed ring-enhancing masses.\n• Extensive surrounding vasogenic edema.`,
+      p3: `• Dexamethasone relieves edema/mass effect.\n• Staging CT chest/abd/pelvis + stereotactic RT.`
+    }
+  },
+  {
+    id: 13, sector: `II`, entityId: 5, entity: `Schwannoma & Oligodendroglioma`, phase: 1,
+    angle: `NF2 & Vestibular Schwannoma`,
+    stem: `A 24-year-old man presents with progressive bilateral sensorineural hearing loss, tinnitus, and unsteady gait. MRI shows bilateral cerebellopontine angle masses. Mutation in which tumor suppressor gene causes this syndrome?`,
+    choices: [
+      `NF2 (merlin) on chromosome 22`,
+      `NF1 (neurofibromin) on chromosome 17`,
+      `VHL on chromosome 3p`
+    ],
+    correct: 0,
+    shortAnswer: `NF2 (Merlin) on Chr 22`,
+    clue: `Bilateral CN VIII vestibular schwannomas ("2 ears, 2 eyes, chr 22") = Neurofibromatosis type 2.`,
+    explanation: `• Neurofibromatosis type 2 (autosomal dominant mutation in NF2 encoding merlin on chromosome 22) classically causes bilateral vestibular schwannomas at the cerebellopontine angle (CN VIII), meningiomas, and juvenile cataracts.\n• NF1 (chromosome 17) causes café-au-lait spots, Lisch nodules, and optic gliomas.\n• VHL (chromosome 3p) causes cerebellar/retinal hemangioblastomas and bilateral RCC.`,
+    p1Pearl: `• Schwannomas arise from neural crest–derived Schwann cells (S-100 positive) along CN VIII in the internal acoustic meatus.`,
+    p2Pearl: `• Histology demonstrates biphasic Antoni A (hypercellular spindle cells with Verocay bodies) and Antoni B (hypocellular myxoid) zones.`,
+    p3Pearl: `• Manage with microsurgical resection or stereotactic radiosurgery while attempting cochlear/facial nerve preservation.`,
+    dossierBullets: {
+      p1: `• AD NF2 (merlin) tumor suppressor on chr 22.\n• S-100+ Schwann cell origin on CN VIII.`,
+      p2: `• Bilateral cerebellopontine angle masses.\n• Antoni A (Verocay bodies) + Antoni B areas.`,
+      p3: `• Microsurgery or Gamma Knife radiosurgery.\n• Monitor CN VII facial nerve & hearing preservation.`
+    }
+  },
+  {
+    id: 14, sector: `II`, entityId: 5, entity: `Schwannoma & Oligodendroglioma`, phase: 2,
+    angle: `Oligodendroglioma Morphology`,
+    stem: `A 41-year-old woman presents with new-onset focal motor seizures. Head CT demonstrates a partially calcified mass in the left frontal lobe white matter. Biopsy will most likely show which histologic appearance?`,
+    choices: [
+      `"Fried-egg" cells with round nuclei & chicken-wire capillaries`,
+      `Homer-Wright rosettes of small round blue cells`,
+      `Anucleate "ghost cells" with cholesterol clefts`
+    ],
+    correct: 0,
+    shortAnswer: `"Fried-Egg" Cells`,
+    clue: `Adult frontal lobe + calcifications + seizures + "fried-egg" clear cytoplasm + chicken-wire vessels = Oligodendroglioma.`,
+    explanation: `• Oligodendroglioma is a slow-growing adult glioma preferentially involving the frontal lobe white matter with frequent calcification and "fried-egg" cells (round nuclei with perinuclear clear halos) plus branching "chicken-wire" capillaries.\n• Homer-Wright rosettes characterize pediatric medulloblastoma.\n• Ghost cells and motor-oil fluid characterize craniopharyngioma.`,
+    p1Pearl: `• Defined molecularly by IDH1/IDH2 mutation combined with whole-arm 1p/19q codeletion, conferring superior chemosensitivity.`,
+    p2Pearl: `• Fixation artifact produces the classic perinuclear clearing ("fried-egg" halo) alongside delicate anastomosing capillary networks.`,
+    p3Pearl: `• Treated with maximal safe resection followed by radiotherapy and PCV (procarbazine, lomustine, vincristine) or temozolomide.`,
+    dossierBullets: {
+      p1: `• IDH-mutant + 1p/19q codeletion hallmark.\n• Frontal white matter predilection in adults.`,
+      p2: `• Calcifications on CT; "fried-egg" clear halos.\n• Delicate branching "chicken-wire" capillaries.`,
+      p3: `• Surgical resection + RT + alkylating chemo.\n• 1p/19q codeletion predicts favorable prognosis.`
+    }
+  },
+  {
+    id: 15, sector: `II`, entityId: 5, entity: `Schwannoma & Oligodendroglioma`, phase: 3,
+    angle: `Prolactinoma vs. Nonfunctioning Adenoma`,
+    stem: `A 29-year-old woman presents with galactorrhea, secondary amenorrhea, and bitemporal hemianopia. Serum prolactin is 420 ng/mL and MRI shows a 1.4-cm sellar macroadenoma compressing the optic chiasm. What is the first-line treatment?`,
+    choices: [
+      `Oral cabergoline or bromocriptine (dopamine D2 agonist)`,
+      `Immediate transsphenoidal hypophysectomy`,
+      `High-dose somatostatin analog (octreotide)`
+    ],
+    correct: 0,
+    shortAnswer: `Dopamine Agonist (Cabergoline)`,
+    clue: `Prolactinoma is the ONLY pituitary adenoma treated medically first-line with D2 agonists (cabergoline/bromocriptine) to shrink tumor & suppress prolactin!`,
+    explanation: `• Prolactinoma is the most common hyperfunctioning pituitary adenoma; hypothalamic dopamine tonically inhibits lactotrophs via D2 receptors, so cabergoline or bromocriptine shrinks even macroadenomas and restores menses.\n• Transsphenoidal surgery is reserved for dopamine agonist–intolerant/resistant tumors or acute pituitary apoplexy.\n• Octreotide treats GH-secreting acromegaly.`,
+    p1Pearl: `• Prolactin inhibits hypothalamic GnRH pulsatility, suppressing LH/FSH and causing amenorrhea, galactorrhea, and low bone mineral density.`,
+    p2Pearl: `• Histology shows uniform sheets of monomorphic lactotroph cells with loss of normal acinar reticulin network.`,
+    p3Pearl: `• Cabergoline is preferred over bromocriptine due to twice-weekly dosing, higher efficacy, and fewer GI/orthostatic side effects.`,
+    dossierBullets: {
+      p1: `• Lactotroph adenoma; prolactin inhibits GnRH.\n• Upward growth compresses optic chiasm.`,
+      p2: `• Bitemporal hemianopia; disrupted reticulin pattern.\n• Sellar mass on T1 MRI with contrast.`,
+      p3: `• Cabergoline (D2 agonist) is 1st-line even for macro.\n• Surgery only if refractory or apoplexy.`
+    }
+  },
+  {
+    id: 16, sector: `II`, entityId: 6, entity: `Pediatric Posterior Fossa & Supratentorial`, phase: 2,
+    angle: `Pilocytic Astrocytoma Imaging`,
+    stem: `An 8-year-old boy develops progressive clumsiness and morning headaches. Brain MRI demonstrates a well-circumscribed cystic lesion in the right cerebellar hemisphere with an enhancing mural nodule. Which histologic finding confirms the diagnosis?`,
+    choices: [
+      `Eosinophilic corkscrew Rosenthal fibers in GFAP+ cells`,
+      `Perivascular pseudorosettes with rod-shaped blepharoplasts`,
+      `Small round blue cells forming Homer-Wright rosettes`
+    ],
+    correct: 0,
+    shortAnswer: `Rosenthal Fibers (Pilocytic)`,
+    clue: `Pediatric cerebellar cystic mass with mural nodule + Rosenthal fibers + GFAP+ = Pilocytic astrocytoma (most common childhood primary CNS tumor).`,
+    explanation: `• Pilocytic astrocytoma (WHO grade 1) is the most common primary brain tumor in children, appearing as a cerebellar cystic mass with an enhancing mural nodule and Rosenthal fibers (thick corkscrew eosinophilic astrocytic processes).\n• Perivascular pseudorosettes belong to 4th-ventricle ependymoma.\n• Homer-Wright rosettes belong to midline vermian medulloblastoma.`,
+    p1Pearl: `• Driven by BRAF tandem duplication (KIAA1549-BRAF fusion) or BRAF V600E activating MAPK signaling; associated with NF1 (optic pathway gliomas).`,
+    p2Pearl: `• Bipolar astrocytes with long hair-like ("piloid") processes, microcysts, eosinophilic granular bodies, and Rosenthal fibers.`,
+    p3Pearl: `• Complete surgical excision of the mural nodule is usually curative with >95% long-term survival.`,
+    dossierBullets: {
+      p1: `• BRAF fusion/mutation; GFAP+ bipolar astrocytes.\n• #1 primary childhood brain tumor (benign).`,
+      p2: `• Cystic cerebellar lesion + enhancing mural nodule.\n• Corkscrew Rosenthal fibers & microcysts.`,
+      p3: `• Surgical resection of mural nodule is curative.\n• Excellent prognosis; chemo/RT rarely needed.`
+    }
+  },
+  {
+    id: 17, sector: `II`, entityId: 6, entity: `Pediatric Posterior Fossa & Supratentorial`, phase: 1,
+    angle: `Craniopharyngioma Embryology`,
+    stem: `A 10-year-old girl presents with growth arrest, polyuria, and bitemporal hemianopia. Head CT shows a calcified suprasellar cystic mass containing "motor-oil" cholesterol-rich fluid. From which embryonic structure does this tumor arise?`,
+    choices: [
+      `Ectodermal remnants of Rathke pouch`,
+      `Neuroectoderm of the cerebellar external granular layer`,
+      `Endoderm of the first pharyngeal pouch`
+    ],
+    correct: 0,
+    shortAnswer: `Rathke Pouch Remnants`,
+    clue: `Childhood supratentorial calcified suprasellar mass + bitemporal hemianopia + motor-oil fluid + wet keratin = Craniopharyngioma.`,
+    explanation: `• Craniopharyngioma is the most common childhood supratentorial tumor, arising from ectodermal squamous remnants of Rathke pouch along the pituitary stalk.\n• Compression of the optic chiasm and hypothalamus causes bitemporal hemianopia, growth delay, and diabetes insipidus.\n• Medulloblastoma arises from cerebellar neuroectoderm.`,
+    p1Pearl: `• Adamantinomatous craniopharyngioma harbors CTNNB1 (beta-catenin) mutations within persistent Rathke cleft epithelium.`,
+    p2Pearl: `• Histology shows anucleate squamous "ghost cells" with wet keratin nodules, dystrophic calcifications, and cholesterol crystals in dark "motor-oil" fluid.`,
+    p3Pearl: `• Resection plus focal radiation; high local recurrence rate because tumor finger-like projections adhere tightly to the hypothalamus and optic chiasm.`,
+    dossierBullets: {
+      p1: `• Ectodermal remnants of Rathke pouch.\n• Compresses optic chiasm & pituitary stalk.`,
+      p2: `• Calcified suprasellar mass + "motor-oil" cysts.\n• Anucleate "ghost cells" & cholesterol crystals.`,
+      p3: `• Surgical resection + adjuvant radiation.\n• High recurrence & lifelong endocrine replacement.`
+    }
+  },
+  {
+    id: 18, sector: `II`, entityId: 6, entity: `Pediatric Posterior Fossa & Supratentorial`, phase: 3,
+    angle: `Medulloblastoma CSF Drop Mets`,
+    stem: `A 6-year-old boy presents with truncal ataxia, morning vomiting, and papilledema from a midline cerebellar vermis mass compressing the 4th ventricle. Histology reveals small round blue cells in Homer-Wright rosettes. Which mandatory staging step must precede definitive adjuvant planning?`,
+    choices: [
+      `Contrast MRI of the entire spine & CSF cytology for "drop metastases"`,
+      `Renal ultrasound & serum catecholamines for VHL`,
+      `Oral dopamine agonist trial to shrink the vermian mass`
+    ],
+    correct: 0,
+    shortAnswer: `Entire Spine MRI (Drop Mets)`,
+    clue: `Medulloblastoma (midline vermis, small round blue cells, Homer-Wright rosettes, synaptophysin+) disseminates via CSF to the cauda equina ("drop metastases").`,
+    explanation: `• Medulloblastoma is the most common malignant pediatric brain tumor, rapidly proliferating in the cerebellar vermis (truncal ataxia + obstructive hydrocephalus) and seeding the subarachnoid space ("drop metastases" to cauda equina).\n• Full neuraxis MRI (brain + entire spine) and CSF cytology are essential to stage leptomeningeal spread prior to craniospinal irradiation + chemotherapy.`,
+    p1Pearl: `• Primitive neuroectodermal (embryonal) tumor derived from cerebellar granule cell precursors; subgroups include WNT, SHH, Group 3 (MYC).`,
+    p2Pearl: `• Sheets of small round blue cells with scant cytoplasm, Homer-Wright rosettes around central neuropil, and synaptophysin positivity.`,
+    p3Pearl: `• Maximal safe resection followed by craniospinal radiation (if >3 years old) and multiagent cisplatin/vincristine/lomustine chemotherapy.`,
+    dossierBullets: {
+      p1: `• Cerebellar neuroectoderm; midline vermis.\n• Compresses 4th ventricle -> noncommunicating hydrocephalus.`,
+      p2: `• Small round blue cells + Homer-Wright rosettes.\n• Synaptophysin+; spinal "drop metastases."`,
+      p3: `• Stage whole spine MRI + CSF cytology.\n• Resection + craniospinal RT + chemotherapy.`
+    }
+  },
+  /* === SECTOR III: DEMYELINATING, DEGENERATIVE & MOTOR NEURON DISEASES (9 Gates: 3 P1, 3 P2, 3 P3) === */
+  {
+    id: 19, sector: `III`, entityId: 7, entity: `Multiple Sclerosis & ODS`, phase: 1,
+    angle: `MS Immunopathogenesis`,
+    stem: `A 28-year-old woman develops painful monocular vision loss with an afferent pupillary defect, followed 6 months later by bilateral internuclear ophthalmoplegia that worsens during hot showers. Which immune effector cell mediates destruction of CNS myelin?`,
+    choices: [
+      `Autoreactive CD4+ Th1/Th17 T cells targeting oligodendrocytes`,
+      `Anti-ganglioside antibodies destroying peripheral Schwann cells`,
+      `Reactivation of latent JC virus in immunocompromised astrocytes`
+    ],
+    correct: 0,
+    shortAnswer: `CD4+ T-Cell Oligodendrocyte Attack`,
+    clue: `Optic neuritis + bilateral INO + Uhthoff heat worsening in young woman = Multiple Sclerosis (CNS autoimmune attack on oligodendrocytes).`,
+    explanation: `• Multiple sclerosis is a T-cell–mediated (Th1/Th17 + macrophage) autoimmune demyelination of CNS oligodendrocytes associated with HLA-DR2 and low vitamin D/higher latitudes.\n• Guillain-Barré targets peripheral Schwann cells.\n• PML results from JC virus reactivation in immunosuppressed patients.`,
+    p1Pearl: `• Autoreactive CD4+ T cells cross the blood–brain barrier, secrete IFN-gamma/IL-17, and recruit macrophages that strip CNS myelin sheaths.`,
+    p2Pearl: `• Brain MRI reveals periventricular white matter plaques ("Dawson fingers") disseminated in space and time; CSF shows oligoclonal IgG bands.`,
+    p3Pearl: `• Acute relapses are treated with high-dose IV methylprednisolone; disease-modifying therapies (ocrelizumab, natalizumab, interferons) reduce relapses.`,
+    dossierBullets: {
+      p1: `• CD4+ Th1/Th17 autoimmune CNS demyelination.\n• HLA-DR2 risk; Uhthoff heat-induced slowing.`,
+      p2: `• Periventricular MRI plaques; CSF oligoclonal bands.\n• Bilateral INO (MLF) & Lhermitte sign.`,
+      p3: `• Acute flare: IV methylprednisolone.\n• Long-term DMT: ocrelizumab, IFN-beta, glatiramer.`
+    }
+  },
+  {
+    id: 20, sector: `III`, entityId: 7, entity: `Multiple Sclerosis & ODS`, phase: 3,
+    angle: `Osmotic Demyelination Prevention`,
+    stem: `A 54-year-old man with chronic alcohol use disorder presents with serum sodium of 112 mEq/L. After overly rapid infusion of 3% hypertonic saline raises sodium to 132 mEq/L within 18 hours, he develops acute quadriplegia, dysarthria, and locked-in syndrome. What rate limit prevents this iatrogenic injury?`,
+    choices: [
+      `Limit serum Na+ correction to ≤ 8–10 mEq/L per 24 hours`,
+      `Correct serum Na+ by ≥ 18 mEq/L within the first 12 hours`,
+      `Administer IV mannitol concurrently with 3% saline`
+    ],
+    correct: 0,
+    shortAnswer: `Limit Na+ Rise ≤ 8–10/24h`,
+    clue: `"From low to high, your pons will die" = rapid hyponatremia correction strips central pontine myelin (ODS -> locked-in state).`,
+    explanation: `• Chronic hyponatremia causes brain cells to extrude organic osmolytes; rapid Na+ correction creates hyperosmotic extracellular fluid that shrinks oligodendrocytes and induces central pontine myelinolysis (osmotic demyelination syndrome).\n• Limiting Na+ rise to ≤8 mEq/L/24h (especially in alcoholics/malnourished) prevents ODS.`,
+    p1Pearl: `• Rapid osmotic shift causes astrocyte and oligodendrocyte apoptosis in tightly packed pontine corticospinal and corticobulbar tracts.`,
+    p2Pearl: `• T2/FLAIR MRI shows a classic symmetric "trident-shaped" hyperintensity in the central basis pontis.`,
+    p3Pearl: `• If overcorrection occurs (>8–10 mEq/L in 24h), immediately give desmopressin (DDAVP) and D5W to re-lower serum sodium safely.`,
+    dossierBullets: {
+      p1: `• Rapid Na+ rise shrinks adapted CNS glia.\n• Pontine corticospinal/bulbar demyelination.`,
+      p2: `• Symmetric central pontine T2 hyperintensity.\n• Acute quadriparesis, dysarthria, dysphagia.`,
+      p3: `• Cap correction at ≤8–10 mEq/L per 24 hours.\n• Rescue overcorrection with DDAVP + D5W.`
+    }
+  },
+  {
+    id: 21, sector: `III`, entityId: 7, entity: `Multiple Sclerosis & ODS`, phase: 2,
+    angle: `PML vs. Krabbe Leukodystrophy`,
+    stem: `A 47-year-old woman with relapsing-remitting MS treated with natalizumab develops subacute homonymous hemianopia, ataxia, and cognitive decline. Brain MRI shows non-enhancing parieto-occipital white matter T2 hyperintensities without mass effect. Brain biopsy will show which viral inclusion?`,
+    choices: [
+      `Enlarged oligodendrocyte nuclei with intranuclear JC virus inclusions`,
+      `Intracellular Negri bodies inside hippocampal Purkinje neurons`,
+      `Globoid multinucleated macrophages from galactocerebrosidase loss`
+    ],
+    correct: 0,
+    shortAnswer: `JC Virus Nuclear Inclusions`,
+    clue: `Natalizumab (anti-alpha-4 integrin) or AIDS + non-enhancing parieto-occipital white matter lesions = PML (JC virus killing oligodendrocytes).`,
+    explanation: `• Progressive multifocal leukoencephalopathy (PML) results from reactivation of latent JC polyomavirus (often triggered by natalizumab or CD4 <200 in HIV), infecting and lysing CNS oligodendrocytes.\n• Negri bodies indicate rabies.\n• Globoid cells occur in autosomal recessive Krabbe disease.`,
+    p1Pearl: `• Natalizumab blocks alpha-4 integrin–mediated lymphocyte trafficking across the BBB, impairing CNS immune surveillance against JC virus.`,
+    p2Pearl: `• Asymmetric parieto-occipital demyelination without mass effect or enhancement; biopsy shows enlarged oligodendrocyte nuclei with glassy amphophilic viral inclusions and bizarre astrocytes.`,
+    p3Pearl: `• Immediately stop natalizumab and perform plasma exchange (PLEX) to clear the monoclonal antibody and restore CNS immune surveillance.`,
+    dossierBullets: {
+      p1: `• JC polyomavirus reactivation in oligodendrocytes.\n• Risk: natalizumab, advanced HIV, rituximab.`,
+      p2: `• Non-enhancing parieto-occipital white matter.\n• Enlarged glassy oligodendrocyte nuclei + bizarre astrocytes.`,
+      p3: `• Discontinue natalizumab + PLEX washout.\n• Start/optimize ART if HIV-associated.`
+    }
+  },
+  {
+    id: 22, sector: `III`, entityId: 8, entity: `Guillain-Barré & Charcot-Marie-Tooth`, phase: 1,
+    angle: `GBS Molecular Mimicry`,
+    stem: `Two weeks after recovering from bloody diarrhea caused by Campylobacter jejuni, a 33-year-old man develops symmetric ascending lower-extremity weakness and absent patellar/Achilles reflexes. Which pathophysiologic mechanism drives this acute polyneuropathy?`,
+    choices: [
+      `Autoimmune cross-reactive attack on peripheral Schwann cells & myelin`,
+      `Anterior horn motor neuron apoptosis from poliovirus`,
+      `PMP22 gene duplication causing hereditary pes cavus`
+    ],
+    correct: 0,
+    shortAnswer: `Molecular Mimicry vs. Schwann Cells`,
+    clue: `C. jejuni GI infection -> ascending symmetric paralysis + areflexia = Guillain-Barré (AIDP) via molecular mimicry against peripheral myelin/gangliosides.`,
+    explanation: `• Acute inflammatory demyelinating polyneuropathy (Guillain-Barré syndrome) is triggered by molecular mimicry (classically C. jejuni lipooligosaccharides mimicking GM1 gangliosides), leading to segmental demyelination of peripheral nerves (Schwann cells) and nerve roots.\n• Polio causes asymmetric LMN paralysis.\n• CMT1A is chronic hereditary PMP22 duplication.`,
+    p1Pearl: `• Macrophage-mediated stripping of Schwann cell myelin slows nerve conduction and causes conduction block across spinal roots and peripheral trunks.`,
+    p2Pearl: `• Lumbar puncture characteristically shows albuminocytologic dissociation (markedly elevated CSF protein with normal WBC count).`,
+    p3Pearl: `• Monitor forced vital capacity (FVC) closely for diaphragmatic failure and treat urgently with IVIG or plasmapheresis (steroids are ineffective).`,
+    dossierBullets: {
+      p1: `• Molecular mimicry post-C. jejuni/viral URI.\n• Autoimmune attack on peripheral Schwann myelin.`,
+      p2: `• Albuminocytologic dissociation (↑CSF protein, normal WBC).\n• Prolonged F-waves & slowed conduction velocity.`,
+      p3: `• Serial FVC spirometry (intubate if <15–20 mL/kg).\n• IVIG or plasmapheresis; NEVER steroids.`
+    }
+  },
+  {
+    id: 23, sector: `III`, entityId: 8, entity: `Guillain-Barré & Charcot-Marie-Tooth`, phase: 2,
+    angle: `Charcot-Marie-Tooth "Onion Bulbs"`,
+    stem: `A 19-year-old man is evaluated for bilateral foot drop, high-arched feet (pes cavus), hammer toes, and "stork-leg" distal calf atrophy. Nerve conduction velocities are markedly reduced, and sural nerve biopsy shows concentric layers of Schwann cell proliferation ("onion bulbs"). Which genetic defect is most likely?`,
+    choices: [
+      `PMP22 gene duplication on chromosome 17 (CMT1A)`,
+      `SMN1 homozygous deletion on chromosome 5`,
+      `GAA trinucleotide repeat expansion in frataxin`
+    ],
+    correct: 0,
+    shortAnswer: `PMP22 Duplication (CMT1A)`,
+    clue: `Pes cavus + hammer toes + distal foot drop + "onion bulb" demyelination/remyelination = Charcot-Marie-Tooth 1A ("Can't Move Toes").`,
+    explanation: `• Charcot-Marie-Tooth disease type 1A (autosomal dominant) is caused by PMP22 gene duplication, leading to defective peripheral myelin maintenance, repetitive demyelination/remyelination ("onion-bulb" Schwann formations), distal muscle wasting, and pes cavus.\n• SMN1 deletion causes infantile Werdnig-Hoffmann SMA.\n• Frataxin GAA expansion causes Friedreich ataxia (hypertrophic cardiomyopathy + dorsal columns).`,
+    p1Pearl: `• Duplication of peripheral myelin protein 22 (PMP22) destabilizes compact myelin in longest peripheral motor and sensory axons first.`,
+    p2Pearl: `• Concentric whorls of Schwann cell processes around thinly myelinated axons create classic "onion-bulb" histology on nerve biopsy.`,
+    p3Pearl: `• Management is supportive with ankle-foot orthoses (AFOs), physical therapy, and strict avoidance of neurotoxic drugs like vincristine.`,
+    dossierBullets: {
+      p1: `• AD PMP22 duplication on chr 17p (CMT1A).\n• Length-dependent distal motor/sensory neuropathy.`,
+      p2: `• Pes cavus, hammer toes, distal "stork legs."\n• Concentric Schwann "onion bulbs" on biopsy.`,
+      p3: `• Ankle-foot orthoses & physical therapy.\n• Avoid vincristine/neurotoxic chemotherapy.`
+    }
+  },
+  {
+    id: 24, sector: `III`, entityId: 8, entity: `Guillain-Barré & Charcot-Marie-Tooth`, phase: 3,
+    angle: `GBS Respiratory Monitoring & Tx`,
+    stem: `A 40-year-old woman admitted with Guillain-Barré syndrome has ascending leg weakness to her hips, bilateral facial diplegia, and weak cough. Her forced vital capacity has fallen from 3.2 L to 1.1 L (14 mL/kg) over 6 hours. What is the single most critical immediate intervention?`,
+    choices: [
+      `Elective endotracheal intubation & initiation of IVIG or PLEX`,
+      `Oral prednisone 60 mg daily with outpatient spirometry`,
+      `Immediate edrophonium challenge followed by pyridostigmine`
+    ],
+    correct: 0,
+    shortAnswer: `Intubate (FVC <15–20 mL/kg) + IVIG`,
+    clue: `GBS respiratory failure rule: "20-30-40" (FVC <20 mL/kg, NIF <30 cmH2O, PEF <40) -> elective intubation! Treat with IVIG or PLEX, never steroids.`,
+    explanation: `• Neuromuscular respiratory failure in GBS can progress precipitously before hypoxia appears on pulse oximetry; FVC <15–20 mL/kg or NIF worse than -30 cmH2O mandates prompt elective intubation.\n• Definitive immunotherapy is IVIG or plasmapheresis (equally effective; do not combine).\n• Corticosteroids have zero benefit in GBS.`,
+    p1Pearl: `• Phrenic nerve (C3–C5) demyelination plus bulbar cranial nerve involvement causes silent hypercapnic respiratory arrest.`,
+    p2Pearl: `• Autonomic instability (labile BP, arrhythmias) frequently accompanies severe GBS and requires ICU telemetry.`,
+    p3Pearl: `• Secure airway electively at FVC <20 mL/kg, start IVIG (0.4 g/kg/day × 5d) or PLEX, and monitor autonomic vitals.`,
+    dossierBullets: {
+      p1: `• Phrenic & bulbar demyelination -> respiratory arrest.\n• Pulse ox lags behind declining FVC/NIF.`,
+      p2: `• Monitor FVC (<20 mL/kg) & NIF (>-30 cmH2O).\n• Watch for autonomic tachycardia/BP swings.`,
+      p3: `• Elective intubation + IVIG or plasmapheresis.\n• Steroids are ineffective in GBS.`
+    }
+  },
+  {
+    id: 25, sector: `III`, entityId: 9, entity: `ALS, Polio & Spinal Muscular Atrophy`, phase: 1,
+    angle: `ALS Combined UMN + LMN`,
+    stem: `A 57-year-old man presents with progressive asymmetric hand weakness, tongue fasciculations, hyperactive patellar reflexes, and bilateral Babinski signs. Sensation, ocular movements, and bowel/bladder function are completely intact. Familial cases of this disorder are most commonly linked to mutations in which gene?`,
+    choices: [
+      `SOD1 (superoxide dismutase 1) or C9orf72`,
+      `HTT (huntingtin) CAG expansion on chromosome 4`,
+      `DMD (dystrophin) X-linked deletion`
+    ],
+    correct: 0,
+    shortAnswer: `SOD1 / C9orf72 (ALS)`,
+    clue: `Combined UMN (spasticity, hyperreflexia, +Babinski) + LMN (atrophy, fasciculations) sparing sensation/sphincters/eyes = ALS ("Lou Gehrig").`,
+    explanation: `• Amyotrophic lateral sclerosis destroys both cortical/corticospinal upper motor neurons and brainstem/anterior horn lower motor neurons while sparing sensory tracts, extraocular nuclei, and sphincter control.\n• Familial ALS (~10%) is classically linked to SOD1 (free radical toxicity) or C9orf72.\n• HTT causes Huntington chorea; DMD causes Duchenne muscular dystrophy.`,
+    p1Pearl: `• Glutamate excitotoxicity and defective superoxide dismutase 1 (SOD1) free-radical scavenging trigger motor neuron apoptosis.`,
+    p2Pearl: `• Grossly, anterior spinal nerve roots appear thin and atrophic; histology shows Bunina bodies and TDP-43 ubiquitinated inclusions in surviving motor neurons.`,
+    p3Pearl: `• Riluzole (blocks presynaptic glutamate release) and edaravone (free-radical scavenger) modestly prolong survival; death typically follows respiratory failure.`,
+    dossierBullets: {
+      p1: `• Combined UMN + LMN degeneration; SOD1/C9orf72.\n• Spares sensation, CN III/IV/VI, and sphincters.`,
+      p2: `• Atrophic anterior spinal roots; lateral tract gliosis.\n• TDP-43 cytoplasmic inclusions & Bunina bodies.`,
+      p3: `• Riluzole (↓glutamate) & edaravone (antioxidant).\n• Noninvasive ventilation (BiPAP) improves survival.`
+    }
+  },
+  {
+    id: 26, sector: `III`, entityId: 9, entity: `ALS, Polio & Spinal Muscular Atrophy`, phase: 2,
+    angle: `SMA Type 1 vs. Polio`,
+    stem: `A 4-month-old infant is brought in for profound generalized hypotonia ("floppy baby"), frog-leg posture, weak cry, and tongue fasciculations. Deep tendon reflexes are absent, but sensory testing is normal. Which spinal cord pathologic finding explains this presentation?`,
+    choices: [
+      `Congenital degeneration of anterior horn lower motor neurons (SMN1 defect)`,
+      `Demyelination of dorsal columns and spinocerebellar tracts`,
+      `Viral necrosis of substantia nigra pars compacta`
+    ],
+    correct: 0,
+    shortAnswer: `Anterior Horn LMN Loss (SMA1)`,
+    clue: `Floppy baby + symmetric LMN signs + tongue fasciculations + absent DTRs = Werdnig-Hoffmann (SMA type 1, AR SMN1 defect).`,
+    explanation: `• Spinal muscular atrophy type 1 (Werdnig-Hoffmann disease) is an autosomal recessive mutation in SMN1 (chromosome 5q) impairing snRNP assembly and causing apoptosis of anterior horn alpha motor neurons.\n• Presents in infancy with symmetric flaccid weakness, areflexia, and tongue fasciculations.\n• Dorsal column/SCT loss occurs in B12 deficiency or Friedreich ataxia.`,
+    p1Pearl: `• Loss of survival motor neuron (SMN1) protein impairs spliceosomal snRNP biogenesis, selectively killing spinal anterior horn motor neurons.`,
+    p2Pearl: `• Muscle biopsy shows classic pan-fascicular group atrophy of muscle fibers alongside empty anterior horn motor neuron beds.`,
+    p3Pearl: `• Disease-modifying therapies include nusinersen (antisense oligonucleotide boosting SMN2 splicing) and onasemnogene abeparvovec (AAV9 SMN1 gene therapy).`,
+    dossierBullets: {
+      p1: `• AR SMN1 mutation -> defective snRNP assembly.\n• Symmetric anterior horn LMN apoptosis.`,
+      p2: `• "Floppy baby," absent DTRs, tongue fasciculations.\n• Pan-fascicular muscle fiber atrophy.`,
+      p3: `• Nusinersen (antisense oligo) or AAV9 gene therapy.\n• Early treatment preserves respiratory/bulbar tone.`
+    }
+  },
+  {
+    id: 27, sector: `III`, entityId: 9, entity: `ALS, Polio & Spinal Muscular Atrophy`, phase: 3,
+    angle: `Poliomyelitis Presentation & Prevention`,
+    stem: `An unvaccinated 7-year-old boy from a rural region develops fever, headache, and stiff neck, followed 3 days later by asymmetric flaccid paralysis of his right leg with absent right patellar reflex and preserved sensation. CSF shows lymphocytic pleocytosis with normal glucose. What is the key preventive strategy?`,
+    choices: [
+      `Routine childhood immunization with inactivated Salk (IPV) or oral Sabin (OPV) vaccine`,
+      `Prophylactic oral acyclovir during enteroviral outbreaks`,
+      `High-dose IVIG infusion after fecal-oral exposure`
+    ],
+    correct: 0,
+    shortAnswer: `Polio Vaccination (IPV / OPV)`,
+    clue: `Viral meningitis CSF + asymmetric LMN paralysis (sparing sensation) = Poliovirus destroying anterior horn cells; prevented by Salk IPV (killed) or Sabin OPV.`,
+    explanation: `• Poliovirus (fecal-oral picornavirus) replicates in Peyer patches/tonsils and spreads hematogenously to destroy anterior horn motor neurons, causing asymmetric flaccid LMN paralysis.\n• Vaccination with Salk IPV (killed, produces IgG, no reversion risk) or Sabin OPV (live attenuated, induces mucosal IgA + IgG) prevents paralytic disease.`,
+    p1Pearl: `• Asymmetric destruction of spinal anterior horns and brainstem motor nuclei leaves sensory dorsal columns completely intact.`,
+    p2Pearl: `• CSF shows viral meningitis pattern (lymphocytic pleocytosis, mild protein rise, normal glucose); virus isolated from stool or throat.`,
+    p3Pearl: `• No antiviral exists; supportive respiratory care (and Salk IPV immunization in the US to eliminate vaccine-associated paralytic polio) is standard.`,
+    dossierBullets: {
+      p1: `• Picornavirus (fecal-oral) -> anterior horn lysis.\n• Asymmetric LMN weakness + viral meningitis CSF.`,
+      p2: `• CSF: ↑lymphocytes, normal glucose.\n• Atrophic anterior spinal roots; neuronophagia.`,
+      p3: `• Prevent via Salk IPV (killed) / Sabin OPV (IgA).\n• Supportive respiratory rehab; no specific antiviral.`
+    }
+  },
+  /* === SECTOR IV: NEUROCOGNITIVE, MOVEMENT & SPINAL CORD LESIONS (9 Gates: 3 P1, 3 P2, 3 P3) === */
+  {
+    id: 28, sector: `IV`, entityId: 10, entity: `Alzheimer, Pick & Lewy Body Dementias`, phase: 1,
+    angle: `Alzheimer Cleavage & APOE`,
+    stem: `A 76-year-old woman develops insidious short-term memory loss progressing to disorientation and loss of learned motor skills over 5 years. Down syndrome patients carry a markedly elevated risk for early-onset disease due to triplication of a gene on chromosome 21. Which enzymatic cleavage pathway generates the pathogenic extracellular plaque peptide?`,
+    choices: [
+      `Beta-secretase & gamma-secretase cleavage of amyloid precursor protein (APP)`,
+      `Hyperphosphorylation of extracellular alpha-synuclein fibrils`,
+      `Conversion of alpha-helical PrPc into protease-resistant PrPsc`
+    ],
+    correct: 0,
+    shortAnswer: `Beta/Gamma Cleavage of APP`,
+    clue: `Alzheimer disease = APP (chr 21) cleaved by beta/gamma-secretase -> A-beta neuritic plaques + intracellular hyperphosphorylated tau tangles + ↓ACh.`,
+    explanation: `• Alzheimer disease features extracellular beta-amyloid (A-beta) neuritic plaques produced when APP (chromosome 21) undergoes sequential beta- and gamma-secretase cleavage instead of benign alpha-secretase cleavage.\n• Intracellular neurofibrillary tangles consist of hyperphosphorylated tau.\n• Sporadic risk increases with APOE epsilon-4 (APOE ε2 is protective); cholinergic neurons are lost in the nucleus basalis of Meynert.`,
+    p1Pearl: `• Presenilin 1/2 (gamma-secretase) mutations cause familial early-onset AD; trisomy 21 overexpresses APP, causing AD neuropathology by age 40.`,
+    p2Pearl: `• Gross brain shows diffuse cortical atrophy (narrow gyri, wide sulci, hydrocephalus ex vacuo); microscopy reveals A-beta plaques, tau tangles, and hippocampal Hirano bodies.`,
+    p3Pearl: `• Donepezil, rivastigmine, and galantamine (AChE inhibitors) plus memantine (NMDA antagonist) modestly improve cognition and function.`,
+    dossierBullets: {
+      p1: `• Beta/gamma cleavage of APP (chr 21); APOE ε4 risk.\n• Loss of nucleus basalis of Meynert ACh neurons.`,
+      p2: `• Extracellular A-beta plaques + intracellular tau tangles.\n• Cortical atrophy (narrow gyri, ex vacuo ventricles).`,
+      p3: `• Donepezil/rivastigmine (AChEI) + memantine (NMDA).\n• Rule out reversible B12, TSH, depression, NPH.`
+    }
+  },
+  {
+    id: 29, sector: `IV`, entityId: 10, entity: `Alzheimer, Pick & Lewy Body Dementias`, phase: 2,
+    angle: `Frontotemporal (Pick) vs. Lewy Body`,
+    stem: `A 58-year-old man is brought by his spouse for progressive disinhibition, inappropriate jokes, hyperorality, and compulsive pacing over 18 months, while visuospatial orientation remains intact. Brain MRI shows selective bilateral knife-edge atrophy of the frontal and anterior temporal lobes. Biopsy will reveal which intraneuronal inclusion?`,
+    choices: [
+      `Spherical silver-staining tau aggregates (Pick bodies)`,
+      `Eosinophilic cortical Lewy bodies of alpha-synuclein`,
+      `Spongiform vacuolation without inflammatory infiltrate`
+    ],
+    correct: 0,
+    shortAnswer: `Pick Bodies (Tau) in FTD`,
+    clue: `Early personality/behavioral disinhibition + language aphasia sparing memory early + frontotemporal atrophy = Pick disease (FTD) with round Pick bodies.`,
+    explanation: `• Frontotemporal dementia (Pick disease) causes early behavioral disinhibition or primary progressive aphasia before memory fails, with selective frontal/temporal atrophy ("knife-blade" gyri) and round hyperphosphorylated tau Pick bodies (or TDP-43).\n• Cortical alpha-synuclein Lewy bodies cause visual hallucinations + parkinsonism.\n• Spongiform cortex with 14-3-3 CSF + myoclonus = CJD.`,
+    p1Pearl: `• Degeneration of orbitofrontal executive-inhibition circuits and anterior temporal language poles spares parietal/occipital cortex early.`,
+    p2Pearl: `• Pathology shows "knife-edge" frontotemporal gyral atrophy, ballooned Pick cells, and argyrophilic spherical tau inclusions (Pick bodies).`,
+    p3Pearl: `• No disease-modifying therapy exists; SSRIs help behavioral disinhibition/compulsions, whereas AChE inhibitors can worsen agitation in FTD.`,
+    dossierBullets: {
+      p1: `• Selective frontal/temporal lobe degeneration.\n• Early personality change/aphasia; spares parietal/occipital.`,
+      p2: `• "Knife-edge" atrophy + round tau Pick bodies.\n• Also associated with ubiquitinated TDP-43.`,
+      p3: `• Behavioral support + SSRIs for disinhibition.\n• Avoid AChE inhibitors (may worsen FTD agitation).`
+    }
+  },
+  {
+    id: 30, sector: `IV`, entityId: 10, entity: `Alzheimer, Pick & Lewy Body Dementias`, phase: 3,
+    angle: `Lewy Body Dementia Neuroleptic Trap`,
+    stem: `A 73-year-old man presents with fluctuating alertness, vivid well-formed visual hallucinations of small animals, REM sleep behavior disorder, and mild cogwheel rigidity that began concurrently with his cognitive decline. Which medication class must be strictly avoided due to severe neuroleptic sensitivity?`,
+    choices: [
+      `Typical antipsychotics (e.g., haloperidol) due to severe parkinsonian crisis`,
+      `Acetylcholinesterase inhibitors (e.g., rivastigmine)`,
+      `Melatonin for REM sleep behavior disorder`
+    ],
+    correct: 0,
+    shortAnswer: `Avoid Haloperidol (Neuroleptics)`,
+    clue: `Dementia + vivid visual hallucinations + fluctuating cognition + parkinsonism (<1 yr apart) = Lewy Body Dementia ("haLewycinations"). NEVER give haloperidol!`,
+    explanation: `• Dementia with Lewy bodies (DLB) features cortical alpha-synuclein Lewy bodies causing visual hallucinations, fluctuating attention, REM sleep behavior disorder, and parkinsonism within 1 year of cognitive onset.\n• Severe dopamine D2 sensitivity causes life-threatening neuroleptic malignant–like rigidity with haloperidol.\n• Rivastigmine/donepezil are first-line for DLB cognition and hallucinations.`,
+    p1Pearl: `• Widespread cortical and nigrostriatal alpha-synuclein Lewy bodies cause severe cholinergic and dopaminergic deficits simultaneously.`,
+    p2Pearl: `• Histology shows round eosinophilic cytoplasmic alpha-synuclein inclusions (Lewy bodies) throughout the cerebral cortex and substantia nigra.`,
+    p3Pearl: `• Treat cognition/hallucinations with rivastigmine or donepezil; use pimavanserin or low-dose quetiapine only if refractory, avoiding typical antipsychotics.`,
+    dossierBullets: {
+      p1: `• Cortical alpha-synuclein Lewy bodies.\n• Dementia + parkinsonism onset <1 year apart.`,
+      p2: `• Vivid visual hallucinations ("haLewycinations").\n• Fluctuating cognition + REM sleep disorder.`,
+      p3: `• Strictly AVOID haloperidol/D2 blockers.\n• 1st-line: rivastigmine/donepezil (AChEI).`
+    }
+  },
+  {
+    id: 31, sector: `IV`, entityId: 11, entity: `Parkinson & Huntington Diseases`, phase: 2,
+    angle: `Parkinson Nigral Pathology`,
+    stem: `A 67-year-old man develops a unilateral pill-rolling resting tremor that improves when reaching for a cup, cogwheel rigidity, micrographia, and a shuffling gait. Autopsy examination of his midbrain will most likely demonstrate which gross and microscopic findings?`,
+    choices: [
+      `Depigmentation of substantia nigra pars compacta with alpha-synuclein Lewy bodies`,
+      `Atrophy of caudate head with ex vacuo lateral ventriculomegaly`,
+      `Dorsal midbrain atrophy with "hummingbird sign" and tufted astrocytes`
+    ],
+    correct: 0,
+    shortAnswer: `Depigmented SNc + Lewy Bodies`,
+    clue: `TRAP (Tremor at rest, Rigidity, Akinesia/bradykinesia, Postural instability) = Parkinson disease -> loss of pigmented neuromelanin SNc neurons + Lewy bodies.`,
+    explanation: `• Parkinson disease results from degeneration of pigmented dopaminergic neurons in the substantia nigra pars compacta (SNc), yielding midbrain depigmentation and intracellular eosinophilic alpha-synuclein Lewy bodies.\n• Caudate atrophy with ex vacuo ventriculomegaly occurs in Huntington disease.\n• "Hummingbird sign" midbrain atrophy with vertical gaze palsy defines Progressive Supranuclear Palsy.`,
+    p1Pearl: `• Loss of nigrostriatal dopamine removes D1 excitation of the direct pathway and D2 inhibition of the indirect pathway, over-inhibiting thalamic motor drive.`,
+    p2Pearl: `• Gross midbrain section shows pallor of the normally black substantia nigra; microscopy shows concentric haloed eosinophilic Lewy bodies ("Parkinsynuclein").`,
+    p3Pearl: `• Carbidopa/levodopa is the most effective symptomatic treatment; carbidopa inhibits peripheral DOPA decarboxylase to prevent nausea and boost CNS entry.`,
+    dossierBullets: {
+      p1: `• Loss of SNc dopaminergic neurons (↓direct, ↑indirect).\n• TRAP clinical triad; MPTP toxin mimics PD.`,
+      p2: `• Midbrain SNc depigmentation grossly.\n• Intracellular alpha-synuclein Lewy bodies.`,
+      p3: `• Levodopa/carbidopa (most potent); pramipexole.\n• Selegiline (MAO-Bi) & entacapone (COMTi).`
+    }
+  },
+  {
+    id: 32, sector: `IV`, entityId: 11, entity: `Parkinson & Huntington Diseases`, phase: 1,
+    angle: `Huntington CAG & Neurochemistry`,
+    stem: `A 39-year-old man develops writhing choreiform movements, irritability, and progressive executive dementia; his father had similar symptoms starting at age 48. Which neurochemical and genetic mechanism drives this disorder?`,
+    choices: [
+      `CAG expansion in HTT (chr 4) causing striatal GABAergic & ACh neuron death`,
+      `Loss of nigrostriatal dopamine neurons with alpha-synuclein aggregation`,
+      `Autoimmune destruction of striatal D2 receptors following strep pharyngitis`
+    ],
+    correct: 0,
+    shortAnswer: `HTT CAG Expansion -> Striatal Loss`,
+    clue: `AD chorea + dementia + anticipation (earlier onset in offspring via paternal spermatogenesis) + caudate atrophy = Huntington (chr 4, CAG, ↓GABA/↓ACh/↑DA).`,
+    explanation: `• Huntington disease is an autosomal dominant CAG trinucleotide repeat expansion in the HTT gene on chromosome 4 ("4 letters: Hunt") exhibiting paternal anticipation.\n• Mutant huntingtin causes NMDA glutamate excitotoxicity that destroys striatal (caudate/putamen) GABAergic and cholinergic neurons, leaving relatively excessive dopamine.`,
+    p1Pearl: `• Loss of striatal GABAergic indirect-pathway neurons disinhibits the thalamus, generating hyperkinetic choreoathetosis; caudate loses GABA and ACh.`,
+    p2Pearl: `• Head CT/MRI shows bilateral caudate head atrophy producing box-shaped enlargement of the frontal horns ("boxcar ventricles").`,
+    p3Pearl: `• Treat chorea with VMAT2 inhibitors (tetrabenazine, deutetrabenazine) or D2 antagonists (haloperidol/risperidone); screen closely for depression/suicide.`,
+    dossierBullets: {
+      p1: `• AD CAG repeat in HTT (chr 4); paternal anticipation.\n• Striatum loses GABA & ACh; relative ↑dopamine.`,
+      p2: `• Caudate & putamen atrophy ("boxcar ventricles").\n• Ex vacuo hydrocephalus + cortical thinning.`,
+      p3: `• VMAT2 inhibitors (tetrabenazine) or D2 blockers.\n• Suicide is a leading cause of mortality.`
+    }
+  },
+  {
+    id: 33, sector: `IV`, entityId: 11, entity: `Parkinson & Huntington Diseases`, phase: 3,
+    angle: `Parkinson Pharmacology & Off-Phenomena`,
+    stem: `A 65-year-old man with Parkinson disease on carbidopa-levodopa develops end-of-dose "wearing-off" akinesia 3 hours after each dose. Which adjunctive medication prolongs levodopa's CNS availability by inhibiting peripheral breakdown without crossing the blood–brain barrier?`,
+    choices: [
+      `Entacapone (peripheral COMT inhibitor)`,
+      `Benztropine (central M1 muscarinic antagonist)`,
+      `Haloperidol (central D2 antagonist)`
+    ],
+    correct: 0,
+    shortAnswer: `Entacapone (Peripheral COMT-i)`,
+    clue: `Wearing-off motor fluctuations on levodopa -> add COMT inhibitor (entacapone) or MAO-B inhibitor (selegiline/rasagiline) to extend dopamine half-life.`,
+    explanation: `• Entacapone selectively inhibits peripheral catechol-O-methyltransferase (COMT), preventing methylation of levodopa into 3-O-methyldopa and smoothing "wearing-off" fluctuations.\n• Benztropine reduces resting tremor in younger patients via central M1 blockade (does not prevent levodopa wearing-off).\n• Haloperidol blocks D2 and severely worsens parkinsonism.`,
+    p1Pearl: `• Peripheral aromatic L-amino acid decarboxylase is blocked by carbidopa, shifting peripheral levodopa metabolism toward COMT—hence entacapone blocks the escape route.`,
+    p2Pearl: `• Advanced PD patients develop narrow therapeutic windows with peak-dose dyskinesias and sudden "on-off" freezing.`,
+    p3Pearl: `• Entacapone (or tolcapone, which crosses BBB but risks hepatotoxicity) extends each levodopa dose; amantadine helps treat levodopa-induced dyskinesias.`,
+    dossierBullets: {
+      p1: `• Carbidopa blocks peripheral DDC; COMT still degrades L-DOPA.\n• Entacapone blocks peripheral COMT.`,
+      p2: `• End-of-dose "wearing-off" vs. peak-dose dyskinesia.\n• Tolcapone crosses BBB but risks liver failure.`,
+      p3: `• Add entacapone or rasagiline for wearing-off.\n• Amantadine treats L-DOPA-induced dyskinesias.`
+    }
+  },
+  {
+    id: 34, sector: `IV`, entityId: 12, entity: `Spinal Cord Tracts & Brown-Séquard`, phase: 2,
+    angle: `Syringomyelia Cape-Like Loss`,
+    stem: `A 32-year-old man with a Chiari type I malformation notices painless cigarette burns on both hands and shoulders while proprioception and vibration in his feet remain completely intact. Cervical spine MRI reveals a central fluid-filled cavity at C5–T1. Which tract is disrupted first as the syrinx expands?`,
+    choices: [
+      `Decussating spinothalamic fibers in the anterior white commissure`,
+      `Ipsilateral dorsal columns (fasciculus gracilis & cuneatus)`,
+      `Descending lateral corticospinal axons in the lateral funiculus`
+    ],
+    correct: 0,
+    shortAnswer: `Anterior White Commissure (STT)`,
+    clue: `Bilateral "cape-like" loss of pain & temperature over shoulders/arms with intact light touch/vibration = Syringomyelia hitting anterior white commissure.`,
+    explanation: `• A central spinal canal syrinx (classically at C8–T1 associated with Chiari I cerebellar tonsillar ectopia or trauma) first compresses crossing second-order spinothalamic fibers in the anterior white commissure.\n• This produces bilateral suspended ("cape-like") loss of pain and temperature while sparing dorsal columns.\n• Later expansion hits anterior horns (intrinsic hand atrophy) and lateral sympathetics (Horner syndrome).`,
+    p1Pearl: `• Altered CSF dynamics at the foramen magnum (Chiari I) drive pulsatile fluid dissection into the central cervical spinal cord.`,
+    p2Pearl: `• Sagittal T2 MRI demonstrates a bright, longitudinal CSF-intensity cavity expanding the central cervical cord alongside low-lying cerebellar tonsils.`,
+    p3Pearl: `• Suboccipital craniectomy (posterior fossa decompression) restores CSF flow at the foramen magnum and halts syrinx progression.`,
+    dossierBullets: {
+      p1: `• Chiari I malformation -> central cord syrinx (C8–T1).\n• Hits decussating STT in anterior white commissure.`,
+      p2: `• Bilateral cape-like pain/temp loss; spared DCML.\n• Late: hand LMN atrophy + Horner syndrome.`,
+      p3: `• Cervical/brain MRI for tonsillar herniation.\n• Posterior fossa decompression surgery.`
+    }
+  },
+  {
+    id: 35, sector: `IV`, entityId: 12, entity: `Spinal Cord Tracts & Brown-Séquard`, phase: 1,
+    angle: `B12 Subacute Combined Degeneration`,
+    stem: `A 62-year-old strict vegan with macrocytic anemia and hypersegmented neutrophils presents with symmetric paresthesias, positive Romberg sign, loss of vibration sense, and bilateral Babinski signs. Which enzymatic cofactor deficiency causes myelin degeneration in both the dorsal columns and lateral corticospinal tracts?`,
+    choices: [
+      `Vitamin B12 deficiency impairing methylmalonyl-CoA mutase & methionine synthase`,
+      `Vitamin B1 (thiamine) deficiency impairing pyruvate dehydrogenase`,
+      `Treponema pallidum spirochetal destruction of dorsal roots alone`
+    ],
+    correct: 0,
+    shortAnswer: `Vitamin B12 (SCD Tractopathy)`,
+    clue: `Dorsal columns (Romberg/vibration loss) + Lateral Corticospinal (+Babinski) + Spinocerebellar (ataxia) + megaloblastic anemia = B12 SCD!`,
+    explanation: `• Vitamin B12 deficiency impairs methylmalonyl-CoA mutase (accumulating abnormal odd-chain fatty acids that destabilize myelin) and methionine synthase, causing Subacute Combined Degeneration (SCD) of the Spinocerebellar tracts, lateral Corticospinal tracts, and Dorsal columns.\n• Tertiary syphilis (tabes dorsalis) hits dorsal columns/roots only (absent DTRs, Argyll Robertson pupils, no UMN Babinski).`,
+    p1Pearl: `• Elevated methylmalonic acid (MMA) specifically distinguishes B12 deficiency from folate deficiency (folate raises homocysteine only and does NOT cause SCD).`,
+    p2Pearl: `• Spinal cord cross-section shows spongy vacuolar demyelination ("status spongiosus") symmetric across posterior and lateral columns; T2 MRI shows inverted-V dorsal column signal.`,
+    p3Pearl: `• Treat urgently with parenteral cyanocobalamin/hydroxocobalamin; giving folate alone corrects anemia while allowing irreversible spinal demyelination to progress.`,
+    dossierBullets: {
+      p1: `• ↓B12 -> ↑MMA & ↑homocysteine -> faulty myelin.\n• Hits SCD: Spinocerebellar, Corticospinal, Dorsal columns.`,
+      p2: `• Inverted-V T2 MRI dorsal column hyperintensity.\n• Macrocytic anemia + hypersegmented neutrophils.`,
+      p3: `• Parenteral IM vitamin B12 replacement.\n• Never mask B12 deficiency with folate alone.`
+    }
+  },
+  {
+    id: 36, sector: `IV`, entityId: 12, entity: `Spinal Cord Tracts & Brown-Séquard`, phase: 3,
+    angle: `Brown-Séquard Hemisection Localization`,
+    stem: `A 25-year-old man sustains a stab wound to the right side of the thoracic spine at T8, resulting in right-sided hemisection (Brown-Séquard syndrome). On neurologic exam below T8, which exact pattern of deficits guides surgical decompression?`,
+    choices: [
+      `Ipsilateral (right) spastic paralysis & vibration loss; contralateral (left) pain/temp loss`,
+      `Contralateral (left) paralysis & vibration loss; ipsilateral (right) pain/temp loss`,
+      `Bilateral flaccid paralysis & pain/temp loss with preserved vibration/proprioception`
+    ],
+    correct: 0,
+    shortAnswer: `Ipsi Motor/DCML + Contra Pain/Temp`,
+    clue: `Hemisection below lesion: CST & Dorsal Columns already crossed in medulla -> IPSILATERAL deficit; STT already crossed in cord -> CONTRALATERAL deficit.`,
+    explanation: `• Right spinal hemisection at T8 severs already-decussated right lateral corticospinal (ipsilateral UMN weakness below T8) and uncrossed right dorsal column fibers (ipsilateral vibration/proprioception loss below T8).\n• Spinothalamic fibers crossed 1–2 levels above entry, causing contralateral (left) pain/temperature loss starting ~1–2 dermatomes below T8.\n• Bilateral paralysis sparing DCML describes Anterior Spinal Artery occlusion.`,
+    p1Pearl: `• Ipsilateral LMN flaccid paralysis and total sensory loss also occur strictly at the T8 level of injury due to right anterior horn and dorsal root destruction.`,
+    p2Pearl: `• T8–T10 right-sided cord edema and hemisection defect are delineated on urgent spine MRI alongside high-dose trauma stabilization.`,
+    p3Pearl: `• Immobilize spine, maintain MAP >85 mmHg to perfuse injured cord, obtain urgent MRI, and consult neurosurgery for decompression/foreign-body removal.`,
+    dossierBullets: {
+      p1: `• CST & DCML cross in medulla -> IPSI below lesion.\n• STT crosses in cord -> CONTRA pain/temp below.`,
+      p2: `• At lesion level: ipsilateral LMN & Horner (if >T1).\n• Distinguish from ASA occlusion (spares DCML).`,
+      p3: `• Spine immobilization + maintain MAP >85 mmHg.\n• Urgent spine MRI & neurosurgical decompression.`
+    }
+  },
+  /* === SECTOR V: NEURO-ID, NEUROPHARMACOLOGY & CRANIAL OMT (9 Gates: 3 P1, 3 P2, 3 P3) === */
+  {
+    id: 37, sector: `V`, entityId: 13, entity: `CNS Infections & Neurotropic Viruses`, phase: 3,
+    angle: `Bacterial Meningitis Empiric Rx`,
+    stem: `A 72-year-old man presents with fever (39.4°C), nuchal rigidity, confusion, and photophobia. Blood cultures are drawn and urgent empiric therapy is initiated before lumbar puncture (CT shows no mass effect). Which empiric antimicrobial regimen provides complete coverage for his age group?`,
+    choices: [
+      `Vancomycin + Ceftriaxone + Ampicillin (+ Dexamethasone)`,
+      `Ceftriaxone monotherapy alone`,
+      `Oral doxycycline + IV fluconazole`
+    ],
+    correct: 0,
+    shortAnswer: `Vanc + Ceftriaxone + Ampicillin`,
+    clue: `Age >50 (or neonate <1 mo or immunocompromised) = add AMPICILLIN for Listeria monocytogenes! Plus Vanc (resistant S. pneumo) + Ceftriaxone + Dex.`,
+    explanation: `• Adults >50 years (and neonates <1 month or immunocompromised) require ampicillin in addition to vancomycin + ceftriaxone to cover Listeria monocytogenes.\n• Vancomycin covers beta-lactam–resistant Streptococcus pneumoniae.\n• Early dexamethasone given before or with first antibiotic dose reduces neurologic sequelae in S. pneumoniae meningitis.`,
+    p1Pearl: `• S. pneumoniae, N. meningitidis, and L. monocytogenes (intracellular tumbling motility) cross the choroid plexus/BBB in elderly hosts.`,
+    p2Pearl: `• Bacterial meningitis CSF shows neutrophilic pleocytosis (>1000 PMNs), low glucose (<40 mg/dL), high protein, and high opening pressure.`,
+    p3Pearl: `• Administer dexamethasone + vancomycin + ceftriaxone + ampicillin immediately without delaying antibiotics for imaging or LP.`,
+    dossierBullets: {
+      p1: `• Elderly/neonate/pregnant risk: Listeria + S. pneumo.\n• N. meningitidis common in teens/college dorms.`,
+      p2: `• CSF: ↑↑Neutrophils, ↓glucose, ↑↑protein.\n• Purulent exudate over cerebral convexities.`,
+      p3: `• Vanc + Ceftriaxone + Ampicillin (>50y / <1mo).\n• Give dexamethasone with/before 1st dose.`
+    }
+  },
+  {
+    id: 38, sector: `V`, entityId: 13, entity: `CNS Infections & Neurotropic Viruses`, phase: 2,
+    angle: `HSV-1 Temporal Lobe Encephalitis`,
+    stem: `A 46-year-old man presents with fever, bizarre behavioral changes, aphasia, and focal temporal seizures. Brain MRI shows asymmetric T2/FLAIR hyperintensity and petechial hemorrhage in the bilateral medial temporal lobes. CSF shows lymphocytic pleocytosis with RBCs and elevated protein. What is the causative agent and immediate treatment?`,
+    choices: [
+      `HSV-1 encephalitis -> immediate IV acyclovir`,
+      `Toxoplasma gondii -> sulfadiazine + pyrimethamine`,
+      `Naegleria fowleri -> intrathecal amphotericin B`
+    ],
+    correct: 0,
+    shortAnswer: `HSV-1 Encephalitis -> IV Acyclovir`,
+    clue: `Fever + altered mental status/seizures + temporal lobe hemorrhagic necrosis on MRI + CSF RBCs/lymphocytes = HSV-1 encephalitis -> IV acyclovir STAT!`,
+    explanation: `• HSV-1 is the most common cause of sporadic fatal necrotizing encephalitis in adults, characteristically targeting the inferior frontal and medial temporal lobes (causing behavioral changes, aphasia, memory loss, or Klüver-Bucy syndrome).\n• CSF shows lymphocytes, elevated RBCs (hemorrhagic necrosis), normal/slightly low glucose, and positive HSV PCR.\n• Immediate IV acyclovir (guanosine analog activated by viral thymidine kinase) is life-saving.`,
+    p1Pearl: `• Reactivated latent HSV-1 from trigeminal/olfactory ganglia spreads transneuronally into limbic medial temporal cortex.`,
+    p2Pearl: `• MRI shows asymmetric T2/FLAIR hyperintensity in temporal lobes; histology reveals Cowdry type A intranuclear eosinophilic inclusions and perivascular hemorrhage.`,
+    p3Pearl: `• Start empiric IV acyclovir immediately upon suspecting encephalitis—do not wait for CSF HSV PCR confirmation; ensure hydration to prevent acyclovir crystal nephropathy.`,
+    dossierBullets: {
+      p1: `• HSV-1 limbic/temporal lobe tropism.\n• Viral thymidine kinase phosphorylates acyclovir.`,
+      p2: `• Temporal lobe edema/hemorrhage on MRI.\n• CSF: ↑lymphocytes + ↑RBCs; Cowdry A inclusions.`,
+      p3: `• Immediate IV acyclovir (+ IV fluids).\n• Do not delay therapy awaiting PCR results.`
+    }
+  },
+  {
+    id: 39, sector: `V`, entityId: 13, entity: `CNS Infections & Neurotropic Viruses`, phase: 1,
+    angle: `Rabies Retrograde Axonal Transport`,
+    stem: `Two months after being bitten by a bat while hiking, an unvaccinated 29-year-old man develops paresthesias at the bite site, agitation, hypersalivation, and painful laryngospasm upon attempting to drink water. How did the causative rhabdovirus reach the central nervous system?`,
+    choices: [
+      `Retrograde axonal transport via dynein motors along peripheral nerves`,
+      `Hematogenous seeding across fenestrated capillaries of the choroid plexus`,
+      `Direct cribriform plate invasion via olfactory bipolar neurons`
+    ],
+    correct: 0,
+    shortAnswer: `Dynein Retrograde Axonal Transport`,
+    clue: `Bat/raccoon/skunk bite -> hydrophobia + aerophobia + Negri bodies in Purkinje/hippocampal cells = Rabies traveling backward via dynein motors.`,
+    explanation: `• Rabies virus (bullet-shaped, negative-sense ssRNA rhabdovirus) binds nicotinic ACh receptors at the neuromuscular junction and travels via dynein-mediated retrograde axonal transport to the dorsal root ganglia and CNS.\n• Hematogenous spread does not explain the long, site-dependent incubation period.\n• Cribriform olfactory invasion is classic for Naegleria fowleri amoeba.`,
+    p1Pearl: `• Incubation time (weeks to months) depends inversely on proximity of the bite to the brain; viral replication triggers brainstem/limbic autonomic storm.`,
+    p2Pearl: `• Brain pathology shows pathognomonic intracytoplasmic eosinophilic Negri bodies inside cerebellar Purkinje cells and hippocampal pyramidal neurons.`,
+    p3Pearl: `• Once clinical symptoms appear, rabies is almost universally fatal; immediate post-exposure prophylaxis (wound wash + rabies immune globulin + killed rabies vaccine) prevents CNS entry.`,
+    dossierBullets: {
+      p1: `• Bullet-shaped ssRNA rhabdovirus binds nAChR.\n• Retrograde transport via dynein motors to CNS.`,
+      p2: `• Intracytoplasmic eosinophilic Negri bodies.\n• Found in Purkinje cells & hippocampus.`,
+      p3: `• PEP: thorough wash + RIG + rabies vaccine.\n• Fatal once hydrophobia/encephalitis develops.`
+    }
+  },
+  {
+    id: 40, sector: `V`, entityId: 14, entity: `Neuropharmacology & Migraine/AEDs`, phase: 1,
+    angle: `Triptan Receptor Mechanism`,
+    stem: `A 30-year-old woman with recurrent unilateral throbbing headaches, photophobia, and visual scintillating scotomas obtains rapid relief within 30 minutes of subcutaneous sumatriptan. Activation of which serotonin receptor subtypes mediates cranial vasoconstriction and inhibition of trigeminal vasoactive peptide release?`,
+    choices: [
+      `5-HT1B and 5-HT1D receptors`,
+      `5-HT2A and 5-HT2C receptors`,
+      `5-HT3 ligand-gated ion channels`
+    ],
+    correct: 0,
+    shortAnswer: `5-HT1B / 5-HT1D Agonist`,
+    clue: `Sumatriptan = 5-HT1B/1D agonist -> constricts dilated meningeal vessels + blocks trigeminal CGRP/substance P release. Contraindicated in CAD/Prinzmetal!`,
+    explanation: `• Triptans (sumatriptan, rizatriptan) are selective 5-HT1B and 5-HT1D receptor agonists on intracranial meningeal blood vessels (causing vasoconstriction), trigeminal nerve terminals (preventing CGRP & substance P extravasation), and brainstem pain nuclei.\n• 5-HT2 antagonists (cyproheptadine) or beta-blockers/topiramate/CGRP mAbs are used for prophylaxis.\n• Ondansetron blocks 5-HT3.`,
+    p1Pearl: `• Migraine aura arises from cortical spreading depression followed by trigeminovascular inflammation and CGRP-mediated meningeal vasodilation.`,
+    p2Pearl: `• Neuroimaging is normal in primary migraine; triptans abort acute attacks best when taken at headache onset.`,
+    p3Pearl: `• Contraindicated in coronary artery disease, Prinzmetal angina, and uncontrolled hypertension due to 5-HT1B–mediated coronary vasospasm.`,
+    dossierBullets: {
+      p1: `• Selective 5-HT1B/1D agonist ("1B & 1D fingers").\n• Blocks trigeminal CGRP/substance P release.`,
+      p2: `• Meningeal vasoconstriction + brainstem inhibition.\n• Visual aura = cortical spreading depression.`,
+      p3: `• Acute abortive Rx; avoid in CAD/vasospasm.\n• Prophylaxis: propranolol, topiramate, erenumab.`
+    }
+  },
+  {
+    id: 41, sector: `V`, entityId: 14, entity: `Neuropharmacology & Migraine/AEDs`, phase: 3,
+    angle: `Status Epilepticus & AED Teratogenicity`,
+    stem: `A 24-year-old man is brought to the emergency department actively seizing for 12 minutes without regaining consciousness. IV access is secured and airway/oxygenation are supported. What is the immediate first-line pharmacologic agent, followed by second-line loading if seizures persist?`,
+    choices: [
+      `IV lorazepam immediately, followed by IV fosphenytoin, valproate, or levetiracetam`,
+      `Oral ethosuximide immediately, followed by oral lamotrigine`,
+      `IV phenobarbital bolus first, followed by oral carbamazepine`
+    ],
+    correct: 0,
+    shortAnswer: `IV Lorazepam -> Fosphenytoin/LEV/VPA`,
+    clue: `Status epilepticus (>5 min continuous seizure): 1st-line = Benzodiazepine (IV lorazepam or IM midazolam); 2nd-line = fosphenytoin, valproate, or levetiracetam.`,
+    explanation: `• Status epilepticus (seizure ≥5 min or recurrent without recovery) requires rapid GABA-A potentiation with IV lorazepam (or IM midazolam if no IV access) as first-line therapy.\n• If seizures continue, load IV levetiracetam, fosphenytoin, or valproate (avoid valproate in pregnancy due to neural tube defects).\n• Ethosuximide treats absence seizures only (T-type Ca2+ channel blocker).`,
+    p1Pearl: `• Prolonged status epilepticus triggers GABA-A receptor internalization and NMDA receptor upregulation, creating benzodiazepine pharmacoresistance if delayed.`,
+    p2Pearl: `• Refractory status (>30–60 min) causes excitotoxic hippocampal/cortical neuronal necrosis and rhabdomyolysis/lactic acidosis.`,
+    p3Pearl: `• Sequence: ABCs + fingerstick glucose -> IV lorazepam -> IV fosphenytoin/levetiracetam/valproate -> continuous propofol/midazolam/ketamine infusion if refractory.`,
+    dossierBullets: {
+      p1: `• Prolonged seizure -> GABA-A internalization.\n• Lorazepam enhances GABA-A Cl- channel frequency.`,
+      p2: `• Excitotoxic neuronal injury + rhabdomyolysis.\n• Check bedside glucose & electrolytes STAT.`,
+      p3: `• 1st: IV lorazepam (or IM midazolam).\n• 2nd: IV levetiracetam / fosphenytoin / valproate.`
+    }
+  },
+  {
+    id: 42, sector: `V`, entityId: 14, entity: `Neuropharmacology & Migraine/AEDs`, phase: 2,
+    angle: `Myasthenia Gravis vs. Lambert-Eaton`,
+    stem: `A 34-year-old woman reports diplopia, ptosis, and jaw fatigue that worsen dramatically at the end of the day. Repetitive nerve stimulation shows a decremental muscle action potential response, and chest CT shows an anterior mediastinal mass. Which antibody pathophysiology explains her diagnosis?`,
+    choices: [
+      `IgG autoantibodies blocking postsynaptic nicotinic ACh receptors at the NMJ`,
+      `IgG autoantibodies against presynaptic voltage-gated Ca2+ channels`,
+      `Viral protease cleavage of synaptobrevin SNARE proteins`
+    ],
+    correct: 0,
+    shortAnswer: `Postsynaptic nAChR Autoantibodies`,
+    clue: `Ptosis/diplopia worse with use + thymoma/thymic hyperplasia + decremental RNS = Myasthenia Gravis (vs. Lambert-Eaton small-cell lung Ca improving with use).`,
+    explanation: `• Myasthenia gravis is caused by IgG autoantibodies against postsynaptic nicotinic ACh receptors (or MuSK), causing fatigable ocular/bulbar weakness and a decremental response on repetitive nerve stimulation (RNS); strongly linked to thymic hyperplasia/thymoma.\n• Lambert-Eaton targets presynaptic VGCCs (associated with SCLC), improves with repetition, and shows incremental RNS.\n• Botulinum cleaves SNAREs.`,
+    p1Pearl: `• Complement-mediated destruction and internalization of postsynaptic nAChRs reduces end-plate potential amplitude below threshold with repeated firing.`,
+    p2Pearl: `• Chest CT reveals thymoma (15%) or thymic hyperplasia (65%); repetitive nerve stimulation demonstrates progressive >10% decrement in CMAP.`,
+    p3Pearl: `• Treat symptomatically with pyridostigmine (AChE inhibitor) and long-term with steroids/azathioprine plus thymectomy; treat myasthenic crisis with IVIG or PLEX.`,
+    dossierBullets: {
+      p1: `• Postsynaptic nAChR IgG antibodies (or MuSK).\n• Associated with thymic hyperplasia & thymoma.`,
+      p2: `• Decremental CMAP on repetitive stimulation.\n• Ocular/bulbar weakness worsens late in day.`,
+      p3: `• Pyridostigmine (AChEI) + thymectomy.\n• Crisis: IVIG/PLEX (watch FVC); avoid aminoglycosides.`
+    }
+  },
+  {
+    id: 43, sector: `V`, entityId: 15, entity: `Osteopathic Cranial PRM & SBS OMT`, phase: 1,
+    angle: `5 Components of Primary Respiratory Mechanism`,
+    stem: `During an osteopathic cranial structural examination, a DO assesses the palpable rhythmic cranial rhythmic impulse (CRI, 10–14 cycles/min) driven by the Primary Respiratory Mechanism (PRM). Which set accurately lists the 5 physiologic components described by William Garner Sutherland?`,
+    choices: [
+      `CNS motility, CSF fluctuation, reciprocal tension membranes, cranial bone mobility, involuntary sacral motion`,
+      `Diaphragmatic excursion, thoracic pump, cardiac output, dural venous drainage, lumbar lordosis`,
+      `Sympathetic chain tone, vagal efferents, cervical fascia, OA flexion, innominate shear`
+    ],
+    correct: 0,
+    shortAnswer: `5 PRM Components (Sutherland)`,
+    clue: `PRM = 1) Inherent CNS motility, 2) CSF fluctuation, 3) Reciprocal tension membranes (falx/tentorium), 4) Articular mobility of cranial bones, 5) Involuntary motion of sacrum between ilia.`,
+    explanation: `• Sutherland's 5 components of the Primary Respiratory Mechanism link intracranial brain coiling/uncoiling, CSF wave fluctuation, dural reciprocal tension membranes (falx cerebri, tentorium cerebelli, spinal dura attaching at S2), beveled cranial suture mobility, and involuntary sacral nutation/counternutation.\n• During PRM flexion, midline bones flex (SBS rises), paired bones externally rotate, and the sacral base moves posteriorly (counternutation).`,
+    p1Pearl: `• The spinal dura firmly attaches at foramen magnum, C2, C3, and S2 ("core link"), synchronizing cranial SBS flexion with posterior movement of the sacral base.`,
+    p2Pearl: `• Normal cranial rhythmic impulse (CRI) palpates at 10–14 cycles/min (healthy amplitude/vitality); SBS flexion widens the head transversely and shortens it AP.`,
+    p3Pearl: `• Addressing sacral somatic dysfunction (e.g., S2 core-link restriction) or cranial base dysfunction restores synchronous PRM motion across the entire craniosacral axis.`,
+    dossierBullets: {
+      p1: `• 1) CNS motility, 2) CSF fluctuation, 3) RTM.\n• 4) Cranial suture mobility, 5) Sacral motion (S2 link).`,
+      p2: `• CRI = 10–14 cpm; Flexion = ↑transverse, ↓AP.\n• Midline flexes + paired bones externally rotate.`,
+      p3: `• SBS flexion pairs with sacral base posterior.\n• Evaluate core link from cranium to S2.`
+    }
+  },
+  {
+    id: 44, sector: `V`, entityId: 15, entity: `Osteopathic Cranial PRM & SBS OMT`, phase: 2,
+    angle: `SBS Strains (Torsion, SB/R, Vertical/Lateral)`,
+    stem: `Using a vault hold on a patient with post-concussive headaches, a DO palpates the right sphenoid greater wing superior and the left sphenoid greater wing inferior, while the right occiput is inferior and the left occiput is superior (fingers move in opposite directions around an AP axis). How is this physiologic SBS strain named?`,
+    choices: [
+      `Right torsion of the sphenobasilar synchondrosis (SBS)`,
+      `Right sidebending-rotation of the SBS`,
+      `Superior vertical strain of the SBS`
+    ],
+    correct: 0,
+    shortAnswer: `Right SBS Torsion`,
+    clue: `Torsion rotates sphenoid & occiput in OPPOSITE directions around 1 AP axis—named for the HIGH (superior) sphenoid greater wing! SB/R is named for the CONVEX (full) side.`,
+    explanation: `• SBS Torsion rotates the sphenoid and occiput in opposite directions around one anteroposterior axis and is named for the superior (higher) sphenoid greater wing (here: right sphenoid wing high = Right Torsion).\n• Sidebending-Rotation (SB/R) uses 2 vertical axes + 1 AP axis, rotating both bones the same way and sidebending to create a convexity on the named side.\n• Vertical/Lateral strains are non-physiologic (both rotate same direction around transverse or vertical axes).`,
+    p1Pearl: `• Physiologic strains (Flexion, Extension, Torsion, Sidebending-Rotation) preserve normal cranial mechanics; non-physiologic strains (Vertical, Lateral, Compression) typically follow trauma.`,
+    p2Pearl: `• Vault hold palpation: Index fingers on sphenoid greater wings, pinkies on occiput lateral angles—in Right Torsion, right index rises while right pinky drops.`,
+    p3Pearl: `• Treat SBS strains with gentle indirect or direct balanced membranous tension (BMT) / disengagement until the tissue release and symmetrical CRI return.`,
+    dossierBullets: {
+      p1: `• Torsion: 1 AP axis; sphenoid & occiput opposite.\n• SB/R: 2 vertical + 1 AP axes; named by convex side.`,
+      p2: `• Torsion named for HIGH sphenoid greater wing.\n• Vertical/Lateral strains = trauma (non-physiologic).`,
+      p3: `• Vault hold: index = sphenoid, pinky = occiput.\n• Apply Balanced Membranous Tension (BMT) to release.`
+    }
+  },
+  {
+    id: 45, sector: `V`, entityId: 15, entity: `Osteopathic Cranial PRM & SBS OMT`, phase: 3,
+    angle: `CV4 Bulb Compression & OA-AA Vagal Release`,
+    stem: `A 36-year-old woman with tension headaches, sympathetic hypertonia, and sluggish CRI amplitude undergoes osteopathic cranial treatment where the physician cups the squamous occiput medial to the occipitomastoid sutures, gently resists flexion, and follows extension until a "still point" occurs. What is the primary physiologic effect of this CV4 technique?`,
+    choices: [
+      `Enhances CSF fluctuation, balances autonomic tone & boosts CRI amplitude`,
+      `Forces high-velocity thrust across the lambdoid suture`,
+      `Directly compresses the jugular foramen to stimulate sympathetic outflow`
+    ],
+    correct: 0,
+    shortAnswer: `CV4 -> ↑CSF Flow & Autonomic Balance`,
+    clue: `CV4 (Compression of the 4th Ventricle) cradles medial to the occipitomastoid suture, resists flexion, encourages extension to a still point -> normalizes autonomic tone & CRI!`,
+    explanation: `• Compression of the 4th ventricle (CV4) gently cups the occipital squama medial to the occipitomastoid sutures, discouraging cranial flexion and following extension until a brief therapeutic "still point" precedes a stronger, balanced CRI wave.\n• HVLA is never applied to cranial sutures.\n• OA/AA suboccipital release frees the jugular foramen (CN IX, X, XI) to optimize parasympathetic vagal tone rather than driving sympathetic outflow.`,
+    p1Pearl: `• Resisting lateral expansion of the occipital squama subtly compresses the 4th ventricle, redistributing CSF across the neuraxis and calming sympathetic hyperactivity.`,
+    p2Pearl: `• Contraindications to CV4 include acute intracranial hemorrhage, skull fracture, or elevated ICP/herniation risk (where fluid compression is unsafe).`,
+    p3Pearl: `• Pair CV4 or suboccipital inhibition (OA/AA decompression) with rib raising or sacral rocking to harmonize autonomic tone in headache, ileus, or post-stress patients.`,
+    dossierBullets: {
+      p1: `• Medial to OM sutures; resists flexion -> extension.\n• Induces therapeutic "still point" -> rebounds CRI.`,
+      p2: `• Contraindicated in acute ICH, skull fx, ↑↑ICP.\n• OA/jugular foramen release decompresses CN X (vagus).`,
+      p3: `• Balances sympathetic/parasympathetic tone & CSF.\n• Classic board answer for sluggish CRI / tension HA.`
+    }
+  }
+];
+  const PHASE_LABELS = {
+    1: "Phase 1: Pathogenesis & Mechanisms",
+    2: "Phase 2: Morphology & Imaging",
+    3: "Phase 3: Clinical Management & OMT"
+  };
+  const CODEX = ENTITIES.map(function(ent) {
+    const g1 = RAW_GATES.find(function(g) { return g.entityId === ent.id && g.phase === 1; }) || RAW_GATES.find(function(g) { return g.entityId === ent.id; });
+    const g2 = RAW_GATES.find(function(g) { return g.entityId === ent.id && g.phase === 2; }) || g1;
+    const g3 = RAW_GATES.find(function(g) { return g.entityId === ent.id && g.phase === 3; }) || g1;
+    return {
+      lo: ent.id,
+      tag: "sector_" + ent.sector,
+      sector: ent.sector,
+      entity: ent.title,
+      etiology: g1 ? g1.angle : "",
+      pathogenesis: g1 ? String(g1.p1Pearl || "").replace(/^[•\s]+/, "") : "",
+      hallmarks: g2 ? String(g2.p2Pearl || "").replace(/^[•\s]+/, "") : "",
+      clinical: g1 ? String(g1.clue || "").replace(/^[•\s]+/, "") : "",
+      management: g3 ? String(g3.p3Pearl || "").replace(/^[•\s]+/, "") : ""
+    };
+  });
+  const QUESTIONS = RAW_GATES.map(function(g) {
+    return {
+      id: "NEU-Q" + g.id,
+      lo: g.entityId,
+      sectorTag: "sector_" + g.sector,
+      loTitle: "LO " + g.entityId + ": " + g.entity,
+      angle: g.angle,
+      phaseFocus: PHASE_LABELS[g.phase] || "Phase 1: Pathogenesis",
+      corridorTag: "SECTOR " + g.sector,
+      shortAnswer: g.shortAnswer,
+      stem: g.stem,
+      clue: g.clue,
+      hasLabs: false,
+      labs: [],
+      choices: g.choices.slice(),
+      correctIndex: g.correct,
+      explanation: g.explanation,
+      secondOrderClue: g.clue,
+      phase1Pearl: g.p1Pearl,
+      phase2Hallmark: g.p2Pearl,
+      phase3Secret: g.p3Pearl,
+      dossierBullets: {
+        p1: [g.dossierBullets.p1],
+        p2: [g.dossierBullets.p2],
+        p3: [g.dossierBullets.p3]
+      }
+    };
+  });
+  return {
+    config: {
+      title: "07. Neuro - COMLEX Set 1 — Diagnostic Runner (v4.3)",
+      kicker: "COMLEX-USA LEVEL 1 / STEP 1 · NEUROLOGY // v4.3",
+      lectureTag: "Neuro_COMLEX_Set_1_45Q",
+      timerSeconds: 50,
+      metaFadeMs: 3000,
+      keyFadeMs: 5000,
+      holdToFlagMs: 2000,
+      postHoldReviewDelayMs: 500
+    },
+    codexTags: [
+      { id: "sector_I", label: "I · Cerebrovascular" },
+      { id: "sector_II", label: "II · CNS Neoplasms" },
+      { id: "sector_III", label: "III · Demyelinating/MND" },
+      { id: "sector_IV", label: "IV · Dementia/Movement/Cord" },
+      { id: "sector_V", label: "V · ID/Pharm/Cranial OMT" }
+    ],
+    themes: {
+  1: { tag: `SYLVIAN FISSURE CORRIDOR`, dustRgb: `255, 45, 120`, gridRgb: `0, 210, 195` },
+  2: { tag: `LENTICULOSTRIATE TUNNEL`, dustRgb: `0, 255, 204`, gridRgb: `0, 195, 230` },
+  3: { tag: `CIRCLE OF WILLIS VAULT`, dustRgb: `255, 224, 74`, gridRgb: `220, 75, 140` },
+  4: { tag: `CORPUS CALLOSUM BRIDGE`, dustRgb: `179, 136, 255`, gridRgb: `110, 90, 235` },
+  5: { tag: `CEREBELLOPONTINE ANGLE`, dustRgb: `0, 255, 204`, gridRgb: `45, 185, 210` },
+  6: { tag: `FOURTH VENTRICLE FOSSA`, dustRgb: `255, 45, 120`, gridRgb: `185, 65, 200` },
+  7: { tag: `PERIVENTRICULAR MYELIN`, dustRgb: `0, 255, 204`, gridRgb: `0, 220, 180` },
+  8: { tag: `SCHWANN NODE NEXUS`, dustRgb: `255, 224, 74`, gridRgb: `60, 190, 225` },
+  9: { tag: `ANTERIOR HORN CONDUIT`, dustRgb: `255, 45, 120`, gridRgb: `200, 55, 130` },
+  10: { tag: `HIPPOCAMPAL SYNAPSE`, dustRgb: `179, 136, 255`, gridRgb: `120, 100, 240` },
+  11: { tag: `NIGROSTRIATAL AXIS`, dustRgb: `0, 255, 204`, gridRgb: `0, 205, 215` },
+  12: { tag: `DORSAL COLUMN TRACT`, dustRgb: `255, 224, 74`, gridRgb: `80, 210, 165` },
+  13: { tag: `BLOOD-BRAIN BARRIER`, dustRgb: `255, 45, 120`, gridRgb: `215, 50, 115` },
+  14: { tag: `TRIGEMINOVASCULAR ARC`, dustRgb: `0, 255, 204`, gridRgb: `35, 195, 220` },
+  15: { tag: `SPHENO-BASILAR SYNCHONDROSIS`, dustRgb: `255, 224, 74`, gridRgb: `0, 230, 190` }
+},
+    codex: CODEX,
+    questions: QUESTIONS
+  };
+})();
+
+</script>
+<script>
+/* =========================================================================
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3)
+   ========================================================================= */
+(function () {
+  const DATA = window.LECTURE_DATA || {};
+  const CFG = Object.assign({ timerSeconds: 85, metaFadeMs: 3000, keyFadeMs: 5000, holdToFlagMs: 2000, postHoldReviewDelayMs: 500, lectureTag: 'Block_11_MSK_50Q' }, DATA.config || {});
+  const REQUEUE_KEY = `fbj_xr_requeue_${CFG.lectureTag}`;
+  const ROYGBIV = ['#ff2d2d', '#ff8c00', '#ffe04a', '#00e676', '#2979ff', '#4b0082', '#b388ff'];
+  const TRON_COLORS = ['#00ffcc', '#ff2d78', '#ffe04a', '#2979ff'];
+  const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy: -1 }];
+
+  let activeDeck = [];
+  let completedHistory = [];
+  let flaggedForRequeue = new Set();
+  let currentIndex = 0;
+  let currentLane = 1;
+  let craftVisualLane = 1;
+  let playerHp = 100;
+  let playerXp = 0;
+  let streak = 0;
+  let isAnimationsEnabled = true;
+  let isHintsVisible = false;
+  let isTimerEnabled = false;
+  let timeRemaining = CFG.timerSeconds;
+  let timerId = null;
+  let metaFadeId = null;
+  let keyFadeId = null;
+  let isModalOpen = false;
+  let isMenuOpen = false;
+  let isHoldSequenceActive = false;
+  let activeModalQuestion = null;
+  let reviewingHistoryIdx = -1;
+  let lastFrame = 0;
+  let trackOffset = 0;
+  let pTime = 0;
+
+  const PARTICLES = Array.from({ length: 225 }, (_, i) => ({
+    dx: Math.cos(i * 2.39996) * (0.08 + Math.sqrt((i * 0.7548) % 1) * 1.15),
+    dy: Math.sin(i * 2.39996) * (0.08 + Math.sqrt((i * 0.7548) % 1) * 1.15) * 0.72 - 0.16,
+    z: 0.04 + ((i + 0.5) / 225) * 0.96,
+    speed: (0.085 + (i % 7) * 0.018) * 1.25,
+    baseSize: 1.4 + (i % 4) * 1.25,
+    color: ROYGBIV[i % ROYGBIV.length]
+  }));
+
+  let LIGHT_WALLS = [];
+  const BURSTS = [];
+  const COLS = 64, ROWS = 48;
+  const CYCLES = Array.from({ length: 4 }, (_, id) => ({
+    id, gx: id % 2 === 0 ? 12 : 52, gy: id < 2 ? 14 : 36, dir: id % 2 === 0 ? 0 : 2,
+    speed: 14 + id * 1.5, color: TRON_COLORS[id % TRON_COLORS.length],
+    turnCd: 0.5 + Math.random(), sx: id % 2 === 0 ? 12 : 52, sy: id < 2 ? 14 : 36
+  }));
+
+  function loadFlags() {
+    try { JSON.parse(localStorage.getItem(REQUEUE_KEY) || '[]').forEach(id => flaggedForRequeue.add(String(id))); } catch (e) {}
+  }
+  function saveFlags() {
+    try { localStorage.setItem(REQUEUE_KEY, JSON.stringify(Array.from(flaggedForRequeue))); } catch (e) {}
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function getQ() { return activeDeck[currentIndex] || activeDeck[0]; }
+
+  function updateHUD() {
+    document.getElementById('hp-bar-fill').style.width = `${Math.max(0, Math.min(100, playerHp))}%`;
+    document.getElementById('hp-chip').classList.toggle('is-low', playerHp <= 30);
+    document.getElementById('xp-text').textContent = String(playerXp);
+    document.getElementById('streak-text').textContent = String(streak);
+    document.getElementById('progress-text').textContent = `${Math.min(currentIndex + 1, activeDeck.length)}/${activeDeck.length}`;
+    const chip = document.getElementById('timer-chip');
+    chip.classList.toggle('is-off', !isTimerEnabled);
+    chip.classList.toggle('is-urgent', isTimerEnabled && timeRemaining <= 10);
+    chip.textContent = isTimerEnabled ? `⏱ ${timeRemaining}s` : '⏱ OFF';
+    document.getElementById('menu-timer-btn').textContent = isTimerEnabled ? '⏱ 85s Timer: ON [T]' : '⏱ 85s Timer: OFF [T]';
+    document.getElementById('menu-anim-btn').textContent = isAnimationsEnabled ? '✨ Animations: ON [A]' : '✨ Animations: OFF [A]';
+    document.getElementById('menu-hints-btn').textContent = isHintsVisible ? '💡 Hints: ON [H]' : '💡 Hints: OFF [H]';
+    document.getElementById('xr-app').classList.toggle('hints-visible', isHintsVisible);
+    document.getElementById('xr-app').classList.toggle('hints-hidden', !isHintsVisible);
+    document.getElementById('telemetry-weakest-text').innerHTML = `<strong>Error Telemetry:</strong> ${completedHistory.length} answered • ${flaggedForRequeue.size} flagged for re-queue.`;
+  }
+
+  function updateLaneHighlight() {
+    for (let i = 0; i < 3; i++) {
+      document.getElementById(`lane-${i}-card`)?.classList.toggle('is-targeted', i === currentLane);
+    }
+  }
+
+  function renderQuestion() {
+    const q = getQ();
+    if (!q) return;
+    const theme = (DATA.themes && DATA.themes[q.lo]) || { tag: 'DIAGNOSTIC VOID' };
+    document.getElementById('lo-badge').textContent = q.loTitle;
+    document.getElementById('angle-badge').textContent = q.angle;
+    document.getElementById('phase-badge').textContent = q.phaseFocus;
+    document.getElementById('corridor-badge').textContent = `CORRIDOR: ${theme.tag}`;
+    document.getElementById('q-stem-text').textContent = q.stem;
+    document.getElementById('q-clue-text').textContent = q.clue;
+    document.getElementById('lab-trigger-row').classList.toggle('is-visible', Boolean(q.hasLabs && q.labs?.length));
+
+    for (let i = 0; i < 3; i++) {
+      document.getElementById(`lane-${i}-text`).textContent = q.choices[i] || '';
+      const card = document.getElementById(`lane-${i}-card`);
+      card.classList.remove('is-holding', 'is-flagged-fade');
+      card.style.pointerEvents = '';
+    }
+
+    const meta = document.getElementById('question-meta-row');
+    clearTimeout(metaFadeId); meta.classList.remove('is-faded');
+    metaFadeId = setTimeout(() => meta.classList.add('is-faded'), CFG.metaFadeMs);
+
+    const keys = document.querySelectorAll('.lane-key-label');
+    clearTimeout(keyFadeId); keys.forEach(k => k.classList.remove('is-faded'));
+    keyFadeId = setTimeout(() => keys.forEach(k => k.classList.add('is-faded')), CFG.keyFadeMs);
+
+    isHoldSequenceActive = false;
+    currentLane = 1;
+    updateLaneHighlight();
+    updateHUD();
+  }
+
+  function resolve(laneIdx, forceRequeue = false) {
+    const q = getQ();
+    const isCorrect = laneIdx === q.correctIndex;
+    isModalOpen = true;
+    isHoldSequenceActive = false;
+    activeModalQuestion = q;
+    if (isCorrect) { playerXp += 100; streak++; playerHp = Math.min(100, playerHp + 5); }
+    else { streak = 0; playerHp = Math.max(0, playerHp - 15); flaggedForRequeue.add(String(q.id)); }
+    if (forceRequeue) flaggedForRequeue.add(String(q.id));
+    saveFlags();
+
+    const entry = { q, laneIdx, isCorrect };
+    const idx = completedHistory.findIndex(e => e.q.id === q.id);
+    if (idx >= 0) completedHistory[idx] = entry; else completedHistory.push(entry);
+
+    populateReview(q, laneIdx, isCorrect, false);
+    updateHUD();
+  }
+
+  function renderDossierBullets(el, input) {
+    if (!el) return;
+    const rawItems = Array.isArray(input) ? input : [input];
+    const items = rawItems
+      .flatMap((line) => String(line || '').split(/\n|<br\s*\/?>/i))
+      .map((line) => line.replace(/^[\s•\-\*]+/, '').trim())
+      .filter(Boolean)
+      .flatMap((line) => line.split(/(?<=[.!?])\s+(?=[A-Z0-9])/))
+      .map((s) => s.replace(/^[\s•\-\*]+/, '').trim())
+      .filter(Boolean);
+    el.innerHTML = items.map((s) => `<p class="dossier-line">• ${s}</p>`).join('');
+  }
+
+  function populateReview(q, laneIdx, isCorrect, isHist) {
+    const v = document.getElementById('outcome-verdict');
+    v.textContent = isCorrect ? `✔ CORRECT — ${q.shortAnswer}` : `✖ INCORRECT — ${q.shortAnswer}`;
+    v.className = `popup-verdict ${isCorrect ? 'is-correct' : 'is-wrong'}`;
+    document.getElementById('outcome-xp-delta').textContent = isCorrect ? '+100 XP' : '+0 XP';
+    document.getElementById('outcome-hp-delta').textContent = isCorrect ? '+5 HP' : '-15 HP';
+    document.getElementById('outcome-lo-ref').textContent = `${q.loTitle} • ${q.phaseFocus}`;
+    document.getElementById('outcome-question-text').textContent = q.stem;
+    document.getElementById('your-choice-text').textContent = q.choices[laneIdx] || '[No Selection]';
+    document.getElementById('your-choice-box').className = `choice-box ${isCorrect ? 'is-right' : 'is-wrong'}`;
+    document.getElementById('correct-choice-text').textContent = q.choices[q.correctIndex] || '';
+    renderDossierBullets(document.getElementById('dossier-explanation'), q.explanation);
+    renderDossierBullets(document.getElementById('dossier-board-clue'), q.secondOrderClue);
+    renderDossierBullets(document.getElementById('dossier-pathogenesis'), q.phase1Pearl);
+    renderDossierBullets(document.getElementById('dossier-morphology'), q.phase2Hallmark);
+    renderDossierBullets(document.getElementById('dossier-epi-tx'), q.phase3Secret);
+    renderDossierBullets(document.getElementById('dossier-angle-1'), q.dossierBullets?.p1 || [q.phase1Pearl]);
+    renderDossierBullets(document.getElementById('dossier-angle-2'), q.dossierBullets?.p2 || [q.phase2Hallmark]);
+    renderDossierBullets(document.getElementById('dossier-angle-3'), q.dossierBullets?.p3 || [q.phase3Secret]);
+    document.getElementById('requeue-question-checkbox').checked = flaggedForRequeue.has(String(q.id));
+    document.getElementById('prev-gate-review-btn').disabled = isHist ? reviewingHistoryIdx <= 0 : completedHistory.length < 2;
+    document.getElementById('outcome-backdrop').classList.add('is-open');
+  }
+
+  function bindHolds() {
+    for (let i = 0; i < 3; i++) {
+      const card = document.getElementById(`lane-${i}-card`);
+      let holdT = null, held = false;
+      card.addEventListener('pointerdown', () => {
+        if (isModalOpen || isMenuOpen || isHoldSequenceActive) return;
+        held = false; currentLane = i; updateLaneHighlight();
+        card.classList.remove('is-holding', 'is-flagged-fade'); void card.offsetWidth;
+        card.classList.add('is-holding');
+        holdT = setTimeout(() => {
+          held = true; isHoldSequenceActive = true;
+          card.classList.remove('is-holding'); card.classList.add('is-flagged-fade');
+          setTimeout(() => card.classList.remove('is-flagged-fade'), 360);
+          setTimeout(() => resolve(i, true), CFG.postHoldReviewDelayMs);
+        }, CFG.holdToFlagMs);
+      });
+      const release = (triggerClick) => {
+        if (holdT) { clearTimeout(holdT); holdT = null; }
+        if (held || isHoldSequenceActive) return;
+        card.classList.remove('is-holding');
+        if (triggerClick) resolve(i, false);
+      };
+      card.addEventListener('pointerup', () => release(true));
+      card.addEventListener('pointercancel', () => release(false));
+      card.addEventListener('pointerleave', () => release(false));
+    }
+    document.getElementById('requeue-question-checkbox').addEventListener('change', (e) => {
+      if (!activeModalQuestion) return;
+      if (e.target.checked) flaggedForRequeue.add(String(activeModalQuestion.id));
+      else flaggedForRequeue.delete(String(activeModalQuestion.id));
+      saveFlags(); updateHUD();
+    });
+  }
+
+  function drawFrame(ts) {
+    const canvas = document.getElementById('xr-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth || 390, h = canvas.clientHeight || 360;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    const dt = lastFrame ? Math.min(0.05, (ts - lastFrame) / 1000) : 0.016;
+    lastFrame = ts; pTime += dt;
+    if (!isModalOpen && !isMenuOpen) trackOffset = (trackOffset + dt * 0.45) % 1;
+    craftVisualLane += (currentLane - craftVisualLane) * Math.min(1, dt * 14);
+
+    const isLight = document.documentElement.classList.contains('is-inverted');
+    const isPhone = w <= 600;
+    const horizonY = h * (isPhone ? 0.50 : 0.57);
+    const vpX = w * 0.5, floorH = h - horizonY;
+
+    ctx.save(); ctx.scale(dpr, dpr);
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, isLight ? '#e2e8f0' : '#070710');
+    bg.addColorStop(0.55, isLight ? '#f1f5f9' : '#090915');
+    bg.addColorStop(1, isLight ? '#e2e8f0' : '#0d0d1c');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    const rgb = isLight ? '100,116,139' : '112,96,168';
+    ctx.save(); ctx.beginPath(); ctx.rect(0, horizonY, w, floorH); ctx.clip();
+    for (let i = 0; i < 16; i++) {
+      const persp = Math.pow((i + trackOffset) / 16, 2.35);
+      const y = horizonY + persp * floorH;
+      ctx.strokeStyle = `rgba(${rgb},${(0.05 + persp * 0.28).toFixed(2)})`;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+    for (let c = -18; c <= 18; c++) {
+      ctx.strokeStyle = `rgba(${rgb},${(isLight ? 0.2 : 0.26)})`;
+      ctx.beginPath(); ctx.moveTo(vpX + c * w * 0.005, horizonY); ctx.lineTo(vpX + c * w * 0.11, h); ctx.stroke();
+    }
+    ctx.restore();
+
+    if (isAnimationsEnabled) {
+      for (let i = 0; i < PARTICLES.length; i++) {
+        const p = PARTICLES[i];
+        if (!isModalOpen && !isMenuOpen) { p.z -= p.speed * dt; if (p.z <= 0.03) p.z = 1; }
+        const inv = 1 / (p.z + 0.14), d = 1 - p.z;
+        const px = vpX + p.dx * w * 0.58 * inv * 0.22;
+        const py = horizonY + p.dy * h * 0.64 * inv * 0.24;
+        if (px < -10 || px > w + 10 || py < -10 || py > h + 10) continue;
+        const sz = Math.max(1.4, p.baseSize * (0.28 + Math.pow(d, 2.2) * 1.9));
+        ctx.globalAlpha = Math.min(0.88, Math.pow(d, 0.7) * 0.85 + 0.08);
+        ctx.fillStyle = p.color; ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+      }
+      ctx.globalAlpha = 1;
+
+      const proj = (gx, gy) => {
+        const v = Math.max(0.02, Math.min(1, gy / ROWS)), p = Math.pow(v, 2.15);
+        return { x: vpX + ((gx / COLS) * 2 - 1) * (w * 0.14 + p * w * 0.6), y: horizonY + p * floorH, s: 0.2 + p * 0.9 };
+      };
+      if (!isModalOpen && !isMenuOpen) {
+        CYCLES.forEach(c => {
+          c.turnCd -= dt;
+          if (c.turnCd <= 0 || c.gx < 3 || c.gx > COLS - 3 || c.gy < 3 || c.gy > ROWS - 3) {
+            LIGHT_WALLS.push({ x1: c.sx, y1: c.sy, x2: c.gx, y2: c.gy, color: c.color, owner: c.id });
+            if (LIGHT_WALLS.length > 200) LIGHT_WALLS.shift();
+            c.sx = c.gx; c.sy = c.gy;
+            c.dir = (c.dir + (Math.random() > 0.5 ? 1 : 3)) % 4;
+            c.turnCd = 0.5 + Math.random() * 1.1;
+          }
+          c.gx += DIRS[c.dir].dx * c.speed * dt; c.gy += DIRS[c.dir].dy * c.speed * dt;
+          if (c.gx <= 0.6 || c.gx >= COLS - 0.6 || c.gy <= 0.6 || c.gy >= ROWS - 0.6) {
+            const pt = proj(Math.max(1, Math.min(COLS - 1, c.gx)), Math.max(1, Math.min(ROWS - 1, c.gy)));
+            for (let k = 0; k < 14; k++) {
+              const a = (Math.PI * 2 * k) / 14;
+              BURSTS.push({ x: pt.x, y: pt.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 0.5, color: c.color });
+            }
+            LIGHT_WALLS = LIGHT_WALLS.filter(wl => wl.owner !== c.id);
+            c.gx = 8 + Math.random() * (COLS - 16); c.gy = 8 + Math.random() * (ROWS - 16);
+            c.sx = c.gx; c.sy = c.gy; c.dir = Math.floor(Math.random() * 4);
+          }
+        });
+      }
+      LIGHT_WALLS.forEach(wl => {
+        const p1 = proj(wl.x1, wl.y1), p2 = proj(wl.x2, wl.y2);
+        ctx.strokeStyle = wl.color; ctx.lineWidth = Math.max(1.4, 3 * ((p1.s + p2.s) / 2)); ctx.globalAlpha = 0.72;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      });
+      CYCLES.forEach(c => {
+        const p1 = proj(c.sx, c.sy), p2 = proj(c.gx, c.gy);
+        ctx.strokeStyle = c.color; ctx.lineWidth = Math.max(1.5, 3.6 * p2.s); ctx.globalAlpha = 0.92;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(p2.x, p2.y, 4 * p2.s + 1.2, 0, Math.PI * 2); ctx.fill();
+      });
+      for (let i = BURSTS.length - 1; i >= 0; i--) {
+        const b = BURSTS[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+        if (b.life <= 0) { BURSTS.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, b.life * 2); ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, 4, 4);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    const bx = isPhone ? [vpX - w * 0.44, vpX, vpX + w * 0.44] : [vpX - w * 0.27, vpX, vpX + w * 0.27];
+    for (let l = 0; l < 3; l++) {
+      const lit = l === currentLane;
+      ctx.fillStyle = isLight ? (lit ? '#0d9488' : 'rgba(13,148,136,0.35)') : (lit ? '#00ffcc' : 'rgba(52,168,143,0.65)');
+      ctx.beginPath();
+      ctx.moveTo(vpX + (l - 1) * 28 - (lit ? 1.5 : 0.9), horizonY);
+      ctx.lineTo(vpX + (l - 1) * 28 + (lit ? 1.5 : 0.9), horizonY);
+      ctx.lineTo(bx[l] + (lit ? 5 : 3.4), h);
+      ctx.lineTo(bx[l] - (lit ? 5 : 3.4), h);
+      ctx.closePath(); ctx.fill();
+    }
+
+    if (!isPhone) {
+      const cy = h * 0.92, t = Math.max(0, Math.min(1, (cy - horizonY) / Math.max(1, floorH)));
+      const cx = (vpX + (craftVisualLane - 1) * 28) + ((vpX + (craftVisualLane - 1) * w * 0.27) - (vpX + (craftVisualLane - 1) * 28)) * t;
+      ctx.save();
+      ctx.translate(cx, cy + Math.sin(pTime * 4.5) * 2);
+      ctx.rotate((currentLane - craftVisualLane) * 0.14);
+      ctx.fillStyle = isLight ? '#1e293b' : '#0b1526';
+      ctx.strokeStyle = isLight ? '#0d9488' : '#00ffcc';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -44); ctx.lineTo(44, 16); ctx.lineTo(14, 18); ctx.lineTo(0, 12); ctx.lineTo(-14, 18); ctx.lineTo(-44, 16);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isLight ? '#0d9488' : '#00ffcc';
+      ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(6, -2); ctx.lineTo(0, 10); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+    requestAnimationFrame(drawFrame);
+  }
+
+  window.XRRunner = {
+    toggleMenuDrawer() {
+      isMenuOpen = !isMenuOpen;
+      document.getElementById('menu-backdrop').classList.toggle('is-open', isMenuOpen);
+      updateHUD();
+    },
+    toggleLightMode() { document.documentElement.classList.toggle('is-inverted'); },
+    toggleAnimations() { isAnimationsEnabled = !isAnimationsEnabled; updateHUD(); },
+    toggleHintsBar() { isHintsVisible = !isHintsVisible; updateHUD(); },
+    toggleTimerActive() {
+      isTimerEnabled = !isTimerEnabled;
+      clearInterval(timerId);
+      if (isTimerEnabled) {
+        timerId = setInterval(() => {
+          if (isModalOpen || isMenuOpen || !isTimerEnabled) return;
+          if (timeRemaining > 0) { timeRemaining--; updateHUD(); }
+          else { clearInterval(timerId); resolve(-1, true); }
+        }, 1000);
+      }
+      updateHUD();
+    },
+    openLabModal() {
+      const q = getQ();
+      if (!q?.hasLabs) return;
+      document.getElementById('lab-panels-wrap').innerHTML = `<div class="lab-category-block"><div class="lab-category-title">${q.labs[0]?.category || 'Labs'}</div><div class="lab-cards-grid">${
+        q.labs.map(l => `<div class="lab-card is-${l.status}"><strong>${l.name}: ${l.value}</strong><small>Ref: ${l.ref}</small></div>`).join('')
+      }</div></div>`;
+      isModalOpen = true; document.getElementById('lab-backdrop').classList.add('is-open');
+    },
+    closeLabModal() { isModalOpen = false; document.getElementById('lab-backdrop').classList.remove('is-open'); },
+    openCodexFromMenu() {
+      isMenuOpen = false; document.getElementById('menu-backdrop').classList.remove('is-open');
+      document.getElementById('codex-tbody').innerHTML = (DATA.codex || []).map(r =>
+        `<tr><td><strong>LO ${r.lo}: ${r.entity}</strong></td><td>${r.etiology}</td><td>${r.pathogenesis}</td><td>${r.hallmarks}</td><td>${r.clinical}</td><td>${r.management}</td></tr>`
+      ).join('');
+      isModalOpen = true; document.getElementById('codex-backdrop').classList.add('is-open');
+    },
+    closeCodex() { isModalOpen = false; document.getElementById('codex-backdrop').classList.remove('is-open'); },
+    openSummaryModal() {
+      isMenuOpen = false; document.getElementById('menu-backdrop').classList.remove('is-open');
+      document.getElementById('sum-hp').textContent = String(playerHp);
+      document.getElementById('sum-xp').textContent = String(playerXp);
+      document.getElementById('sum-answered').textContent = String(completedHistory.length);
+      document.getElementById('sum-flagged').textContent = String(flaggedForRequeue.size);
+      isModalOpen = true; document.getElementById('summary-backdrop').classList.add('is-open');
+    },
+    closeSummaryModal() { isModalOpen = false; document.getElementById('summary-backdrop').classList.remove('is-open'); },
+    previewLaneTarget(i) { if (!isModalOpen && !isMenuOpen) { currentLane = i; updateLaneHighlight(); } },
+    reviewPreviousGate() {
+      if (completedHistory.length < 2) return;
+      reviewingHistoryIdx = reviewingHistoryIdx < 0 ? completedHistory.length - 2 : Math.max(0, reviewingHistoryIdx - 1);
+      const item = completedHistory[reviewingHistoryIdx];
+      populateReview(item.q, item.laneIdx, item.isCorrect, true);
+    },
+    continueToNextGate() {
+      document.getElementById('outcome-backdrop').classList.remove('is-open');
+      isModalOpen = false; reviewingHistoryIdx = -1;
+      currentIndex = (currentIndex + 1) % activeDeck.length;
+      timeRemaining = CFG.timerSeconds;
+      renderQuestion();
+    },
+    skipFromMenu() {
+      isMenuOpen = false; document.getElementById('menu-backdrop').classList.remove('is-open');
+      currentIndex = (currentIndex + 1) % activeDeck.length; renderQuestion();
+    },
+    shuffleRemaining() {
+      const done = new Set(completedHistory.map(e => e.q.id));
+      const head = activeDeck.slice(0, currentIndex);
+      const tail = shuffle(activeDeck.slice(currentIndex).filter(q => !done.has(q.id)));
+      if (tail.length) {
+        activeDeck = head.concat(tail);
+        document.getElementById('menu-status-msg').textContent = `Shuffled ${tail.length} remaining unanswered question(s).`;
+      }
+      isMenuOpen = false; document.getElementById('menu-backdrop').classList.remove('is-open');
+      renderQuestion();
+    },
+    restartOrdered() {
+      activeDeck = (DATA.questions || []).slice();
+      currentIndex = 0; playerHp = 100; playerXp = 0; streak = 0; completedHistory = [];
+      isMenuOpen = false; isModalOpen = false;
+      document.getElementById('menu-backdrop').classList.remove('is-open');
+      document.getElementById('summary-backdrop').classList.remove('is-open');
+      renderQuestion();
+    },
+    exportMissedToAnkiCSV() {
+      const pool = activeDeck.filter(q => flaggedForRequeue.has(String(q.id)));
+      if (!pool.length) { document.getElementById('menu-status-msg').textContent = 'No flagged/missed items yet.'; return; }
+      const csv = pool.map(q => `"${q.stem.replace(/"/g,'""')}","${(q.choices[q.correctIndex]||'').replace(/"/g,'""')}"`).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'xr_v4_3_neuro_comlex_set_1_45q_missed_anki.csv'; a.click();
+    }
+  };
+
+  loadFlags();
+  activeDeck = (DATA.questions || []).slice();
+  bindHolds();
+  renderQuestion();
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (e.key === 'Escape') { XRRunner.closeLabModal(); XRRunner.closeCodex(); XRRunner.closeSummaryModal(); if (isMenuOpen) XRRunner.toggleMenuDrawer(); return; }
+    if (isModalOpen) {
+      if (k === ' ' || k === 'enter') { e.preventDefault(); XRRunner.continueToNextGate(); }
+      else if (k === 'b') { e.preventDefault(); XRRunner.reviewPreviousGate(); }
+      return;
+    }
+    if (k === 'm') XRRunner.toggleMenuDrawer();
+    else if (k === 'a') XRRunner.toggleAnimations();
+    else if (k === 'h') XRRunner.toggleHintsBar();
+    else if (k === 'l') XRRunner.openLabModal();
+    else if (k === 'c') XRRunner.openCodexFromMenu();
+    else if (k === 't') XRRunner.toggleTimerActive();
+    else if (k === 's') XRRunner.skipFromMenu();
+    else if (e.key === 'ArrowDown') { e.preventDefault(); XRRunner.toggleLightMode(); }
+    else if (k === '1' || e.key === 'ArrowLeft') resolve(0, false);
+    else if (k === '2' || k === 'w' || e.key === 'ArrowUp') resolve(1, false);
+    else if (k === '3' || k === 'd' || e.key === 'ArrowRight') resolve(2, false);
+  });
+
+  requestAnimationFrame(drawFrame);
+})();
+</script>
+</body>
+</html>
