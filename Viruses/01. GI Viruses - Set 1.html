@@ -1,0 +1,2872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>01. GI Viruses — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: dark;
+  --background: #0a0a12;
+  --surface-container-low: #111118;
+  --surface-container: #141422;
+  --surface-container-high: #1e1e30;
+  --surface-overlay: rgba(10, 10, 18, 0.92);
+  --surface-glass: rgba(16, 16, 28, 0.96);
+  --surface-stem: rgba(24, 12, 26, 0.86);
+  --on-surface: #e8e0f0;
+  --on-surface-bright: #ffffff;
+  --on-surface-variant: #a098b0;
+  --outline: #5a5068;
+  --outline-variant: #302840;
+  --primary: #ff2d78;
+  --secondary: #00ffcc;
+  --tertiary: #ffe04a;
+  --data-4: #b388ff;
+  --positive: #00e6a8;
+  --warning: #ffe04a;
+  --error: #ff4444;
+  --focus: #00ffcc;
+  --lab-normal: #2ef2a6;
+  --lab-normal-text: #d9fff0;
+  --lab-normal-border: rgba(46, 242, 166, 0.58);
+  --lab-normal-bg: linear-gradient(160deg, rgba(20, 68, 56, 0.56), rgba(12, 34, 34, 0.72));
+  --lab-low: #ffd452;
+  --lab-low-text: #fff5d1;
+  --lab-low-border: rgba(255, 212, 82, 0.58);
+  --lab-low-bg: linear-gradient(160deg, rgba(68, 56, 20, 0.56), rgba(34, 28, 14, 0.72));
+  --lab-high: #ff6b9d;
+  --lab-high-text: #ffd6e2;
+  --lab-high-border: rgba(255, 107, 157, 0.62);
+  --lab-high-bg: linear-gradient(160deg, rgba(78, 22, 48, 0.58), rgba(38, 14, 28, 0.74));
+  --font-headline: 'Sora', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-label: 'Space Mono', monospace;
+  --game-headline-size: calc(clamp(1.15rem, 1rem + 0.45vw, 1.48rem) * 1.1);
+  --game-stem-size: calc(clamp(1.04rem, 0.98rem + 0.28vw, 1.24rem) * 1.1);
+  --game-body-size: calc(clamp(0.98rem, 0.94rem + 0.16vw, 1.08rem) * 1.1);
+  --card-min-h: 158px;
+  --card-pad-y: 1.25rem;
+  --card-pad-x: 1.2rem;
+  --card-font: clamp(1.06rem, 1.0rem + 0.24vw, 1.24rem);
+  --card-gap: 1rem;
+  --stem-pad-y: 0.62rem;
+  --stem-pad-x: 1.1rem;
+  --modal-display-size: calc(clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem) * 1.1);
+  --modal-headline-size: calc(clamp(1rem, 0.94rem + 0.3vw, 1.22rem) * 1.1);
+  --modal-body-size: calc(clamp(0.875rem, 0.85rem + 0.12vw, 0.96rem) * 1.1);
+  --rounded: 0.18rem;
+  --rounded-lg: 0.38rem;
+  --rounded-full: 999px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --glow-text: 0 0 8px currentColor;
+  --glow-primary: 0 0 18px color-mix(in srgb, var(--primary) 48%, transparent);
+  --glow-secondary: 0 0 18px color-mix(in srgb, var(--secondary) 44%, transparent);
+  --neon-border-lit: 1px solid color-mix(in srgb, var(--primary) 58%, transparent);
+  --neon-border-cyan: 1px solid color-mix(in srgb, var(--secondary) 42%, transparent);
+  --neon-inset: inset 0 0 12px color-mix(in srgb, var(--primary) 10%, transparent);
+  --scanlines: repeating-linear-gradient(to bottom, transparent 0 3px, color-mix(in srgb, var(--on-surface) 2.5%, transparent) 3px 4px);
+  --vignette-damage: radial-gradient(circle at center, transparent 45%, color-mix(in srgb, var(--error) 65%, transparent) 100%);
+  --vignette-heal: radial-gradient(circle at center, transparent 45%, color-mix(in srgb, var(--positive) 55%, transparent) 100%);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden; background-color: var(--background); color: var(--on-surface); font-family: var(--font-body); font-size: var(--game-body-size); line-height: 1.45; -webkit-text-size-adjust: 100%; }
+button, input, select { font-family: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#xr-app { position: relative; width: 100%; height: 100dvh; display: flex; flex-direction: column; background-color: var(--background); background-image: var(--scanlines); overflow: hidden; }
+#xr-app.hints-visible { --card-min-h: 90px; --card-pad-y: 0.6rem; --card-pad-x: 0.9rem; --card-font: clamp(0.94rem, 0.9rem + 0.16vw, 1.06rem); --card-gap: 0.7rem; --stem-pad-y: 0.4rem; --stem-pad-x: 0.95rem; --game-stem-size: calc(clamp(0.95rem, 0.91rem + 0.2vw, 1.1rem) * 1.1); }
+html.is-inverted { color-scheme: light; --background: #f1f5f9; --surface-container-low: #ffffff; --surface-container: #f8fafc; --surface-container-high: #e2e8f0; --surface-overlay: rgba(15, 23, 42, 0.45); --surface-glass: rgba(255, 255, 255, 0.96); --surface-stem: rgba(255, 255, 255, 0.95); --on-surface: #1e293b; --on-surface-bright: #0f172a; --on-surface-variant: #475569; --outline: #cbd5e1; --outline-variant: #e2e8f0; --primary: #e11d48; --secondary: #0d9488; --tertiary: #d97706; --data-4: #7c3aed; --positive: #059669; --warning: #d97706; --error: #dc2626; --focus: #0d9488; --lab-normal: #059669; --lab-normal-text: #064e3b; --lab-normal-border: rgba(5, 150, 105, 0.45); --lab-normal-bg: #ecfdf5; --lab-low: #d97706; --lab-low-text: #78350f; --lab-low-border: rgba(217, 119, 6, 0.45); --lab-low-bg: #fffbeb; --lab-high: #e11d48; --lab-high-text: #881337; --lab-high-border: rgba(225, 29, 72, 0.45); --lab-high-bg: #fff1f2; --glow-text: none; --glow-primary: 0 6px 20px rgba(225, 29, 72, 0.16); --glow-secondary: 0 6px 20px rgba(13, 148, 136, 0.16); --neon-border-lit: 1px solid rgba(225, 29, 72, 0.35); --neon-border-cyan: 1px solid rgba(13, 148, 136, 0.38); --neon-inset: 0 2px 10px rgba(15, 23, 42, 0.05); --scanlines: none; }
+html.is-inverted .question-stage { background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%); border-bottom-color: #cbd5e1; }
+html.is-inverted .question-stem-box { background: #ffffff; border: 1px solid rgba(225, 29, 72, 0.28); box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06); }
+html.is-inverted .lab-view-btn { background: #ccfbf1; color: #0f766e; border-color: #0d9488; box-shadow: 0 2px 8px rgba(13, 148, 136, 0.15); }
+html.is-inverted .lane-dom-card { background: rgba(255, 255, 255, 0.92); border: 1.5px solid #cbd5e1; color: #0f172a; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08); }
+html.is-inverted .lane-dom-card:hover, html.is-inverted .lane-dom-card.is-targeted { background: #ffffff; border-color: var(--lane-color); box-shadow: 0 12px 28px color-mix(in srgb, var(--lane-color) 18%, rgba(15, 23, 42, 0.08)); }
+html.is-inverted .lane-dom-card.is-holding { color: #0f172a; border-color: var(--primary); }
+html.is-inverted .lane-key-label { background: #fff1f2; color: #be123c; border-color: rgba(225, 29, 72, 0.35); }
+html.is-inverted #hints-bar { background: #fffbeb; border-top-color: #f59e0b; box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06); }
+html.is-inverted .lab-category-block { background: #f8fafc; }
+html.is-inverted .menu-mini-btn, html.is-inverted .btn-neon { background: #ffffff; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06); }
+.top-mini-bar { flex-shrink: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: calc(0.28rem + env(safe-area-inset-top, 0px)) 0.65rem 0.28rem; background: var(--surface-container-low); border-bottom: 1px solid var(--outline-variant); font-size: 16px; }
+.menu-mini-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 32px; padding: 0.22rem 0.65rem; background: var(--surface-container); color: var(--secondary); border: var(--neon-border-cyan); border-radius: var(--rounded); font-family: var(--font-label); font-size: 0.76rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; touch-action: manipulation; }
+.menu-mini-btn:hover, .menu-mini-btn.is-active { border-color: var(--secondary); background: var(--surface-container-high); box-shadow: var(--glow-secondary); }
+.mini-telemetry { display: flex; align-items: center; flex-wrap: nowrap; gap: 0.45rem; overflow-x: auto; scrollbar-width: none; font-family: var(--font-label); font-size: 0.72rem; font-weight: 700; color: var(--on-surface-variant); }
+.mini-telemetry::-webkit-scrollbar { display: none; }
+.tele-chip { display: inline-flex; align-items: center; gap: 0.24rem; white-space: nowrap; padding: 0.14rem 0.42rem; border-radius: var(--rounded); background: var(--surface-container); border: 1px solid var(--outline-variant); }
+.tele-chip.is-hp { color: var(--positive); border-color: color-mix(in srgb, var(--positive) 40%, transparent); padding: 0.14rem 0.32rem; cursor: pointer; touch-action: manipulation; }
+.tele-chip.is-hp.is-low { color: var(--error); border-color: var(--error); }
+.hp-bar-track { position: relative; width: 96px; height: 14px; padding: 2px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(6, 10, 18, 0.92); box-shadow: 0 0 8px rgba(0, 255, 100, 0.25), 0 0 8px rgba(255, 30, 60, 0.2); overflow: hidden; display: inline-flex; align-items: stretch; }
+html.is-inverted .hp-bar-track { border-color: rgba(15, 23, 42, 0.38); background: rgba(15, 23, 42, 0.88); }
+.hp-bar-fill { position: relative; width: 100%; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #00ff2a 0%, #00ff2a 12.5%, #39ff14 12.5%, #39ff14 25%, #7fff00 25%, #7fff00 37.5%, #c6ff00 37.5%, #c6ff00 50%, #ffee00 50%, #ffee00 62.5%, #ffa600 62.5%, #ffa600 75%, #ff5500 75%, #ff5500 87.5%, #ff172e 87.5%, #ff172e 100%); background-size: 92px 100%; background-repeat: no-repeat; transition: width 260ms var(--ease-out); }
+.hp-bar-fill::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 36%; background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0)); pointer-events: none; }
+.tele-chip.is-xp { color: var(--secondary); }
+.tele-chip.is-streak { color: var(--tertiary); }
+.tele-chip.is-timer { color: var(--secondary); border-color: color-mix(in srgb, var(--secondary) 40%, transparent); cursor: pointer; touch-action: manipulation; }
+.tele-chip.is-timer.is-off { color: var(--on-surface-variant); border-color: var(--outline-variant); }
+.tele-chip.is-timer.is-urgent { color: var(--error); border-color: var(--error); }
+.question-stage { flex-shrink: 0; z-index: 12; background: linear-gradient(180deg, rgba(17, 17, 24, 0.96) 0%, rgba(10, 10, 18, 0.84) 100%); border-bottom: 1px solid var(--outline-variant); padding: 0.4rem 0.85rem 0.48rem; text-align: center; }
+.question-container { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
+.question-meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3rem; max-height: 92px; opacity: 1; margin-bottom: 0.34rem; overflow: hidden; transition: opacity 400ms var(--ease-out), max-height 400ms var(--ease-out), margin-bottom 400ms var(--ease-out); }
+.question-meta-row.is-faded { opacity: 0; max-height: 0; margin-bottom: 0; pointer-events: none; }
+.meta-badge { font-family: var(--font-label); font-size: calc(0.62rem * 1.1); font-weight: 700; text-transform: uppercase; padding: 0.14rem 0.46rem; border-radius: var(--rounded); border: 1px solid var(--outline); background: var(--surface-container); color: var(--secondary); }
+.meta-badge.is-angle { border-color: color-mix(in srgb, var(--primary) 54%, transparent); color: var(--primary); }
+.meta-badge.is-phase { border-color: color-mix(in srgb, var(--tertiary) 54%, transparent); color: var(--tertiary); }
+.meta-badge.is-corridor { border-color: color-mix(in srgb, var(--data-4) 55%, transparent); color: var(--data-4); }
+.question-stem-box { width: 100%; max-width: 1020px; margin: 0 auto; background: var(--surface-stem); border: var(--neon-border-lit); box-shadow: var(--neon-inset); border-radius: var(--rounded-lg); padding: var(--stem-pad-y) var(--stem-pad-x); max-height: 30dvh; overflow-y: auto; text-align: center; }
+.question-stem { margin: 0 auto; font-family: var(--font-body); font-size: var(--game-stem-size); font-weight: 600; color: var(--on-surface-bright); line-height: 1.4; }
+.lab-trigger-row { display: none; justify-content: center; margin-top: 0.34rem; }
+.lab-trigger-row.is-visible { display: flex; }
+.lab-view-btn { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 30px; padding: 0.22rem 0.8rem; background: rgba(0, 255, 204, 0.1); color: var(--secondary); border: 1px solid var(--secondary); border-radius: var(--rounded); font-family: var(--font-label); font-size: calc(0.72rem * 1.1); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; box-shadow: var(--glow-secondary); }
+.viewport-shell { position: relative; flex: 1 1 0; min-height: 0; width: 100%; background: var(--background); overflow: hidden; }
+#xr-canvas { display: block; width: 100%; height: 100%; }
+.lane-overlay-container { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); width: min(1120px, calc(100% - 1.5rem)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--card-gap); z-index: 10; pointer-events: none; }
+.lane-dom-card { --lane-color: var(--secondary); pointer-events: auto; position: relative; overflow: hidden; isolation: isolate; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: rgba(14, 17, 27, 0.78); backdrop-filter: blur(8px); border: 1px solid color-mix(in srgb, var(--secondary) 38%, transparent); border-radius: 0.45rem; padding: var(--card-pad-y) var(--card-pad-x); min-height: var(--card-min-h); text-align: center; cursor: pointer; font-family: var(--font-body); font-size: var(--card-font); font-weight: 700; color: var(--on-surface-bright); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.55rem; line-height: 1.35; touch-action: manipulation; transition: transform var(--dur-micro) var(--ease-out), border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out), color 0.25s ease-out; }
+.lane-dom-card.lane-0 { --lane-color: var(--primary); }
+.lane-dom-card.lane-1 { --lane-color: var(--secondary); }
+.lane-dom-card.lane-2 { --lane-color: var(--tertiary); }
+.lane-dom-card > * { position: relative; z-index: 3; }
+.lane-dom-card::before { content: ""; position: absolute; inset: 0; background: #ffffff; opacity: 0; z-index: 2; pointer-events: none; transition: opacity 0.16s ease-out; }
+.lane-dom-card.is-holding { color: #111827; border-color: #ffffff; transition: color 2s linear, border-color 2s linear; }
+.lane-dom-card.is-holding::before { opacity: 1; transition: opacity 2s linear; }
+.lane-dom-card.is-flagged-fade { color: var(--on-surface-bright); border-color: var(--tertiary); }
+.lane-dom-card.is-flagged-fade::before { opacity: 0; transition: opacity 0.35s ease-out; }
+.lane-dom-card:hover, .lane-dom-card.is-targeted { border-color: color-mix(in srgb, var(--lane-color) 85%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--lane-color) 32%, transparent); transform: translateY(-2px); }
+.lane-choice-body { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; width: 100%; }
+.lane-key-label { display: inline-flex; align-items: center; justify-content: center; align-self: center; font-family: var(--font-label); font-size: calc(0.62rem * 1.1); font-weight: 700; color: var(--primary); letter-spacing: 0.06em; padding: 0.12rem 0.45rem; border-radius: 0.22rem; border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent); background: rgba(255, 45, 120, 0.08); max-height: 2rem; opacity: 1; overflow: hidden; transition: opacity 400ms var(--ease-out), max-height 400ms var(--ease-out), padding 400ms var(--ease-out), border-width 400ms var(--ease-out); }
+.lane-key-label.is-faded { opacity: 0; max-height: 0; padding: 0; border-width: 0; pointer-events: none; }
+.vignette-overlay { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 12; transition: opacity var(--dur-short); }
+.vignette-overlay.is-damage { background: var(--vignette-damage); opacity: 1; }
+.vignette-overlay.is-heal { background: var(--vignette-heal); opacity: 1; }
+.vignette-overlay.is-timer-urgent { background: radial-gradient(circle at center, transparent 52%, rgba(255, 45, 75, 0.58) 100%); opacity: 1; }
+#hints-bar { flex-shrink: 0; z-index: 15; background: var(--surface-container); border-top: 2px solid color-mix(in srgb, var(--tertiary) 55%, transparent); padding: 0.48rem 0.85rem calc(0.48rem + env(safe-area-inset-bottom, 0px)); text-align: center; }
+#xr-app.hints-hidden #hints-bar { display: none; }
+.hints-tag { font-family: var(--font-label); font-size: calc(0.68rem * 1.1); font-weight: 700; color: var(--tertiary); text-transform: uppercase; }
+.hints-text { margin: 0.15rem auto 0; font-size: calc(0.94rem * 1.1); color: var(--on-surface); }
+.menu-backdrop { position: fixed; inset: 0; z-index: 80; background: var(--surface-overlay); display: none; align-items: flex-start; justify-content: center; padding: 0.75rem; overflow-y: auto; }
+.menu-backdrop.is-open { display: flex; }
+#top-menu-drawer { width: min(1000px, 100%); max-height: calc(100dvh - 1.5rem); overflow-y: auto; background: var(--surface-glass); border: 1px solid var(--secondary); box-shadow: var(--glow-secondary); border-radius: var(--rounded-lg); padding: 1rem 1.15rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem; }
+.menu-top-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; border-bottom: 1px solid var(--outline-variant); padding-bottom: 0.65rem; }
+.brand-kicker { font-family: var(--font-label); font-size: calc(0.68rem * 1.1); font-weight: 700; color: var(--secondary); text-transform: uppercase; }
+.brand-title { margin: 0.2rem 0 0; font-family: var(--font-headline); font-size: var(--game-headline-size); font-weight: 800; color: var(--on-surface-bright); }
+.menu-actions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.45rem; }
+.btn-neon { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; background: var(--surface-container); color: var(--primary); border: var(--neon-border-lit); border-radius: var(--rounded); padding: 0.42rem 0.8rem; min-height: 40px; font-family: var(--font-label); font-size: calc(0.76rem * 1.1); font-weight: 700; text-transform: uppercase; cursor: pointer; touch-action: manipulation; }
+.btn-neon:hover { border-color: var(--primary); box-shadow: var(--glow-primary); }
+.btn-neon.is-cyan { color: var(--secondary); border-color: color-mix(in srgb, var(--secondary) 48%, transparent); }
+.btn-neon.is-yellow { color: var(--tertiary); border-color: color-mix(in srgb, var(--tertiary) 48%, transparent); }
+.btn-neon.is-active { background: var(--surface-container-high); box-shadow: var(--glow-secondary); }
+.telemetry-banner { background: var(--surface-container-low); border: 1px solid color-mix(in srgb, var(--tertiary) 42%, transparent); border-radius: var(--rounded); padding: 0.55rem 0.75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.telemetry-banner-text { font-family: var(--font-label); font-size: calc(0.72rem * 1.1); }
+.inline-toast { font-family: var(--font-label); font-size: calc(0.74rem * 1.1); color: var(--tertiary); min-height: 1.1em; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; background: var(--surface-overlay); display: none; align-items: center; justify-content: center; padding: 0.85rem; }
+.modal-backdrop.is-open { display: flex; }
+#outcome-popup-modal { width: 90vw; height: 90vh; max-width: 1320px; max-height: 90vh; background: var(--surface-container); border: var(--neon-border-lit); box-shadow: var(--glow-primary); border-radius: var(--rounded-lg); display: flex; flex-direction: column; overflow: hidden; text-align: center; font-size: calc(var(--modal-body-size) * 1.15); }
+#lab-values-modal, #codex-modal, #summary-modal { width: min(92vw, 1080px); max-height: 86vh; background: var(--surface-container); border: var(--neon-border-cyan); box-shadow: var(--glow-secondary); border-radius: var(--rounded-lg); display: flex; flex-direction: column; overflow: hidden; text-align: center; }
+.popup-header { flex-shrink: 0; background: var(--surface-container-high); border-bottom: 1px solid var(--outline-variant); padding: 0.55rem 0.85rem; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.5rem; }
+.popup-verdict { margin: 0; font-family: var(--font-headline); font-size: calc(var(--modal-headline-size) * 1.15); font-weight: 800; }
+.popup-verdict.is-correct { color: var(--positive); }
+.popup-verdict.is-wrong { color: var(--error); }
+.popup-verdict.is-cyan { color: var(--secondary); }
+.popup-question-pin { flex-shrink: 0; background: var(--surface-container-low); border-bottom: 1px solid var(--outline-variant); padding: 0.45rem 0.85rem; max-height: 18vh; overflow-y: auto; }
+.popup-question-pin-label { display: block; font-family: var(--font-label); font-size: 0.72rem; text-transform: uppercase; color: var(--secondary); margin-bottom: 2px; }
+.popup-question-pin-text { margin: 0 auto; font-size: 0.96rem; font-weight: 600; color: var(--on-surface); }
+.popup-scroll-body { flex: 1 1 auto; overflow-y: auto; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.55rem; align-items: center; }
+.dossier-block { width: 100%; background: var(--surface-container-low); border: 1px solid var(--outline-variant); border-radius: var(--rounded-lg); padding: 0.65rem 0.85rem; text-align: center; }
+.dossier-block.is-highlight { border-color: color-mix(in srgb, var(--secondary) 45%, transparent); }
+.dossier-block-title { margin: 0 0 0.25rem; font-family: var(--font-label); font-size: 0.78rem; text-transform: uppercase; color: var(--secondary); }
+.dossier-line { margin: 0.15rem auto; font-size: 0.98rem; line-height: 1.5; }
+.choice-compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.choice-box { background: var(--surface-container); border: 1px solid var(--outline); border-radius: var(--rounded); padding: 0.5rem; }
+.choice-box.is-right { border-color: var(--positive); }
+.choice-box.is-wrong { border-color: var(--error); }
+.choice-box-tag { display: block; font-family: var(--font-label); font-size: 0.7rem; text-transform: uppercase; color: var(--on-surface-variant); margin-bottom: 2px; }
+.choice-box p, #your-choice-text, #correct-choice-text { margin: 0.15rem auto; font-size: 0.98rem; line-height: 1.5; }
+.angle-dossier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.angle-mini-card { background: var(--surface-container); border: 1px solid var(--outline-variant); border-radius: var(--rounded); padding: 0.6rem; }
+.angle-mini-card strong { display: block; font-family: var(--font-label); font-size: 0.72rem; text-transform: uppercase; color: var(--primary); margin-bottom: 4px; }
+.requeue-checkbox-bar { flex-shrink: 0; background: var(--surface-container-low); border-top: 1px solid var(--outline-variant); padding: 0.45rem 0.85rem; display: flex; justify-content: center; }
+.requeue-checkbox-label { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; font-family: var(--font-label); font-size: 0.82rem; font-weight: 700; color: var(--tertiary); padding: 0.28rem 0.7rem; border-radius: var(--rounded); border: 1px solid color-mix(in srgb, var(--tertiary) 45%, transparent); background: var(--surface-container); }
+.requeue-checkbox-label input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--tertiary); cursor: pointer; }
+.popup-footer { flex-shrink: 0; background: var(--surface-container-high); border-top: 1px solid var(--outline-variant); padding: 0.5rem 0.85rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.lab-panels-wrap { flex: 1 1 auto; overflow-y: auto; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.lab-category-block { background: rgba(16, 18, 32, 0.72); border: 1px solid var(--outline-variant); border-radius: var(--rounded-lg); padding: 0.65rem; }
+.lab-category-title { margin: 0 0 0.5rem; font-family: var(--font-label); font-size: 0.76rem; text-transform: uppercase; color: var(--secondary); }
+.lab-cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.5rem; }
+.lab-card { border-radius: var(--rounded-lg); padding: 0.55rem; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.lab-card.is-normal { color: var(--lab-normal-text); background: var(--lab-normal-bg); border: 1px solid var(--lab-normal-border); }
+.lab-card.is-low { color: var(--lab-low-text); background: var(--lab-low-bg); border: 1px solid var(--lab-low-border); }
+.lab-card.is-high { color: var(--lab-high-text); background: var(--lab-high-bg); border: 1px solid var(--lab-high-border); }
+.codex-table-wrap { flex: 1 1 auto; overflow: auto; padding: 0.55rem 0.85rem; }
+.codex-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 0.88rem; text-align: left; }
+.codex-table th { position: sticky; top: 0; background: var(--surface-container-high); color: var(--secondary); font-family: var(--font-label); font-size: 0.74rem; text-transform: uppercase; padding: 0.5rem; border-bottom: 2px solid var(--outline); }
+.codex-table td { padding: 0.5rem; border-bottom: 1px solid var(--outline-variant); vertical-align: top; }
+.summary-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; width: 100%; }
+.summary-tile { background: var(--surface-container-low); border: 1px solid var(--outline); border-radius: var(--rounded); padding: 0.65rem; }
+.summary-tile-val { display: block; font-family: var(--font-headline); font-size: var(--modal-display-size); font-weight: 800; color: var(--secondary); }
+.summary-tile-label { font-family: var(--font-label); font-size: 0.72rem; text-transform: uppercase; color: var(--on-surface-variant); }
+@media (max-width: 600px) {
+  :root { --game-stem-size: 1.02rem; --card-min-h: 88px; --card-pad-y: 0.72rem; --card-pad-x: 0.85rem; --card-font: 0.96rem; --card-gap: 0.6rem; }
+  .tele-chip.is-xp { display: none; }
+  .lane-overlay-container { top: 43%; width: calc(100% - 1.1rem); grid-template-columns: 1fr; }
+  .lane-key-label { display: none; }
+  .choice-compare-grid, .angle-dossier-grid { grid-template-columns: 1fr; }
+  .summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #outcome-popup-modal, #lab-values-modal, #codex-modal, #summary-modal { width: 90vw; height: 90dvh; max-height: 90dvh; }
+}
+@media (min-width: 601px) and (max-width: 1024px) and (orientation: portrait) {
+  .lane-overlay-container { top: 48%; width: min(760px, calc(100% - 2rem)); grid-template-columns: 1fr; }
+  .lane-key-label { display: none; }
+}
+@media (min-width: 601px) and (max-width: 1199px) and (orientation: landscape) {
+  .lane-overlay-container { top: 50%; width: min(1040px, calc(100% - 1.5rem)); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Wrong / Flagged</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Redo Wrong + Flagged</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  "config": {
+    "title": "01. GI Viruses — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-7 // GI Virology XR Raid",
+    "lectureTag": "Block_01_GI_Viruses_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Viral Gastroenteritis & Enteric"
+    },
+    {
+      "id": "cat_2",
+      "label": "Viral Hepatitis (A–E)"
+    },
+    {
+      "id": "cat_3",
+      "label": "Herpesviruses, Complications & Antivirals"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "ROTAVIRUS & REOVIRIDAE",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 65, 105",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "NOROVIRUS & ENTERIC VIRUSES",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "HAV & HEV (FECAL-ORAL)",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 55",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "HEPATITIS B SEROLOGY & DNA",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "HEPATITIS C & ANTIGENIC DRIFT",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "HDV & EXTRAHEPATIC SYNDROMES",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "GI HERPESVIRUSES & ENTEROVIRUS",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "CIRRHOSIS, PORTAL HTN & FHF",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Rotavirus (Reovirus Family)",
+      "badgeMeta": "CP 7.3 • dsRNA Reovirus",
+      "etiology": "Naked, 11-segment linear dsRNA reovirus; fecal-oral transmission in winter day-care centers and kindergartens (<3 years old).",
+      "pathogenesis": "Replicates in cytoplasm; NSP4 enterotoxin increases Cl- permeability and inhibits water reabsorption while villous destruction impairs Na+ absorption.",
+      "hallmarks": "Villous destruction with atrophy (leading to secondary lactase deficiency); stool enzyme immunoassay or RT-PCR confirms diagnosis.",
+      "clinical": "Projectile vomiting, explosive watery diarrhea, fever, irritability (~2-day incubation, ~6-day duration; remains infective ~2 days post-resolution).",
+      "management": "Supportive oral/IV fluid replacement (4-2-1 rule: 4 mL/kg/hr first 10 kg, 2 mL/kg/hr next 10 kg, 1 mL/kg/hr thereafter); oral live-attenuated vaccine (<3 mo; avoid in SCID or prior intussusception). Guild Master's Secret: Rotavirus = 11-segment dsRNA + NSP4 Cl- toxin + intussusception vaccine warning."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Norovirus (Calicivirus), Enteric Adenovirus & Astrovirus",
+      "badgeMeta": "CP 7.3 • Enteric Gastroenteritis",
+      "etiology": "Norovirus: naked +ssRNA calicivirus (90% of cruise-ship/closed-quarters outbreaks, shellfish, adult diarrhea). Adenovirus: naked linear dsDNA. Astrovirus: non-enveloped enteric RNA.",
+      "pathogenesis": "Norovirus translates 1 long polyprotein cleaved by viral proteases and replicates in the cytoplasm; astrovirus uses non-lytic protrusion egress.",
+      "hallmarks": "Non-inflammatory watery diarrhea without fecal RBCs/WBCs; diagnosed clinically or via stool RT-PCR/EIA.",
+      "clinical": "Norovirus: acute-onset explosive watery diarrhea and vomiting in adults/cruises/daycares. Enteric adenovirus: pediatric gastroenteritis (also pharyngitis, conjunctivitis, hemorrhagic cystitis).",
+      "management": "Supportive hydration and strict handwashing/quarantine (non-enveloped capsids resist alcohol/detergents). Guild Master's Secret: Cruise ship or shellfish buffet + explosive vomiting/watery diarrhea = Norovirus (+ssRNA Calicivirus)."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_2",
+      "entity": "Hepatitis A (HAV) & Hepatitis E (HEV)",
+      "badgeMeta": "CP 7.1 • Acute Fecal-Oral Hepatitis",
+      "etiology": "HAV: naked +ssRNA picornavirus (acid-stable, travelers, contaminated water/shellfish). HEV: naked +ssRNA hepevirus (waterborne/undercooked seafood, Asia/Africa/Middle East).",
+      "pathogenesis": "Naked capsids survive gastric acid ('vowels hit your bowels'); HAV replicates in cytoplasm via polyprotein cleavage and causes direct cytopathic injury without chronicity.",
+      "hallmarks": "Elevated ALT > AST, conjugated hyperbilirubinemia (dark urine, pale stools), hepatocyte swelling, Councilman bodies; IgM anti-HAV marks acute infection, IgG marks recovery/vaccine.",
+      "clinical": "Acute self-limiting hepatitis (fever, malaise, anorexia, jaundice after 1–2 weeks; smoker aversion to cigarettes); children often anicteric; HEV causes fulminant hepatitis/DIC in pregnancy (20% mortality).",
+      "management": "Supportive care; inactivated HAV vaccine; purify water by chlorination, bleaching, UV irradiation, or boiling. Guild Master's Secret: Pregnant patient in 3rd trimester with acute waterborne hepatitis -> HEV (20% mortality / DIC)."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Hepatitis B Virus (HBV — Hepadnavirus)",
+      "badgeMeta": "CP 7.1 • Partially dsDNA",
+      "etiology": "Enveloped, circular partially dsDNA hepadnavirus; parenteral (blood), sexual, and perinatal transmission (90–95% neonatal chronicity vs 5–10% adults).",
+      "pathogenesis": "DNA polymerase completes partial dsDNA in nucleus; host RNA pol makes mRNA and viral reverse transcriptase converts RNA back to DNA. Hepatocyte injury is CD8+ T-cell mediated.",
+      "hallmarks": "Ground-glass hepatocytes (accumulated HBsAg) and Councilman bodies; window period = sole (+) IgM anti-HBc; vaccinated = (+) anti-HBs only; HBeAg = high infectivity.",
+      "clinical": "Serum-sickness prodrome (fever, arthralgias, rash) -> acute jaundice -> recovery (>90% adults) or chronic active/persistent hepatitis -> cirrhosis and HCC.",
+      "management": "HBV vaccine (recombinant HBsAg); newborns of HBsAg+ mothers get anti-HBV IVIg + HBV vaccine; chronic HBV treated with NRTIs (lamivudine) or IFN-α. Guild Master's Secret: Anti-HBs(+) + Anti-HBc(-) = Vaccinated; Window period = IgM anti-HBc only."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Hepatitis C Virus (HCV — Flavivirus)",
+      "badgeMeta": "CP 7.1 • Chronic RNA Hepatitis",
+      "etiology": "Enveloped +ssRNA flavivirus; transmitted by IVDU/blood (as little as 0.0001 mL), rarely sexual/vertical; blood screening eliminated transfusion risk.",
+      "pathogenesis": "Lacks 3'-5' exonuclease proofreading -> rapid antigenic variation of envelope proteins so host antibodies lag behind; CD8+ T-cell-mediated chronic inflammation; inactivates p53.",
+      "hallmarks": "Lymphoid aggregates in portal tracts with focal macrovesicular/microvesicular steatosis; confirmed by (+) HCV-RNA PCR (persistence = chronicity).",
+      "clinical": "Mostly asymptomatic/mild acute illness, with 60–80% (up to 90%) progressing to chronic hepatitis -> cirrhosis (20–30%) and HCC (5%).",
+      "management": "Curative Direct-Acting Antivirals (DAAs) such as sofosbuvir + velpatasvir (Epclusa), or historic ribavirin + IFN-α. Guild Master's Secret: HCV lacks 3'-5' exonuclease -> antigenic variation -> highest chronicity; confirm with HCV-RNA."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Hepatitis D (HDV) & Extrahepatic Hepatitis Syndromes",
+      "badgeMeta": "CP 7.1 • Deltavirus & Autoimmune",
+      "etiology": "HDV: defective enveloped circular -ssRNA deltavirus requiring HBV HBsAg coat for hepatocyte entry; parenteral/sexual/perinatal transmission.",
+      "pathogenesis": "HDV superinfection (HDV onto chronic HBV) causes much more severe immune-mediated injury and faster cirrhosis than simultaneous HBV+HDV coinfection.",
+      "hallmarks": "IgM anti-HDV + HBsAg(+); HBV extrahepatic = Polyarteritis nodosa (PAN), Membranous GN > MPGN, aplastic anemia; HCV extrahepatic = essential mixed cryoglobulinemia (IgM), MPGN > MGN, leukocytoclastic vasculitis, sporadic PCT, lichen planus.",
+      "clinical": "Sudden decompensation or fulminant hepatitis in a chronic HBV carrier = HDV superinfection; palpable purpura + low complement + arthralgias in HCV = mixed cryoglobulinemia.",
+      "management": "Prevent HDV by vaccinating against HBV; treat underlying HBV/HCV to control extrahepatic immune complexes. Guild Master's Secret: HBV -> PAN & Membranous GN; HCV -> Mixed Cryoglobulinemia, MPGN, Lichen Planus, and PCT."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "GI Herpesviruses (HSV, CMV) & Enteroviruses",
+      "badgeMeta": "CP 7.4/7.5 • Opportunistic & Enteric",
+      "etiology": "HSV-1/2 and CMV (enveloped linear dsDNA herpesviruses); Enteroviruses (Coxsackievirus, Poliovirus, Echovirus — acid-stable naked +ssRNA picornaviruses).",
+      "pathogenesis": "CMV binds integrins/heparan sulfate; HSV travels down nerves to cause mucosal ulcers/vesicles; Enteroviruses survive stomach acid and replicate in tonsils + Peyer patches (2–3 weeks).",
+      "hallmarks": "HSV: PCR of lesions (gold standard), Tzanck multinucleated giant cells, Cowdry A intranuclear inclusions. Enterovirus aseptic meningitis: ↑lymphocytes, ↑protein, normal CSF glucose.",
+      "clinical": "HSV proctitis/esophagitis (ulcers/vesicles); CMV colitis/retinitis/hepatitis (↑ALT/AST); Coxsackie A (HFMD, herpangina) & Coxsackie B (myocarditis, Bornholm pleurodynia).",
+      "management": "HSV: oral/IV acyclovir or valacyclovir. CMV: IV ganciclovir or oral valganciclovir (use foscarnet for UL97 kinase-resistant strains). Guild Master's Secret: Foscarnet directly inhibits viral DNA polymerase pyrophosphate site (bypasses viral kinase)."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Viral Cirrhosis, Portal HTN, Fulminant Failure & HCC",
+      "badgeMeta": "CP 7.2 • End-Stage Liver Sequelae",
+      "etiology": "Chronic HBV/HCV/HDV causing bridging fibrosis, or acute viral hepatitis (AB[D]E) causing massive diffuse hepatic necrosis (fulminant hepatic failure).",
+      "pathogenesis": "Stellate cells beneath sinusoidal endothelium release TGF-β -> fibrosis + regenerative nodules; portal HTN + ↓albumin + splanchnic vasodilation -> ascites; impaired NH3 detoxification -> encephalopathy.",
+      "hallmarks": "Shrunken nodular liver, ↑PT (coagulopathy), ↓albumin, asterixis, fetor hepaticus, caput medusae, esophageal varices (left gastric -> azygos), splenomegaly.",
+      "clinical": "RUQ pain, weight loss, fever, and worsening ascites in a cirrhotic or chronic HBV/HCV carrier = suspect HCC; cerebral edema + encephalopathy within 2 weeks = fulminant hepatic failure.",
+      "management": "FHF: supportive care, IV vitamin K/FFP for coagulopathy, liver transplant (only definitive treatment); Child-Pugh score predicts 1-year survival (A ~100%, B 80%, C 45%). Guild Master's Secret: TGF-β from stellate cells drives cirrhosis; transplant is definitive for FHF."
+    }
+  ],
+  "questions": [
+    {
+      "id": "GV01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Rotavirus (Reovirus)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Rotavirus_Daycare",
+        "Winter_Gastroenteritis"
+      ],
+      "shortAnswer": "Rotavirus (segmented dsRNA reovirus)",
+      "stem": "A 16-month-old unvaccinated boy who attends a day-care center is brought to the ED in January with 2 days of projectile vomiting, fever, irritability, and profuse watery diarrhea. Stool contains no blood or leukocytes. Which viral pathogen is the most likely cause?",
+      "clue": "Winter outbreak in a day-care toddler (<3 years old) with projectile vomiting and non-bloody watery diarrhea points to a segmented dsRNA reovirus.",
+      "choices": [
+        "Rotavirus (segmented dsRNA reovirus)",
+        "Norovirus (+ssRNA calicivirus)",
+        "Hepatitis A (+ssRNA picornavirus)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rotavirus is the leading cause of severe infantile gastroenteritis worldwide and causes winter day-care outbreaks in children <3 years old with projectile vomiting and watery diarrhea.<br>Distractor exclusion: Norovirus accounts for ~80% of adult/cruise-ship outbreaks rather than infantile winter day-care severe dehydration; HAV presents with fever/jaundice rather than profuse secretory diarrhea.",
+      "secondOrderClue": "Winter day-care toddler + projectile vomiting + watery diarrhea = Rotavirus (11-segment dsRNA).",
+      "phase1Pearl": "Fecal-oral transmission with a ~2-day incubation period and ~6-day symptom duration.",
+      "phase2Hallmark": "Stool enzyme immunoassay (EIA) or RT-PCR confirms the diagnosis.",
+      "phase3Secret": "Oral/IV fluid replacement (4-2-1 rule) and quarantine (>1 week home to prevent shedding).",
+      "dossierBullets": {
+        "p1": [
+          "Naked, 11-segment linear dsRNA reovirus",
+          "Replicates in host cell cytoplasm",
+          "Remains infective ~2 days after symptoms resolve"
+        ],
+        "p2": [
+          "Villous destruction with blunting/atrophy",
+          "Stool EIA or RT-PCR diagnostic",
+          "No fecal RBCs or PMNs"
+        ],
+        "p3": [
+          "4-2-1 maintenance fluids: 4/2/1 mL/kg/hr",
+          "Live-attenuated oral vaccine (<3 mo)",
+          "Avoid vaccine in SCID or prior intussusception"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Stool",
+          "name": "Stool RBCs / Leukocytes",
+          "value": "NEGATIVE",
+          "ref": "Negative",
+          "status": "normal"
+        },
+        {
+          "category": "Stool",
+          "name": "Rotavirus EIA",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Rotavirus (Reovirus)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Rotavirus_Secondary_Lactase",
+        "Villous_Atrophy"
+      ],
+      "shortAnswer": "Secondary lactase deficiency from villous tip injury",
+      "stem": "A 2-year-old child recovers from an acute winter episode of viral gastroenteritis confirmed by stool EIA, but develops persistent osmotic watery diarrhea with acidic stool pH whenever given cow's milk. What structural mechanism explains this post-infectious intolerance?",
+      "clue": "Think about what rotavirus does to small intestinal enterocytes and which brush-border enzyme sits at the villous tips.",
+      "choices": [
+        "Secondary lactase deficiency from villous tip injury",
+        "Autoimmune anti-tTG IgA destruction of crypts",
+        "Bacterial overgrowth deconjugating bile salts"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rotavirus destroys enterocytes and causes villous destruction with atrophy, stripping lactase from the villous tips and causing secondary lactose intolerance (osmotic diarrhea, decreased stool pH).<br>Distractor exclusion: Anti-tTG IgA mediates celiac disease; SIBO causes malabsorption in anatomical/dysmotility states rather than post-rotavirus milk intolerance.",
+      "secondOrderClue": "Post-rotavirus milk intolerance = secondary lactase deficiency from villous tip destruction.",
+      "phase1Pearl": "Enterocyte destruction impairs Na+ absorption and brush-border disaccharidase activity.",
+      "phase2Hallmark": "Villous atrophy lowers lactase; colonic fermentation of unabsorbed lactose drops stool pH.",
+      "phase3Secret": "Temporary lactose-free diet while enterocytes regenerate from crypts.",
+      "dossierBullets": {
+        "p1": [
+          "Enterocyte destruction at villous tips",
+          "Impaired Na+ and water absorption",
+          "Resolves as villous epithelium regenerates"
+        ],
+        "p2": [
+          "Villous blunting/atrophy on histology",
+          "Decreased stool pH (<5.5) from fermentation",
+          "Positive lactose hydrogen breath test (>20 ppm)"
+        ],
+        "p3": [
+          "Supportive hydration during recovery",
+          "Temporary lactose avoidance",
+          "Resume normal diet once brush border heals"
+        ]
+      }
+    },
+    {
+      "id": "GV01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Rotavirus (Reovirus)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Rotavirus_NSP4",
+        "Secretory_Diarrhea"
+      ],
+      "shortAnswer": "NSP4 toxin increasing Cl- permeability",
+      "stem": "During a winter day-care outbreak of severe watery diarrhea, viral replication inside mature small-bowel enterocytes produces a nonstructural viral enterotoxin that triggers intracellular Ca2+ release and luminal fluid loss. What is the exact mechanism of this toxin?",
+      "clue": "This rotavirus enterotoxin ('9-speed 4-stroke') turns the gut into a 'Chlo-Rider' by opening an apical anion channel.",
+      "choices": [
+        "NSP4 toxin increases Cl- permeability and inhibits water absorption",
+        "Heat-labile toxin activates Gs to elevate cAMP",
+        "Shiga toxin cleaves 60S ribosomal RNA"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rotavirus produces the NSP4 toxic protein, which increases Cl- permeability and inhibits water absorption in the gut, driving toxin-mediated secretory diarrhea alongside villous destruction (↓Na+ absorption, ↑K+ loss).<br>Distractor exclusion: Heat-labile toxin (Gs/cAMP) belongs to ETEC; Shiga toxin (60S ribosome) belongs to Shigella/EHEC (bloody diarrhea).",
+      "secondOrderClue": "Rotavirus NSP4 enterotoxin -> ↑Cl- permeability -> secretory diarrhea + ↓Na+ absorption.",
+      "phase1Pearl": "NSP4 acts as a viral enterotoxin increasing apical Cl- secretion and inhibiting water reabsorption.",
+      "phase2Hallmark": "Villous destruction compounds secretory loss by impairing Na+ coupled absorption and increasing K+ loss.",
+      "phase3Secret": "Aggressive oral rehydration solution (Na+/glucose cotransport remains partially intact) or IV fluids.",
+      "dossierBullets": {
+        "p1": [
+          "NSP4 viral enterotoxin increases Cl- permeability",
+          "Inhibits water absorption in small intestine",
+          "Combined secretory + malabsorptive diarrhea"
+        ],
+        "p2": [
+          "11-segment dsRNA naked reovirus",
+          "Villous atrophy with K+ loss",
+          "Non-bloody, high-volume watery stool"
+        ],
+        "p3": [
+          "Oral rehydration or IV 4-2-1 fluids",
+          "Correct hypokalemia if severe",
+          "Strict contact/handwashing precautions"
+        ]
+      }
+    },
+    {
+      "id": "GV01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Rotavirus (Reovirus)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Reovirus_Genetics",
+        "Segmented_dsRNA"
+      ],
+      "shortAnswer": "Naked, 11-segment dsRNA replicating in cytoplasm",
+      "stem": "A stool specimen from an infant with severe secretory diarrhea yields a non-enveloped virus whose genome consists of multiple linear double-stranded segments. Where does this virus replicate, and how many genomic segments does it carry?",
+      "clue": "Reoviruses are the classic dsRNA family ('Race on the Rio' with 11 boats and a naked statue in the background).",
+      "choices": [
+        "Cytoplasm; 11 linear dsRNA segments",
+        "Nucleus; 8 negative-sense ssRNA segments",
+        "Cytoplasm; single non-segmented +ssRNA"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rotavirus (Reoviridae) is a naked, 11-segment linear dsRNA virus that replicates in the host cell cytoplasm (its naked dsRNA alone is not infectious because it carries its own RNA-dependent RNA polymerase).<br>Distractor exclusion: 8 -ssRNA segments replicating in the nucleus describes Orthomyxoviruses (Influenza); single +ssRNA describes Picornaviruses/Caliciviruses.",
+      "secondOrderClue": "Rotavirus = naked, 11-segment dsRNA virus replicating in the cytoplasm.",
+      "phase1Pearl": "Segmented dsRNA enables reassortment; replicates exclusively in the cytoplasm.",
+      "phase2Hallmark": "Naked icosahedral capsid resists gastric acid, detergents, and drying.",
+      "phase3Secret": "Vaccinate infants <3 months with oral live-attenuated rotavirus vaccine.",
+      "dossierBullets": {
+        "p1": [
+          "11 linear dsRNA genomic segments",
+          "Replicates in cytoplasm (carries own RdRp)",
+          "Naked dsRNA is not infectious alone"
+        ],
+        "p2": [
+          "Double-layered wheel-like ('rota') capsid",
+          "Acid-stable for fecal-oral spread",
+          "Detected via stool EIA or RT-PCR"
+        ],
+        "p3": [
+          "Oral live-attenuated vaccine before 3 months",
+          "Quarantine daycare cases >1 week",
+          "Handwashing (soap/water over alcohol)"
+        ]
+      }
+    },
+    {
+      "id": "GV01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Rotavirus (Reovirus)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Rotavirus_Diagnostics",
+        "Stool_EIA_PCR"
+      ],
+      "shortAnswer": "Stool enzyme immunoassay (EIA) or RT-PCR",
+      "stem": "A 14-month-old child presents with fever, projectile vomiting, and 8 watery stools per day. While clinical diagnosis is sufficient for supportive hydration, the pediatric ward requires definitive pathogen confirmation for cohorting. Which test provides definitive diagnosis?",
+      "clue": "Routine bacterial stool cultures will not grow viruses; look for the direct viral antigen or nucleic acid test on stool.",
+      "choices": [
+        "Stool enzyme immunoassay (EIA) or RT-PCR",
+        "Stool culture on MacConkey agar",
+        "Blood culture and serum heterophile antibody"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Definitive diagnosis of rotavirus gastroenteritis is made via stool sample testing using enzyme immunoassay (EIA) or RT-PCR.<br>Distractor exclusion: MacConkey agar cultures Gram-negative enteric bacteria; heterophile antibodies detect EBV mononucleosis.",
+      "secondOrderClue": "Definitive rotavirus diagnosis = stool EIA or RT-PCR.",
+      "phase1Pearl": "High viral shedding in stool during acute illness (~6 days) and for ~2 days after recovery.",
+      "phase2Hallmark": "Stool EIA/RT-PCR rapidly identifies viral antigen/RNA; bacterial cultures remain negative.",
+      "phase3Secret": "Cohort/quarantine infected patients (especially immunocompromised/chemo patients) and hydrate.",
+      "dossierBullets": {
+        "p1": [
+          "Shedding peaks during diarrhea and persists ~2 days",
+          "Fecal-oral transmission in closed pediatric wards",
+          "NSP4 drives high-volume stool output"
+        ],
+        "p2": [
+          "Stool EIA or RT-PCR is definitive",
+          "Absence of fecal leukocytes or RBCs",
+          "Normal-to-elevated BUN/Cr from dehydration"
+        ],
+        "p3": [
+          "Cohort/quarantine to protect chemo patients",
+          "4-2-1 IV fluid rate if unable to tolerate PO",
+          "Educate parents on >1 week home isolation"
+        ]
+      }
+    },
+    {
+      "id": "GV01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Rotavirus (Reovirus)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Rotavirus_Vaccine_Contraindication",
+        "Intussusception_SCID"
+      ],
+      "shortAnswer": "Prior intussusception or SCID; 4-2-1 fluids",
+      "stem": "During a well-child visit, a 2-month-old infant is evaluated for routine oral live-attenuated rotavirus vaccination. Review of the chart reveals a prior surgical reduction for ileocolic intussusception at 6 weeks of age. What is the correct management decision?",
+      "clue": "CDC recommends routine rotavirus vaccination of all infants EXCEPT two specific contraindicated groups.",
+      "choices": [
+        "Withhold rotavirus vaccine due to prior intussusception",
+        "Administer reduced-dose oral vaccine with corticosteroids",
+        "Switch to inactivated parenteral rotavirus vaccine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: CDC recommends routine oral live-attenuated rotavirus vaccination for infants (first dose <3 months), EXCEPT those with a history of intussusception (a rare adverse effect of the vaccine) or severe combined immunodeficiency (SCID).<br>Distractor exclusion: No inactivated parenteral rotavirus vaccine is used routinely, and corticosteroids do not make live vaccine safe in contraindicated infants.",
+      "secondOrderClue": "Contraindications to live oral rotavirus vaccine = history of intussusception or SCID.",
+      "phase1Pearl": "Live-attenuated oral virus can trigger Peyer patch lymphoid hyperplasia, acting as a lead point for intussusception.",
+      "phase2Hallmark": "Currant-jelly stools + sausage-shaped RUQ mass = intussusception complication.",
+      "phase3Secret": "Withhold vaccine in prior intussusception or SCID; manage dehydration with 4-2-1 fluids (4/2/1 mL/kg/hr).",
+      "dossierBullets": {
+        "p1": [
+          "Live-attenuated oral vaccine stimulates mucosal IgA",
+          "Peyer patch hypertrophy can trigger intussusception",
+          "SCID patients risk disseminated vaccine infection"
+        ],
+        "p2": [
+          "First dose must be given <3 months of age",
+          "Classic intussusception: currant-jelly stool",
+          "Target sign on abdominal ultrasound"
+        ],
+        "p3": [
+          "Contraindicated in prior intussusception and SCID",
+          "Supportive hydration via 4-2-1 rule",
+          "No routine inactivated rotavirus substitute"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Serum K+",
+          "value": "3.1 mEq/L",
+          "ref": "3.5-5.0 mEq/L",
+          "status": "low"
+        },
+        {
+          "category": "Renal",
+          "name": "BUN / Creatinine",
+          "value": "26 / 0.6 mg/dL",
+          "ref": "5-18 / 0.2-0.5",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Norovirus & Enteric Viruses",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Norovirus_Cruise",
+        "Calicivirus_Shellfish"
+      ],
+      "shortAnswer": "Norovirus (Calicivirus)",
+      "stem": "Within 24 hours of eating at a cruise-ship shellfish buffet, 45 adult passengers develop sudden-onset projectile vomiting, cramping, and explosive watery diarrhea without blood or high fever. Which virus accounts for ~90% of such closed-quarters outbreaks?",
+      "clue": "Think 'Cali-Sea-Cruise' with a shellfish buffet, narwhal, and explosive watery diarrhea in adults.",
+      "choices": [
+        "Norovirus (Calicivirus)",
+        "Rotavirus (Reovirus)",
+        "Hepatitis E virus (Hepevirus)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Norovirus (Calicivirus) causes ~80% of adult viral gastroenteritis and ~90% of diarrhea outbreaks on cruise ships and in closed quarters, frequently linked to shellfish or infected food handlers.<br>Distractor exclusion: Rotavirus primarily causes winter infantile diarrhea (<3 years); HEV causes acute hepatitis/jaundice rather than explosive acute gastroenteritis.",
+      "secondOrderClue": "Cruise ship / closed quarters / shellfish + explosive vomiting & diarrhea = Norovirus (Calicivirus).",
+      "phase1Pearl": "Naked +ssRNA calicivirus transmitted via fecal-oral route, contaminated shellfish, and food handlers.",
+      "phase2Hallmark": "Non-inflammatory watery diarrhea; naked capsid resists alcohol-based hand sanitizers.",
+      "phase3Secret": "Self-limiting; treat with supportive oral/IV hydration and strict soap-and-water hand hygiene.",
+      "dossierBullets": {
+        "p1": [
+          "Naked +ssRNA calicivirus",
+          "Accounts for ~80% of adult viral gastroenteritis",
+          "90% of closed-quarters/cruise-ship outbreaks"
+        ],
+        "p2": [
+          "Non-bloody, non-mucoid watery stool",
+          "Absence of fecal leukocytes",
+          "Short 1–2 day incubation and rapid recovery"
+        ],
+        "p3": [
+          "Supportive fluid and electrolyte replacement",
+          "Quarantine/isolate symptomatic passengers",
+          "Soap-and-water handwashing (alcohol ineffective)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Stool",
+          "name": "Stool WBCs / Blood",
+          "value": "NEGATIVE",
+          "ref": "Negative",
+          "status": "normal"
+        },
+        {
+          "category": "Stool",
+          "name": "Norovirus RT-PCR",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Norovirus & Enteric Viruses",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Enteric_Adenovirus",
+        "Naked_dsDNA"
+      ],
+      "shortAnswer": "Enteric Adenovirus (naked dsDNA)",
+      "stem": "A 4-year-old boy in a day-care center develops non-bloody watery diarrhea, low-grade fever, bilateral follicular conjunctivitis ('pink eye'), and pharyngitis. Stool rotavirus EIA and bacterial cultures are negative. Which viral family is most likely responsible?",
+      "clue": "Look for the naked linear dsDNA virus that causes gastroenteritis alongside febrile pharyngitis and 'pink eye'.",
+      "choices": [
+        "Adenovirus (naked linear dsDNA)",
+        "Coxsackievirus (naked +ssRNA)",
+        "Astrovirus (naked +ssRNA)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Adenovirus is a non-enveloped, linear dsDNA virus that causes gastroenteritis as well as febrile pharyngitis, conjunctivitis ('pink eye'), acute hemorrhagic cystitis, pneumonia, and myocarditis.<br>Distractor exclusion: Coxsackievirus causes HFMD, herpangina, and aseptic meningitis rather than follicular conjunctivitis; astrovirus causes isolated gastroenteritis.",
+      "secondOrderClue": "Pediatric watery diarrhea + pharyngitis + conjunctivitis = Adenovirus (naked dsDNA).",
+      "phase1Pearl": "Non-enveloped linear dsDNA virus replicating in host nucleus; resists GI acidity.",
+      "phase2Hallmark": "No envelope; icosahedral capsid with fiber projections.",
+      "phase3Secret": "Supportive hydration and contact precautions; cidofovir reserved only for severe immunocompromised cases.",
+      "dossierBullets": {
+        "p1": [
+          "Naked, linear dsDNA virus",
+          "Replicates in host cell nucleus",
+          "Resists gastric acid and detergents"
+        ],
+        "p2": [
+          "Icosahedral capsid with penton fibers",
+          "Causes GI + respiratory + ocular syndromes",
+          "PCR or antigen detection confirms"
+        ],
+        "p3": [
+          "Supportive hydration and fever control",
+          "Strict contact/droplet precautions in daycare",
+          "Also causes hemorrhagic cystitis & myocarditis"
+        ]
+      }
+    },
+    {
+      "id": "GV02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Norovirus & Enteric Viruses",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Calicivirus_Polyprotein",
+        "Viral_Protease"
+      ],
+      "shortAnswer": "Single polyprotein cleaved by viral proteases",
+      "stem": "A virology lab isolates Norovirus from a food-handler outbreak. Because its genome is positive-sense single-stranded RNA, host ribosomes immediately translate it upon cytoplasmic entry. How are functional viral proteins generated from this transcript?",
+      "clue": "Remember the cruise-line attendant ripping one long ticket strip into individual tickets.",
+      "choices": [
+        "Translated into one long polyprotein cleaved by viral proteases",
+        "Reverse-transcribed into dsDNA inside the nucleus",
+        "Segmented mRNAs transcribed via viral RdRp"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Like Picornaviruses, Caliciviruses (Norovirus) have a naked +ssRNA genome that is translated in the cytoplasm into one long polyprotein, which is subsequently cleaved by virus-encoded proteases into active viral proteins.<br>Distractor exclusion: Reverse transcription is used by Retroviruses and HBV; segmented transcription describes Reoviruses (Rotavirus) and Orthomyxoviruses.",
+      "secondOrderClue": "Calicivirus (+ssRNA) -> cytoplasmic translation -> 1 long polyprotein -> viral protease cleavage.",
+      "phase1Pearl": "+ssRNA acts directly as mRNA in cytoplasm; no viral polymerase is needed inside the virion for initial translation.",
+      "phase2Hallmark": "Naked icosahedral capsid lacks a lipid envelope.",
+      "phase3Secret": "Self-limiting illness; supportive hydration and environmental bleach disinfection.",
+      "dossierBullets": {
+        "p1": [
+          "+ssRNA genome translated directly by host ribosomes",
+          "Produces 1 large polyprotein cleaved by viral proteases",
+          "Replicates entirely in the cytoplasm"
+        ],
+        "p2": [
+          "Naked +ssRNA naked capsid",
+          "Naked +ssRNA is directly infectious",
+          "No envelope (resistant to lipid solvents)"
+        ],
+        "p3": [
+          "Supportive fluid replacement",
+          "Bleach/chlorine-based surface disinfection",
+          "Exclude symptomatic food handlers"
+        ]
+      }
+    },
+    {
+      "id": "GV02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Norovirus & Enteric Viruses",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Astrovirus_Egress",
+        "Non_Lytic_Release"
+      ],
+      "shortAnswer": "Non-lytic protrusion and exocytosis",
+      "stem": "Recent enteric virology studies demonstrate that non-enveloped enteric RNA viruses such as Astrovirus, Norovirus, HAV, and HEV can exit infected intestinal epithelial cells without immediate cell lysis. Which non-lytic egress mechanism is specifically described for Astrovirus?",
+      "clue": "Recall the non-lytic egress pathways of enteric RNA viruses: exosomes, secretory autophagosomes, microvesicles, or membrane protrusions.",
+      "choices": [
+        "Unclassified egress via membrane protrusion to neighboring cells",
+        "Budding through a viral-encoded lipid envelope",
+        "Nuclear pore extrusion followed by cell rupture"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Astrovirus (along with echovirus and coxsackievirus) utilizes unclassified non-lytic egress via membrane protrusion into neighboring cells, whereas Norovirus, HAV, HEV, and Rotavirus also use exosomes/secretory autophagosomes.<br>Distractor exclusion: Non-enveloped enteric viruses do not bud with a host-derived lipid envelope; RNA enteric viruses replicate in the cytoplasm, not the nucleus.",
+      "secondOrderClue": "Non-enveloped enteric RNA viruses exit via non-lytic exocytosis (Astrovirus = protrusion).",
+      "phase1Pearl": "Non-lytic release via exosomes, autophagosomes, or protrusions allows shedding while evading antibodies.",
+      "phase2Hallmark": "Non-enveloped capsids remain stable in sewage and water supplies.",
+      "phase3Secret": "Supportive rehydration and prolonged hygiene precautions.",
+      "dossierBullets": {
+        "p1": [
+          "Astrovirus uses membrane protrusion egress",
+          "Norovirus/HAV/HEV use exosome/autophagosome egress",
+          "Enables viral spread without immediate cell lysis"
+        ],
+        "p2": [
+          "Non-enveloped enteric RNA viruses",
+          "Cytoplasmic replication",
+          "Stool RT-PCR detects viral RNA"
+        ],
+        "p3": [
+          "Supportive oral rehydration",
+          "Strict hand hygiene post-symptoms",
+          "Environmental sanitation"
+        ]
+      }
+    },
+    {
+      "id": "GV02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Norovirus & Enteric Viruses",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Norovirus_Capsid",
+        "Non_Enveloped_Stability"
+      ],
+      "shortAnswer": "Naked capsid resistant to alcohol sanitizers",
+      "stem": "During a hospital ward outbreak of Norovirus gastroenteritis, infection control staff note that transmission continues despite widespread use of alcohol-based hand rubs. What structural feature explains why alcohol sanitizers fail to inactivate Norovirus?",
+      "clue": "Alcohol-based rubs dissolve lipid bilayers. Which type of virus lacks a lipid bilayer?",
+      "choices": [
+        "Absence of a lipid envelope (naked icosahedral capsid)",
+        "Presence of a thick peptidoglycan-like outer coat",
+        "Formation of heat-resistant bacterial endospores"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Norovirus is a non-enveloped (naked) +ssRNA virus; because it lacks a lipid envelope, alcohol-based hand rubs are ineffective, requiring soap-and-water mechanical washing and chlorine/bleach disinfection.<br>Distractor exclusion: Viruses do not possess peptidoglycan or form bacterial endospores.",
+      "secondOrderClue": "Naked viruses (Norovirus, Rotavirus, HAV, HEV, Adenovirus) resist alcohol -> use soap/water + bleach.",
+      "phase1Pearl": "Naked capsids survive gastric acid, bile, detergents, and alcohol.",
+      "phase2Hallmark": "Calicivirus lacks a lipid bilayer envelope.",
+      "phase3Secret": "Switch ward hygiene to soap-and-water handwashing and bleach surface cleaning.",
+      "dossierBullets": {
+        "p1": [
+          "Naked capsid lacks a lipid bilayer",
+          "Resistant to gastric acid and alcohol rubs",
+          "Low infectious dose drives rapid spread"
+        ],
+        "p2": [
+          "No envelope on electron microscopy",
+          "Explosive watery diarrhea without blood",
+          "Stool RT-PCR confirms outbreak"
+        ],
+        "p3": [
+          "Soap-and-water handwashing mandatory",
+          "Bleach/chlorine surface disinfection",
+          "Cohort/quarantine affected patients"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Stool",
+          "name": "Stool O&P / Culture",
+          "value": "NEGATIVE",
+          "ref": "Negative",
+          "status": "normal"
+        },
+        {
+          "category": "Stool",
+          "name": "Multiplex GI PCR (Norovirus)",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Norovirus & Enteric Viruses",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Norovirus_Management",
+        "Supportive_Hydration"
+      ],
+      "shortAnswer": "Oral/IV fluid replacement and quarantine",
+      "stem": "A 72-year-old nursing home resident develops 12 episodes of watery diarrhea and 6 episodes of emesis over 18 hours during a facility Norovirus outbreak. Vitals show BP 96/60 mmHg and HR 108/min. What is the primary management?",
+      "clue": "Viral gastroenteritis has no specific antiviral therapy; focus on hemodynamic resuscitation and outbreak containment.",
+      "choices": [
+        "Aggressive fluid/electrolyte replacement and isolation",
+        "Empiric oral vancomycin and metronidazole",
+        "Loperamide monotherapy without fluid resuscitation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Management of viral gastroenteritis (Norovirus/Rotavirus) is strictly supportive with fluid and electrolyte replacement (oral rehydration or IV crystalloids if hypotensive) plus quarantine/isolation.<br>Distractor exclusion: Antibiotics (vancomycin/metronidazole) treat C. difficile, not viruses; antimotility monotherapy without volume resuscitation is dangerous in hypotensive elderly patients.",
+      "secondOrderClue": "Norovirus management = fluid/electrolyte replacement + isolation (no antibiotics).",
+      "phase1Pearl": "Explosive emesis and secretory/osmotic diarrhea rapidly deplete intravascular volume in elderly patients.",
+      "phase2Hallmark": "Tachycardia and hypotension reflect prerenal hypovolemia; stool lacks inflammatory WBCs.",
+      "phase3Secret": "IV crystalloids + electrolyte repletion + room isolation and soap/water precautions.",
+      "dossierBullets": {
+        "p1": [
+          "Rapid volume depletion from emesis + diarrhea",
+          "No antiviral target needed for self-limiting course",
+          "High-risk settings: nursing homes, cruises, daycares"
+        ],
+        "p2": [
+          "Normal stool WBCs; elevated BUN:Cr (>20:1)",
+          "Prerenal azotemia from dehydration",
+          "Stool PCR confirms Norovirus"
+        ],
+        "p3": [
+          "Fluid replacement is the cornerstone of therapy",
+          "Quarantine/cohort to halt facility spread",
+          "Avoid unnecessary empiric antibiotics"
+        ]
+      }
+    },
+    {
+      "id": "GV03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: HAV & HEV (Fecal-Oral)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HAV_Shellfish",
+        "Acute_Hepatitis_Only"
+      ],
+      "shortAnswer": "Hepatitis A virus (IgM anti-HAV)",
+      "stem": "A 29-year-old man returns from eating raw shellfish on a coastal vacation and develops fever, malaise, anorexia, aversion to cigarettes, RUQ tenderness, dark urine, and pale stools. Labs show ALT 1,420 U/L and AST 980 U/L. Which serologic marker confirms acute infection?",
+      "clue": "Fecal-oral shellfish transmission + acute cholestatic hepatitis + smoker's aversion to cigarettes = HAV.",
+      "choices": [
+        "IgM anti-HAV",
+        "IgG anti-HAV",
+        "IgM anti-HBc"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute Hepatitis A (HAV) is transmitted fecal-orally via contaminated water or shellfish, causes acute self-limiting hepatitis (often with smoker aversion to cigarettes), and is diagnosed by IgM anti-HAV.<br>Distractor exclusion: IgG anti-HAV indicates prior infection or vaccination; IgM anti-HBc diagnoses acute/window HBV.",
+      "secondOrderClue": "Raw shellfish/travel + acute hepatitis + cigarette aversion = HAV -> diagnose with IgM anti-HAV.",
+      "phase1Pearl": "Naked +ssRNA picornavirus; acid-stable for fecal-oral GI entry.",
+      "phase2Hallmark": "ALT > AST with mixed/conjugated hyperbilirubinemia (dark urine, pale stools); IgM anti-HAV(+).",
+      "phase3Secret": "Supportive care only; no chronic/carrier state and no progression to cirrhosis or HCC.",
+      "dossierBullets": {
+        "p1": [
+          "Naked +ssRNA picornavirus ('vowels hit your bowels')",
+          "2–6 week incubation; directly cytopathic",
+          "No chronic carrier state or cirrhosis"
+        ],
+        "p2": [
+          "IgM anti-HAV = acute infection",
+          "IgG anti-HAV = immunity/vaccination",
+          "Hepatocyte swelling, Councilman bodies"
+        ],
+        "p3": [
+          "Supportive care; self-limiting (~1 month)",
+          "Inactivated HAV vaccine prevents infection",
+          "Purify water (chlorine, bleach, UV, boil)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Liver",
+          "name": "ALT / AST",
+          "value": "1,420 / 980 U/L",
+          "ref": "7-55 / 8-48 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Serology",
+          "name": "IgM anti-HAV",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: HAV & HEV (Fecal-Oral)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HEV_Pregnancy",
+        "Fulminant_DIC"
+      ],
+      "shortAnswer": "Hepatitis E virus (HEV)",
+      "stem": "A 26-year-old woman in her 3rd trimester of pregnancy presents from rural South Asia after monsoon flooding with acute jaundice, confusion,asterixis, and oozing from venipuncture sites. Labs show AST 2,100 U/L, ALT 2,650 U/L, and elevated PT/D-dimer. Which viral infection carries a ~20% mortality in this setting?",
+      "clue": "Waterborne fecal-oral hepatitis in an expectant (pregnant) patient causing fulminant hepatic failure and DIC.",
+      "choices": [
+        "Hepatitis E virus (HEV)",
+        "Hepatitis A virus (HAV)",
+        "Hepatitis C virus (HCV)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hepatitis E virus (HEV) is a naked +ssRNA hepevirus transmitted fecal-orally via contaminated water or undercooked seafood; in pregnant patients (especially 3rd trimester), it causes fulminant hepatitis with massive liver necrosis, DIC, and ~20% mortality.<br>Distractor exclusion: HAV rarely causes fulminant failure in pregnancy compared to HEV; HCV is bloodborne and rarely fulminant.",
+      "secondOrderClue": "Pregnant patient + waterborne acute hepatitis + fulminant liver failure/DIC = HEV.",
+      "phase1Pearl": "Naked +ssRNA hepevirus; fecal-oral transmission (waterborne epidemics, animal reservoirs).",
+      "phase2Hallmark": "Patchy to massive hepatic necrosis; coagulopathy and DIC.",
+      "phase3Secret": "Supportive ICU management and urgent transplant evaluation if fulminant hepatic failure develops.",
+      "dossierBullets": {
+        "p1": [
+          "Naked +ssRNA hepevirus",
+          "Waterborne epidemics in Asia/Africa/Middle East",
+          "No chronic carrier state in immunocompetent hosts"
+        ],
+        "p2": [
+          "Patchy or massive diffuse liver necrosis",
+          "Markedly ↑ALT/AST + ↑PT/INR + ↓Factor V",
+          "Anti-HEV IgM / HEV PCR confirms"
+        ],
+        "p3": [
+          "~20% mortality in pregnant patients (DIC)",
+          "Supportive care / liver transplant for FHF",
+          "Water sanitation prevents epidemics"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Liver",
+          "name": "ALT / AST",
+          "value": "2,650 / 2,100 U/L",
+          "ref": "7-55 / 8-48 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Coagulation",
+          "name": "PT / INR",
+          "value": "28 sec / 2.6",
+          "ref": "11-13.5 / <1.1",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: HAV & HEV (Fecal-Oral)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Naked_Acid_Stable",
+        "Vowels_Hit_Bowels"
+      ],
+      "shortAnswer": "Lack of lipid envelope confers gastric acid stability",
+      "stem": "Unlike Hepatitis B, C, and D, both Hepatitis A and Hepatitis E are transmitted via the fecal-oral route and survive passage through the stomach's low-pH environment. What structural property explains this enteric stability?",
+      "clue": "'Naked viruses lack an envelope and are not destroyed by the gut: the vowels hit your bowels.'",
+      "choices": [
+        "Absence of a lipid envelope (naked protein capsid)",
+        "Presence of a reverse transcriptase-protected core",
+        "Acid-activated hemagglutinin fusion spike"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HAV and HEV are naked (non-enveloped) RNA viruses, making them resistant to gastric acid, bile salts, and detergents so they survive the GI tract for fecal-oral transmission.<br>Distractor exclusion: HBV/HCV/HDV are enveloped and acid-labile; reverse transcriptase is a feature of HBV/retroviruses, not acid stability.",
+      "secondOrderClue": "HAV & HEV = naked RNA viruses -> acid/bile-stable -> fecal-oral ('vowels hit your bowels').",
+      "phase1Pearl": "Lipid envelopes are disrupted by bile and stomach acid; naked capsids resist both.",
+      "phase2Hallmark": "Requires chlorine, bleach, UV irradiation, or boiling to inactivate in water.",
+      "phase3Secret": "Water purification and vaccination (HAV) block fecal-oral transmission.",
+      "dossierBullets": {
+        "p1": [
+          "Naked capsid resists gastric acid and bile",
+          "HAV = Picornavirus; HEV = Hepevirus",
+          "Both replicate in cytoplasm"
+        ],
+        "p2": [
+          "No viral envelope on EM",
+          "Acute self-limiting hepatitis (no chronicity)",
+          "HAV: IgM acute, IgG protective"
+        ],
+        "p3": [
+          "Chlorinate, bleach, UV, or boil water",
+          "HAV vaccine for travelers/children",
+          "No chronic carrier follow-up needed"
+        ]
+      }
+    },
+    {
+      "id": "GV03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: HAV & HEV (Fecal-Oral)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HAV_Histology",
+        "Councilman_Bodies"
+      ],
+      "shortAnswer": "Hepatocyte apoptosis (Councilman bodies) without fibrosis",
+      "stem": "A liver biopsy from a patient with severe acute Hepatitis A shows swollen hepatocytes, monocyte/lymphocyte infiltration in the lobules and portal tracts, and scattered eosinophilic apoptotic bodies. Which classic finding is present, and what is the long-term fibrosis risk?",
+      "clue": "Acute viral hepatitis shows apoptotic hepatocytes (named after a pathologist) and resolves without chronic scarring in HAV.",
+      "choices": [
+        "Councilman bodies; no progression to cirrhosis",
+        "Ground-glass hepatocytes; high risk of cirrhosis",
+        "Lymphoid aggregates with steatosis; 80% chronicity"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute HAV shows hepatocyte swelling, monocyte infiltration, and apoptotic hepatocytes (Councilman bodies), with good prognosis and NO chronic state or cirrhosis.<br>Distractor exclusion: Ground-glass hepatocytes belong to chronic HBV; lymphoid aggregates with macrovesicular steatosis belong to chronic HCV.",
+      "secondOrderClue": "HAV biopsy = Councilman bodies (apoptotic hepatocytes) + monocyte infiltrate -> NO cirrhosis.",
+      "phase1Pearl": "Direct cytopathic/inflammatory acute injury resolves completely in >99% of adults.",
+      "phase2Hallmark": "Apoptotic hepatocytes shrink into acidophilic Councilman bodies.",
+      "phase3Secret": "Reassure patient; supportive care only and avoid hepatotoxins (acetaminophen, alcohol).",
+      "dossierBullets": {
+        "p1": [
+          "Acute lobular and portal tract inflammation",
+          "Councilman bodies = apoptotic hepatocytes",
+          "No chronic carrier state"
+        ],
+        "p2": [
+          "Hepatocyte ballooning/swelling",
+          "Monocyte/lymphocyte infiltration",
+          "No bridging fibrosis or cirrhosis"
+        ],
+        "p3": [
+          "Supportive care only",
+          "Avoid alcohol/acetaminophen during recovery",
+          "Children are often anicteric/subclinical"
+        ]
+      }
+    },
+    {
+      "id": "GV03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: HAV & HEV (Fecal-Oral)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HAV_Serology_IgG",
+        "HAV_Vaccine"
+      ],
+      "shortAnswer": "Prior HAV infection or vaccination (protective immunity)",
+      "stem": "A 32-year-old healthcare worker undergoes pre-employment screening. Her hepatitis panel returns: IgM anti-HAV negative, IgG anti-HAV positive, HBsAg negative, anti-HBs negative, anti-HBc negative, and anti-HCV negative. How should her HAV status be interpreted?",
+      "clue": "Distinguish IgM (acute) from IgG (protective immunity from past infection or immunization).",
+      "choices": [
+        "Protective immunity from prior HAV infection or vaccination",
+        "Acute resolving HAV infection requiring quarantine",
+        "Chronic asymptomatic HAV carrier state"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Positive IgG anti-HAV with negative IgM anti-HAV indicates protective immunity from either prior HAV infection or HAV vaccination.<br>Distractor exclusion: Acute HAV requires positive IgM anti-HAV; HAV has no chronic carrier state.",
+      "secondOrderClue": "IgG anti-HAV(+) + IgM anti-HAV(-) = protective immunity (prior HAV or vaccine).",
+      "phase1Pearl": "Inactivated HAV vaccine induces durable neutralizing IgG antibodies.",
+      "phase2Hallmark": "IgM peaks early in acute illness; IgG persists lifelong.",
+      "phase3Secret": "No HAV intervention needed; offer HBV vaccination since anti-HBs is negative.",
+      "dossierBullets": {
+        "p1": [
+          "IgM anti-HAV = acute/active infection",
+          "IgG anti-HAV = protective immunity",
+          "Inactivated HAV vaccine available"
+        ],
+        "p2": [
+          "Negative IgM rules out acute hepatitis A",
+          "Normal ALT/AST expected",
+          "Negative HBsAg/anti-HBs shows HBV susceptibility"
+        ],
+        "p3": [
+          "No HAV booster or isolation required",
+          "Administer HBV vaccine series (anti-HBs-)",
+          "Standard hygiene precautions"
+        ]
+      }
+    },
+    {
+      "id": "GV03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: HAV & HEV (Fecal-Oral)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HAV_Water_Purification",
+        "HAV_Prophylaxis"
+      ],
+      "shortAnswer": "Chlorination, bleaching, UV irradiation, or boiling",
+      "stem": "A medical mission team is preparing drinking water in an area with an active Hepatitis A outbreak. Because HAV lacks a lipid envelope, standard mild antiseptics fail. Which water purification methods effectively inactivate HAV?",
+      "clue": "Recall the 4 purification methods listed on the sign in the Sketchy 'Hungry Hungry Hippos' scene.",
+      "choices": [
+        "Chlorination, bleaching, UV irradiation, or boiling",
+        "70% isopropyl alcohol wipes and cold filtration",
+        "Soap-free cold water rinsing"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HAV is a naked, acid-stable virus that requires chlorination, bleaching, UV irradiation, or boiling to purify contaminated water.<br>Distractor exclusion: Alcohol wipes and cold rinsing do not reliably inactivate naked enteric viruses.",
+      "secondOrderClue": "Inactivate HAV in water = chlorinate, bleach, UV irradiate, or boil.",
+      "phase1Pearl": "Naked picornavirus capsid withstands gastric acid and mild chemical disinfectants.",
+      "phase2Hallmark": "Fecal-oral contamination of water and raw shellfish drives outbreaks.",
+      "phase3Secret": "Vaccinate travelers before departure and purify water via chlorination/bleach/UV/boiling.",
+      "dossierBullets": {
+        "p1": [
+          "Naked capsid resists environmental degradation",
+          "Acid-stable at low gastric pH",
+          "Travelers and shellfish consumers at highest risk"
+        ],
+        "p2": [
+          "IgM anti-HAV confirms acute cases",
+          "Anicteric in children -> silent spread",
+          "ALT > AST during acute phase"
+        ],
+        "p3": [
+          "Purify water: chlorine, bleach, UV, or boil",
+          "Inactivated HAV vaccine for travelers",
+          "Supportive care if infected"
+        ]
+      }
+    },
+    {
+      "id": "GV04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Hepatitis B Virus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HBV_Window_Period",
+        "IgM_Anti_HBc"
+      ],
+      "shortAnswer": "Window period of acute HBV (IgM anti-HBc only)",
+      "stem": "A 24-year-old man recovering from acute jaundice 6 weeks ago has repeat serologies: HBsAg negative, HBeAg negative, anti-HBs negative, anti-HBe negative, and IgM anti-HBc positive. Which phase of HBV infection does this represent?",
+      "clue": "HBsAg has cleared, anti-HBs is not yet detectable, and only one core antibody bridges the gap.",
+      "choices": [
+        "Window period of acute HBV infection",
+        "Immunity from prior HBV vaccination",
+        "Chronic active HBV infection"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: During the HBV window period, HBsAg has fallen below detection and anti-HBs has not yet risen, making IgM anti-HBc the sole positive serologic marker of recent/acute infection.<br>Distractor exclusion: HBV vaccination produces isolated anti-HBs(+) with negative anti-HBc; chronic HBV has persistent HBsAg(+) for >6 months.",
+      "secondOrderClue": "HBsAg(-) + anti-HBs(-) + IgM anti-HBc(+) = HBV Window Period.",
+      "phase1Pearl": "Anti-HBs complexes with circulating HBsAg during recovery, rendering both undetectable temporarily.",
+      "phase2Hallmark": "IgM anti-HBc is the sole serologic marker during the window period.",
+      "phase3Secret": "Repeat serology later to confirm seroconversion to protective IgG anti-HBs.",
+      "dossierBullets": {
+        "p1": [
+          "Immune complexes clear HBsAg before free anti-HBs rises",
+          "IgM anti-HBc marks acute/recent infection (<6 mo)",
+          "IgG anti-HBc marks prior exposure or chronicity"
+        ],
+        "p2": [
+          "HBsAg(-) and anti-HBs(-)",
+          "IgM anti-HBc(+) is the sole marker",
+          "Normalizing ALT/AST"
+        ],
+        "p3": [
+          "Monitor for anti-HBs seroconversion",
+          "Counsel on safe sex/blood precautions until cleared",
+          "No chronic antiviral therapy if resolving"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "HBV Panel",
+          "name": "HBsAg / Anti-HBs",
+          "value": "NEGATIVE / NEGATIVE",
+          "ref": "Negative",
+          "status": "normal"
+        },
+        {
+          "category": "HBV Panel",
+          "name": "IgM anti-HBc",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Hepatitis B Virus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HBV_Vaccination_Serology",
+        "Anti_HBs_Only"
+      ],
+      "shortAnswer": "Immunity due to HBV vaccination",
+      "stem": "A medical student's pre-clinical bloodwork shows: HBsAg negative, HBeAg negative, anti-HBc negative, and anti-HBs positive. How should you interpret these results?",
+      "clue": "The HBV vaccine contains only recombinant HBsAg—no core antigen.",
+      "choices": [
+        "Immunity from Hepatitis B vaccination",
+        "Immunity from resolved natural HBV infection",
+        "Inactive chronic HBV carrier state"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Isolated positive anti-HBs with negative anti-HBc and negative HBsAg indicates immunity from HBV vaccination (which uses recombinant HBsAg only).<br>Distractor exclusion: Resolved natural infection is positive for BOTH anti-HBs and IgG anti-HBc; chronic carriers remain HBsAg(+).",
+      "secondOrderClue": "Anti-HBs(+) + anti-HBc(-) = Vaccinated; Anti-HBs(+) + anti-HBc(+) = Natural recovery.",
+      "phase1Pearl": "Recombinant HBsAg vaccine induces protective neutralizing antibodies against surface antigen.",
+      "phase2Hallmark": "No exposure to core antigen (HBcAg) -> anti-HBc remains negative.",
+      "phase3Secret": "Student is fully immune; no further HBV prophylaxis needed.",
+      "dossierBullets": {
+        "p1": [
+          "Vaccine contains purified/recombinant HBsAg only",
+          "Does not elicit anti-HBc antibodies",
+          "Anti-HBs confers protective immunity"
+        ],
+        "p2": [
+          "HBsAg(-), anti-HBc(-), anti-HBs(+)",
+          "Normal LFTs",
+          "No viral DNA present"
+        ],
+        "p3": [
+          "No booster needed if titer adequate",
+          "Distinguish from resolved infection (anti-HBc+)",
+          "Protects against HDV coinfection as well"
+        ]
+      }
+    },
+    {
+      "id": "GV04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Hepatitis B Virus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HBV_Reverse_Transcriptase",
+        "Hepadnavirus_Replication"
+      ],
+      "shortAnswer": "DNA polymerase with reverse transcriptase activity",
+      "stem": "Hepatitis B is a partially double-stranded circular DNA virus, yet its replication cycle uniquely passes through an RNA intermediate—similar to retroviruses—and is inhibited by nucleoside reverse transcriptase inhibitors (NRTIs). What enzyme mediates this step?",
+      "clue": "HBV is not a retrovirus, but it carries its own polymerase with both DNA- and RNA-dependent activities.",
+      "choices": [
+        "HBV DNA polymerase (reverse transcriptase) converts ssRNA back to partial dsDNA",
+        "Host DNA polymerase delta replicates viral DNA directly without RNA",
+        "Viral RNA-dependent RNA polymerase replicates +ssRNA in cytoplasm"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Upon nuclear entry, HBV DNA polymerase completes the partial dsDNA; host RNA polymerase transcribes viral mRNA/pregenomic RNA, and HBV DNA polymerase then reverse-transcribes viral RNA back into progeny partial dsDNA.<br>Distractor exclusion: Host DNA pol delta does not reverse-transcribe RNA; HBV replicates via DNA->RNA->DNA in the nucleus, not cytoplasmic RdRp.",
+      "secondOrderClue": "HBV = partially dsDNA -> host RNA pol -> RNA intermediate -> HBV reverse transcriptase -> dsDNA.",
+      "phase1Pearl": "HBV is not a retrovirus, but carries its own reverse transcriptase (DNA polymerase).",
+      "phase2Hallmark": "Replicates in the nucleus; enveloped circular partially dsDNA.",
+      "phase3Secret": "Target viral reverse transcriptase with NRTIs (e.g., lamivudine, tenofovir/entecavir).",
+      "dossierBullets": {
+        "p1": [
+          "Partial dsDNA completed in host nucleus",
+          "Host RNA pol transcribes pregenomic RNA",
+          "HBV DNA pol reverse-transcribes RNA -> DNA"
+        ],
+        "p2": [
+          "Enveloped circular partially dsDNA",
+          "HBeAg secreted as marker of active replication",
+          "High transmissibility when HBeAg(+)"
+        ],
+        "p3": [
+          "Lamivudine and other NRTIs inhibit RT",
+          "IFN-α enhances host immune clearance",
+          "Monitor HBV DNA levels on therapy"
+        ]
+      }
+    },
+    {
+      "id": "GV04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Hepatitis B Virus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HBV_CD8_Cytotoxicity",
+        "HBV_Neonatal_Chronicity"
+      ],
+      "shortAnswer": "CD8+ T-cell-mediated lysis; immature neonatal immunity",
+      "stem": "A newborn acquires HBV perinatally from an HBsAg-positive, HBeAg-positive mother and has a 90–95% risk of developing chronic infection, whereas immunocompetent adults clear HBV >90% of the time. What mediates hepatocyte injury in HBV, and why do neonates develop chronicity?",
+      "clue": "HBV is not directly cytopathic; think about the host cell that attacks infected hepatocytes and why neonates tolerate the virus.",
+      "choices": [
+        "CD8+ cytotoxic T cells mediate injury; immature neonatal T-cell response causes tolerance",
+        "Direct viral cytolysis causes injury; maternal IgG blocks neonatal clearance",
+        "NK-cell-mediated apoptosis; high neonatal ALT destroys hepatocytes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HBV hepatocyte injury is mediated by host CD8+ cytotoxic T cells attacking infected hepatocytes. Immunocompetent adults mount a strong CD8+ response (>90% recovery), whereas neonates have immature cellular immunity (<<ALT) and develop chronicity 90–95% of the time.<br>Distractor exclusion: HBV is not directly cytopathic, and neonates have minimal ALT elevation rather than high ALT.",
+      "secondOrderClue": "HBV injury = CD8+ T-cell attack -> strong in adults (>90% cure), weak in neonates (90–95% chronic).",
+      "phase1Pearl": "Suboptimal CD8+ response -> Chronic Active Hepatitis (30%, early cirrhosis); absent response -> Chronic Persistent (70%, asymptomatic carrier).",
+      "phase2Hallmark": "ALT > AST in adults, whereas neonates have <<ALT.",
+      "phase3Secret": "Give newborns of HBsAg+ mothers BOTH anti-HBV IVIg and HBV vaccine at birth.",
+      "dossierBullets": {
+        "p1": [
+          "HBV is not directly cytopathic",
+          "CD8+ T cells lyse HBsAg/HBcAg-presenting hepatocytes",
+          "Neonates have 90–95% chronicity vs 5–10% adults"
+        ],
+        "p2": [
+          "Adult acute hepatitis: ALT > AST",
+          "Neonate: <<ALT with persistent HBsAg",
+          "HBeAg(+) mother = highest vertical risk"
+        ],
+        "p3": [
+          "Newborn prophylaxis: anti-HBV IVIg + HBV vaccine",
+          "Active + passive immunity prevents chronicity",
+          "Screen all pregnant patients for HBsAg"
+        ]
+      }
+    },
+    {
+      "id": "GV04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Hepatitis B Virus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HBV_Ground_Glass",
+        "HBsAg_Accumulation"
+      ],
+      "shortAnswer": "Ground-glass hepatocytes (accumulated HBsAg)",
+      "stem": "A liver biopsy from a 45-year-old man with HBsAg positivity for >6 months shows portal tract inflammation and hepatocytes with finely granular, eosinophilic cytoplasm. What is this histologic hallmark, and what causes it?",
+      "clue": "Think of frosted glass inside the hepatocyte cytoplasm from overproduced surface protein.",
+      "choices": [
+        "Ground-glass hepatocytes due to accumulated HBsAg",
+        "Mallory-Denk bodies due to damaged cytokeratin",
+        "Intranuclear Cowdry A inclusions from viral DNA"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic HBV produces 'ground-glass' hepatocytes—a granular eosinophilic cytoplasmic appearance caused by massive accumulation of hepatitis B surface antigen (HBsAg) within the endoplasmic reticulum.<br>Distractor exclusion: Mallory-Denk bodies (damaged keratin) occur in alcoholic hepatitis; Cowdry A inclusions occur in HSV/VZV.",
+      "secondOrderClue": "Chronic HBV biopsy = 'ground-glass' hepatocytes (granular eosinophilic HBsAg accumulation).",
+      "phase1Pearl": "Excess HBsAg accumulates in hepatocyte ER; CD8+ T cells drive chronic portal tract inflammation.",
+      "phase2Hallmark": "Portal tract inflammation (>6 months) + ground-glass hepatocytes + bridging fibrosis.",
+      "phase3Secret": "Assess HBeAg/HBV DNA and treat active replication with NRTIs (e.g., lamivudine) or IFN-α; screen for HCC.",
+      "dossierBullets": {
+        "p1": [
+          "Excess HBsAg synthesis accumulates in ER",
+          "Chronic inflammation (>6 mo) involves portal tracts",
+          "High risk of progression to cirrhosis and HCC"
+        ],
+        "p2": [
+          "Granular eosinophilic 'ground-glass' cytoplasm",
+          "HBsAg(+) >6 months defines chronic HBV",
+          "HBeAg(+) indicates high infectivity"
+        ],
+        "p3": [
+          "NRTIs (lamivudine) or IFN-α for chronic active HBV",
+          "Monitor for HCC (extreme risk in chronic HBV)",
+          "Vaccinate household/sexual contacts"
+        ]
+      }
+    },
+    {
+      "id": "GV04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Hepatitis B Virus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HBV_Vertical_Prophylaxis",
+        "HBIG_Plus_Vaccine"
+      ],
+      "shortAnswer": "Anti-HBV IVIg (HBIG) + HBV vaccine at birth",
+      "stem": "A pregnant woman tests HBsAg-positive and HBeAg-positive at 36 weeks gestation. She asks how to prevent her newborn from developing chronic HBV infection. What is the mandatory neonatal prophylaxis immediately after delivery?",
+      "clue": "Combine immediate passive immunity with active immunization at birth.",
+      "choices": [
+        "Administer both anti-HBV IVIg (HBIG) and HBV vaccine at birth",
+        "Administer HBV vaccine alone starting at 2 months of age",
+        "Perform scheduled cesarean delivery and avoid breastfeeding"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Newborns born to HBsAg-positive mothers must receive BOTH passive immunization (anti-HBV IVIg / HBIG) and active immunization (HBV vaccine) immediately at birth (plus maternal oral antivirals if high viral load).<br>Distractor exclusion: Delaying vaccine to 2 months leaves the neonate unprotected against perinatal transmission (90–95% chronicity risk); cesarean delivery is not required solely for HBV.",
+      "secondOrderClue": "HBsAg+ mother -> newborn gets HBIG (passive) + HBV vaccine (active) at birth.",
+      "phase1Pearl": "Vertical transmission occurs during childbirth (~20% baseline; higher if HBeAg+).",
+      "phase2Hallmark": "HBeAg(+) indicates active viral replication and high infectivity.",
+      "phase3Secret": "Give HBIG + HBV vaccine in separate sites at birth (followed by routine series).",
+      "dossierBullets": {
+        "p1": [
+          "Perinatal blood exposure drives vertical transmission",
+          "HBIG neutralizes virus immediately before hepatocyte entry",
+          "HBV vaccine stimulates endogenous anti-HBs"
+        ],
+        "p2": [
+          "Mother: HBsAg(+), HBeAg(+) = high viral load",
+          "Neonate: 90–95% risk of chronicity if untreated",
+          "Check post-vaccination anti-HBs/HBsAg"
+        ],
+        "p3": [
+          "HBIG + HBV vaccine at birth",
+          "Maternal oral antivirals if high viral load",
+          "Complete 3-dose HBV vaccine series"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Maternal HBV",
+          "name": "HBsAg",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Maternal HBV",
+          "name": "HBeAg",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Hepatitis C Virus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HCV_IVDU",
+        "HCV_RNA_Confirmation"
+      ],
+      "shortAnswer": "Hepatitis C virus; confirm with HCV-RNA PCR",
+      "stem": "A 38-year-old man with a history of injection drug use is found on routine bloodwork to have ALT 112 U/L, AST 88 U/L, and a positive anti-HCV antibody screen. He feels completely asymptomatic. Which test confirms active chronic infection?",
+      "clue": "Anti-HCV antibody can remain positive after spontaneous clearance (~10%); you must look for active viremia.",
+      "choices": [
+        "Quantitative HCV-RNA PCR",
+        "Serum IgM anti-HAV",
+        "Anti-smooth muscle antibody (ASMA)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Positive anti-HCV screening must be confirmed with an HCV-RNA PCR test; persistence of HCV-RNA indicates active chronic infection (60–80% or up to 90% of cases), whereas cleared RNA indicates recovery.<br>Distractor exclusion: IgM anti-HAV tests for acute HAV; ASMA tests for autoimmune hepatitis.",
+      "secondOrderClue": "Anti-HCV(+) -> confirm active vs resolved infection with HCV-RNA PCR.",
+      "phase1Pearl": "Transmitted via blood (IVDU; as little as 0.0001 mL); most patients are asymptomatic for years.",
+      "phase2Hallmark": "↑ALT/AST (mildly elevated), (+) anti-HCV, (+) HCV-RNA.",
+      "phase3Secret": "Treat chronic HCV with curative Direct-Acting Antivirals (e.g., sofosbuvir + velpatasvir).",
+      "dossierBullets": {
+        "p1": [
+          "Enveloped +ssRNA flavivirus",
+          "Only 0.0001 mL blood needed for IVDU transmission",
+          "10% acute recovery vs 60–90% chronicity"
+        ],
+        "p2": [
+          "(+) Anti-HCV + (+) HCV-RNA = active infection",
+          "(-) HCV-RNA = resolved infection",
+          "Mildly elevated ALT/AST on routine LFTs"
+        ],
+        "p3": [
+          "Curable (~95%) with DAAs (sofosbuvir + velpatasvir)",
+          "20–30% develop cirrhosis within 10–30 yrs",
+          "5% risk of HCC (inactivates p53)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Liver",
+          "name": "ALT / AST",
+          "value": "112 / 88 U/L",
+          "ref": "7-55 / 8-48 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Serology",
+          "name": "Anti-HCV / HCV-RNA",
+          "value": "POSITIVE / PENDING",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Hepatitis C Virus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HCV_Steatosis_Lymphoid",
+        "HCV_Histology"
+      ],
+      "shortAnswer": "Chronic Hepatitis C (HCV)",
+      "stem": "A liver biopsy performed for persistently elevated transaminases in a former IV drug user demonstrates dense lymphoid aggregates within the portal tracts alongside focal areas of macrovesicular and microvesicular steatosis. Which viral hepatitis produces this classic biopsy?",
+      "clue": "Lymphoid aggregates in portal tracts + focal steatosis = classic histologic fingerprint of this flavivirus.",
+      "choices": [
+        "Hepatitis C virus (HCV)",
+        "Hepatitis B virus (HBV)",
+        "Hepatitis A virus (HAV)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic HCV characteristically shows lymphoid aggregates in the portal tracts with focal areas of macrovesicular/microvesicular steatosis, periportal inflammatory infiltrates, and fibrosis.<br>Distractor exclusion: Chronic HBV shows ground-glass hepatocytes; acute HAV shows lobular apoptosis (Councilman bodies) without chronic portal lymphoid aggregates.",
+      "secondOrderClue": "Portal lymphoid aggregates + focal steatosis = Chronic HCV.",
+      "phase1Pearl": "CD8+ T-cell immune attack causes chronic low-grade periportal inflammation and steatosis.",
+      "phase2Hallmark": "Lymphoid aggregates + focal macrovesicular/microvesicular steatosis + bridging fibrosis.",
+      "phase3Secret": "Initiate DAA therapy (e.g., Epclusa: sofosbuvir + velpatasvir) to prevent cirrhosis and HCC.",
+      "dossierBullets": {
+        "p1": [
+          "Virus is not directly cytopathic",
+          "CD8+ T cells drive chronic periportal inflammation",
+          "HCV directly inactivates p53 (↑HCC risk)"
+        ],
+        "p2": [
+          "Portal tract lymphoid aggregates",
+          "Focal macrovesicular/microvesicular steatosis",
+          "Fibrosis progressing to cirrhosis"
+        ],
+        "p3": [
+          "DAAs achieve ~95% cure rate",
+          "Screen cirrhotics for HCC",
+          "Vaccinate against HAV and HBV"
+        ]
+      }
+    },
+    {
+      "id": "GV05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Hepatitis C Virus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HCV_Exonuclease",
+        "Antigenic_Variation"
+      ],
+      "shortAnswer": "Lack of 3'-5' exonuclease proofreading activity",
+      "stem": "Unlike Hepatitis A and B, no effective vaccine exists for Hepatitis C, and 60–80% of infected patients fail to clear the virus despite generating anti-HCV antibodies. What molecular defect in HCV explains its high chronicity?",
+      "clue": "Host antibody production always lags behind newly mutated envelope proteins because the viral polymerase cannot proofread.",
+      "choices": [
+        "Viral RNA polymerase lacks 3'-5' exonuclease proofreading ability",
+        "HCV integrates permanently into host chromosome 17",
+        "HCV destroys CD4+ T cells via gp120/CCR5 binding"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HCV RNA-dependent RNA polymerase lacks 3'-5' exonuclease proofreading activity, causing frequent mutations and antigenic variation of HCV envelope proteins so host antibodies lag behind new mutant strains.<br>Distractor exclusion: HIV (not HCV) integrates into host DNA and destroys CD4+ T cells via gp120/CCR5.",
+      "secondOrderClue": "HCV lacks 3'-5' exonuclease -> hypervariable envelope -> antibodies lag -> high chronicity & no vaccine.",
+      "phase1Pearl": "High mutation rate in envelope E1/E2 hypervariable regions enables immune escape.",
+      "phase2Hallmark": "Fluctuating ALT and persistent HCV-RNA >6 months.",
+      "phase3Secret": "Treat with Direct-Acting Antivirals targeting viral NS5B polymerase and NS5A.",
+      "dossierBullets": {
+        "p1": [
+          "Lacks 3'-5' exonuclease proofreading",
+          "Rapid antigenic variation of envelope proteins",
+          "Host antibodies lag behind mutant strains"
+        ],
+        "p2": [
+          "Persistent HCV-RNA >6 months",
+          "Fluctuating ALT levels",
+          "No protective vaccine available"
+        ],
+        "p3": [
+          "Sofosbuvir (NS5B polymerase inhibitor) + velpatasvir",
+          "Screen high-risk groups (IVDU, pre-1990 transfusions)",
+          "Check HCV-RNA to confirm cure"
+        ]
+      }
+    },
+    {
+      "id": "GV05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Hepatitis C Virus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HCV_p53_Inactivation",
+        "HCV_HCC_Pathogenesis"
+      ],
+      "shortAnswer": "Direct inactivation of p53 + chronic regeneration",
+      "stem": "A 59-year-old man with untreated chronic Hepatitis C for 25 years develops cirrhosis and subsequently a 4-cm hepatocellular carcinoma (HCC). Beyond chronic hepatocyte turnover and fibrosis, what direct oncogenic mechanism does HCV exert?",
+      "clue": "Think of the 'guardian of the genome' tumor suppressor directly inactivated by HCV.",
+      "choices": [
+        "HCV directly inactivates the p53 tumor suppressor",
+        "HCV expresses E6/E7 proteins to degrade Rb only",
+        "HCV integrates into host DNA to activate c-MYC"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic HCV drives cirrhosis (20–30% over 10–30 years) and HCC (~5%) through chronic inflammation/regeneration and direct inactivation of the p53 tumor suppressor.<br>Distractor exclusion: E6/E7 belong to HPV; c-MYC translocation t(8;14) belongs to Burkitt lymphoma (EBV).",
+      "secondOrderClue": "HCV -> chronic inflammation/cirrhosis + direct p53 inactivation -> Hepatocellular Carcinoma.",
+      "phase1Pearl": "Loss of p53 impairs G1/S arrest and apoptosis in regenerating cirrhotic nodules.",
+      "phase2Hallmark": "Cirrhosis + hypervascular liver mass + ↑AFP.",
+      "phase3Secret": "Cure HCV early with DAAs before cirrhosis develops; screen cirrhotics every 6 months.",
+      "dossierBullets": {
+        "p1": [
+          "20–30% progress to cirrhosis in 10–30 years",
+          "HCV directly inactivates p53",
+          "5% develop hepatocellular carcinoma"
+        ],
+        "p2": [
+          "Lymphoid aggregates + steatosis -> bridging fibrosis",
+          "Regenerative nodules of cirrhosis",
+          "HCC mass on liver ultrasound/CT"
+        ],
+        "p3": [
+          "Early DAA treatment prevents cirrhosis/HCC",
+          "Monitor cirrhotics for RUQ pain, weight loss, ascites",
+          "Avoid alcohol (accelerates fibrosis)"
+        ]
+      }
+    },
+    {
+      "id": "GV05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Hepatitis C Virus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HCV_DAA_Sofosbuvir",
+        "HCV_Cure"
+      ],
+      "shortAnswer": "Sofosbuvir + velpatasvir (Epclusa) DAA regimen",
+      "stem": "A 44-year-old woman with genotype 1 chronic Hepatitis C (HCV-RNA 2.4 million IU/mL, mild fibrosis) is ready to begin curative therapy. Which oral regimen achieves up to a 95% cure rate without requiring interferon injections?",
+      "clue": "Modern HCV therapy uses Direct-Acting Antivirals (DAAs) combining an NS5B polymerase inhibitor ('-buvir') with an NS5A inhibitor ('-asvir').",
+      "choices": [
+        "Sofosbuvir + velpatasvir (Epclusa)",
+        "Pegylated IFN-α + lamivudine monotherapy",
+        "Oral valganciclovir + foscarnet"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Direct-Acting Antivirals (DAAs) such as Epclusa (sofosbuvir [polymerase inhibitor] + velpatasvir) cure up to 95% of chronic HCV cases, replacing older poorly tolerated ribavirin + IFN-α regimens.<br>Distractor exclusion: Lamivudine treats HBV; valganciclovir/foscarnet treat CMV.",
+      "secondOrderClue": "Chronic HCV treatment = DAAs (sofosbuvir + velpatasvir) -> ~95% cure.",
+      "phase1Pearl": "Sofosbuvir inhibits HCV NS5B RNA-dependent RNA polymerase; velpatasvir inhibits NS5A.",
+      "phase2Hallmark": "Sustained virologic response = undetectable HCV-RNA after treatment completion.",
+      "phase3Secret": "Prescribe DAA regimen and confirm undetectable HCV-RNA post-treatment.",
+      "dossierBullets": {
+        "p1": [
+          "Sofosbuvir = nucleotide analog NS5B polymerase inhibitor",
+          "Velpatasvir = NS5A replication complex inhibitor",
+          "Replaces toxic IFN-α + ribavirin"
+        ],
+        "p2": [
+          "Baseline HCV-RNA quantification",
+          "Assess liver fibrosis stage",
+          "Undetectable HCV-RNA confirms cure"
+        ],
+        "p3": [
+          "Up to 95% cure rate with DAAs",
+          "Check for drug-drug interactions before starting",
+          "Blood supply screening eliminated transfusion risk"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Virology",
+          "name": "HCV-RNA PCR",
+          "value": "2,400,000 IU/mL",
+          "ref": "Undetectable",
+          "status": "high"
+        },
+        {
+          "category": "Liver",
+          "name": "ALT",
+          "value": "94 U/L",
+          "ref": "7-55 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Hepatitis C Virus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HCV_PostExposure",
+        "Needle_Stick_Followup"
+      ],
+      "shortAnswer": "Serial HCV-RNA PCR and ALT monitoring (no PEP vaccine/IVIg)",
+      "stem": "A surgical resident sustains a deep needlestick injury from a patient with known chronic Hepatitis C. Unlike HBV, there is no post-exposure vaccine or immunoglobulin for HCV. What is the appropriate follow-up strategy to detect acute infection early?",
+      "clue": "Because anti-HCV antibodies take weeks to months to appear, look for the test that detects acute viremia in the first 6 months.",
+      "choices": [
+        "Serial HCV-RNA PCR and ALT monitoring (treat with DAAs if positive)",
+        "Immediate anti-HCV IVIg plus 3-dose HCV vaccine",
+        "Immediate empiric ribavirin + acyclovir prophylaxis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: There is no HCV vaccine or IVIg; post-needlestick follow-up relies on serial HCV-RNA PCR (detectable in acute serum within weeks) and ALT monitoring, with prompt antiviral/DAA therapy if transmission occurs.<br>Distractor exclusion: No HCV vaccine or IVIg exists; acyclovir targets HSV/VZV, not flaviviruses.",
+      "secondOrderClue": "HCV needlestick -> no vaccine/IVIg -> monitor HCV-RNA PCR + ALT -> treat if positive.",
+      "phase1Pearl": "As little as 0.0001 mL of blood can transmit HCV; acute HCV-RNA rises before anti-HCV.",
+      "phase2Hallmark": "Acute infection shows rising HCV-RNA and fluctuating ALT within the first 6 months.",
+      "phase3Secret": "Monitor HCV-RNA and ALT; initiate curative DAA therapy if infection is confirmed.",
+      "dossierBullets": {
+        "p1": [
+          "No HCV vaccine or immunoglobulin exists",
+          "HCV-RNA appears in serum weeks before anti-HCV",
+          "0.0001 mL blood can transmit"
+        ],
+        "p2": [
+          "Serial HCV-RNA PCR + ALT",
+          "Anti-HCV seroconversion lags",
+          "10% clear spontaneously; 90% become chronic"
+        ],
+        "p3": [
+          "Early DAA treatment if HCV-RNA becomes positive",
+          "Historic acute option: IFN/ribavirin",
+          "Standard sharps safety protocols"
+        ]
+      }
+    },
+    {
+      "id": "GV06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: HDV & Extrahepatic",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HDV_Superinfection",
+        "Fulminant_Hepatitis"
+      ],
+      "shortAnswer": "HDV superinfection onto chronic HBV",
+      "stem": "A 35-year-old man with stable chronic Hepatitis B (HBsAg-positive for 8 years) resumes IV drug use and presents 3 weeks later with sudden severe jaundice, ALT 2,400 U/L, coagulopathy, and positive IgM anti-HDV. Which clinical scenario carries the worst prognosis?",
+      "clue": "Compare simultaneous exposure to HBV+HDV versus acquiring HDV on top of pre-existing chronic HBV.",
+      "choices": [
+        "HDV superinfection (worse prognosis than coinfection)",
+        "HDV coinfection (worse prognosis than superinfection)",
+        "Isolated HDV infection without HBV"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HDV superinfection (acquiring HDV atop existing chronic HBV) has a shorter incubation and a much worse prognosis than simultaneous HBV+HDV coinfection, carrying a high risk of fulminant hepatitis and ~70% progression to cirrhosis.<br>Distractor exclusion: Coinfection has a better prognosis; HDV is defective and cannot infect without HBV.",
+      "secondOrderClue": "HDV superinfection (on chronic HBV) = short incubation + worst prognosis (fulminant/70% cirrhosis).",
+      "phase1Pearl": "Pre-existing HBsAg allows immediate, massive HDV replication and severe immune-mediated hepatocyte necrosis.",
+      "phase2Hallmark": "HBsAg(+) + IgM anti-HDV(+) + IgG anti-HBc(+) distinguishes superinfection from coinfection (IgM anti-HBc+).",
+      "phase3Secret": "Supportive ICU care, monitor for fulminant hepatic failure, and evaluate for transplant if decompensating.",
+      "dossierBullets": {
+        "p1": [
+          "Defective circular -ssRNA deltavirus",
+          "Requires HBsAg coat for hepatocyte entry",
+          "Superinfection worse than coinfection"
+        ],
+        "p2": [
+          "Superinfection: IgM anti-HDV(+) + IgG anti-HBc(+)",
+          "Coinfection: IgM anti-HDV(+) + IgM anti-HBc(+)",
+          "Markedly ↑ALT/AST + ↑PT"
+        ],
+        "p3": [
+          "High risk of fulminant hepatitis",
+          "Chronic HDV -> ~70% cirrhosis risk",
+          "Preventable via HBV vaccination"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Serology",
+          "name": "HBsAg / IgG anti-HBc",
+          "value": "POSITIVE / POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Serology",
+          "name": "IgM anti-HDV",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: HDV & Extrahepatic",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HCV_Cryoglobulinemia",
+        "HCV_Extrahepatic"
+      ],
+      "shortAnswer": "Essential mixed cryoglobulinemia (HCV-associated)",
+      "stem": "A 52-year-old man with untreated chronic Hepatitis C presents with palpable purpura on his lower extremities, symmetric arthralgias, peripheral neuropathy, and hematuria. Serum precipitates reversibly when cooled to 4°C, and renal biopsy shows MPGN. What is the diagnosis?",
+      "clue": "Cold-precipitating IgM complexes + palpable purpura + MPGN in a chronic HCV patient.",
+      "choices": [
+        "Essential mixed cryoglobulinemia (IgM)",
+        "Polyarteritis nodosa (PAN)",
+        "Sporadic porphyria cutanea tarda"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic HCV is strongly associated with essential mixed cryoglobulinemia (IgM rheumatoid factor precipitating in the cold), causing palpable purpura (leukocytoclastic vasculitis), arthralgias, and membranoproliferative glomerulonephritis (MPGN).<br>Distractor exclusion: PAN is classically associated with HBV (not HCV); PCT causes blistering on sun-exposed hands rather than cold-precipitating IgM and MPGN.",
+      "secondOrderClue": "HCV + palpable purpura + MPGN + cold-precipitating IgM = Essential Mixed Cryoglobulinemia.",
+      "phase1Pearl": "Chronic HCV B-cell stimulation produces IgM autoantibodies (cryoglobulins) that deposit in small vessels/glomeruli.",
+      "phase2Hallmark": "MPGN > MGN on renal biopsy; leukocytoclastic vasculitis on skin biopsy; ↑RF, ↓C4.",
+      "phase3Secret": "Treat underlying HCV with DAAs to eliminate the antigenic trigger.",
+      "dossierBullets": {
+        "p1": [
+          "Chronic HCV stimulates clonal IgM production",
+          "IgM complexes precipitate in cold (cryoglobulins)",
+          "Also ↑ risk of B-cell NHL, ITP, AIHA"
+        ],
+        "p2": [
+          "MPGN > Membranous GN on kidney biopsy",
+          "Leukocytoclastic vasculitis (palpable purpura)",
+          "Low serum complement (C4)"
+        ],
+        "p3": [
+          "Eradicate HCV with DAAs (sofosbuvir/velpatasvir)",
+          "Severe vasculitis may require steroids/rituximab",
+          "Screen for B-cell NHL if lymphadenopathy"
+        ]
+      }
+    },
+    {
+      "id": "GV06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: HDV & Extrahepatic",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HDV_HBsAg_Envelope",
+        "Defective_Virus"
+      ],
+      "shortAnswer": "Requires HBV HBsAg envelope protein for entry",
+      "stem": "Hepatitis D virus (Deltavirus) is unable to replicate independently in human hepatocytes and can only cause infection in the presence of Hepatitis B. What specific HBV component does HDV borrow to assemble infectious virions?",
+      "clue": "Remember the outer coat protein that HBV produces in massive excess.",
+      "choices": [
+        "Hepatitis B surface antigen (HBsAg) coat",
+        "Hepatitis B core antigen (HBcAg) capsid",
+        "HBV reverse transcriptase polymerase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HDV is a defective, enveloped circular -ssRNA virus that strictly depends on HBV's surface antigen (HBsAg) to form its outer coat and enter hepatocytes.<br>Distractor exclusion: HDV does not use HBV's core capsid or reverse transcriptase; it uses host RNA polymerase for its circular RNA.",
+      "secondOrderClue": "HDV ('Defective') = circular -ssRNA requiring HBV HBsAg coat for hepatocyte entry.",
+      "phase1Pearl": "Without HBsAg, HDV cannot package infectious virions or bind hepatocyte receptors.",
+      "phase2Hallmark": "Enveloped circular -ssRNA (resembles plant viroids).",
+      "phase3Secret": "Universal HBV vaccination prevents both HBV and HDV infection.",
+      "dossierBullets": {
+        "p1": [
+          "Defective circular -ssRNA deltavirus",
+          "Borrows HBsAg as its viral envelope",
+          "Immune-mediated hepatocyte injury"
+        ],
+        "p2": [
+          "(+) HBsAg required for HDV infection",
+          "IgM anti-HDV confirms acute HDV",
+          "Severe lobular/portal necrosis in superinfection"
+        ],
+        "p3": [
+          "HBV vaccine prevents HDV infection",
+          "No effective antiviral cure for HDV alone",
+          "Screen chronic HBV flares for HDV"
+        ]
+      }
+    },
+    {
+      "id": "GV06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: HDV & Extrahepatic",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HBV_PAN_Vasculitis",
+        "HBV_Extrahepatic"
+      ],
+      "shortAnswer": "Polyarteritis nodosa (PAN) and Membranous GN",
+      "stem": "A 40-year-old man with chronic active Hepatitis B develops hypertension, abdominal pain, mononeuritis multiplex, and microaneurysms on mesenteric angiography, alongside nephrotic-range proteinuria. Which two classic HBV extrahepatic syndromes are present?",
+      "clue": "Match HBV (not HCV) to its classic medium-vessel vasculitis and its #1 glomerular lesion.",
+      "choices": [
+        "Polyarteritis nodosa (PAN) and Membranous glomerulonephritis",
+        "Leukocytoclastic vasculitis and Membranoproliferative GN",
+        "Granulomatosis with polyangiitis and Minimal change disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HBV is associated with Polyarteritis nodosa (PAN — transmural medium-vessel vasculitis with mesenteric microaneurysms, sparing the lungs) and Membranous GN (> MPGN), as well as aplastic anemia.<br>Distractor exclusion: Leukocytoclastic vasculitis + MPGN (>MGN) are classic for HCV; GPA and MCD are not classic HBV associations.",
+      "secondOrderClue": "HBV extrahepatic = PAN (medium-vessel vasculitis) + Membranous GN > MPGN + aplastic anemia.",
+      "phase1Pearl": "HBsAg-antibody immune complexes deposit in medium-sized arteries (PAN) and subepithelial glomerular basement membrane (MGN).",
+      "phase2Hallmark": "Beading/microaneurysms on angiography (PAN); subepithelial spikes/domes on EM (MGN).",
+      "phase3Secret": "Treat HBV with NRTIs (entecavir/tenofovir) + corticosteroids/cyclophosphamide for severe PAN.",
+      "dossierBullets": {
+        "p1": [
+          "Immune-complex deposition in medium arteries (PAN)",
+          "Subepithelial immune deposits (Membranous GN)",
+          "Also associated with aplastic anemia"
+        ],
+        "p2": [
+          "Mesenteric/renal microaneurysms ('string of beads')",
+          "Thickened GBM with subepithelial spikes",
+          "Spares pulmonary arteries in PAN"
+        ],
+        "p3": [
+          "Control HBV replication with NRTIs",
+          "Immunosuppression for active PAN",
+          "Screen all PAN patients for HBsAg"
+        ]
+      }
+    },
+    {
+      "id": "GV06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: HDV & Extrahepatic",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HCV_PCT_LichenPlanus",
+        "HCV_Dermatologic"
+      ],
+      "shortAnswer": "Sporadic porphyria cutanea tarda and lichen planus",
+      "stem": "A 48-year-old man with chronic Hepatitis C develops painful blisters and fragile skin on the dorsum of his hands after sun exposure, plus pruritic purple polygonal papules on his wrists. Which two dermatologic conditions are classically linked to HCV?",
+      "clue": "Recall the two dermatologic extrahepatic manifestations of HCV in First Aid.",
+      "choices": [
+        "Sporadic porphyria cutanea tarda (PCT) and lichen planus",
+        "Erythema nodosum and pyoderma gangrenosum",
+        "Dermatitis herpetiformis and pemphigus vulgaris"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic HCV is uniquely associated with dermatologic manifestations including sporadic porphyria cutanea tarda (PCT — uroporphyrinogen decarboxylase deficiency causing blistering on sun-exposed hands) and lichen planus (purple, polygonal, pruritic papules).<br>Distractor exclusion: Erythema nodosum/pyoderma gangrenosum associate with IBD; dermatitis herpetiformis associates with celiac disease.",
+      "secondOrderClue": "HCV dermatologic manifestations = Sporadic Porphyria Cutanea Tarda + Lichen Planus.",
+      "phase1Pearl": "HCV triggers hepatic iron/oxidative stress inhibiting uroporphyrinogen decarboxylase (PCT) and T-cell-mediated interface dermatitis (lichen planus).",
+      "phase2Hallmark": "PCT: tea-colored urine (↑uroporphyrins); Lichen planus: Wickham striae + sawtooth DEJ.",
+      "phase3Secret": "Treat HCV with DAAs (cures PCT trigger); phlebotomy/hydroxychloroquine for PCT.",
+      "dossierBullets": {
+        "p1": [
+          "HCV-induced hepatic UROD inhibition -> PCT",
+          "Cell-mediated lichenoid reaction -> lichen planus",
+          "HCV also ↑ risk of DM and hypothyroidism"
+        ],
+        "p2": [
+          "Subepidermal blisters on sun-exposed hands (PCT)",
+          "Purple polygonal papules + Wickham striae",
+          "Fluorescent pink urine under Wood lamp"
+        ],
+        "p3": [
+          "Screen all PCT and lichen planus patients for HCV",
+          "Treat HCV with DAAs",
+          "Phlebotomy + sun protection for PCT"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Serology",
+          "name": "Anti-HCV / HCV-RNA",
+          "value": "POSITIVE / POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Urine",
+          "name": "Uroporphyrins",
+          "value": "HIGH",
+          "ref": "Normal",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: HDV & Extrahepatic",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HDV_Prevention",
+        "HBV_Vaccine"
+      ],
+      "shortAnswer": "Administer the Hepatitis B vaccine",
+      "stem": "An unvaccinated medical student asks how to protect herself from Hepatitis D virus before starting clinical rotations. Because no standalone HDV vaccine exists, what is the definitive preventive measure?",
+      "clue": "HDV cannot infect a host who is immune to HBV.",
+      "choices": [
+        "Complete the Hepatitis B (HBsAg) vaccination series",
+        "Take oral ribavirin prophylaxis before procedures",
+        "Complete the inactivated Hepatitis A vaccine series"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because HDV is a defective virus that requires HBsAg to enter hepatocytes, immunity to HBV via the Hepatitis B vaccine completely prevents HDV infection.<br>Distractor exclusion: Ribavirin is not used for pre-exposure prophylaxis; HAV vaccine does not protect against HBV or HDV.",
+      "secondOrderClue": "Prevent HDV = Hepatitis B vaccine (blocks HBsAg requirement).",
+      "phase1Pearl": "Anti-HBs antibodies neutralize HBV and prevent HBsAg-dependent HDV entry.",
+      "phase2Hallmark": "Post-vaccination serology shows isolated (+) anti-HBs and (-) anti-HBc.",
+      "phase3Secret": "Administer 3-dose recombinant HBsAg vaccine series.",
+      "dossierBullets": {
+        "p1": [
+          "HDV depends strictly on HBsAg",
+          "Anti-HBs prevents both HBV and HDV",
+          "No standalone HDV vaccine exists"
+        ],
+        "p2": [
+          "Isolated (+) anti-HBs confirms immunity",
+          "(-) Anti-HBc distinguishes vaccine from infection",
+          "Normal LFTs"
+        ],
+        "p3": [
+          "HBV vaccination is definitive HDV prophylaxis",
+          "Confirm immunity in healthcare workers",
+          "Screen HBsAg+ carriers for HDV"
+        ]
+      }
+    },
+    {
+      "id": "GV07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: GI Herpesviruses & Enterovirus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HSV_Proctitis",
+        "PCR_Gold_Standard"
+      ],
+      "shortAnswer": "HSV proctitis; PCR of vesicular/ulcerative lesions",
+      "stem": "A 27-year-old man presents with severe rectal pain, tenesmus, and bloody discharge. Proctoscopy reveals inflamed rectal mucosa with clusters of shallow ulcers and vesicles. What is the most likely viral etiology, and what is the diagnostic test of choice?",
+      "clue": "Proctoscopy showing rectal ulcers/vesicles points to a herpesvirus; identify the gold-standard test over the outdated Tzanck smear.",
+      "choices": [
+        "HSV-1/2 proctitis; PCR of lesions",
+        "CMV proctitis; stool EIA",
+        "Coxsackievirus proctitis; Tzanck smear"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HSV causes proctitis with inflamed rectal mucosa, ulcers, and vesicles; PCR of skin/mucosal lesions is the diagnostic test of choice (more sensitive/specific than the outdated Tzanck smear).<br>Distractor exclusion: CMV causes deep colonic ulcers without classic vesicles and is diagnosed by biopsy/PCR; Coxsackievirus does not present with vesicular proctitis.",
+      "secondOrderClue": "Rectal ulcers/vesicles + tenesmus = HSV proctitis -> diagnose via lesion PCR.",
+      "phase1Pearl": "Enveloped linear dsDNA herpesvirus travels down nerves to infect mucosa.",
+      "phase2Hallmark": "PCR is test of choice; outdated Tzanck shows multinucleated giant cells and Cowdry A inclusions.",
+      "phase3Secret": "Treat with oral/IV acyclovir or valacyclovir.",
+      "dossierBullets": {
+        "p1": [
+          "HSV-1/2 travels down sensory nerves",
+          "Causes mucosal vesicles -> shallow ulcers",
+          "PCR of lesions is gold standard"
+        ],
+        "p2": [
+          "Multinucleated giant cells on Tzanck smear",
+          "Intranuclear eosinophilic Cowdry A inclusions",
+          "Clustered vesicles/ulcers on proctoscopy"
+        ],
+        "p3": [
+          "Oral or IV acyclovir / valacyclovir",
+          "Test for co-infections (gonorrhea, chlamydia)",
+          "Foscarnet if thymidine kinase-deficient resistance"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Virology",
+          "name": "Rectal Lesion HSV PCR",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Endoscopy",
+          "name": "Proctoscopy",
+          "value": "Vesicles & Ulcers",
+          "ref": "Normal",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: GI Herpesviruses & Enterovirus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "CMV_Hepatitis_Colitis",
+        "CMV_Integrins"
+      ],
+      "shortAnswer": "Cytomegalovirus (CMV) binding integrins/heparan sulfate",
+      "stem": "A kidney transplant recipient on tacrolimus and mycophenolate develops fever, watery-to-bloody diarrhea, and elevated transaminases (ALT > AST). Colon biopsy shows enlarged cells with prominent intranuclear and intracytoplasmic inclusions. Which receptor does this virus use to enter host cells?",
+      "clue": "Refer to the First Aid viral receptor table for CMV.",
+      "choices": [
+        "Integrins (heparan sulfate)",
+        "CD21 on B lymphocytes",
+        "Nicotinic acetylcholine receptors (nAChR)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cytomegalovirus (CMV) causes opportunistic colitis and viral hepatitis (↑ALT/AST) in transplant patients and enters host cells via integrins (heparan sulfate).<br>Distractor exclusion: CD21 is the receptor for EBV; nicotinic AChR is the receptor for Rabies.",
+      "secondOrderClue": "Transplant colitis/hepatitis = CMV -> enters via integrins (heparan sulfate).",
+      "phase1Pearl": "Enveloped linear dsDNA herpesvirus reactivates under T-cell immunosuppression.",
+      "phase2Hallmark": "Enlarged cytomegalic cells with basophilic intranuclear ('owl's eye') and cytoplasmic inclusions.",
+      "phase3Secret": "Treat with IV ganciclovir or oral valganciclovir.",
+      "dossierBullets": {
+        "p1": [
+          "CMV binds host integrins (heparan sulfate)",
+          "Causes colitis, esophagitis, hepatitis, retinitis",
+          "Reactivates in transplant/HIV patients"
+        ],
+        "p2": [
+          "Intranuclear + intracytoplasmic inclusions",
+          "Deep colonic ulcers on endoscopy",
+          "Elevated ALT/AST in CMV hepatitis"
+        ],
+        "p3": [
+          "IV ganciclovir or oral valganciclovir",
+          "Valganciclovir used for transplant prophylaxis",
+          "Foscarnet if ganciclovir-resistant"
+        ]
+      }
+    },
+    {
+      "id": "GV07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: GI Herpesviruses & Enterovirus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Enterovirus_Peyer_Patches",
+        "Acid_Stable_Picornavirus"
+      ],
+      "shortAnswer": "Acid-stable capsid replicating in tonsils and Peyer patches",
+      "stem": "Enteroviruses (Poliovirus, Coxsackievirus, Echovirus) are transmitted fecal-orally and cause systemic syndromes (aseptic meningitis, HFMD, myocarditis), whereas Rhinovirus—in the same Picornavirus family—causes only upper respiratory infections. Why can Enteroviruses infect the GI tract while Rhinovirus cannot?",
+      "clue": "Compare gastric acid stability between Enteroviruses/HAV and Rhinovirus.",
+      "choices": [
+        "Enteroviruses are acid-stable and replicate in tonsils and Peyer patches; Rhinovirus is acid-labile",
+        "Enteroviruses carry a lipid envelope that resists pepsin; Rhinovirus is naked",
+        "Enteroviruses bind ICAM-1 in the colon; Rhinovirus binds ACE2"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Enteroviruses (Polio, Coxsackie, Echo) and HAV are acid-stable picornaviruses that survive stomach acid to replicate in tonsils and Peyer patches (2–3 weeks), whereas Rhinovirus is acid-labile (destroyed by stomach acid) and grows at cooler upper-respiratory temperatures (33°C) via ICAM-1.<br>Distractor exclusion: All picornaviruses are naked +ssRNA; ACE2 is used by SARS-CoV-2.",
+      "secondOrderClue": "Enteroviruses/HAV = acid-stable (tonsils + Peyer patches); Rhinovirus = acid-labile (URI only).",
+      "phase1Pearl": "Acid stability allows fecal-oral GI passage and Peyer patch replication before viremia.",
+      "phase2Hallmark": "All +ssRNA picornaviruses replicate in cytoplasm via polyprotein cleavage.",
+      "phase3Secret": "Supportive care for Coxsackie/Echovirus; Salk (IPV) / Sabin (OPV) vaccines for Polio.",
+      "dossierBullets": {
+        "p1": [
+          "Acid-stable picornaviruses survive gastric pH",
+          "Replicate in tonsils and ileal Peyer patches",
+          "Rhinovirus is acid-labile (33°C URI via ICAM-1)"
+        ],
+        "p2": [
+          "Naked +ssRNA; cytoplasmic replication",
+          "CSF in enteroviral meningitis: normal glucose",
+          "No bacteria on CSF Gram stain ('aseptic')"
+        ],
+        "p3": [
+          "Supportive care for Coxsackie/Echo",
+          "Salk killed IPV used in USA",
+          "Oral polio vaccine (Sabin) is live-attenuated"
+        ]
+      }
+    },
+    {
+      "id": "GV07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: GI Herpesviruses & Enterovirus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HSV_Cowdry_A",
+        "Tzanck_Multinucleated"
+      ],
+      "shortAnswer": "Multinucleated giant cells and Cowdry A inclusions",
+      "stem": "A patient with odynophagia and dysphagia undergoes upper endoscopy, which reveals punched-out distal esophageal ulcers. Biopsy of the ulcer edge shows multinucleated giant cells and intranuclear eosinophilic inclusions. What are these inclusions called, and which viruses share them?",
+      "clue": "Recall the First Aid HSV identification box.",
+      "choices": [
+        "Cowdry A inclusions; seen in HSV-1, HSV-2, and VZV",
+        "Councilman bodies; seen in HAV and Yellow Fever",
+        "Negri bodies; seen in Rabies"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Intranuclear eosinophilic Cowdry A inclusions and multinucleated giant cells (seen on Tzanck smear or biopsy) are characteristic of HSV-1, HSV-2, and VZV.<br>Distractor exclusion: Councilman bodies are apoptotic hepatocytes in viral hepatitis/yellow fever; Negri bodies are cytoplasmic inclusions in rabies.",
+      "secondOrderClue": "HSV-1, HSV-2, VZV -> multinucleated giant cells + intranuclear eosinophilic Cowdry A inclusions.",
+      "phase1Pearl": "Herpesviruses replicate in the host nucleus, forming eosinophilic intranuclear Cowdry A inclusions.",
+      "phase2Hallmark": "Punched-out esophageal ulcers on EGD (vs linear ulcers in CMV).",
+      "phase3Secret": "Treat HSV esophagitis with IV/oral acyclovir; confirm by PCR.",
+      "dossierBullets": {
+        "p1": [
+          "Nuclear replication forms Cowdry A inclusions",
+          "Syncytial fusion produces multinucleated giant cells",
+          "Shared by HSV-1, HSV-2, and VZV"
+        ],
+        "p2": [
+          "Intranuclear eosinophilic Cowdry A inclusions",
+          "Punched-out ulcers on EGD",
+          "PCR of biopsy/lesion is test of choice"
+        ],
+        "p3": [
+          "Acyclovir or valacyclovir",
+          "Distinguish from CMV linear ulcers (ganciclovir)",
+          "Distinguish from Candida pseudomembranes"
+        ]
+      }
+    },
+    {
+      "id": "GV07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: GI Herpesviruses & Enterovirus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Enteroviral_Meningitis_CSF",
+        "Normal_CSF_Glucose"
+      ],
+      "shortAnswer": "Lymphocytic pleocytosis, elevated protein, normal glucose",
+      "stem": "A 7-year-old boy develops summer-time watery diarrhea followed by fever, headache, and nuchal rigidity. Lumbar puncture shows clear CSF with negative Gram stain. Which CSF profile confirms enteroviral (aseptic) meningitis?",
+      "clue": "Remember the '100% aseptic inside' aviary clues: 'no sugar added' and 'source of protein'.",
+      "choices": [
+        "Lymphocytic predominance, elevated protein, and normal CSF glucose",
+        "PMN predominance, elevated protein, and low CSF glucose",
+        "Lymphocytic predominance, normal protein, and markedly low CSF glucose"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Enteroviruses (Coxsackievirus, Echovirus) are the most common cause of aseptic (viral) meningitis, classically presenting with lymphocytic CSF pleocytosis, elevated protein, normal CSF glucose (same as serum), and a negative Gram stain.<br>Distractor exclusion: PMNs + low glucose indicates bacterial meningitis; lymphocytes + low glucose indicates fungal or TB meningitis.",
+      "secondOrderClue": "Aseptic (enteroviral) meningitis CSF = ↑Lymphocytes + ↑Protein + NORMAL Glucose + (-) Gram stain.",
+      "phase1Pearl": "Enteroviruses spread hematogenously after Peyer patch replication to meninges.",
+      "phase2Hallmark": "Normal CSF glucose distinguishes viral meningitis from bacterial ('hungry bacteria') and TB/fungal.",
+      "phase3Secret": "Supportive management; self-limiting.",
+      "dossierBullets": {
+        "p1": [
+          "Enteroviruses = MCC aseptic meningitis in kids",
+          "Replicate in GI tract -> viremia -> CNS",
+          "Coxsackie also causes HFMD & myocarditis"
+        ],
+        "p2": [
+          "CSF: ↑lymphocytes, ↑protein, NORMAL glucose",
+          "Negative Gram stain and culture",
+          "Check CSF PCR for Enterovirus / HSV"
+        ],
+        "p3": [
+          "Supportive care for enteroviral meningitis",
+          "Rule out bacterial meningitis before stopping abx",
+          "Coxsackie B also causes Bornholm pleurodynia"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "WBC / Differential",
+          "value": "140/mm3 (88% Lymphs)",
+          "ref": "0-5/mm3",
+          "status": "high"
+        },
+        {
+          "category": "CSF",
+          "name": "Glucose / Protein",
+          "value": "62 / 78 mg/dL",
+          "ref": "45-80 / 15-45",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: GI Herpesviruses & Enterovirus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "CMV_Foscarnet_Resistance",
+        "Pyrophosphate_Analog"
+      ],
+      "shortAnswer": "Foscarnet (directly inhibits viral DNA polymerase)",
+      "stem": "An immunocompromised transplant patient with CMV colitis fails to improve on IV ganciclovir due to a viral UL97 kinase mutation that prevents ganciclovir phosphorylation. Which antiviral bypasses viral kinase activation to treat resistant CMV?",
+      "clue": "Recall the 'fast car with a net' that crashes directly into the register without needing the CMV worker to phosphorylate it.",
+      "choices": [
+        "IV foscarnet",
+        "Oral valganciclovir",
+        "Oral sofosbuvir"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Foscarnet is a pyrophosphate analog that directly and selectively inhibits the pyrophosphate-binding site of viral DNA polymerase without requiring phosphorylation by viral kinase, making it active against ganciclovir-resistant CMV and acyclovir-resistant HSV/VZV.<br>Distractor exclusion: Valganciclovir is an oral prodrug of ganciclovir with the same viral-kinase activation requirement; sofosbuvir treats HCV.",
+      "secondOrderClue": "Ganciclovir-resistant CMV (UL97 mutation) or acyclovir-resistant HSV -> Foscarnet.",
+      "phase1Pearl": "UL97 viral kinase mutation blocks monophosphorylation of ganciclovir; foscarnet needs no activation.",
+      "phase2Hallmark": "Bypasses viral thymidine kinase / UL97 kinase.",
+      "phase3Secret": "Switch to IV foscarnet and monitor renal function and electrolytes.",
+      "dossierBullets": {
+        "p1": [
+          "Pyrophosphate analog inhibits viral DNA pol directly",
+          "Does NOT require viral kinase phosphorylation",
+          "Active against resistant HSV, VZV, and CMV"
+        ],
+        "p2": [
+          "UL97 kinase mutation confers ganciclovir resistance",
+          "Persistent CMV viremia/colitis despite ganciclovir",
+          "Valganciclovir shares cross-resistance"
+        ],
+        "p3": [
+          "Use IV foscarnet for resistant CMV/HSV",
+          "Valganciclovir = oral prodrug for sensitive CMV",
+          "Monitor for nephrotoxicity/electrolyte shifts"
+        ]
+      }
+    },
+    {
+      "id": "GV08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Cirrhosis, Portal HTN & FHF",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HCC_Cirrhotic_RedFlag",
+        "HBV_HCV_HCC"
+      ],
+      "shortAnswer": "Hepatocellular carcinoma (HCC)",
+      "stem": "A 62-year-old man with chronic Hepatitis B cirrhosis who had been stable presents with new RUQ pain, fever, anorexia, 7-kg weight loss, and rapidly worsening ascites. Which complication must be immediately suspected in this cirrhotic patient?",
+      "clue": "RUQ pain + fever + anorexia + weight loss + new/worsening ascites in a chronic HBV/HCV cirrhotic.",
+      "choices": [
+        "Hepatocellular carcinoma (HCC)",
+        "Spontaneous resolution of chronic HBV",
+        "Gilbert syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic HBV, chronic HCV, and cirrhosis carry an extreme risk of Hepatocellular Carcinoma (HCC); new RUQ pain, fever, anorexia, weight loss, and ascites in a cirrhotic patient are classic red flags for HCC.<br>Distractor exclusion: Chronic HBV rarely resolves spontaneously after years of cirrhosis; Gilbert syndrome is benign unconjugated hyperbilirubinemia.",
+      "secondOrderClue": "Chronic HBV/HCV cirrhotic + RUQ pain + weight loss + fever + ascites = suspect HCC.",
+      "phase1Pearl": "Chronic inflammation, regeneration, HBV integration, and HCV p53 inactivation drive malignant transformation.",
+      "phase2Hallmark": "Elevated α-fetoprotein (AFP) and hypervascular liver mass on imaging.",
+      "phase3Secret": "Obtain liver ultrasound/triphasic CT and serum AFP immediately.",
+      "dossierBullets": {
+        "p1": [
+          "Extreme risk in chronic HBV, HCV, and cirrhosis",
+          "HCV inactivates p53; HBV promotes regeneration",
+          "Can invade portal/hepatic veins"
+        ],
+        "p2": [
+          "RUQ mass/pain + worsening ascites",
+          "Elevated AFP",
+          "Cirrhosis background on histology"
+        ],
+        "p3": [
+          "Suspect HCC with new decompensation/weight loss",
+          "Regular ultrasound surveillance in cirrhotics",
+          "Manage chronic HBV/HCV early to prevent HCC"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Tumor Marker",
+          "name": "Serum AFP",
+          "value": "680 ng/mL",
+          "ref": "<10 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Liver",
+          "name": "Total Bilirubin",
+          "value": "3.4 mg/dL",
+          "ref": "0.1-1.2 mg/dL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GV08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Cirrhosis, Portal HTN & FHF",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Fulminant_Hepatic_Failure",
+        "Liver_Transplant"
+      ],
+      "shortAnswer": "Fulminant hepatic failure; liver transplantation",
+      "stem": "Ten days after developing acute viral hepatitis, a 31-year-old woman develops severe jaundice, a shrinking liver span, fetor hepaticus, asterixis, somnolence, and cerebral edema. PT is 32 seconds and Factor V is severely reduced. What is the only definitive treatment?",
+      "clue": "Acute liver failure with hepatic encephalopathy within 2 weeks + massive diffuse necrosis.",
+      "choices": [
+        "Emergent liver transplantation",
+        "Oral lactulose and N-acetylcysteine alone",
+        "High-dose intravenous corticosteroids"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fulminant hepatic failure (massive diffuse liver necrosis with jaundice, small liver, encephalopathy within 2 weeks, fetor hepaticus, cerebral edema, and ↓Factor V/↑PT) has liver transplantation as its only definitive treatment (alongside supportive care and IV vitamin K/FFP for coagulopathy).<br>Distractor exclusion: Lactulose/NAC alone are insufficient for definitive survival in viral FHF; steroids are for autoimmune hepatitis, not viral FHF.",
+      "secondOrderClue": "Acute hepatitis -> encephalopathy <2 wks + small liver + cerebral edema = FHF -> Liver Transplant.",
+      "phase1Pearl": "Massive diffuse necrosis destroys hepatocyte detoxification and clotting factor synthesis.",
+      "phase2Hallmark": "Small liver, ↑bilirubin, ↑AST/ALT, ↓PT/Factor V, cerebral edema.",
+      "phase3Secret": "Supportive ICU care, IV vitamin K/FFP/platelets if bleeding, and emergent liver transplant.",
+      "dossierBullets": {
+        "p1": [
+          "Caused by viral hepatitis (A, B, D, E), drugs, toxins",
+          "Massive diffuse necrosis throughout liver",
+          "Rapid loss of Factor V and prothrombin"
+        ],
+        "p2": [
+          "Small shrinking liver + fetor hepaticus",
+          "Encephalopathy within 2 weeks + cerebral edema",
+          "Markedly ↑PT and ↓Factor V"
+        ],
+        "p3": [
+          "Liver transplant = only definitive treatment",
+          "IV vitamin K, FFP, or blood for coagulopathy",
+          "Treat underlying cause if reversible (e.g., NAC for APAP)"
+        ]
+      }
+    },
+    {
+      "id": "GV08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Cirrhosis, Portal HTN & FHF",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cirrhosis_Stellate_Cells",
+        "TGF_Beta_Fibrosis"
+      ],
+      "shortAnswer": "TGF-β released by hepatic stellate cells",
+      "stem": "In chronic viral hepatitis (HBV/HCV), persistent portal tract inflammation activates a specific cell type residing in the space of Disse beneath the sinusoidal endothelium, leading to collagen deposition, bridging fibrosis, and regenerative nodules. Which cell and cytokine mediate this fibrosis?",
+      "clue": "Identify the perisinusoidal fat-storing cell and its profibrotic cytokine in Pathoma.",
+      "choices": [
+        "Hepatic stellate cells releasing TGF-β",
+        "Kupffer cells releasing IL-10",
+        "Hepatocytes releasing α-fetoprotein"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cirrhosis is mediated by TGF-β secreted by hepatic stellate (Ito) cells lying beneath the sinusoidal endothelial cells, disrupting hepatic architecture with bands of fibrosis and regenerative nodules.<br>Distractor exclusion: Kupffer cells are resident macrophages (IL-10 is anti-inflammatory); AFP is a tumor/fetal marker, not the fibrogenic cytokine.",
+      "secondOrderClue": "Cirrhosis fibrosis = Stellate cells (beneath sinusoidal endothelium) releasing TGF-β.",
+      "phase1Pearl": "Chronic inflammation activates quiescent vitamin A-storing stellate cells into myofibroblasts.",
+      "phase2Hallmark": "Bands of fibrosis surrounding regenerative hepatocyte nodules.",
+      "phase3Secret": "Eliminate viral driver (DAA for HCV, NRTI for HBV) to halt stellate cell activation.",
+      "dossierBullets": {
+        "p1": [
+          "Stellate cells lie beneath sinusoidal endothelium",
+          "TGF-β drives collagen deposition and bridging fibrosis",
+          "Regenerative nodules compress sinusoids -> portal HTN"
+        ],
+        "p2": [
+          "Disrupted parenchyma with fibrosis bands",
+          "Micro- or macronodular shrunken liver",
+          "Loss of normal lobular architecture"
+        ],
+        "p3": [
+          "Treat HBV/HCV early to prevent cirrhosis",
+          "Monitor for portal HTN complications",
+          "Child-Pugh score tracks prognosis"
+        ]
+      }
+    },
+    {
+      "id": "GV08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Cirrhosis, Portal HTN & FHF",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cirrhosis_Ascites_Pathogenesis",
+        "Splanchnic_Vasodilation"
+      ],
+      "shortAnswer": "Portal HTN, ↓albumin, and splanchnic vasodilation",
+      "stem": "A patient with chronic HCV cirrhosis develops tense ascites and bilateral pedal edema. Beyond elevated sinusoidal hydrostatic pressure and decreased hepatic albumin synthesis (~75% of plasma colloid osmotic pressure), what vascular change triggers renal salt and water retention?",
+      "clue": "Trace the ascites pathophysiology diagram: portal HTN -> splanchnic vasodilation -> reduced effective renal blood flow.",
+      "choices": [
+        "Splanchnic vasodilation reduces effective renal blood flow, activating salt/water retention",
+        "Portal hypertension directly stimulates renal erythropoietin release",
+        "Hepatic lymphatics absorb excess peritoneal fluid into the thoracic duct"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cirrhosis causes portal hypertension and splanchnic vasodilation, which reduces effective renal blood flow and triggers salt and water retention; combined with hypoalbuminemia (↓colloid osmotic pressure) and lymph formation exceeding lymph return, fluid transudes into the peritoneal cavity as ascites.<br>Distractor exclusion: Erythropoietin does not drive ascites; lymph formation exceeds (rather than clears) lymph return.",
+      "secondOrderClue": "Cirrhosis ascites = ↑portal pressure + ↓albumin + splanchnic vasodilation -> renal Na+/H2O retention.",
+      "phase1Pearl": "Liver produces ~75% of plasma colloid osmotic pressure via albumin; cirrhosis causes hypoalbuminemia.",
+      "phase2Hallmark": "Shifting dullness, fluid wave, and puddle maneuver on physical exam.",
+      "phase3Secret": "Sodium restriction, diuretics (spironolactone/furosemide), and diagnostic/therapeutic paracentesis.",
+      "dossierBullets": {
+        "p1": [
+          "Portal HTN + splanchnic vasodilation -> ↓renal blood flow",
+          "Salt and water retention expands volume",
+          "Lymph formation exceeds lymph return + ↓albumin"
+        ],
+        "p2": [
+          "Ascites, pedal edema, caput medusae",
+          "Serum albumin low; PT prolonged",
+          "Shifting dullness and fluid wave on exam"
+        ],
+        "p3": [
+          "Treat ascites and monitor for SBP",
+          "Avoid nephrotoxins in cirrhosis",
+          "Address portal HTN complications"
+        ]
+      }
+    },
+    {
+      "id": "GV08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Cirrhosis, Portal HTN & FHF",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Cirrhosis_Exam_Signs",
+        "Portal_HTN_Varices"
+      ],
+      "shortAnswer": "Left gastric (coronary) vein and azygos venous system",
+      "stem": "A 56-year-old man with chronic HBV cirrhosis, palmar erythema, spider angiomata, gynecomastia, and caput medusae presents with massive hematemesis from ruptured distal esophageal varices. Which portosystemic anastomosis produces esophageal varices?",
+      "clue": "Recall the Gray's Anatomy Review portocaval anastomosis at the gastroesophageal junction.",
+      "choices": [
+        "Left gastric vein (portal) anastomosing with the azygos system (caval)",
+        "Superior rectal vein anastomosing with the left umbilical vein",
+        "Splenic vein anastomosing with the inferior vena cava"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Esophageal varices result from portosystemic shunting between the left gastric vein (portal tributary) and the azygos system of veins (systemic caval tributary).<br>Distractor exclusion: Umbilical/paraumbilical veins form caput medusae; rectal veins form anorectal hemorrhoids.",
+      "secondOrderClue": "Esophageal varices = Left gastric vein <-> Azygos vein.",
+      "phase1Pearl": "Elevated portal pressure backs blood into portosystemic collaterals (esophageal varices, hemorrhoids, caput medusae).",
+      "phase2Hallmark": "Hyperestrinism causes palmar erythema, spider naevi, gynecomastia, and testicular atrophy.",
+      "phase3Secret": "Resuscitate, give octreotide/ceftriaxone, and perform urgent endoscopic variceal band ligation.",
+      "dossierBullets": {
+        "p1": [
+          "3 major shunts: esophageal, rectal, paraumbilical",
+          "Left gastric vein -> azygos system = varices",
+          "Hyperestrinism from ↓hepatic estrogen clearance"
+        ],
+        "p2": [
+          "Dilated submucosal distal esophageal veins",
+          "Caput medusae, spider naevi, palmar erythema",
+          "Splenomegaly/hypersplenism"
+        ],
+        "p3": [
+          "Urgent endoscopic band ligation for variceal bleed",
+          "Prophylaxis with non-selective β-blockers",
+          "Monitor PT and albumin"
+        ]
+      }
+    },
+    {
+      "id": "GV08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Cirrhosis, Portal HTN & FHF",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Child_Pugh_Score",
+        "Cirrhosis_Prognosis"
+      ],
+      "shortAnswer": "Child-Pugh Class C (~45% 1-year survival)",
+      "stem": "A 60-year-old woman with HCV cirrhosis has moderate ascites, grade 3 hepatic encephalopathy (asterixis and drowsiness), serum albumin 2.4 g/dL, bilirubin 4.2 mg/dL, and INR 2.4, placing her in Child-Pugh Class C. What is the approximate 1-year survival rate for Child-Pugh Class C?",
+      "clue": "Recall the Child-Pugh 1-year survival rates in Clinical Skills & Examinations (Class A vs B vs C).",
+      "choices": [
+        "~45% 1-year survival",
+        "~80% 1-year survival",
+        "Almost 100% 1-year survival"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Based on the Child-Pugh score, 1-year survival rates are approximately: Class A (almost 100%), Class B (80%), and Class C (45%).<br>Distractor exclusion: ~80% corresponds to Class B, and almost 100% corresponds to Class A.",
+      "secondOrderClue": "Child-Pugh 1-year survival: Class A ~100%, Class B 80%, Class C 45%.",
+      "phase1Pearl": "Decompensated cirrhosis combines ↓albumin, ↑PT, ↑bilirubin, ascites, and hepatic encephalopathy (↑NH3).",
+      "phase2Hallmark": "Asterixis (hepatic flap), fetor hepaticus, leukonychia/Muehrcke lines, clubbing.",
+      "phase3Secret": "Refer for liver transplantation evaluation and manage encephalopathy/ascites.",
+      "dossierBullets": {
+        "p1": [
+          "Decreased detoxification -> ↑NH3 -> encephalopathy",
+          "Decreased protein synthesis -> ↓albumin, ↑PT",
+          "Portal HTN -> ascites and varices"
+        ],
+        "p2": [
+          "Asterixis ('hepatic flap') and confusion",
+          "Child-Pugh Class C = severe decompensation",
+          "Shrunken nodular liver + splenomegaly"
+        ],
+        "p3": [
+          "Child-Pugh C (~45% 1-yr survival) -> transplant eval",
+          "Follow PT/INR to track synthetic deficiency",
+          "Reversible metabolic encephalopathy"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Liver",
+          "name": "Albumin / Bilirubin",
+          "value": "2.4 g/dL / 4.2 mg/dL",
+          "ref": "3.5-5.0 / 0.1-1.2",
+          "status": "high"
+        },
+        {
+          "category": "Coagulation",
+          "name": "INR",
+          "value": "2.4",
+          "ref": "<1.1",
+          "status": "high"
+        }
+      ]
+    }
+  ]
+};
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>
