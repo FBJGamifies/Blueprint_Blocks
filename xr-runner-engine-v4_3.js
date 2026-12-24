@@ -1,0 +1,944 @@
+/* =========================================================================
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.6 / Socratic + Classic Parity)
+   ========================================================================= */
+(function () {
+  const DATA = window.LECTURE_DATA || {};
+  const CFG = Object.assign({
+    title: 'XR 3-Lane Diagnostic Runner (v4.3)',
+    kicker: 'Interactive XR Raid',
+    lectureTag: 'XR_v4_3',
+    mode: 'classic', // 'classic' | 'socratic'
+    maxHp: 100,
+    hpPenalty: 15,
+    hpReward: 5,
+    healAmount: 25,
+    healStreakStep: 4,
+    stopDistanceMeters: 5,
+    gateStartDistance: 95,
+    gateApproachSpeed: 30,
+    timerSeconds: 85,
+    metaFadeMs: 3000,
+    keyFadeMs: 5000,
+    holdToFlagMs: 2000,
+    postHoldReviewDelayMs: 500
+  }, DATA.config || {});
+
+  const LANE_COLORS = ['#ff2d78', '#00ffcc', '#ffe04a'];
+  const REQUEUE_STORAGE_KEY = `fbj_xr_requeue_${CFG.lectureTag}`;
+  const TELEMETRY_STORAGE_KEY = `fbj_xr_telemetry_${CFG.lectureTag}`;
+  const CODEX_DATA = Array.isArray(DATA.codex) ? DATA.codex : [];
+  const CODEX_TAGS = Array.isArray(DATA.codexTags) ? DATA.codexTags : [];
+  const ALL_QUESTIONS = Array.isArray(DATA.questions) ? DATA.questions : [];
+  const LO_VISUAL_THEMES = DATA.themes || {};
+
+  const flaggedForRequeue = new Set();
+  let activeDeck = [];
+  let missedQuestions = [];
+  let masteredIds = [];
+  let completedHistory = [];
+  let reviewingHistoryIdx = -1;
+  let telemetryRecords = {};
+  let gateStartTimeMs = performance.now();
+
+  let currentIndex = 0;
+  let currentLane = 1;
+  let hasChosenLane = false;
+  let craftVisualLane = 1;
+  let playerHp = CFG.maxHp;
+  let playerXp = 0;
+  let bestXp = 0;
+  let streak = 0;
+  let bestStreak = 0;
+  let correctCount = 0;
+  let answeredCount = 0;
+  let healCheckpointCounter = 0;
+  let gateDistance = CFG.gateStartDistance;
+  let isModalOpen = false;
+  let isMenuOpen = false;
+  let isRunFinished = false;
+  let isHoldSequenceActive = false;
+  let activeModalQuestion = null;
+  let isHintsVisible = false;
+  let isSoundEnabled = true;
+  let isSfxEnabled = true;
+  let isTimerEnabled = false;
+  let isTimesUpFailEnabled = true;
+  let timeRemaining = CFG.timerSeconds || 85;
+  let timerIntervalId = null;
+  let metaFadeTimeoutId = null;
+  let phaseFilter = 'all';
+  let codexTag = 'all';
+  let lastFrameTime = 0;
+  let animFrameId = null;
+  let trackScrollOffset = 0;
+  let particleTime = 0;
+  let warpSurgeTimer = 0;
+  let portalFlareLane = -1;
+  let portalFlareTimer = 0;
+  let audioCtx = null;
+  let portalHitboxes = [];
+  let isBgmPlaying = false;
+  let bgmVolume = 0.35;
+  let customBgmUrl = null;
+  let customBgmName = '';
+
+  const socraticState = {
+    currentRung: 0,
+    hintTier: 0,
+    revealedLabs: false,
+    rungAttempts: {},
+    missedAnyRung: false
+  };
+
+  function isSocraticMode() {
+    return (CFG.mode === 'socratic') || (DATA.config && DATA.config.mode === 'socratic');
+  }
+
+  function isUntimedSocratic() {
+    return isSocraticMode() && (Number(CFG.timerSeconds || 0) === 0);
+  }
+
+  function resetSocraticState() {
+    socraticState.currentRung = 0;
+    socraticState.hintTier = 0;
+    socraticState.revealedLabs = false;
+    socraticState.rungAttempts = {};
+    socraticState.missedAnyRung = false;
+  }
+
+  function getQuestionHint(q, hintTier) {
+    const tier = typeof hintTier === 'number' ? hintTier : socraticState.hintTier;
+    if (q && Array.isArray(q.hintLadder) && q.hintLadder.length > 0) {
+      const idx = Math.min(Math.max(0, tier), q.hintLadder.length - 1);
+      if (typeof q.hintLadder[idx] === 'string' && q.hintLadder[idx].trim()) {
+        return q.hintLadder[idx].trim();
+      }
+    }
+    return (
+      (q && typeof q.clue === 'string' && q.clue.trim()) ||
+      (q && typeof q.secondOrderClue === 'string' && q.secondOrderClue.trim()) ||
+      (q && typeof q.phase1Pearl === 'string' && q.phase1Pearl.trim()) ||
+      (q && typeof q.phase2Hallmark === 'string' && q.phase2Hallmark.trim()) ||
+      (q && typeof q.phase3Secret === 'string' && q.phase3Secret.trim()) ||
+      ''
+    );
+  }
+
+  function getActiveSocraticRung(q) {
+    if (!isSocraticMode() || !q || !Array.isArray(q.rungs) || !q.rungs.length) return null;
+    const idx = Math.min(socraticState.currentRung, q.rungs.length - 1);
+    return q.rungs[idx];
+  }
+
+  function getActivePromptChoicesAndAnswer(q) {
+    const rung = getActiveSocraticRung(q);
+    if (rung && Array.isArray(rung.choices) && rung.choices.length) {
+      return {
+        stem: rung.prompt || rung.stem || q.stem,
+        choices: rung.choices,
+        correctIndex: typeof rung.correctIndex === 'number' ? rung.correctIndex : 0,
+        rungLabel: rung.label || `Rung ${socraticState.currentRung + 1}/${q.rungs.length}`
+      };
+    }
+    return {
+      stem: q.stem,
+      choices: q.choices || [],
+      correctIndex: typeof q.correctIndex === 'number' ? q.correctIndex : 0,
+      rungLabel: null
+    };
+  }
+
+  const bgmNodes = { masterGain: null, droneOsc1: null, droneOsc2: null, noteIntervalId: null };
+
+  const PARALLAX_PARTICLES = Array.from({ length: 150 }, (_, idx) => {
+    const theta = idx * 2.399963229728653;
+    const radiusBias = 0.08 + Math.sqrt(((idx * 0.754877666) % 1)) * 1.15;
+    return {
+      dx: Math.cos(theta) * radiusBias,
+      dy: Math.sin(theta) * radiusBias * 0.72 - 0.16,
+      z: 0.04 + ((idx + 0.5) / 150) * 0.96,
+      speed: 0.085 + (idx % 7) * 0.018,
+      baseSize: 1.4 + (idx % 4) * 1.25
+    };
+  });
+
+  function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+
+  function formatBioHtml(input) {
+    let s = String(input ?? '');
+    if (!s) return '';
+    const tokens = [];
+    const stash = (m) => {
+      const key = `\u0000TOK${tokens.length}\u0000`;
+      tokens.push(m);
+      return key;
+    };
+    s = s.replace(/<\/?(?:sup|sub|br|strong|em)\b[^>]*>|&(?:alpha|beta|gamma|delta|epsilon|kappa|lambda|mu|omega|pi|sigma|tau|Alpha|Beta|Gamma|Delta|Omega|prime|ge|le|amp|lt|gt);/g, stash);
+    s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    s = s.replace(/\b(HDL|LDL|VLDL|IDL)([23])([a-c]?)\b/g, (_, p, d, suf) => stash(`${p}<sub>${d}${suf}</sub>`));
+    const ionRe = /(?:^|[\s([/])((?:Ca|Mg|Fe|Zn|Cu|Ba)2\+|(?:Na|K|H|Li|Ag|NH4)\+|(?:Cl|F|Br|I|OH|HCO3)-|CD(?:4|8)\+)(?=$|[\s,.;:)\]/])/g;
+    s = s.replace(ionRe, (full, prefix, ion) => {
+      const m = ion.match(/^([A-Za-z0-9]+?)(\d*[+-])$/);
+      return m ? `${prefix}${stash(`${m[1]}<sup>${m[2]}</sup>`)}` : full;
+    });
+    const gasRe = /(?:^|[\s([/])((?:P[aA]?|S[aA]?|C)?O2|CO2|H2O)(?=$|[\s,.;:)\]/])/g;
+    s = s.replace(gasRe, (full, prefix, gas) => {
+      const m = gas.match(/^([A-Za-z]+?)(\d+)$/);
+      return m ? `${prefix}${stash(`${m[1]}<sub>${m[2]}</sub>`)}` : full;
+    });
+    s = s.replace(/\b10\^([+-]?\d+)/g, (_, exp) => stash(`10<sup>${exp}</sup>`));
+    const greek = [
+      ['alpha', '&alpha;'], ['beta', '&beta;'], ['gamma', '&gamma;'], ['delta', '&delta;'],
+      ['epsilon', '&epsilon;'], ['kappa', '&kappa;'], ['lambda', '&lambda;'], ['mu', '&mu;'],
+      ['omega', '&omega;'], ['pi', '&pi;'], ['sigma', '&sigma;'], ['tau', '&tau;'],
+      ['Alpha', '&Alpha;'], ['Beta', '&Beta;'], ['Gamma', '&Gamma;'], ['Delta', '&Delta;'], ['Omega', '&Omega;']
+    ];
+    for (const [word, ent] of greek) {
+      s = s.replace(new RegExp(`\\b${word}\\b`, 'g'), () => stash(ent));
+    }
+    return s.replace(/\u0000TOK(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
+  }
+
+  function setHtml(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = formatBioHtml(val);
+  }
+
+  function loadFlags() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(REQUEUE_STORAGE_KEY) || '[]');
+      if (Array.isArray(arr)) arr.forEach((id) => flaggedForRequeue.add(String(id)));
+    } catch (e) {}
+  }
+  function saveFlags() { try { localStorage.setItem(REQUEUE_STORAGE_KEY, JSON.stringify(Array.from(flaggedForRequeue))); } catch (e) {} }
+  function loadTelemetry() { try { const raw = localStorage.getItem(TELEMETRY_STORAGE_KEY); if (raw) telemetryRecords = JSON.parse(raw) || {}; } catch (e) {} }
+  function saveTelemetry() { try { localStorage.setItem(TELEMETRY_STORAGE_KEY, JSON.stringify(telemetryRecords)); } catch (e) {} }
+
+  function logTelemetryAttempt(q, isCorrect) {
+    const elapsedMs = Math.max(250, Math.round(performance.now() - gateStartTimeMs));
+    const rec = telemetryRecords[q.id] || { id: q.id, lo: q.lo, hits: 0, misses: 0, avgMs: elapsedMs, errorTags: {} };
+    rec.avgMs = Math.round((rec.avgMs + elapsedMs) / 2);
+    if (isCorrect) rec.hits += 1;
+    else {
+      rec.misses += 1;
+      const tags = [q.angle, q.phaseFocus, ...(Array.isArray(q.errorTags) ? q.errorTags : [])].filter(Boolean);
+      tags.forEach((t) => { rec.errorTags[t] = (rec.errorTags[t] || 0) + 1; });
+    }
+    telemetryRecords[q.id] = rec;
+    saveTelemetry();
+  }
+
+  function getWeakestPatterns() {
+    const counts = {};
+    Object.values(telemetryRecords).forEach((rec) => {
+      if (rec.misses > 0) Object.entries(rec.errorTags || {}).forEach(([tag, cnt]) => { counts[tag] = (counts[tag] || 0) + cnt; });
+    });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  }
+
+  function syncRequeueWithMissed(q, shouldQueue) {
+    if (!q || !q.id) return;
+    if (shouldQueue) {
+      flaggedForRequeue.add(String(q.id));
+      if (!missedQuestions.some((item) => item.id === q.id)) missedQuestions.push(q);
+    } else {
+      flaggedForRequeue.delete(String(q.id));
+      const rec = telemetryRecords[q.id];
+      if (!rec || rec.misses <= 0) missedQuestions = missedQuestions.filter((item) => item.id !== q.id);
+    }
+    saveFlags();
+    syncMissedOptionLabel();
+  }
+
+  function fisherYatesShuffle(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function shuffleQuestionOptions(q) {
+    const next = Object.assign({}, q);
+    if (Array.isArray(q.choices) && q.choices.length) {
+      const indexed = q.choices.map((text, idx) => ({ text, isCorrect: idx === q.correctIndex }));
+      const shuffled = fisherYatesShuffle(indexed);
+      next.choices = shuffled.map((item) => item.text);
+      next.correctIndex = Math.max(0, shuffled.findIndex((item) => item.isCorrect));
+    }
+    if (Array.isArray(q.rungs) && q.rungs.length) {
+      next.rungs = q.rungs.map((r) => {
+        if (!Array.isArray(r.choices) || !r.choices.length) return r;
+        const indexed = r.choices.map((text, idx) => ({ text, isCorrect: idx === r.correctIndex }));
+        const shuffled = fisherYatesShuffle(indexed);
+        return Object.assign({}, r, { choices: shuffled.map((item) => item.text), correctIndex: Math.max(0, shuffled.findIndex((item) => item.isCorrect)) });
+      });
+    }
+    return next;
+  }
+
+  function getComboMultiplier() { return Math.min(3.0, 1.0 + streak * 0.25); }
+  function getThemeForLo(loNum) { return LO_VISUAL_THEMES[String(loNum)] || LO_VISUAL_THEMES[loNum] || { tag: 'DIAGNOSTIC VOID', particleColor: '#f5dc62', gridRgb: '112, 96, 168', railColor: '#34a88f' }; }
+
+  function ensureAudioContext() {
+    if (!isSoundEnabled) return null;
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctor();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function playSfx(type) {
+    if (!isSoundEnabled || !isSfxEnabled) return;
+    try {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      const map = { steer: [340, 520, 0.08, 'triangle'], correct: [523.25, 783.99, 0.25, 'sine'], heal: [440, 880, 0.25, 'sine'], wrong: [175, 75, 0.26, 'sawtooth'], warp: [260, 680, 0.16, 'sine'] };
+      const [f0, f1, dur, wave] = map[type] || map.steer;
+      osc.type = wave; osc.frequency.setValueAtTime(f0, now); osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
+      gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.start(now); osc.stop(now + dur);
+    } catch (e) {}
+  }
+
+  function startProceduralZombiesBgm() {
+    stopProceduralZombiesBgm();
+    if (!isSoundEnabled) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    const master = ctx.createGain(); master.gain.setValueAtTime(bgmVolume * 0.45, ctx.currentTime); master.connect(ctx.destination);
+    bgmNodes.masterGain = master;
+    const d1 = ctx.createOscillator(), d2 = ctx.createOscillator(), filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.setValueAtTime(165, ctx.currentTime);
+    d1.type = 'sawtooth'; d2.type = 'sawtooth';
+    d1.frequency.setValueAtTime(55, ctx.currentTime); d2.frequency.setValueAtTime(55.45, ctx.currentTime);
+    d1.connect(filter); d2.connect(filter); filter.connect(master);
+    d1.start(); d2.start();
+    bgmNodes.droneOsc1 = d1; bgmNodes.droneOsc2 = d2;
+  }
+
+  function stopProceduralZombiesBgm() {
+    if (bgmNodes.noteIntervalId) { clearInterval(bgmNodes.noteIntervalId); bgmNodes.noteIntervalId = null; }
+    ['droneOsc1', 'droneOsc2'].forEach((k) => { if (bgmNodes[k]) { try { bgmNodes[k].stop(); bgmNodes[k].disconnect(); } catch (e) {} bgmNodes[k] = null; } });
+    if (bgmNodes.masterGain) { try { bgmNodes.masterGain.disconnect(); } catch (e) {} bgmNodes.masterGain = null; }
+  }
+
+  function syncSoundControlsUI() {
+    setText('master-sound-btn', isSoundEnabled ? '🔊 Sound: ON' : '🔇 Sound: OFF');
+    setText('audio-toggle-btn', (isSoundEnabled && isSfxEnabled) ? '🔊 SFX: ON' : '🔇 SFX: OFF');
+    setText('menu-bgm-btn', (isSoundEnabled && isBgmPlaying) ? (customBgmUrl ? `🎵 Custom BGM: ON (${customBgmName})` : '🎵 Zombies BGM: ON') : '🎵 Zombies BGM: OFF');
+    setText('bgm-vol-label', `${Math.round(bgmVolume * 100)}%`);
+  }
+
+  function renderDossierBullets(el, input) {
+    if (!el) return;
+    const items = (Array.isArray(input) ? input : [input])
+      .flatMap((line) => String(line || '').split(/\n|<br\s*\/?>/i))
+      .map((line) => line.replace(/^[\s•\-\*]+/, '').trim())
+      .filter(Boolean)
+      .flatMap((line) => line.split(/(?<=[.!?])\s+(?=[A-Z0-9])/))
+      .map((s) => s.replace(/^[\s•\-\*]+/, '').trim())
+      .filter(Boolean);
+    el.innerHTML = items.map((s) => `<p class="dossier-line">• ${formatBioHtml(s)}</p>`).join('');
+  }
+
+  function syncMissedOptionLabel() {
+    const opt = document.getElementById('missed-sector-option');
+    if (opt) opt.textContent = `🎯 Missed & Re-Queued Gates (${missedQuestions.length})`;
+  }
+
+  function syncBackwardButtonsUI() {
+    const btn = document.getElementById('menu-prev-gate-btn');
+    if (btn) {
+      btn.disabled = completedHistory.length === 0;
+      btn.textContent = completedHistory.length > 0 ? `◀ Review Last Gate (${completedHistory.length}) [B]` : '◀ Review Last Gate [B]';
+    }
+  }
+
+  function updateTelemetryBanner() {
+    const banner = document.getElementById('telemetry-weakest-text');
+    if (!banner) return;
+    const weakest = getWeakestPatterns();
+    const reqNote = flaggedForRequeue.size > 0 ? ` • Re-Queued: ${flaggedForRequeue.size}` : '';
+    banner.innerHTML = weakest.length
+      ? `<strong>Top Error Patterns:</strong> ${weakest.slice(0, 2).map(([t, c]) => `${formatBioHtml(t)} (${c}x)`).join(' • ')}${reqNote}`
+      : `<strong>Error Telemetry:</strong> Clean run so far${reqNote}.`;
+  }
+
+  function buildSkillTree() {
+    const grid = document.getElementById('skill-tree-grid');
+    if (!grid) return;
+    const secVal = document.getElementById('sector-filter')?.value || 'all';
+    let masteredLos = 0;
+    grid.innerHTML = CODEX_DATA.map((c) => {
+      const loQs = ALL_QUESTIONS.filter((q) => q.lo === c.lo);
+      const done = loQs.filter((q) => masteredIds.includes(q.id)).length;
+      const isMastered = done === loQs.length && loQs.length > 0;
+      if (isMastered) masteredLos++;
+      const isActive = String(secVal) === String(c.lo);
+      return `<button type="button" class="skill-node ${isMastered ? 'is-mastered' : ''} ${isActive ? 'is-active-filter' : ''}" onclick="XRRunner.selectSectorFromTree(${c.lo})">
+        <div class="skill-node-top"><span>LO ${c.lo}</span><span>${done}/${loQs.length}</span></div>
+        <div class="skill-node-title">${formatBioHtml(c.entity)}</div>
+        <div class="skill-node-meta">${isMastered ? '✔ MASTERED' : 'TAP TO DEPLOY'}</div>
+      </button>`;
+    }).join('');
+    const acc = answeredCount > 0 ? `${Math.round((correctCount / answeredCount) * 100)}%` : '--%';
+    setText('mastery-summary', `Mastered: ${masteredLos} / ${CODEX_DATA.length} LOs • Accuracy: ${acc}`);
+    updateTelemetryBanner();
+    syncBackwardButtonsUI();
+  }
+
+  function initDynamicSelectors() {
+    document.title = CFG.title;
+    setText('drawer-title', CFG.title);
+    setText('drawer-kicker', isSocraticMode() ? `${CFG.kicker} • SOCRATIC MODE` : CFG.kicker);
+    setText('codex-title', `Master Raid Loot Codex (${CODEX_DATA.length} Objectives)`);
+    setText('summary-subtitle', CFG.title);
+
+    const sectorSelect = document.getElementById('sector-filter');
+    if (sectorSelect) {
+      sectorSelect.innerHTML =
+        `<option value="all">All Sectors (${ALL_QUESTIONS.length} Gates)</option>` +
+        CODEX_DATA.map((c) => `<option value="${c.lo}">LO ${c.lo}: ${c.entity}</option>`).join('') +
+        `<option value="missed" id="missed-sector-option">🎯 Missed &amp; Re-Queued Gates (${missedQuestions.length})</option>`;
+    }
+
+    const codexPillStrip = document.getElementById('codex-tag-strip');
+    if (codexPillStrip) {
+      codexPillStrip.innerHTML =
+        `<button type="button" class="phase-mix-pill is-selected" data-codex-tag="all" onclick="XRRunner.setCodexTag('all')">All Objectives</button>` +
+        CODEX_TAGS.map((t) => `<button type="button" class="phase-mix-pill" data-codex-tag="${t.id}" onclick="XRRunner.setCodexTag('${t.id}')">${t.label}</button>`).join('');
+    }
+    buildSkillTree();
+  }
+
+  function buildDeck(randomize, customSource) {
+    const secVal = document.getElementById('sector-filter')?.value || 'all';
+    const angVal = document.getElementById('angle-filter')?.value || 'all';
+    let pool = Array.isArray(customSource) && customSource.length
+      ? customSource.slice()
+      : (secVal === 'missed' ? missedQuestions.slice() : ALL_QUESTIONS.filter((q) => (secVal === 'all' || String(q.lo) === String(secVal)) && (angVal === 'all' || q.angle === angVal) && (phaseFilter === 'all' || q.phaseFocus === phaseFilter)));
+    if (!pool.length) pool = ALL_QUESTIONS.slice();
+    activeDeck = (randomize ? fisherYatesShuffle(pool) : pool.slice()).map(shuffleQuestionOptions);
+  }
+
+  function getCurrentQuestion() {
+    if (!activeDeck.length) buildDeck(false);
+    return activeDeck[currentIndex] || activeDeck[0];
+  }
+
+  function scheduleMetadataAutoHide() {
+    const metaRow = document.getElementById('question-meta-row');
+    if (!metaRow) return;
+    clearTimeout(metaFadeTimeoutId);
+    metaRow.classList.remove('is-faded');
+    metaFadeTimeoutId = setTimeout(() => metaRow.classList.add('is-faded'), CFG.metaFadeMs);
+  }
+
+  function updateLaneHighlight() {
+    for (let i = 0; i < 3; i++) {
+      document.getElementById(`lane-${i}-card`)?.classList.toggle('is-targeted', i === currentLane);
+      document.getElementById(`lane-${i}-card`)?.classList.toggle('is-selected', hasChosenLane && i === currentLane);
+    }
+  }
+
+  function updateQuestionStageUI() {
+    const q = getCurrentQuestion();
+    if (!q) return;
+    const theme = getThemeForLo(q.lo);
+    const active = getActivePromptChoicesAndAnswer(q);
+    setHtml('lo-badge', q.loTitle);
+    setText('angle-badge', active.rungLabel ? `SOCRATIC • ${active.rungLabel}` : String(q.angle || '').replace('->', '→'));
+    setText('phase-badge', q.phaseFocus);
+    setHtml('corridor-badge', `CORRIDOR: ${theme.tag}`);
+    setHtml('q-stem-text', active.stem);
+    setHtml('q-clue-text', getQuestionHint(q, socraticState.hintTier));
+    setHtml('hints-meta-ref', Array.isArray(q.hintLadder) && q.hintLadder.length
+      ? `${q.loTitle} • Hint ${Math.min(socraticState.hintTier + 1, q.hintLadder.length)}/${q.hintLadder.length}`
+      : `${q.loTitle} • ${q.phaseFocus}`);
+    const canShowLabs = Boolean(q.hasLabs && q.labs?.length) && (!isSocraticMode() || socraticState.revealedLabs || !q.gateLabs);
+    document.getElementById('lab-trigger-row')?.classList.toggle('is-visible', canShowLabs);
+    for (let i = 0; i < 3; i++) {
+      setHtml(`lane-${i}-text`, active.choices[i] || '');
+      const card = document.getElementById(`lane-${i}-card`);
+      if (card) { card.classList.remove('is-holding', 'is-flagged-fade', 'is-fused', 'is-selected'); card.style.pointerEvents = ''; }
+    }
+    updateLaneHighlight();
+    scheduleMetadataAutoHide();
+    gateStartTimeMs = performance.now();
+  }
+
+  function syncTimerControlsUI() {
+    const modeSel = document.getElementById('times-up-select');
+    const chip = document.getElementById('timer-chip');
+    if (modeSel) modeSel.value = isTimesUpFailEnabled ? 'fail' : 'hold';
+    if (isUntimedSocratic()) {
+      setText('menu-timer-btn', '⏱ Socratic: Untimed');
+      if (chip) {
+        chip.classList.add('is-off');
+        chip.classList.remove('is-urgent');
+        const valEl = document.getElementById('timer-val');
+        if (valEl) valEl.textContent = 'SOC';
+        else chip.textContent = '⏱ SOCRATIC';
+      }
+      return;
+    }
+    setText('menu-timer-btn', isTimerEnabled ? '⏱ 85s Timer: ON [T]' : '⏱ 85s Timer: OFF [T]');
+    if (!chip) return;
+    chip.classList.toggle('is-off', !isTimerEnabled);
+    chip.classList.toggle('is-urgent', isTimerEnabled && timeRemaining <= 10);
+    const valEl = document.getElementById('timer-val');
+    if (valEl) valEl.textContent = isTimerEnabled ? `${timeRemaining}s` : 'OFF';
+    else chip.textContent = isTimerEnabled ? `⏱ ${timeRemaining}s` : '⏱ OFF';
+  }
+
+  function startQuestionTimer() {
+    clearInterval(timerIntervalId);
+    timeRemaining = CFG.timerSeconds || 85;
+    syncTimerControlsUI();
+    if (isUntimedSocratic() || !isTimerEnabled) return;
+    timerIntervalId = setInterval(() => {
+      if (isModalOpen || isMenuOpen || isRunFinished || isHoldSequenceActive || !isTimerEnabled || isUntimedSocratic()) return;
+      if (timeRemaining > 0) {
+        timeRemaining--;
+        syncTimerControlsUI();
+        if (timeRemaining === 0 && isTimesUpFailEnabled) { clearInterval(timerIntervalId); resolveGateChoice(-1); }
+      }
+    }, 1000);
+  }
+
+  function syncHintsUI() {
+    const app = document.getElementById('xr-app');
+    if (app) { app.classList.toggle('hints-visible', isHintsVisible); app.classList.toggle('hints-hidden', !isHintsVisible); }
+    setText('menu-hints-btn', isHintsVisible ? '💡 Hints: ON [H]' : '💡 Hints: OFF [H]');
+  }
+
+  function updateTelemetryUI() {
+    const clampedHp = Math.max(0, Math.min(CFG.maxHp, playerHp));
+    const fill = document.getElementById('hp-bar-fill');
+    if (fill) fill.style.width = `${clampedHp}%`;
+    document.getElementById('hp-chip')?.classList.toggle('is-low', clampedHp <= 30);
+    setText('hp-text', `${clampedHp}`);
+    setText('xp-text', `${playerXp}`);
+    setText('streak-text', `${streak}`);
+    setText('progress-text', `${Math.min(currentIndex + 1, activeDeck.length)}/${activeDeck.length}`);
+    syncTimerControlsUI();
+    syncSoundControlsUI();
+    syncBackwardButtonsUI();
+  }
+
+  function populateOutcomeModal(q, chosenLane, isCorrect, xpDelta, hpDeltaLabel, isTimesUp, isHistoryReview) {
+    activeModalQuestion = q;
+    const label = (q.shortAnswer && q.shortAnswer.trim()) || (q.choices && q.choices[q.correctIndex]) || 'Correct Answer';
+    const prefix = isHistoryReview ? `[REVIEW ${reviewingHistoryIdx + 1}/${completedHistory.length}] ` : '';
+    const v = document.getElementById('outcome-verdict');
+    if (v) {
+      v.innerHTML = isTimesUp
+        ? `${prefix}⏱ TIME'S UP — ${formatBioHtml(label)}`
+        : `${prefix}${isCorrect ? '✔ CORRECT' : '✖ INCORRECT'} — ${formatBioHtml(label)}`;
+      v.className = `popup-verdict ${isCorrect ? 'is-correct' : 'is-wrong'}`;
+    }
+    setText('outcome-xp-delta', isCorrect ? `+${xpDelta} XP` : '+0 XP');
+    setText('outcome-hp-delta', hpDeltaLabel);
+    setHtml('outcome-lo-ref', `${q.loTitle} • ${String(q.angle || '').replace('->', '→')} • ${q.phaseFocus}`);
+    setHtml('outcome-question-text', q.stem);
+    setHtml('your-choice-text', isTimesUp ? "⏱ Time's Up (No Selection)" : ((q.choices && q.choices[chosenLane]) || ''));
+    setHtml('correct-choice-text', (q.choices && q.choices[q.correctIndex]) || '');
+    const box = document.getElementById('your-choice-box');
+    if (box) box.className = `choice-box ${isCorrect ? 'is-right' : 'is-wrong'}`;
+    renderDossierBullets(document.getElementById('dossier-explanation'), q.explanation);
+    renderDossierBullets(document.getElementById('dossier-board-clue'), [q.secondOrderClue, `Quick Hint: ${getQuestionHint(q, 0)}`]);
+    renderDossierBullets(document.getElementById('dossier-pathogenesis'), q.phase1Pearl);
+    renderDossierBullets(document.getElementById('dossier-morphology'), q.phase2Hallmark);
+    renderDossierBullets(document.getElementById('dossier-epi-tx'), q.phase3Secret);
+    renderDossierBullets(document.getElementById('dossier-angle-1'), q.dossierBullets?.p1 || [q.phase1Pearl]);
+    renderDossierBullets(document.getElementById('dossier-angle-2'), q.dossierBullets?.p2 || [q.phase2Hallmark]);
+    renderDossierBullets(document.getElementById('dossier-angle-3'), q.dossierBullets?.p3 || [q.phase3Secret]);
+    const cb = document.getElementById('requeue-question-checkbox');
+    if (cb) cb.checked = !isCorrect || flaggedForRequeue.has(String(q.id)) || missedQuestions.some((m) => m.id === q.id);
+    const prevBtn = document.getElementById('prev-gate-review-btn');
+    if (prevBtn) prevBtn.disabled = (isHistoryReview ? reviewingHistoryIdx - 1 : completedHistory.length - 2) < 0;
+    document.getElementById('outcome-backdrop')?.classList.add('is-open');
+  }
+
+  function advanceSocraticRung(q, passed) {
+    if (!passed) socraticState.missedAnyRung = true;
+    const totalRungs = Array.isArray(q.rungs) ? q.rungs.length : 0;
+    if (socraticState.currentRung < totalRungs - 1) {
+      socraticState.currentRung += 1;
+      socraticState.hintTier = 0;
+      socraticState.revealedLabs = true;
+      return { done: false, nextRung: q.rungs[socraticState.currentRung] };
+    }
+    return { done: true, missedAny: socraticState.missedAnyRung };
+  }
+
+  function resolveGateChoice(chosenLane, options = {}) {
+    clearInterval(timerIntervalId);
+    const q = getCurrentQuestion();
+    const active = getActivePromptChoicesAndAnswer(q);
+    const isTimesUp = chosenLane === -1;
+    const isCorrect = !isTimesUp && chosenLane === active.correctIndex;
+
+    if (isSocraticMode() && Array.isArray(q.rungs) && q.rungs.length > 0 && !options.forceFinal) {
+      const rungIdx = socraticState.currentRung;
+      socraticState.rungAttempts[rungIdx] = (socraticState.rungAttempts[rungIdx] || 0) + 1;
+      playSfx(isCorrect ? 'correct' : 'wrong');
+      const step = advanceSocraticRung(q, isCorrect);
+      if (!step.done) {
+        hasChosenLane = false;
+        currentLane = 1;
+        updateQuestionStageUI();
+        return;
+      }
+      options.socraticMissedAny = step.missedAny;
+    }
+
+    document.getElementById('lab-backdrop')?.classList.remove('is-open');
+    isModalOpen = true; isHoldSequenceActive = false; reviewingHistoryIdx = -1;
+    const finalCorrect = options.socraticMissedAny === undefined ? isCorrect : !options.socraticMissedAny;
+    answeredCount++;
+    logTelemetryAttempt(q, finalCorrect);
+    let xpDelta = 0, hpDeltaLabel = '';
+    if (finalCorrect) {
+      correctCount++; streak++; bestStreak = Math.max(bestStreak, streak);
+      if (!masteredIds.includes(q.id)) masteredIds.push(q.id);
+      const prevHp = playerHp;
+      playerHp = Math.min(CFG.maxHp, playerHp + CFG.hpReward);
+      hpDeltaLabel = playerHp - prevHp > 0 ? `+${playerHp - prevHp} HP` : 'MAX HP';
+      xpDelta = Math.round(100 * getComboMultiplier());
+      playerXp += xpDelta; bestXp = Math.max(bestXp, playerXp);
+      healCheckpointCounter++;
+      if (healCheckpointCounter >= CFG.healStreakStep) {
+        healCheckpointCounter = 0;
+        const b = playerHp;
+        playerHp = Math.min(CFG.maxHp, playerHp + CFG.healAmount);
+        hpDeltaLabel = playerHp - b > 0 ? `+${playerHp - b} HP` : 'MAX HP';
+        playSfx('heal');
+      } else playSfx('correct');
+      if (options.forceRequeue) syncRequeueWithMissed(q, true);
+    } else {
+      streak = 0; healCheckpointCounter = 0;
+      playerHp = Math.max(0, playerHp - CFG.hpPenalty);
+      hpDeltaLabel = `-${CFG.hpPenalty} HP`;
+      syncRequeueWithMissed(q, true);
+      playSfx('wrong');
+    }
+    const entry = { question: q, chosenLane, isCorrect: finalCorrect, xpDelta, hpDeltaLabel, isTimesUp };
+    const idx = completedHistory.findIndex((e) => e.question.id === q.id);
+    if (idx >= 0) completedHistory[idx] = entry; else completedHistory.push(entry);
+    updateTelemetryUI();
+    populateOutcomeModal(q, chosenLane, finalCorrect, xpDelta, hpDeltaLabel, isTimesUp, false);
+  }
+
+  function prepareNextGate() {
+    resetSocraticState();
+    currentLane = 1; hasChosenLane = false; craftVisualLane = 1; gateDistance = CFG.gateStartDistance;
+    isHoldSequenceActive = false; warpSurgeTimer = 0.45; portalFlareLane = -1; portalFlareTimer = 0;
+    updateQuestionStageUI(); updateTelemetryUI(); startQuestionTimer(); playSfx('warp');
+  }
+
+  function resetRunState() {
+    currentIndex = 0; playerHp = CFG.maxHp; playerXp = 0; streak = 0; correctCount = 0; answeredCount = 0;
+    healCheckpointCounter = 0; completedHistory = []; reviewingHistoryIdx = -1; isRunFinished = false; isModalOpen = false;
+    if (document.getElementById('sector-filter')?.value !== 'missed') missedQuestions = [];
+    syncMissedOptionLabel(); prepareNextGate();
+  }
+
+  function openSummaryModal(opts = {}) {
+    isRunFinished = true; isHoldSequenceActive = false; clearInterval(timerIntervalId);
+    const endedEarly = Boolean(opts && opts.endedEarly);
+    const acc = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
+    const title = document.getElementById('summary-title');
+    if (title) {
+      title.textContent = playerHp <= 0 ? 'BIO-SUIT BREACHED (0 HP)' : (endedEarly ? 'RUN ENDED EARLY — CHOOSE NEXT ACTION' : 'DIAGNOSTIC RUN COMPLETE');
+      title.className = `popup-verdict ${playerHp <= 0 ? 'is-wrong' : 'is-correct'}`;
+    }
+    setText('sum-xp', `${playerXp}`); setText('sum-acc', `${acc}%`); setText('sum-streak', `${bestStreak}`); setText('sum-hp', `${Math.max(0, playerHp)}`);
+    const list = document.getElementById('missed-review-list');
+    const retryBtn = document.getElementById('retry-missed-btn');
+    if (list) {
+      if (!missedQuestions.length) {
+        list.innerHTML = '<div class="missed-empty">✔ FLAWLESS RUN — ZERO MISSED OR RE-QUEUED GATES!</div>';
+        if (retryBtn) retryBtn.style.display = 'none';
+      } else {
+        list.innerHTML = missedQuestions.map((mq) => `<div class="missed-item"><strong style="color:var(--secondary)">${formatBioHtml(mq.loTitle)} • [RE-QUEUED]</strong><br>${formatBioHtml(mq.stem)}<br><strong>Correct:</strong> ${formatBioHtml((mq.choices && mq.choices[mq.correctIndex]) || '')}</div>`).join('');
+        if (retryBtn) { retryBtn.style.display = 'inline-flex'; retryBtn.textContent = `🎯 Retry Missed & Re-Queued (${missedQuestions.length})`; }
+      }
+    }
+    isModalOpen = true;
+    document.getElementById('summary-backdrop')?.classList.add('is-open');
+  }
+
+  function bindHolds() {
+    for (let i = 0; i < 3; i++) {
+      const card = document.getElementById(`lane-${i}-card`);
+      if (!card || card.dataset.holdBound === 'true') continue;
+      card.dataset.holdBound = 'true';
+      let holdT = null, held = false, suppressClick = false;
+      card.addEventListener('pointerdown', () => {
+        if (isModalOpen || isMenuOpen || isRunFinished || isHoldSequenceActive) return;
+        held = false; suppressClick = false; currentLane = i; updateLaneHighlight();
+        card.classList.remove('is-holding', 'is-flagged-fade'); void card.offsetWidth; card.classList.add('is-holding');
+        holdT = setTimeout(() => {
+          held = true; suppressClick = true; isHoldSequenceActive = true;
+          syncRequeueWithMissed(getCurrentQuestion(), true);
+          card.classList.remove('is-holding'); card.classList.add('is-flagged-fade');
+          setTimeout(() => card.classList.remove('is-flagged-fade'), 380);
+          setTimeout(() => { currentLane = i; hasChosenLane = true; resolveGateChoice(i, { forceRequeue: true }); }, CFG.postHoldReviewDelayMs);
+        }, CFG.holdToFlagMs);
+      });
+      const release = (trigger) => {
+        if (holdT) { clearTimeout(holdT); holdT = null; }
+        card.classList.remove('is-holding');
+        if (!held && !isHoldSequenceActive && trigger) { suppressClick = true; PublicAPI.selectLaneAndResolve(i); }
+      };
+      card.addEventListener('pointerup', () => release(true));
+      card.addEventListener('pointercancel', () => release(false));
+      card.addEventListener('pointerleave', () => release(false));
+      card.addEventListener('click', (e) => { if (suppressClick) { suppressClick = false; e.preventDefault(); } });
+    }
+    const cb = document.getElementById('requeue-question-checkbox');
+    if (cb && !cb.dataset.bound) {
+      cb.dataset.bound = 'true';
+      cb.addEventListener('change', () => { if (activeModalQuestion) { syncRequeueWithMissed(activeModalQuestion, cb.checked); updateTelemetryBanner(); } });
+    }
+  }
+
+  function renderRunnerFrame(ts) {
+    const canvas = document.getElementById('xr-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.25);
+    const w = canvas.clientWidth || 390, h = canvas.clientHeight || 360;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    const dt = lastFrameTime ? Math.min(0.05, (ts - lastFrameTime) / 1000) : 0.016;
+    lastFrameTime = ts; particleTime += dt;
+    if (warpSurgeTimer > 0) warpSurgeTimer = Math.max(0, warpSurgeTimer - dt);
+    if (portalFlareTimer > 0) portalFlareTimer = Math.max(0, portalFlareTimer - dt);
+    if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive) {
+      gateDistance = Math.max(CFG.stopDistanceMeters, gateDistance - CFG.gateApproachSpeed * dt);
+      trackScrollOffset = (trackScrollOffset + dt * (gateDistance > CFG.stopDistanceMeters ? 2.1 : 0.35)) % 1;
+    }
+    craftVisualLane += (currentLane - craftVisualLane) * Math.min(1, dt * 14);
+    const q = getCurrentQuestion();
+    const theme = getThemeForLo(q.lo);
+    const isLight = document.documentElement.classList.contains('is-inverted');
+    const isPhone = w <= 600;
+    const horizonY = h * (isPhone ? 0.50 : 0.57);
+    const vpX = w * 0.5, floorH = h - horizonY;
+    ctx.save(); ctx.scale(dpr, dpr);
+    ctx.fillStyle = isLight ? '#f1f5f9' : '#090915'; ctx.fillRect(0, 0, w, h);
+    const rgb = isLight ? '100,116,139' : (theme.gridRgb || '112,96,168');
+    ctx.save(); ctx.beginPath(); ctx.rect(0, horizonY, w, floorH); ctx.clip();
+    for (let i = 0; i < 16; i++) {
+      const p = Math.pow((i + trackScrollOffset) / 16, 2.35);
+      ctx.strokeStyle = `rgba(${rgb},${(0.05 + p * 0.32).toFixed(2)})`;
+      ctx.beginPath(); ctx.moveTo(0, horizonY + p * floorH); ctx.lineTo(w, horizonY + p * floorH); ctx.stroke();
+    }
+    for (let c = -22; c <= 22; c++) {
+      ctx.strokeStyle = `rgba(${rgb},0.22)`;
+      ctx.beginPath(); ctx.moveTo(vpX + c * w * 0.005, horizonY); ctx.lineTo(vpX + c * w * 0.11, h); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = theme.particleColor || '#f5dc62';
+    for (let i = 0; i < PARALLAX_PARTICLES.length; i++) {
+      const p = PARALLAX_PARTICLES[i];
+      if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive) { p.z -= p.speed * dt; if (p.z <= 0.03) p.z = 1; }
+      const inv = 1 / (p.z + 0.14), d = 1 - p.z;
+      const px = vpX + p.dx * w * 0.58 * inv * 0.22, py = horizonY + p.dy * h * 0.64 * inv * 0.24;
+      const sz = Math.max(1.2, p.baseSize * (0.28 + Math.pow(d, 2.2) * 1.9));
+      ctx.globalAlpha = Math.min(0.88, Math.pow(d, 0.7) * 0.85 + 0.08);
+      ctx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+    const bx = isPhone ? [vpX - w * 0.44, vpX, vpX + w * 0.44] : [vpX - w * 0.27, vpX, vpX + w * 0.27];
+    for (let l = 0; l < 3; l++) {
+      ctx.strokeStyle = isLight ? '#0d9488' : (theme.railColor || '#34a88f');
+      ctx.lineWidth = l === currentLane ? 3.2 : 2.1;
+      ctx.beginPath(); ctx.moveTo(vpX + (l - 1) * 28, horizonY); ctx.lineTo(bx[l], h); ctx.stroke();
+    }
+    portalHitboxes = [];
+    const rect = canvas.getBoundingClientRect();
+    for (let l = 0; l < 3; l++) {
+      const card = document.getElementById(`lane-${l}-card`);
+      let box = { lane: l, x: vpX + (l - 1) * w * 0.3 - 120, y: h * 0.4, w: 240, h: 120 };
+      if (card && rect.width > 0) {
+        const r = card.getBoundingClientRect();
+        box = { lane: l, x: r.left - rect.left, y: r.top - rect.top, w: r.width, h: r.height };
+      }
+      portalHitboxes.push(box);
+      ctx.strokeStyle = LANE_COLORS[l]; ctx.lineWidth = l === currentLane ? 4 : 2.5;
+      ctx.strokeRect(box.x, box.y, box.w, box.h);
+    }
+    ctx.restore();
+    animFrameId = requestAnimationFrame(renderRunnerFrame);
+  }
+
+  const PublicAPI = {
+    isSocraticMode,
+    getQuestionHint,
+    formatBioHtml,
+    toggleMenuDrawer() {
+      isMenuOpen = !isMenuOpen;
+      document.getElementById('menu-backdrop')?.classList.toggle('is-open', isMenuOpen);
+      document.getElementById('menu-toggle-btn')?.setAttribute('aria-expanded', String(isMenuOpen));
+      if (isMenuOpen) { syncMissedOptionLabel(); buildSkillTree(); }
+    },
+    toggleLightMode() { document.documentElement.classList.toggle('is-inverted'); playSfx('steer'); },
+    toggleHintsBar() {
+      const q = getCurrentQuestion();
+      if (isHintsVisible && q && Array.isArray(q.hintLadder) && socraticState.hintTier < q.hintLadder.length - 1) {
+        socraticState.hintTier += 1;
+        setHtml('q-clue-text', getQuestionHint(q, socraticState.hintTier));
+        setHtml('hints-meta-ref', `${q.loTitle} • Hint ${socraticState.hintTier + 1}/${q.hintLadder.length}`);
+        playSfx('steer');
+        return;
+      }
+      isHintsVisible = !isHintsVisible;
+      if (isHintsVisible && q) setHtml('q-clue-text', getQuestionHint(q, socraticState.hintTier));
+      syncHintsUI();
+      playSfx('steer');
+    },
+    openLabModal() {
+      const q = getCurrentQuestion();
+      if (!q?.hasLabs || !q.labs?.length) return;
+      socraticState.revealedLabs = true;
+      const wrap = document.getElementById('lab-panels-wrap');
+      if (wrap) {
+        wrap.innerHTML = `<div class="lab-category-block"><div class="lab-cards-grid">${q.labs.map((l) => `<div class="lab-card is-${l.status || 'normal'}"><strong>${formatBioHtml(l.name)}: ${formatBioHtml(l.value)}</strong><small>Ref: ${formatBioHtml(l.ref || '—')}</small></div>`).join('')}</div></div>`;
+      }
+      isModalOpen = true; document.getElementById('lab-backdrop')?.classList.add('is-open');
+    },
+    closeLabModal() { document.getElementById('lab-backdrop')?.classList.remove('is-open'); isModalOpen = false; },
+    openCodex() {
+      const tbody = document.getElementById('codex-tbody');
+      if (tbody) tbody.innerHTML = CODEX_DATA.map((r) => `<tr><td><strong>LO ${r.lo}: ${formatBioHtml(r.entity)}</strong></td><td>${formatBioHtml(r.etiology)}</td><td>${formatBioHtml(r.pathogenesis)}</td><td>${formatBioHtml(r.hallmarks)}</td><td>${formatBioHtml(r.clinical)}</td><td>${formatBioHtml(r.management)}</td></tr>`).join('');
+      isModalOpen = true; document.getElementById('codex-backdrop')?.classList.add('is-open');
+    },
+    closeCodex() { document.getElementById('codex-backdrop')?.classList.remove('is-open'); isModalOpen = false; },
+    openCodexFromMenu() { if (isMenuOpen) this.toggleMenuDrawer(); this.openCodex(); },
+    setCodexTag(tag) { codexTag = tag; },
+    renderCodexTable() { this.openCodex(); },
+    skipCurrentQuestion() { if (currentIndex + 1 >= activeDeck.length) openSummaryModal(); else { currentIndex++; prepareNextGate(); } },
+    skipFromMenu() { if (isMenuOpen) this.toggleMenuDrawer(); this.skipCurrentQuestion(); },
+    reviewPreviousGate() {
+      if (!completedHistory.length) return;
+      const idx = reviewingHistoryIdx > 0 ? reviewingHistoryIdx - 1 : completedHistory.length - 1;
+      reviewingHistoryIdx = idx;
+      const item = completedHistory[idx];
+      isModalOpen = true;
+      populateOutcomeModal(item.question, item.chosenLane, item.isCorrect, item.xpDelta, item.hpDeltaLabel, item.isTimesUp, true);
+    },
+    toggleTimerActive() {
+      if (isUntimedSocratic()) return;
+      isTimerEnabled = !isTimerEnabled;
+      if (isTimerEnabled) startQuestionTimer();
+      else { clearInterval(timerIntervalId); syncTimerControlsUI(); }
+    },
+    startTimedSession() {
+      if (isUntimedSocratic()) return;
+      isTimerEnabled = true; isTimesUpFailEnabled = true;
+      if (isMenuOpen) this.toggleMenuDrawer();
+      startQuestionTimer();
+    },
+    applyTimerSettings() { const s = document.getElementById('times-up-select'); if (s) isTimesUpFailEnabled = s.value === 'fail'; syncTimerControlsUI(); },
+    toggleMasterSound() { isSoundEnabled = !isSoundEnabled; if (!isSoundEnabled) stopProceduralZombiesBgm(); syncSoundControlsUI(); },
+    toggleSfx() { isSfxEnabled = !isSfxEnabled; syncSoundControlsUI(); },
+    toggleBgm() { isBgmPlaying = !isBgmPlaying; if (isBgmPlaying) startProceduralZombiesBgm(); else stopProceduralZombiesBgm(); syncSoundControlsUI(); },
+    updateBgmVolume(v) { bgmVolume = Math.max(0, Math.min(1, Number(v) / 100)); syncSoundControlsUI(); },
+    handleCustomBgmUpload(evt) {
+      const f = evt.target?.files?.[0];
+      if (!f) return;
+      customBgmUrl = URL.createObjectURL(f); customBgmName = f.name; isBgmPlaying = true;
+      const audio = document.getElementById('custom-bgm-audio');
+      if (audio) { audio.src = customBgmUrl; audio.volume = bgmVolume; audio.play().catch(() => {}); }
+      syncSoundControlsUI();
+    },
+    applyFilters() { buildDeck(false); resetRunState(); buildSkillTree(); },
+    setPhaseFilter(v) { phaseFilter = v; this.applyFilters(); },
+    selectSectorFromTree(lo) { const s = document.getElementById('sector-filter'); if (s) s.value = String(lo); this.applyFilters(); if (isMenuOpen) this.toggleMenuDrawer(); },
+    endRunNow() { if (isMenuOpen) this.toggleMenuDrawer(); openSummaryModal({ endedEarly: true }); },
+    openSummaryModal,
+    closeSummaryModal() { document.getElementById('summary-backdrop')?.classList.remove('is-open'); isModalOpen = false; },
+    restartOrdered() { document.getElementById('summary-backdrop')?.classList.remove('is-open'); if (isMenuOpen) this.toggleMenuDrawer(); buildDeck(false); resetRunState(); },
+    restartRandomized() { document.getElementById('summary-backdrop')?.classList.remove('is-open'); if (isMenuOpen) this.toggleMenuDrawer(); buildDeck(true); resetRunState(); },
+    retryMissedOnly() {
+      if (!missedQuestions.length) return this.restartOrdered();
+      const copy = missedQuestions.slice();
+      document.getElementById('summary-backdrop')?.classList.remove('is-open');
+      buildDeck(true, copy); resetRunState();
+    },
+    previewLaneTarget(i) { if (!isModalOpen && !isMenuOpen && currentLane !== i) { currentLane = i; updateLaneHighlight(); playSfx('steer'); } },
+    selectLaneAndResolve(i) { if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive) { currentLane = i; hasChosenLane = true; resolveGateChoice(i); } },
+    scrollOutcomeBody(dy) { const b = document.getElementById('outcome-scroll-body'); if (b) b.scrollTop += dy; },
+    continueToNextGate() {
+      document.getElementById('outcome-backdrop')?.classList.remove('is-open');
+      isModalOpen = false; reviewingHistoryIdx = -1; activeModalQuestion = null;
+      if (playerHp <= 0 || currentIndex + 1 >= activeDeck.length) openSummaryModal();
+      else { currentIndex++; prepareNextGate(); }
+    },
+    exportMissedToAnkiCSV() {
+      if (!missedQuestions.length) return;
+      const csv = missedQuestions.map((q) => `"${q.stem.replace(/"/g, '""')}","${((q.choices && q.choices[q.correctIndex]) || '').replace(/"/g, '""')}"`).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `${CFG.lectureTag}_Missed_Anki_Cloze.csv`;
+      a.click();
+    }
+  };
+
+  window.XRRunner = PublicAPI;
+
+  function init() {
+    loadTelemetry(); loadFlags();
+    if (flaggedForRequeue.size) {
+      ALL_QUESTIONS.forEach((q) => { if (flaggedForRequeue.has(String(q.id)) && !missedQuestions.some((m) => m.id === q.id)) missedQuestions.push(q); });
+    }
+    initDynamicSelectors(); bindHolds(); syncHintsUI(); syncMissedOptionLabel(); buildDeck(false); updateTelemetryUI(); prepareNextGate();
+    const canvas = document.getElementById('xr-canvas');
+    if (canvas) {
+      canvas.addEventListener('click', (evt) => {
+        const r = canvas.getBoundingClientRect();
+        const cx = evt.clientX - r.left, cy = evt.clientY - r.top;
+        const hit = portalHitboxes.find((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h);
+        if (hit) PublicAPI.selectLaneAndResolve(hit.lane);
+      });
+    }
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      const outcomeOpen = document.getElementById('outcome-backdrop')?.classList.contains('is-open');
+      if (e.key === 'Escape') { PublicAPI.closeLabModal(); PublicAPI.closeCodex(); PublicAPI.closeSummaryModal(); if (isMenuOpen) PublicAPI.toggleMenuDrawer(); return; }
+      if (outcomeOpen) {
+        if (k === 'b') PublicAPI.reviewPreviousGate();
+        else if (k === ' ' || k === 'enter') { e.preventDefault(); PublicAPI.continueToNextGate(); }
+        return;
+      }
+      if (k === 'm') PublicAPI.toggleMenuDrawer();
+      else if (k === 'b') PublicAPI.reviewPreviousGate();
+      else if (k === 'l') PublicAPI.openLabModal();
+      else if (k === 'h') PublicAPI.toggleHintsBar();
+      else if (k === 'c') PublicAPI.openCodex();
+      else if (k === 's') PublicAPI.skipCurrentQuestion();
+      else if (k === 't') PublicAPI.toggleTimerActive();
+      else if (e.key === 'ArrowDown') { e.preventDefault(); PublicAPI.toggleLightMode(); }
+      else if (k === '1' || e.key === 'ArrowLeft') PublicAPI.selectLaneAndResolve(0);
+      else if (k === '2' || e.key === 'w' || e.key === 'ArrowUp') PublicAPI.selectLaneAndResolve(1);
+      else if (k === '3' || e.key === 'd' || e.key === 'ArrowRight') PublicAPI.selectLaneAndResolve(2);
+    });
+    if (animFrameId) cancelAnimationFrame(animFrameId);
+    animFrameId = requestAnimationFrame(renderRunnerFrame);
+  }
+
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
