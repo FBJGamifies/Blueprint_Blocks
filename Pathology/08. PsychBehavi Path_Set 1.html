@@ -1,0 +1,2464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>08. Psychiatry & Behavioral Medicine Pathology — Diagnostic Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (94vw x 92dvh via external CSS) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed &amp; Re-Queued</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "08. Psychiatry & Behavioral Medicine Pathology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-10 // Psych & Behavioral Pathology XR Raid",
+    "lectureTag": "Block_08_Psych_Pathology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Mood, Psychotic & Anxiety"
+    },
+    {
+      "id": "cat_2",
+      "label": "Personality, Eating & Peds"
+    },
+    {
+      "id": "cat_3",
+      "label": "Delirium, Ethics & OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "MOOD DISORDERS",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 65, 105",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "PSYCHOTIC DISORDERS",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "ANXIETY, OCD & TRAUMA",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 55",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "PERSONALITY DISORDERS",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "EATING, SLEEP & SOMATIC",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "NEURODEVELOPMENTAL",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "DELIRIUM & SUBSTANCE",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "EMERGENCIES, ETHICS & OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Mood Disorders",
+      "badgeMeta": "CP 10.1 • Bipolar, MDD & Postpartum",
+      "etiology": "HPA-axis hypercortisolism, monoamine dysregulation, and genetic/neuroplasticity susceptibility in MDD and Bipolar I/II.",
+      "pathogenesis": "Bipolar I requires >=7 days of mania (or hospitalization/psychosis); Bipolar II requires hypomania (>=4 days, no psychosis/hospitalization) + MDE; MDD shows ↓ REM latency and ↑ REM density.",
+      "hallmarks": "MDD: >=5 SIGECAPS >=2w; Dysthymia: >=2y depressed mood; Cyclothymia: >=2y hypomanic + depressive symptoms; Postpartum psychosis: delusions/hallucinations within weeks of delivery.",
+      "clinical": "Screen for mania before starting an SSRI (prevents antidepressant-induced manic switch); postpartum blues resolves <2w without psychosis.",
+      "management": "Lithium/valproate/SGA for mania; quetiapine/lurasidone/lamotrigine for bipolar depression; CBT + SSRI for MDD; urgent hospitalization for postpartum psychosis. Guild Master's Secret: Never start SSRI monotherapy without screening for prior mania/hypomania."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Psychotic Disorders & Dopamine Tracts",
+      "badgeMeta": "CP 10.2 • Schizophrenia & Catatonia",
+      "etiology": "Mesolimbic D2 hyperactivity (positive symptoms) and mesocortical D1 hypoactivity (negative symptoms) with ventricular enlargement.",
+      "pathogenesis": "Brief psychotic (<1 mo), Schizophreniform (1–6 mo), Schizophrenia (>=6 mo); Schizoaffective requires >=2w psychosis WITHOUT mood symptoms; Delusional disorder preserves functioning.",
+      "hallmarks": "Lateral ventricular enlargement, ↓ dendritic spines, normal lab workup; catatonia shows waxy flexibility, mutism, stupor.",
+      "clinical": "Auditory hallucinations, thought broadcasting, flat/blunted affect; clozapine uniquely reduces suicidality in treatment-resistant schizophrenia.",
+      "management": "SGA first-line; clozapine after 2 failed trials (monitor ANC); IV lorazepam challenge/ECT for catatonia. Guild Master's Secret: >=2 weeks of psychosis without mood symptoms = schizoaffective disorder."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Anxiety, OCD & Trauma Disorders",
+      "badgeMeta": "CP 10.3 • OCD, PTSD, Panic & GAD",
+      "etiology": "Cortico-striato-thalamo-cortical hyperactivity (OCD), amygdala/HPA dysregulation (PTSD), and locus coeruleus noradrenergic surges (panic).",
+      "pathogenesis": "OCD obsessions are ego-dystonic and relieved temporarily by compulsions; PTSD requires >1 month (acute stress disorder = 3 days–1 month); GAD >=6 months.",
+      "hallmarks": "Panic attack: >=4 autonomic/cognitive symptoms peaking within 10 min; Agoraphobia: fear of >=2 public spaces where escape is difficult.",
+      "clinical": "Intrusive nightmares/hypervigilance (PTSD), checking/washing rituals (OCD), social anxiety vs. performance-only.",
+      "management": "CBT (ERP for OCD; trauma-focused CBT/EMDR for PTSD) + SSRIs; prazosin for PTSD nightmares; avoid chronic benzodiazepines. Guild Master's Secret: Acute stress disorder (<1 mo) becomes PTSD after 1 month."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Personality Disorders (Clusters A, B, C)",
+      "badgeMeta": "CP 10.4 • Splitting, Avoidant & OCPD",
+      "etiology": "Pervasive, inflexible maladaptive patterns beginning by early adulthood across Clusters A (odd), B (dramatic), and C (anxious).",
+      "pathogenesis": "Borderline uses splitting (all good vs. all bad) and fears abandonment; Avoidant desires relationships (unlike Schizoid); OCPD is ego-syntonic perfectionism (unlike ego-dystonic OCD).",
+      "hallmarks": "Cluster A: Paranoid, Schizoid, Schizotypal (magical thinking); Cluster B: Antisocial (>=18y with conduct disorder <15y), Borderline, Histrionic, Narcissistic; Cluster C: Avoidant, Dependent, OCPD.",
+      "clinical": "Self-harm/unstable relationships (Borderline); disregard for rights/lack of remorse (Antisocial); rigid control/orderliness (OCPD).",
+      "management": "Dialectical behavior therapy (DBT) is gold standard for borderline PD; low-dose antipsychotics/mood stabilizers only for targeted symptoms. Guild Master's Secret: Ego-syntonic perfectionism = OCPD; ego-dystonic intrusive thoughts = OCD."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Eating, Sleep & Somatic Disorders",
+      "badgeMeta": "CP 10.5 • Anorexia, Bulimia & Narcolepsy",
+      "etiology": "Distorted body image/starvation (anorexia), binge-purge metabolic alkalosis (bulimia), hypocretin/orexin loss (narcolepsy), and somatic/factitious disorders.",
+      "pathogenesis": "Anorexia starvation depletes PO4/K+/Mg2+, risking refeeding syndrome (insulin surge drives electrolytes intracellularly); narcolepsy loses lateral hypothalamic orexin.",
+      "hallmarks": "Anorexia: ↑ cortisol/GH, ↓ T3 ('euthyroid sick'), lanugo, ↑ carotene; Bulimia: Russell sign, parotid hypertrophy, ↓ K+ hypochloremic metabolic alkalosis; Narcolepsy: REM latency <15 min.",
+      "clinical": "Anorexia restricting vs. binge/purge; Factitious (primary internal sick-role gain) vs. Malingering (external gain); Conversion (la belle indifférence).",
+      "management": "Gradual nutrition + PO4/K+/Mg2+ monitoring in anorexia; CBT + fluoxetine for bulimia (avoid bupropion!); modafinil/sodium oxybate for narcolepsy. Guild Master's Secret: Never give bupropion in bulimia or anorexia due to seizure risk."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Neurodevelopmental Disorders",
+      "badgeMeta": "CP 10.6 • ADHD, ASD, Tourette & Rett",
+      "etiology": "Frontostriatal DA/NE dysregulation (ADHD), *FMR1* CGG methylation (Fragile X), *MECP2* X-linked dominant loss (Rett), and basal ganglia tics (Tourette).",
+      "pathogenesis": "Tourette requires >=2 motor + >=1 vocal tic >1 year before age 18; Rett causes regression + hand-wringing in girls after 6–18 mo normal development.",
+      "hallmarks": "Fragile X: elongated face, large ears, macroorchidism, MVP; ASD: persistent social communication deficits + restricted/repetitive behaviors.",
+      "clinical": "ADHD requires symptoms in >=2 settings before age 12; RAD (emotionally withdrawn) vs. Disinhibited social engagement disorder.",
+      "management": "Stimulants (methylphenidate/amphetamine) first-line for ADHD; guanfacine/clonidine or haloperidol/pimozide/fluphenazine for Tourette. Guild Master's Secret: ADHD requires symptoms in >=2 settings (e.g., home + school) before age 12."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Delirium, Dementia & Substance Use",
+      "badgeMeta": "CP 10.7 • Delirium, Wernicke & DTs",
+      "etiology": "Acute acetylcholine deficit/dopamine excess (delirium), thiamine deficiency mammillary necrosis (Wernicke), and GABA-A down-regulation (DTs).",
+      "pathogenesis": "Delirium fluctuates acutely with impaired attention; pseudodementia shows 'I don't know' answers and acute onset; Wernicke must receive thiamine BEFORE glucose.",
+      "hallmarks": "Wernicke: ataxia + ophthalmoplegia + confusion (mammillary body hemorrhage); DTs (48–96h): autonomic hyperactivity + visual/tactile hallucinations.",
+      "clinical": "Anticholinergic toxicity: 'hot as a hare, dry as a bone, red as a beet, blind as a bat, mad as a hatter'; Opioid withdrawal: lacrimation, piloerection, yawning, diarrhea.",
+      "management": "Reorientation + treat underlying cause in delirium (haloperidol if severe agitation); IV thiamine before dextrose; benzodiazepines (CIWA) for DTs. Guild Master's Secret: Always give IV thiamine BEFORE dextrose in malnourished/alcoholic patients."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Psych Emergencies, Ethics & OMT",
+      "badgeMeta": "CP 10.8 • Suicide, Tarasoff & Trauma OMT",
+      "etiology": "Medical clearance of psychiatric mimics, NMS vs. serotonin syndrome, 4-pillar decision capacity, Tarasoff duty to warn, and trauma-informed OMT.",
+      "pathogenesis": "NMS (D2 blockade) causes lead-pipe rigidity and ↑↑ CK; Serotonin syndrome causes hyperreflexia and inducible clonus; capacity requires understanding, appreciation, reasoning, communication.",
+      "hallmarks": "SAD PERSONS suicide risk (prior attempt is strongest predictor); minor exceptions (EMERGENCIES, STIs, pregnancy, substance abuse).",
+      "clinical": "Unstable vitals/visual hallucinations/new onset >40y = organic delirium workup first; acute mania/agitation = defer OMT.",
+      "management": "Obtain verbal/written consent and maintain clear boundaries for OMT; gentle thoracic inlet, rib raising, and OA/AA/C2 vagal release when calm. Guild Master's Secret: Prior suicide attempt is the single strongest predictor of future suicide."
+    }
+  ],
+  "questions": [
+    {
+      "id": "PY01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Mood Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bipolar_I_Mania",
+        "SSRI_Manic_Switch",
+        "Mood_Stabilizer"
+      ],
+      "shortAnswer": "Bipolar I disorder treated with a mood stabilizer",
+      "stem": "A 24-year-old woman is brought to the ED after 8 days of sleeping 1 hour/night, pressured speech, grandiose delusions that she can cure cancer, and spending $30,000. She had a depressive episode 1 year ago. What is the diagnosis and appropriate treatment?",
+      "clue": "Symptoms >=7 days with psychotic features/grandiosity and severe functional impairment define mania.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Bipolar I disorder treated with a mood stabilizer",
+        "Major depressive disorder with psychotic features treated with fluoxetine",
+        "Bipolar II disorder treated with sertraline monotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A manic episode (>=7 days or requiring hospitalization/psychosis) establishes Bipolar I disorder; treat with a mood stabilizer (lithium/valproate) and/or SGA, avoiding antidepressant monotherapy.<br>Distractor exclusion: Bipolar II only has hypomania (>=4 days, no psychosis/hospitalization); SSRI monotherapy triggers manic switching.",
+      "secondOrderClue": "Pressured speech + grandiosity >=7d (or psychosis/hospitalization) = Bipolar I -> mood stabilizer/SGA.",
+      "phase1Pearl": "Monoamine/circadian dysregulation; always screen for prior mania before prescribing SSRIs.",
+      "phase2Hallmark": "Manic episode >=7d vs. hypomanic episode >=4d (no psychosis, no hospitalization).",
+      "phase3Secret": "Acute mania: SGA + lithium or valproate; maintenance: lithium/valproate/lamotrigine.",
+      "dossierBullets": {
+        "p1": [
+          "Screen for prior mania/hypomania before starting SSRIs",
+          "Antidepressant monotherapy precipitates manic switch"
+        ],
+        "p2": [
+          "Mania >=7d (or any duration if hospitalized/psychotic)",
+          "Hypomania >=4d without marked impairment/psychosis"
+        ],
+        "p3": [
+          "Acute mania: SGA + lithium/valproate",
+          "Bipolar depression: quetiapine, lurasidone, or lamotrigine"
+        ]
+      }
+    },
+    {
+      "id": "PY01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Mood Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Postpartum_Psychosis",
+        "Inpatient_Safety",
+        "Infanticide_Risk"
+      ],
+      "shortAnswer": "Postpartum psychosis requiring immediate psychiatric hospitalization",
+      "stem": "Twelve days after delivering her first child, a 28-year-old woman stops sleeping, hears voices commanding her to 'save' her newborn from evil spirits, and appears confused. What is the diagnosis and immediate action?",
+      "clue": "Postpartum hallucinations/delusions within weeks of delivery carry high risk of infanticide and suicide.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Postpartum psychosis requiring immediate psychiatric hospitalization",
+        "Postpartum blues requiring reassurance and follow-up in 2 weeks",
+        "Generalized anxiety disorder treated with buspirone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Postpartum psychosis is a psychiatric emergency (delusions, hallucinations, confusion within weeks of delivery, strongly linked to bipolar disorder) requiring immediate inpatient hospitalization, antipsychotic + mood stabilizer, and infant protection.<br>Distractor exclusion: Postpartum blues is mild tearfulness resolving <2 weeks without psychosis.",
+      "secondOrderClue": "Postpartum delusions/command hallucinations = postpartum psychosis -> immediate hospitalization.",
+      "phase1Pearl": "Rapid postpartum estrogen/progesterone drop precipitates affective psychosis (often bipolar spectrum).",
+      "phase2Hallmark": "Rapidly fluctuating mood, confusion, delusions, and hallucinations within 2–4 weeks postpartum.",
+      "phase3Secret": "Immediate hospitalization, atypical antipsychotic + mood stabilizer (lithium if not nursing or monitor infant), and safety plan.",
+      "dossierBullets": {
+        "p1": [
+          "Abrupt postpartum hormone drop triggers affective psychosis",
+          "Strongly associated with underlying bipolar disorder"
+        ],
+        "p2": [
+          "Delusions/hallucinations + disorganized behavior <4w postpartum",
+          "Postpartum blues lacks psychosis and resolves <2w"
+        ],
+        "p3": [
+          "Immediate inpatient admission + infant safety",
+          "Treat with antipsychotic + mood stabilizer"
+        ]
+      }
+    },
+    {
+      "id": "PY01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Mood Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "MDD_Sleep_Architecture",
+        "REM_Latency",
+        "HPA_Cortisol"
+      ],
+      "shortAnswer": "Decreased REM latency and slow-wave sleep",
+      "stem": "A 39-year-old man with major depressive disorder (6 weeks of depressed mood, anhedonia, weight loss, and early-morning awakening) undergoes polysomnography. Which sleep architecture abnormality is characteristic of MDD?",
+      "clue": "Depression alters nocturnal sleep staging and HPA cortisol secretion.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "TSH / Overnight Cortisol",
+          "value": "Normal / Elevated",
+          "ref": "Exclude hypothyroid",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Decreased REM latency, increased REM density, and loss of slow-wave sleep",
+        "Increased REM latency with complete absence of REM sleep",
+        "SOREMPs with undetectable CSF hypocretin-1"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: MDD characteristically shows decreased REM latency (<60 min), increased REM sleep density/percentage, decreased slow-wave (N3) sleep, and early-morning awakenings, alongside elevated HPA cortisol.<br>Distractor exclusion: Absent REM occurs with MAOIs/SSRIs; undetectable hypocretin-1 defines narcolepsy type 1.",
+      "secondOrderClue": "MDD sleep PSG = ↓ REM latency + ↑ REM density + ↓ slow-wave (N3) sleep.",
+      "phase1Pearl": "HPA hyperactivity (↑ CRH/cortisol) and monoamine deficit shift REM earlier in the night.",
+      "phase2Hallmark": "Polysomnography: ↓ REM latency, ↑ total REM, ↓ Stage N3 slow-wave sleep.",
+      "phase3Secret": "SSRIs/SNRIs + CBT; note that most antidepressants suppress REM sleep.",
+      "dossierBullets": {
+        "p1": [
+          "HPA axis overactivity -> ↑ cortisol, non-suppression on dex",
+          "Monoamine (5-HT, NE, DA) dysregulation"
+        ],
+        "p2": [
+          "↓ REM latency + ↑ REM density + ↓ N3 slow-wave sleep",
+          "Requires >=5 SIGECAPS for >=2 weeks"
+        ],
+        "p3": [
+          "First-line: SSRI + CBT",
+          "ECT for severe refractory/psychotic/catatonic MDD"
+        ]
+      }
+    },
+    {
+      "id": "PY01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Mood Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Persistent_Depressive",
+        "Dysthymia_Cyclothymia",
+        "Duration_Criteria"
+      ],
+      "shortAnswer": "Chronic depressive symptoms for >=2 years",
+      "stem": "A 34-year-old woman has felt chronically 'down,' fatigued, and low in self-esteem nearly every day for the past 3 years without ever having a 2-month symptom-free period, mania, or full MDE. What distinguishes persistent depressive disorder (dysthymia)?",
+      "clue": "Duration threshold (>=2 years in adults, >=1 year in children/adolescents) with milder chronicity.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Chronic mild-to-moderate depressive symptoms lasting at least 2 years",
+        "Five or more SIGECAPS symptoms lasting 3 weeks",
+        "Fluctuating hypomanic and depressive symptoms for 2 years"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Persistent depressive disorder (dysthymia) requires depressed mood for most of the day, more days than not, for >=2 years in adults (>=1y in youth) with >=2 depressive symptoms and no >=2-month symptom-free gap.<br>Distractor exclusion: >=5 symptoms for >=2 weeks is MDD; fluctuating hypomanic + depressive symptoms for >=2y is cyclothymia.",
+      "secondOrderClue": "Adults >=2y depressed mood + >=2 symptoms (no 2-mo break) = dysthymia.",
+      "phase1Pearl": "Chronic low-grade monoaminergic/neuroendocrine dysfunction.",
+      "phase2Hallmark": "Duration >=2 years (adults) or >=1 year (children/adolescents); >=2 symptoms.",
+      "phase3Secret": "CBT + SSRI/SNRI; 'double depression' occurs if a full MDE superimposes.",
+      "dossierBullets": {
+        "p1": [
+          "Chronic low-grade depressive course >=2y (1y in peds)",
+          "Never symptom-free for >2 consecutive months"
+        ],
+        "p2": [
+          "Depressed mood + >=2 symptoms (fewer than MDD's 5)",
+          "Cyclothymia = >=2y hypomanic + depressive symptoms"
+        ],
+        "p3": [
+          "First-line: SSRI + CBT",
+          "Watch for superimposed MDE ('double depression')"
+        ]
+      }
+    },
+    {
+      "id": "PY01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Mood Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "MDD_vs_Grief",
+        "Normal_Bereavement",
+        "Complicated_Grief"
+      ],
+      "shortAnswer": "Normal bereavement (grief) reaction",
+      "stem": "Three weeks after her husband's death, a 66-year-old woman has waves of sadness triggered by reminders, intermittent insomnia, and brief illusions of hearing his voice, while still enjoying visits from her grandchildren and maintaining intact self-esteem. What is the diagnosis?",
+      "clue": "Preserved self-esteem, pangs of grief in waves, and ability to experience positive moments distinguish normal grief from MDD.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Normal bereavement (grief) reaction",
+        "Major depressive disorder requiring ECT",
+        "Schizoaffective disorder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Normal bereavement features waves of sadness linked to reminders of the deceased, preserved self-esteem (worthlessness/suicidality suggest MDD), and brief reassuring illusions of the deceased.<br>Distractor exclusion: MDD causes pervasive anhedonia, worthlessness, and persistent mood; schizoaffective requires >=2 weeks of psychosis without mood.",
+      "secondOrderClue": "Waves of grief + preserved self-esteem + brief illusions of deceased = normal bereavement.",
+      "phase1Pearl": "Adaptive attachment loss response without pervasive neurovegetative worthlessness.",
+      "phase2Hallmark": "Preserved capacity for pleasure and self-esteem; no persistent suicidal ideation.",
+      "phase3Secret": "Supportive counseling and follow-up (avoid premature antidepressants unless full MDE criteria met).",
+      "dossierBullets": {
+        "p1": [
+          "Grief occurs in waves tied to reminders of deceased",
+          "MDD causes persistent anhedonia + worthlessness"
+        ],
+        "p2": [
+          "Brief illusions of deceased's voice/image can be normal",
+          "Self-esteem remains intact"
+        ],
+        "p3": [
+          "Supportive care; screen for suicidal ideation",
+          "Prolonged grief disorder if disabling >12 months"
+        ]
+      }
+    },
+    {
+      "id": "PY01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Mood Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Melancholic_vs_Atypical",
+        "MAOI_Atypical",
+        "Depression_Subtypes"
+      ],
+      "shortAnswer": "Atypical depression (SSRI first-line; responds well to MAOIs)",
+      "stem": "A 29-year-old woman has 4 months of depressed mood that temporarily brightens when friends visit, accompanied by sleeping 12 hours/day, weight gain, heavy 'leaden' limbs, and extreme sensitivity to interpersonal rejection. What is the diagnosis?",
+      "clue": "Mood reactivity, hypersomnia, hyperphagia, leaden paralysis, and rejection sensitivity define this depression subtype.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Atypical depression (SSRI first-line; responds well to MAOIs)",
+        "Melancholic depression",
+        "Seasonal affective disorder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Atypical depression (the most common outpatient subtype) is defined by mood reactivity plus >=2 of: hypersomnia, hyperphagia/weight gain, leaden paralysis, and rejection sensitivity; SSRIs are first-line (MAOIs are classically effective if refractory).<br>Distractor exclusion: Melancholic depression features non-reactive mood, early-morning awakening, and weight loss; SAD follows winter light patterns.",
+      "secondOrderClue": "Mood reactivity + hypersomnia + weight gain + leaden paralysis = atypical depression.",
+      "phase1Pearl": "Reversed neurovegetative profile with preserved mood reactivity to positive events.",
+      "phase2Hallmark": "Mood reactivity + >=2: hypersomnia, hyperphagia, leaden paralysis, rejection sensitivity.",
+      "phase3Secret": "SSRI first-line; MAOIs (phenelzine) if refractory (watch tyramine crisis).",
+      "dossierBullets": {
+        "p1": [
+          "Most common depression subtype",
+          "Preserved mood reactivity distinguishes from melancholic"
+        ],
+        "p2": [
+          "Hypersomnia, hyperphagia, leaden paralysis, rejection sensitivity",
+          "Melancholic = anhedonia, early-AM awakening, anorexia"
+        ],
+        "p3": [
+          "SSRI first-line (avoid MAOI initially due to diet/interactions)",
+          "MAOIs reserved for refractory atypical depression"
+        ]
+      }
+    },
+    {
+      "id": "PY02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Psychotic Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Schizoaffective_Disorder",
+        "Two_Week_Psychosis",
+        "Mood_Psychosis"
+      ],
+      "shortAnswer": "Schizoaffective disorder",
+      "stem": "A 31-year-old man has a 3-year history of persecutory delusions and auditory hallucinations. During his current relapse, he had 3 weeks of prominent delusions and hallucinations with completely normal mood, followed by 4 weeks of concurrent mania and psychosis. What is the diagnosis?",
+      "clue": "At least 2 weeks of hallucinations or delusions WITHOUT prominent mood symptoms separates this from psychotic mood disorders.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Schizoaffective disorder",
+        "Bipolar I disorder with psychotic features",
+        "Schizophreniform disorder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Schizoaffective disorder requires a major mood episode concurrent with schizophrenia symptoms PLUS >=2 weeks of delusions or hallucinations in the ABSENCE of a major mood episode.<br>Distractor exclusion: Bipolar I with psychotic features has psychosis ONLY during mood episodes; schizophreniform lasts 1–6 months without primary mood criteria.",
+      "secondOrderClue": ">=2 weeks of psychosis WITHOUT mood symptoms + concurrent mood episodes = schizoaffective.",
+      "phase1Pearl": "Overlap of psychotic-spectrum and affective-spectrum pathophysiology.",
+      "phase2Hallmark": "Total illness includes >=2w psychosis-only period + majority of illness with mood episodes.",
+      "phase3Secret": "Antipsychotic (paliperidone/risperidone) + mood stabilizer or antidepressant.",
+      "dossierBullets": {
+        "p1": [
+          "Requires >=2w psychosis WITHOUT mood symptoms",
+          "Mood symptoms present for majority of total illness"
+        ],
+        "p2": [
+          "Psychotic MDD/Bipolar = psychosis ONLY during mood episodes",
+          "Rule out substance/medical causes"
+        ],
+        "p3": [
+          "Antipsychotic + mood stabilizer/SSRI",
+          "Paliperidone is FDA-approved for schizoaffective"
+        ]
+      }
+    },
+    {
+      "id": "PY02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Psychotic Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Schizophrenia_Timeline",
+        "Schizophreniform",
+        "Brief_Psychotic"
+      ],
+      "shortAnswer": "Schizophreniform disorder (1 to 6 months)",
+      "stem": "A 21-year-old college student develops disorganized speech, auditory hallucinations, and flat affect lasting continuously for 10 weeks after no identifiable stressor, with negative urine drug screen and normal MRI. What is the diagnosis?",
+      "clue": "Psychotic symptoms lasting more than 1 month but less than 6 months fit an intermediate diagnostic window.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Schizophreniform disorder (1 to 6 months)",
+        "Brief psychotic disorder (<1 month)",
+        "Schizophrenia (>=6 months)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Schizophreniform disorder has the same symptom criteria as schizophrenia (>=2 symptoms including delusions, hallucinations, or disorganized speech) lasting 1 to 6 months.<br>Distractor exclusion: Brief psychotic disorder lasts 1 day to <1 month; schizophrenia requires >=6 months.",
+      "secondOrderClue": "<1 mo = Brief psychotic; 1–6 mo = Schizophreniform; >=6 mo = Schizophrenia.",
+      "phase1Pearl": "Early psychotic-spectrum presentation; ~1/3 recover completely, ~2/3 progress to schizophrenia.",
+      "phase2Hallmark": "Duration >=1 month and <6 months; excludes substance/medical causes.",
+      "phase3Secret": "Atypical antipsychotic + psychosocial support.",
+      "dossierBullets": {
+        "p1": [
+          "Timeline: <1d-1mo Brief; 1-6mo Schizophreniform; >=6mo Schizophrenia",
+          "Negative UDS, normal TSH/MRI rule out organic mimics"
+        ],
+        "p2": [
+          "Requires >=2 Criterion A symptoms (at least 1 core)",
+          "No mood episode dominance"
+        ],
+        "p3": [
+          "Start atypical antipsychotic (risperidone/olanzapine/aripiprazole)",
+          "Monitor for progression past 6 months"
+        ]
+      }
+    },
+    {
+      "id": "PY02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Psychotic Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Dopamine_Pathways",
+        "Mesolimbic_Mesocortical",
+        "Schizophrenia_Neuro"
+      ],
+      "shortAnswer": "Mesolimbic D2 hyperactivity and mesocortical D1 hypoactivity",
+      "stem": "Which dopamine pathway imbalance explains why positive symptoms (hallucinations, delusions) and negative symptoms (avolition, flat affect) coexist in schizophrenia?",
+      "clue": "Antipsychotics improve positive symptoms easily but can worsen negative symptoms if they block the frontal cortex.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Mesolimbic D2 hyperactivity and mesocortical D1 hypoactivity",
+        "Nigrostriatal D2 hyperactivity and tuberoinfundibular D2 loss",
+        "Tuberoinfundibular excess and nigrostriatal D1 excess"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Positive symptoms stem from excess dopamine in the mesolimbic pathway (VTA -> nucleus accumbens), while negative/cognitive symptoms stem from ↓ dopamine in the mesocortical pathway (VTA -> prefrontal cortex).<br>Distractor exclusion: Nigrostriatal blockade causes EPS; tuberoinfundibular blockade causes hyperprolactinemia.",
+      "secondOrderClue": "Mesolimbic ↑ DA = positive symptoms; Mesocortical ↓ DA = negative symptoms.",
+      "phase1Pearl": "VTA projections diverge: mesolimbic overactivity vs. mesocortical underactivity.",
+      "phase2Hallmark": "Enlarged lateral ventricles and ↓ prefrontal dendritic spine density on MRI/pathology.",
+      "phase3Secret": "SGAs (5-HT2A + D2 antagonism) treat positive symptoms while sparing mesocortical/nigrostriatal DA.",
+      "dossierBullets": {
+        "p1": [
+          "Mesolimbic ↑ DA -> hallucinations/delusions",
+          "Mesocortical ↓ DA -> flat affect, alogia, avolition"
+        ],
+        "p2": [
+          "Enlarged lateral ventricles + ↓ gray matter volume",
+          "D2 blockade in nigrostriatal -> EPS; tuberoinfundibular -> PRL"
+        ],
+        "p3": [
+          "SGAs block 5-HT2A to preserve cortical/nigral DA",
+          "Clozapine best for treatment-resistant schizophrenia"
+        ]
+      }
+    },
+    {
+      "id": "PY02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Psychotic Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Delusional_Disorder",
+        "Nonbizarre_Delusion",
+        "Intact_Functioning"
+      ],
+      "shortAnswer": "Fixed delusion >=1 month with intact functioning",
+      "stem": "A 50-year-old accountant insists for 5 months that her neighbor is secretly tapping her phone, yet she continues working effectively, has no hallucinations or disorganized speech, and behaves normally otherwise. What defines this disorder?",
+      "clue": "Isolated non-bizarre or bizarre delusion >=1 month without hallucinations, negative symptoms, or marked functional collapse.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Fixed false belief lasting >=1 month with otherwise intact functioning",
+        "Auditory hallucinations and avolition lasting >=6 months",
+        "Transient stress-induced psychosis resolving within 2 weeks"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Delusional disorder is defined by >=1 delusion for >=1 month without prominent hallucinations, disorganized speech, or negative symptoms, and with preserved daily functioning outside the delusion.<br>Distractor exclusion: Schizophrenia requires >=6 months with broader functional decline and hallucinations/negative symptoms; brief psychotic <1 mo.",
+      "secondOrderClue": ">=1 mo isolated delusion + intact functioning + no hallucinations = delusional disorder.",
+      "phase1Pearl": "Isolated fixed false belief (persecutory, erotomanic, jealous, somatic, grandiose).",
+      "phase2Hallmark": "Absence of prominent hallucinations, formal thought disorder, or negative symptoms.",
+      "phase3Secret": "Build therapeutic alliance; trial of atypical antipsychotic + CBT (often insight-limited).",
+      "dossierBullets": {
+        "p1": [
+          "Isolated delusion >=1 month without schizophrenia criteria",
+          "Functioning intact outside delusion's direct impact"
+        ],
+        "p2": [
+          "Subtypes: persecutory, jealous, erotomanic, somatic, grandiose",
+          "Shared psychotic disorder (folie à deux) if induced"
+        ],
+        "p3": [
+          "Validate feelings without validating the delusion",
+          "Trial antipsychotic if distressing"
+        ]
+      }
+    },
+    {
+      "id": "PY02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Psychotic Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Catatonia_Lorazepam",
+        "Waxy_Flexibility",
+        "Benzodiazepine_Challenge"
+      ],
+      "shortAnswer": "IV lorazepam challenge (and ECT if refractory)",
+      "stem": "A 27-year-old man with schizophrenia stops speaking, stares blankly, maintains his arm in whatever posture the examiner places it ('waxy flexibility'), and refuses food/water. Vitals are stable. What is the first-line treatment?",
+      "clue": "Motor immobility, mutism, negativism, and waxy flexibility respond dramatically to a GABA-A agonist—avoid antipsychotics initially.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IV lorazepam challenge (and ECT if refractory)",
+        "High-dose IM haloperidol immediately",
+        "Immediate oral clozapine titration"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Catatonia (>=3 of stupor, catalepsy, waxy flexibility, mutism, negativism, posturing, echolalia/echopraxia) is treated first-line with IV/IM lorazepam (often resolving within minutes); avoid D2 blockers initially because they can precipitate malignant catatonia/NMS.<br>Distractor exclusion: Haloperidol risks malignant catatonia/NMS; clozapine is too slow.",
+      "secondOrderClue": "Mutism + waxy flexibility + stupor = catatonia -> IV lorazepam first (ECT if refractory).",
+      "phase1Pearl": "GABA-A hypoactivity in motor cortex-basal ganglia loops.",
+      "phase2Hallmark": "Waxy flexibility, catalepsy, stupor, mutism, echolalia/echopraxia.",
+      "phase3Secret": "IV/PO lorazepam; proceed to ECT if unresponsive or if malignant catatonia (fever/autonomic instability) develops.",
+      "dossierBullets": {
+        "p1": [
+          "GABAergic hypoactivity in frontostriatal motor circuits",
+          "Occurs in mood disorders (most common) and schizophrenia"
+        ],
+        "p2": [
+          "Waxy flexibility, stupor, mutism, posturing",
+          "Rule out NMS (lead-pipe rigidity + ↑↑ CK)"
+        ],
+        "p3": [
+          "1st-line: lorazepam challenge",
+          "Avoid antipsychotics acutely (NMS risk); ECT if refractory"
+        ]
+      }
+    },
+    {
+      "id": "PY02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Psychotic Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Clozapine_ANC",
+        "Treatment_Resistant_SCZ",
+        "Agranulocytosis_Monitor"
+      ],
+      "shortAnswer": "Switch to clozapine with mandatory regular ANC monitoring",
+      "stem": "A 30-year-old man with schizophrenia has persistent command auditory hallucinations and suicidal ideation despite adequate 8-week trials of risperidone and olanzapine. Labs show WBC 7,200/mm3 and ANC 4,100/mm3. What is the next step?",
+      "clue": "Failure of two adequate antipsychotic trials plus suicidality indicates the most effective antipsychotic, requiring hematologic surveillance.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Absolute Neutrophil Count",
+          "value": "4,100 /mm3",
+          "ref": ">1,500",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Switch to clozapine with mandatory regular ANC monitoring",
+        "Combine risperidone, haloperidol, and olanzapine simultaneously",
+        "Stop all antipsychotics and start alprazolam"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clozapine is indicated for treatment-resistant schizophrenia (failure of >=2 antipsychotics) and reduces suicide risk; it requires baseline and serial ANC monitoring for agranulocytosis (plus monitoring for myocarditis/seizures).<br>Distractor exclusion: Antipsychotic polypharmacy increases toxicity without superior efficacy; stopping antipsychotics risks relapse.",
+      "secondOrderClue": "Failed >=2 antipsychotics (+ suicidality) = clozapine -> monitor ANC for agranulocytosis.",
+      "phase1Pearl": "Unique D4/5-HT2A/M/α receptor profile provides superior efficacy and anti-suicidal benefit.",
+      "phase2Hallmark": "Monitor ANC (hold if <1,000/mm3) and troponin/CRP for early myocarditis.",
+      "phase3Secret": "Start clozapine slowly with REMS/ANC monitoring.",
+      "dossierBullets": {
+        "p1": [
+          "Only antipsychotic proven superior in refractory SCZ",
+          "Directly reduces suicide risk in schizophrenia"
+        ],
+        "p2": [
+          "Risk of agranulocytosis (1%), myocarditis, seizures, sialorrhea",
+          "Baseline + serial ANC monitoring required"
+        ],
+        "p3": [
+          "Indicated after >=2 failed antipsychotic trials",
+          "Hold clozapine if ANC <1,000/mm3"
+        ]
+      }
+    },
+    {
+      "id": "PY03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Anxiety, OCD & Trauma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "PTSD_vs_ASD",
+        "Prazosin_Nightmares",
+        "Trauma_Duration"
+      ],
+      "shortAnswer": "PTSD treated with CBT, SSRI, and prazosin",
+      "stem": "Two months after surviving a severe motor vehicle crash, a 33-year-old man has recurrent nightmares, flashbacks, avoidance of driving, and hypervigilance. What is the diagnosis and evidence-based management?",
+      "clue": "Intrusion, avoidance, negative mood/cognition, and hyperarousal persisting >1 month after trauma.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Posttraumatic stress disorder (PTSD) treated with trauma-focused CBT and SSRI/prazosin",
+        "Acute stress disorder treated with chronic alprazolam",
+        "Adjustment disorder treated with haloperidol"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Symptoms lasting >1 month after trauma establish PTSD (vs. 3 days–1 month = acute stress disorder); treat with trauma-focused CBT/EMDR + SSRI (sertraline/paroxetine), and add prazosin (α1-blocker) for nightmares.<br>Distractor exclusion: ASD is <1 month and chronic BZDs worsen PTSD; adjustment disorder lacks life-threatening trauma/flashbacks.",
+      "secondOrderClue": "Trauma symptoms >1 mo = PTSD -> trauma CBT + SSRI (+ prazosin for nightmares).",
+      "phase1Pearl": "Amygdala hyperreactivity + ↓ prefrontal inhibition + ↑ central norepinephrine.",
+      "phase2Hallmark": "Duration >1 month across 4 clusters (intrusion, avoidance, negative cognition/mood, hyperarousal).",
+      "phase3Secret": "Trauma-focused CBT + SSRI; prazosin for nightmares; avoid benzodiazepines.",
+      "dossierBullets": {
+        "p1": [
+          "Amygdala hyperarousal + ↓ hippocampal/PFC volume",
+          "3d–1mo = Acute Stress Disorder; >1mo = PTSD"
+        ],
+        "p2": [
+          "4 symptom clusters for >1 month",
+          "Nightmares driven by central α1-adrenergic surge"
+        ],
+        "p3": [
+          "1st-line: trauma-focused CBT + SSRI",
+          "Prazosin (α1-antagonist) for trauma nightmares"
+        ]
+      }
+    },
+    {
+      "id": "PY03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Anxiety, OCD & Trauma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "OCD_Ego_Dystonic",
+        "ERP_CBT",
+        "Ego_Dystonic_Intrusions"
+      ],
+      "shortAnswer": "Obsessive-compulsive disorder (OCD)",
+      "stem": "A 23-year-old man spends 3 hours daily checking that his stove is off and washing his hands until they crack. He recognizes these intrusive thoughts as irrational and distressing but cannot stop without unbearable anxiety. What is the diagnosis?",
+      "clue": "Ego-dystonic intrusive thoughts relieved temporarily by time-consuming repetitive rituals (>1 hr/day).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Obsessive-compulsive disorder (OCD)",
+        "Obsessive-compulsive personality disorder (OCPD)",
+        "Generalized anxiety disorder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: OCD features unwanted, intrusive, ego-dystonic obsessions paired with repetitive compulsions (>1 hr/day or impairing) performed to neutralize anxiety.<br>Distractor exclusion: OCPD is ego-syntonic perfectionism without true obsessions/compulsions; GAD involves realistic everyday worries without rituals.",
+      "secondOrderClue": "Distressing ego-dystonic intrusions + >1h/day rituals = OCD -> ERP + high-dose SSRI.",
+      "phase1Pearl": "Hyperactivity of cortico-striato-thalamo-cortical (orbitofrontal-caudate) loop.",
+      "phase2Hallmark": "Ego-dystonic obsessions + neutralizing compulsions (>1 hr/day).",
+      "phase3Secret": "Exposure and response prevention (ERP) CBT + high-dose SSRI (or clomipramine).",
+      "dossierBullets": {
+        "p1": [
+          "Orbitofrontal-striatal-thalamic loop hyperactivity",
+          "Ego-dystonic (patient recognizes thoughts as irrational)"
+        ],
+        "p2": [
+          "Obsessions + compulsions >1 hr/day or impairing",
+          "OCPD lacks true obsessions/compulsions (ego-syntonic)"
+        ],
+        "p3": [
+          "1st-line: ERP (CBT) + high-dose SSRI",
+          "Clomipramine (TCA) if SSRIs fail"
+        ]
+      }
+    },
+    {
+      "id": "PY03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Anxiety, OCD & Trauma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Panic_Disorder",
+        "Locus_Coeruleus",
+        "CO2_Sensitivity"
+      ],
+      "shortAnswer": "Locus coeruleus noradrenergic surge and medullary CO2 hypersensitivity",
+      "stem": "A 26-year-old woman experiences recurrent unexpected episodes of pounding heart, chest tightness, paresthesias, and fear of dying peaking within 5 minutes, leading to persistent worry about future attacks. What neurobiologic mechanism underlies these surges?",
+      "clue": "Abrupt spontaneous autonomic surges peaking within 10 minutes with anticipatory anxiety.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "TSH",
+          "value": "1.8 mIU/L",
+          "ref": "0.4-4.0",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Locus coeruleus noradrenergic surge and medullary CO2 hypersensitivity",
+        "Substantia nigra dopaminergic degeneration",
+        "Hippocampal acetylcholine depletion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Panic disorder involves paroxysmal locus coeruleus norepinephrine firing and heightened medullary chemoreceptor sensitivity to CO2/lactate, triggering sudden sympathetic panic attacks.<br>Distractor exclusion: Nigral DA loss causes Parkinson; hippocampal ACh loss causes Alzheimer.",
+      "secondOrderClue": "Spontaneous panic <10 min + anticipatory worry = panic disorder (locus coeruleus NE surge).",
+      "phase1Pearl": "Locus coeruleus activation + false suffocation alarm (CO2/lactate sensitivity).",
+      "phase2Hallmark": "Attacks peak <=10 min + >=1 month of worry/avoidance; rule out hyperthyroidism/pheo/arrhythmia.",
+      "phase3Secret": "CBT + SSRI long-term; brief BZD only as short bridge if disabling.",
+      "dossierBullets": {
+        "p1": [
+          "Locus coeruleus NE discharge + amygdala activation",
+          "Lactate infusion / CO2 inhalation can provoke attacks"
+        ],
+        "p2": [
+          "Rule out hyperthyroidism, PE, arrhythmia, pheochromocytoma",
+          "Peak <=10 min + >=1 month anticipatory anxiety"
+        ],
+        "p3": [
+          "1st-line: CBT + SSRI",
+          "Avoid long-term benzodiazepines"
+        ]
+      }
+    },
+    {
+      "id": "PY03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Anxiety, OCD & Trauma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "GAD_Criteria",
+        "Six_Month_Worry",
+        "Buspirone_SSRI"
+      ],
+      "shortAnswer": "Uncontrollable multi-domain worry for >=6 months",
+      "stem": "A 37-year-old man has felt persistently anxious about his job, finances, and family health nearly every day for 9 months, with muscle tension, restlessness, and poor sleep. What distinguishes GAD from panic or adjustment disorder?",
+      "clue": "Free-floating, uncontrollable worry about multiple everyday domains meeting a 6-month duration threshold.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Excessive uncontrollable worry across multiple domains for >=6 months",
+        "Fear of a single circumscribed object or animal",
+        "Transient distress beginning within 3 months of a single stressor"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Generalized anxiety disorder (GAD) requires excessive, hard-to-control anxiety/worry about multiple areas for >=6 months plus >=3 somatic symptoms (restlessness, fatigue, poor concentration, irritability, muscle tension, sleep disturbance).<br>Distractor exclusion: Single-object fear is specific phobia; <6 months post-stressor is adjustment disorder.",
+      "secondOrderClue": "Multiple worries >=6 months + muscle tension/restlessness = GAD.",
+      "phase1Pearl": "Amygdala-prefrontal dysregulation and GABA/5-HT imbalance.",
+      "phase2Hallmark": ">=6 months duration + >=3 physical/cognitive anxiety symptoms (only 1 needed in children).",
+      "phase3Secret": "CBT + SSRI/SNRI (venlafaxine/duloxetine) or buspirone (5-HT1A partial agonist, non-sedating).",
+      "dossierBullets": {
+        "p1": [
+          "Chronic free-floating worry >=6 months",
+          "Rule out hyperthyroidism and caffeine/stimulants"
+        ],
+        "p2": [
+          "Requires >=3 somatic symptoms in adults (>=1 in kids)",
+          "Muscle tension, fatigue, irritability, poor sleep"
+        ],
+        "p3": [
+          "1st-line: CBT + SSRI/SNRI",
+          "Buspirone takes 2–4w (no dependence/sedation)"
+        ]
+      }
+    },
+    {
+      "id": "PY03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Anxiety, OCD & Trauma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Social_Anxiety_Performance",
+        "Propranolol_SSRI",
+        "Performance_Only"
+      ],
+      "shortAnswer": "As-needed propranolol 30–60 minutes before performances",
+      "stem": "A 29-year-old violinist has severe palpitations, tremor, and sweating exclusively when performing solo recitals, but feels comfortable in classes and social gatherings. Which medication is best suited for this presentation?",
+      "clue": "Performance-only social anxiety without generalized interpersonal fear responds acutely to peripheral β-blockade.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "As-needed propranolol 30–60 minutes before performances",
+        "Daily clozapine with weekly ANC checks",
+        "Lifelong daily clonazepam"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Performance-only social anxiety disorder is treated first-line with an as-needed β-blocker (propranolol) 30–60 min before the event to blunt tachycardia and tremor (whereas generalized social anxiety uses CBT + daily SSRI).<br>Distractor exclusion: Clozapine is for refractory schizophrenia; daily BZDs cause dependence/cognitive dulling.",
+      "secondOrderClue": "Performance-only anxiety -> PRN propranolol; generalized social anxiety -> CBT + daily SSRI.",
+      "phase1Pearl": "Sympathetic β-adrenergic surge causes tremor, tachycardia, and diaphoresis.",
+      "phase2Hallmark": "Fear of scrutiny limited to public speaking/performing (rule out asthma before propranolol).",
+      "phase3Secret": "PRN propranolol (or atenolol) before events; CBT + SSRI if generalized.",
+      "dossierBullets": {
+        "p1": [
+          "Generalized social anxiety vs. performance-only subtype",
+          "Peripheral β1/β2 surge drives tremor/tachycardia"
+        ],
+        "p2": [
+          "Occurs exclusively during public performance",
+          "Screen for asthma/bradycardia before propranolol"
+        ],
+        "p3": [
+          "Performance-only: PRN propranolol",
+          "Generalized: CBT + daily SSRI/SNRI"
+        ]
+      }
+    },
+    {
+      "id": "PY03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Anxiety, OCD & Trauma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Agoraphobia_Criteria",
+        "Avoidance_Spaces",
+        "Exposure_CBT"
+      ],
+      "shortAnswer": "Agoraphobia treated with exposure CBT and SSRI",
+      "stem": "A 31-year-old woman has been unable to ride public transit, stand in grocery store lines, or sit in movie theaters for 8 months due to fear that she would be unable to escape or get help if she feels faint. What is the diagnosis and treatment?",
+      "clue": "Marked fear/avoidance of >=2 public situations where escape might be difficult lasting >=6 months.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Agoraphobia treated with graded exposure CBT and an SSRI",
+        "Schizoid personality disorder treated with psychoanalysis",
+        "Specific phobia treated with propranolol"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Agoraphobia requires fear/avoidance of >=2 of 5 situations (public transit, open spaces, enclosed spaces, lines/crowds, outside home alone) for >=6 months; treat with graded exposure CBT + SSRI.<br>Distractor exclusion: Schizoid PD reflects lifelong detachment without fear of panic/escape; specific phobia involves a single object/situation.",
+      "secondOrderClue": "Avoidance of >=2 public spaces (transit/lines/crowds) >=6 mo = agoraphobia -> exposure CBT + SSRI.",
+      "phase1Pearl": "Conditioned avoidance of environments perceived as hard to escape during panic-like symptoms.",
+      "phase2Hallmark": ">=2 of 5 situations avoided for >=6 months (diagnosed independently of panic disorder).",
+      "phase3Secret": "Graded in-vivo exposure CBT + daily SSRI.",
+      "dossierBullets": {
+        "p1": [
+          "Fear of >=2 public situations (transit, crowds, open/enclosed)",
+          "Diagnosed separately from panic disorder"
+        ],
+        "p2": [
+          "Duration >=6 months",
+          "Avoidance impairs travel, work, and errands"
+        ],
+        "p3": [
+          "1st-line: graded exposure CBT + SSRI",
+          "Avoid benzodiazepine reinforcement of avoidance"
+        ]
+      }
+    },
+    {
+      "id": "PY04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Personality Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Borderline_PD",
+        "Splitting_Defense",
+        "DBT_Therapy"
+      ],
+      "shortAnswer": "Borderline personality disorder treated with dialectical behavior therapy",
+      "stem": "A 25-year-old woman presents after superficial wrist cutting following a breakup. She tells the resident he is 'the only doctor who cares' while yelling that the nurse is 'cruel and incompetent,' and reports chronic emptiness. What is the diagnosis and first-line therapy?",
+      "clue": "Splitting, frantic fear of abandonment, unstable relationships, and recurrent self-harm.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Borderline personality disorder treated with dialectical behavior therapy",
+        "Histrionic personality disorder treated with lithium",
+        "Schizotypal personality disorder treated with haloperidol"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Borderline PD (Cluster B) features affective instability, chronic emptiness, impulsivity, self-harm, fear of abandonment, and splitting ('all good' vs. 'all bad'); Dialectical Behavior Therapy (DBT) is the gold-standard treatment.<br>Distractor exclusion: Histrionic PD seeks attention/seductiveness without self-harm/splitting; schizotypal PD features odd beliefs and social isolation.",
+      "secondOrderClue": "Splitting + abandonment fear + self-harm + emptiness = Borderline PD -> DBT.",
+      "phase1Pearl": "Immature defense of splitting (polarizing staff) and emotional dysregulation.",
+      "phase2Hallmark": "Cluster B; >=5 traits including unstable relationships, impulsivity, self-harm, emptiness.",
+      "phase3Secret": "Dialectical behavior therapy (DBT) is first-line.",
+      "dossierBullets": {
+        "p1": [
+          "Uses primitive defense of splitting",
+          "High risk of self-harm and transient stress paranoia"
+        ],
+        "p2": [
+          "Cluster B: abandonment fear, unstable identity, emptiness",
+          "Often history of childhood trauma/invalidation"
+        ],
+        "p3": [
+          "DBT is gold-standard treatment",
+          "Set clear, consistent team boundaries against splitting"
+        ]
+      }
+    },
+    {
+      "id": "PY04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Personality Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Avoidant_vs_Schizoid",
+        "Cluster_C_Avoidant",
+        "Social_Desire"
+      ],
+      "shortAnswer": "Avoidant personality disorder",
+      "stem": "A 28-year-old man works remotely and eats lunch alone despite intensely wishing for close friends and a partner. He declines invitations because he feels socially inept and terrified of being criticized or rejected. What is the diagnosis?",
+      "clue": "Social isolation driven by fear of rejection despite a strong desire for relationships separates Cluster C from Cluster A.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Avoidant personality disorder",
+        "Schizoid personality disorder",
+        "Schizotypal personality disorder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Avoidant PD (Cluster C) patients DESIRE close relationships and warmth but avoid them due to hypersensitivity to criticism and fear of rejection.<br>Distractor exclusion: Schizoid PD (Cluster A) patients are genuinely indifferent to relationships and prefer solitude; schizotypal PD features magical thinking.",
+      "secondOrderClue": "Wants friends but fears rejection/criticism = Avoidant PD; indifferent to friends = Schizoid PD.",
+      "phase1Pearl": "Hypersensitivity to negative evaluation and inadequacy.",
+      "phase2Hallmark": "Cluster C; avoids interpersonal contact unless guaranteed to be liked.",
+      "phase3Secret": "Psychotherapy (CBT/social skills) and SSRI if comorbid social anxiety.",
+      "dossierBullets": {
+        "p1": [
+          "Desires intimacy but fears ridicule/rejection",
+          "Contrast with Schizoid (indifferent to praise/criticism)"
+        ],
+        "p2": [
+          "Cluster C (anxious/fearful)",
+          "Views self as socially inept or inferior"
+        ],
+        "p3": [
+          "Psychotherapy + social skills training",
+          "Consider SSRI if comorbid social anxiety disorder"
+        ]
+      }
+    },
+    {
+      "id": "PY04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Personality Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Antisocial_PD",
+        "Conduct_Disorder_15",
+        "Cluster_B"
+      ],
+      "shortAnswer": "Age >=18 plus conduct disorder before age 15",
+      "stem": "A 24-year-old man arrested for repeated fraud and assault shows zero remorse, blames his victims, and has a juvenile history of cruelty to animals, truancy, and fire-setting at age 12. What diagnostic requirement separates antisocial PD from adult criminal behavior?",
+      "clue": "Adult antisocial traits cannot be diagnosed without evidence of childhood behavioral pathology.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Toxicology",
+          "name": "Urine Drug Screen",
+          "value": "Negative",
+          "ref": "Negative",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Age >=18 with documented conduct disorder before age 15",
+        "Presence of auditory hallucinations before age 15",
+        "Ego-dystonic compulsions beginning after age 18"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Antisocial PD (Cluster B) requires the patient to be >=18 years old AND have evidence of conduct disorder (aggression to people/animals, property destruction, deceitfulness, serious rule violations) with onset before age 15.<br>Distractor exclusion: Hallucinations indicate psychosis; compulsions indicate OCD.",
+      "secondOrderClue": "Antisocial PD = age >=18 + Conduct Disorder before age 15.",
+      "phase1Pearl": "Pervasive disregard for rights of others, deceitfulness, and lack of remorse.",
+      "phase2Hallmark": "Conduct disorder (<15y) -> Antisocial PD (>=18y); <18y is diagnosed as conduct disorder.",
+      "phase3Secret": "Structured behavioral/contingency management; screen for comorbid substance use.",
+      "dossierBullets": {
+        "p1": [
+          "Must be >=18y AND have conduct disorder <15y",
+          "Lack of remorse, deceitfulness, impulsivity"
+        ],
+        "p2": [
+          "Juvenile fire-setting, animal cruelty, truancy",
+          "Rule out mania or substance-induced aggression"
+        ],
+        "p3": [
+          "Poor response to standard insight therapy",
+          "Treat comorbid SUD and set firm limits"
+        ]
+      }
+    },
+    {
+      "id": "PY04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Personality Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "OCPD_vs_OCD",
+        "Ego_Syntonic",
+        "Cluster_C"
+      ],
+      "shortAnswer": "Ego-syntonic perfectionism without true obsessions or compulsions",
+      "stem": "A 42-year-old attorney alienates his team by insisting every email follow his exact formatting, refusing to delegate tasks, and working 80 hours/week without leisure. He views his standards as 'superior work ethic' rather than a problem. What explains this distinction from OCD?",
+      "clue": "Viewing rigid perfectionism as desirable and rational ('ego-syntonic') defines a Cluster C personality trait.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Ego-syntonic rigid perfectionism and control without true obsessions or compulsions",
+        "Ego-dystonic intrusive contamination fears relieved by handwashing",
+        "Magical thinking and ideas of reference"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Obsessive-compulsive personality disorder (OCPD) is ego-syntonic (patient believes their perfectionism, rigidity, and stubbornness are right) and lacks true intrusive obsessions/compulsions.<br>Distractor exclusion: OCD is ego-dystonic; magical thinking characterizes schizotypal PD.",
+      "secondOrderClue": "Ego-syntonic perfectionism + inability to delegate = OCPD; ego-dystonic rituals = OCD.",
+      "phase1Pearl": "Lifelong preoccupation with orderliness, perfectionism, and interpersonal control.",
+      "phase2Hallmark": "Cluster C; lacks true obsessions/compulsions; hoarding worn-out items/miserliness.",
+      "phase3Secret": "Psychodynamic or cognitive-behavioral therapy.",
+      "dossierBullets": {
+        "p1": [
+          "Ego-syntonic (proud of rigidity/perfectionism)",
+          "No true obsessions or neutralizing compulsions"
+        ],
+        "p2": [
+          "Preoccupied with lists, rules, inability to delegate",
+          "Cluster C (anxious/fearful)"
+        ],
+        "p3": [
+          "Psychotherapy (CBT/psychodynamic)",
+          "SSRIs only if comorbid depression/anxiety"
+        ]
+      }
+    },
+    {
+      "id": "PY04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Personality Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Schizotypal_PD",
+        "Magical_Thinking",
+        "Cluster_A"
+      ],
+      "shortAnswer": "Schizotypal personality disorder",
+      "stem": "A 32-year-old man wears mismatched clothes, speaks in odd metaphorical phrases, believes he has telepathic powers to predict weather, and has no close friends due to social anxiety and paranoia. He has never had frank hallucinations or delusions. What is the diagnosis?",
+      "clue": "Eccentric appearance, odd speech, magical thinking, and ideas of reference without frank psychosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Schizotypal personality disorder",
+        "Schizoid personality disorder",
+        "Paranoid personality disorder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Schizotypal PD (Cluster A) features eccentric behavior, odd speech, magical thinking/ideas of reference, and social anxiety without meeting full criteria for schizophrenia.<br>Distractor exclusion: Schizoid PD lacks magical thinking/eccentricity; paranoid PD has pervasive distrust without magical thinking.",
+      "secondOrderClue": "Magical thinking + odd speech + eccentric dress (no frank psychosis) = Schizotypal PD.",
+      "phase1Pearl": "Genetically related to schizophrenia spectrum ('schizophrenia-lite').",
+      "phase2Hallmark": "Cluster A; ideas of reference, magical thinking, odd perceptual experiences.",
+      "phase3Secret": "Supportive psychotherapy; low-dose antipsychotic if transient micro-psychosis occurs.",
+      "dossierBullets": {
+        "p1": [
+          "Schizophrenia-spectrum trait without frank psychosis",
+          "Ideas of reference and magical thinking"
+        ],
+        "p2": [
+          "Odd beliefs, eccentric dress, circumstantial/metaphorical speech",
+          "Social anxiety rooted in paranoid fears"
+        ],
+        "p3": [
+          "Supportive psychotherapy",
+          "Low-dose atypical antipsychotic for transient psychotic symptoms"
+        ]
+      }
+    },
+    {
+      "id": "PY04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Personality Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Narcissistic_Histrionic",
+        "Fragile_Self_Esteem",
+        "Cluster_B"
+      ],
+      "shortAnswer": "Narcissistic personality disorder",
+      "stem": "A 38-year-old executive demands VIP treatment at the clinic, belittles residents as 'beneath him,' and reacts with fury when asked to wait 10 minutes. Underneath his grandiosity, he becomes severely depressed after minor criticism. What is the diagnosis?",
+      "clue": "Grandiosity, sense of entitlement, lack of empathy, and fragile self-esteem sensitive to criticism.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Narcissistic personality disorder",
+        "Histrionic personality disorder",
+        "Dependent personality disorder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Narcissistic PD (Cluster B) combines grandiosity, need for admiration, entitlement, and lack of empathy with fragile self-esteem that reacts with rage or shame to criticism.<br>Distractor exclusion: Histrionic PD seeks attention via theatricality/appearance rather than superiority/entitlement; dependent PD is submissive.",
+      "secondOrderClue": "Grandiosity + entitlement + rage at criticism = Narcissistic PD.",
+      "phase1Pearl": "Defensive grandiosity masks fragile underlying self-esteem.",
+      "phase2Hallmark": "Cluster B; exploits others, lacks empathy, reacts poorly to perceived slights.",
+      "phase3Secret": "Psychotherapy (focusing on empathy/self-esteem regulation); treat comorbid depression.",
+      "dossierBullets": {
+        "p1": [
+          "Grandiosity masks fragile self-esteem",
+          "Lacks empathy and exploits relationships"
+        ],
+        "p2": [
+          "Entitlement + hypersensitivity to criticism ('narcissistic rage')",
+          "Histrionic = theatrical/seductive; Narcissistic = superior/entitled"
+        ],
+        "p3": [
+          "Psychotherapy; avoid power struggles",
+          "Screen for depression after perceived failure"
+        ]
+      }
+    },
+    {
+      "id": "PY05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Eating, Sleep & Somatic",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Refeeding_Syndrome",
+        "Hypophosphatemia",
+        "Anorexia_Nervosa"
+      ],
+      "shortAnswer": "Refeeding syndrome with severe hypophosphatemia",
+      "stem": "A 17-year-old girl with anorexia nervosa (BMI 14.2 kg/m2) is admitted for nutritional rehabilitation and given rapid high-calorie feeding. Three days later, she develops generalized weakness, rhabdomyolysis, edema, and serum PO4 0.9 mg/dL. What is the diagnosis?",
+      "clue": "Aggressive carbohydrate refeeding in chronic starvation triggers an insulin surge that drives phosphate, potassium, and magnesium into cells.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "PO4 / K+ / Mg2+",
+          "value": "0.9 / 2.7 / 1.1",
+          "ref": "2.5-4.5 / 3.5-5.0 / 1.7-2.2",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Refeeding syndrome with severe hypophosphatemia",
+        "Superior mesenteric artery syndrome",
+        "SIADH from water intoxication"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Refeeding syndrome occurs when rapid nutrition spikes insulin, driving PO4, K+, and Mg2+ intracellularly for ATP/glycogen synthesis -> severe hypophosphatemia, rhabdomyolysis, arrhythmias, and heart failure.<br>Distractor exclusion: SMA syndrome causes postprandial bilious vomiting; SIADH causes isolated hyponatremia.",
+      "secondOrderClue": "Anorexia + rapid refeeding -> insulin surge -> ↓ PO4/K+/Mg2+ + CHF/rhabdo = refeeding syndrome.",
+      "phase1Pearl": "Insulin drives intracellular shift of PO4, K+, Mg2+, and thiamine during glycogen/protein synthesis.",
+      "phase2Hallmark": "Hallmark severe hypophosphatemia (<1.5 mg/dL) with hypokalemia and hypomagnesemia.",
+      "phase3Secret": "Start nutrition slowly ('start low, go slow'), give thiamine, and aggressively monitor/replete PO4, K+, Mg2+.",
+      "dossierBullets": {
+        "p1": [
+          "Starvation depletes intracellular PO4, K+, Mg2+",
+          "Refeeding insulin surge shifts electrolytes intracellularly"
+        ],
+        "p2": [
+          "Severe hypophosphatemia -> ↓ 2,3-BPG & ↓ ATP",
+          "Causes rhabdomyolysis, CHF, arrhythmias, delirium"
+        ],
+        "p3": [
+          "Slow caloric advancement + thiamine",
+          "Daily BMP + PO4 + Mg2+ monitoring"
+        ]
+      }
+    },
+    {
+      "id": "PY05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Eating, Sleep & Somatic",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Bulimia_Nervosa",
+        "Russell_Sign",
+        "Bupropion_CI"
+      ],
+      "shortAnswer": "Bulimia nervosa (avoid bupropion)",
+      "stem": "A 22-year-old woman with BMI 22.5 kg/m2 has weekly episodes of eating large quantities of food followed by self-induced vomiting. Exam shows parotid enlargement, dental enamel erosion, calluses on her dorsal knuckles, and K+ 2.9 mEq/L. What is the diagnosis and key contraindication?",
+      "clue": "Normal BMI, Russell sign, parotid hypertrophy, and hypokalemic metabolic alkalosis.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "K+ / Cl- / HCO3-",
+          "value": "2.9 / 88 / 34",
+          "ref": "3.5-5.0 / 98-106 / 22-28",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Bulimia nervosa (avoid bupropion)",
+        "Anorexia nervosa binge-purge type (start bupropion)",
+        "Binge-eating disorder (start topiramate)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Bulimia nervosa features bingeing + compensatory purging (>=1x/wk for >=3 mo) with normal/overweight BMI, Russell sign, sialadenosis, and hypokalemic hypochloremic metabolic alkalosis; treat with CBT + fluoxetine, and NEVER give bupropion (seizure risk).<br>Distractor exclusion: Anorexia requires low BMI (<18.5); binge-eating disorder lacks purging.",
+      "secondOrderClue": "Normal BMI + Russell sign + parotid swelling + ↓ K+ = bulimia -> CBT + fluoxetine (NO bupropion).",
+      "phase1Pearl": "Recurrent vomiting loses gastric HCl -> metabolic alkalosis + ↑ aldosterone -> renal K+ wasting.",
+      "phase2Hallmark": "Dorsal MCP calluses (Russell sign), lingual enamel erosion, benign parotid hypertrophy.",
+      "phase3Secret": "CBT + fluoxetine; strictly avoid bupropion due to lowered seizure threshold.",
+      "dossierBullets": {
+        "p1": [
+          "Loss of gastric HCl -> contraction metabolic alkalosis",
+          "Secondary hyperaldosteronism wastes K+"
+        ],
+        "p2": [
+          "Russell sign + enamel erosion + parotid hypertrophy",
+          "Normal or high BMI (unlike anorexia <18.5)"
+        ],
+        "p3": [
+          "1st-line: CBT + fluoxetine",
+          "Bupropion is contraindicated (seizures)"
+        ]
+      }
+    },
+    {
+      "id": "PY05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Eating, Sleep & Somatic",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Narcolepsy_Orexin",
+        "Cataplexy_REM",
+        "SOREMP"
+      ],
+      "shortAnswer": "Lateral hypothalamic orexin loss causing REM intrusion",
+      "stem": "A 20-year-old man falls asleep suddenly during lectures and loses muscle tone in his knees whenever he laughs hard, briefly collapsing while fully conscious. Polysomnography shows REM onset within 8 minutes. What is the pathophysiology?",
+      "clue": "Excessive daytime sleepiness, emotion-triggered cataplexy, and sleep-onset REM periods (SOREMPs).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Loss of lateral hypothalamic orexin (hypocretin) neurons causing REM intrusion",
+        "Medullary CO2 insensitivity causing central sleep apnea",
+        "Substantia nigra α-synuclein loss causing REM behavior disorder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Narcolepsy type 1 results from autoimmune destruction of orexin (hypocretin)-producing neurons in the lateral hypothalamus, allowing REM atonia (cataplexy) and hypnagogic/hypnopompic hallucinations to intrude into wakefulness.<br>Distractor exclusion: Central sleep apnea lacks cataplexy; RBD involves loss of REM atonia (acting out dreams).",
+      "secondOrderClue": "Daytime sleep attacks + laughter cataplexy + SOREMP = narcolepsy (↓ lateral hypothalamic orexin).",
+      "phase1Pearl": "Autoimmune (HLA-DQB1*06:02) loss of lateral hypothalamic orexin/hypocretin.",
+      "phase2Hallmark": "MSLT: mean sleep latency <=8 min + >=2 SOREMPs; ↓ CSF hypocretin-1.",
+      "phase3Secret": "Scheduled naps + modafinil/armodafinil (or pitolisant/solriamfetol); sodium oxybate/SSRIs for cataplexy.",
+      "dossierBullets": {
+        "p1": [
+          "Loss of lateral hypothalamic orexin (hypocretin)",
+          "REM sleep intrudes into wakefulness"
+        ],
+        "p2": [
+          "MSLT shows >=2 SOREMPs (<15 min REM latency)",
+          "Low/absent CSF hypocretin-1"
+        ],
+        "p3": [
+          "Modafinil/armodafinil for daytime sleepiness",
+          "Sodium oxybate or venlafaxine/fluoxetine for cataplexy"
+        ]
+      }
+    },
+    {
+      "id": "PY05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Eating, Sleep & Somatic",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Anorexia_Endocrine",
+        "Euthyroid_Sick",
+        "Amenorrhea_Osteopenia"
+      ],
+      "shortAnswer": "Hypothalamic GnRH suppression and decreased peripheral T4-to-T3 conversion",
+      "stem": "A 19-year-old woman with BMI 15.0 kg/m2 has secondary amenorrhea, lanugo hair, and bone osteopenia. Labs show ↓ LH/FSH, ↓ estradiol, normal TSH, normal free T4, and ↓ T3. What explains her endocrine profile?",
+      "clue": "Severe starvation suppresses the HPG axis and shifts thyroid hormone metabolism toward reverse T3.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hypothalamic GnRH suppression and decreased peripheral T4-to-T3 conversion",
+        "Primary ovarian failure with elevated FSH",
+        "Graves disease with TSH-receptor antibodies"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Starvation in anorexia suppresses pulsatile hypothalamic GnRH (functional hypothalamic amenorrhea -> ↓ estrogen -> osteopenia) and inhibits 5'-deiodinase (euthyroid sick syndrome: ↓ T3, normal TSH/T4, ↑ rT3).<br>Distractor exclusion: Primary ovarian failure has ↑↑ FSH; Graves has suppressed TSH and high T3/T4.",
+      "secondOrderClue": "Anorexia -> ↓ GnRH (amenorrhea/osteopenia) + ↓ 5'-deiodinase (euthyroid sick ↓ T3).",
+      "phase1Pearl": "Low leptin/energy deficit suppresses GnRH and 5'-deiodinase.",
+      "phase2Hallmark": "Lanugo hair, hypercarotenemia (yellow palms), ↓ T3, ↓ FSH/LH, ↓ BMD.",
+      "phase3Secret": "Nutritional weight restoration (NOT OCPs alone, which fail to protect bone without weight gain).",
+      "dossierBullets": {
+        "p1": [
+          "Energy deficit suppresses pulsatile GnRH -> ↓ LH/FSH/E2",
+          "↓ 5'-deiodinase -> ↓ T3, ↑ rT3 (euthyroid sick)"
+        ],
+        "p2": [
+          "Lanugo hair, bradycardia, hypercarotenemia",
+          "Early osteopenia/osteoporosis"
+        ],
+        "p3": [
+          "Weight restoration is definitive for bone/menses",
+          "Do NOT treat euthyroid sick syndrome with levothyroxine"
+        ]
+      }
+    },
+    {
+      "id": "PY05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Eating, Sleep & Somatic",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Factitious_vs_Malingering",
+        "Primary_Gain",
+        "Sick_Role"
+      ],
+      "shortAnswer": "Factitious disorder (motivated by internal sick-role assumption)",
+      "stem": "A 29-year-old nurse is admitted with recurrent polymicrobial bacteremia. Security footage captures her injecting toilet water into her own IV line. She has no pending lawsuits, disability claims, or housing needs. What is the diagnosis?",
+      "clue": "Intentional falsification/induction of illness purely for internal psychological assumption of the sick role.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Factitious disorder (motivated by internal sick-role assumption)",
+        "Malingering (motivated by external financial gain)",
+        "Somatic symptom disorder (unintentional distress)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Factitious disorder (Munchausen syndrome) is intentional induction or falsification of illness to assume the sick role (internal/primary gain) without external incentives.<br>Distractor exclusion: Malingering involves external gain (money, drugs, avoiding work/jail); somatic symptom disorder symptoms are not intentionally produced.",
+      "secondOrderClue": "Intentional self-harm/injection with NO external gain = factitious disorder (sick role).",
+      "phase1Pearl": "Unconscious psychological need for nurturing/medical attention via conscious illness fabrication.",
+      "phase2Hallmark": "Polymicrobial bacteremia, exogenous insulin hypoglycemia (↓ C-peptide), or unexplainable labs.",
+      "phase3Secret": "Protect patient safety, stop unnecessary invasive tests, and offer non-punitive psychiatric support.",
+      "dossierBullets": {
+        "p1": [
+          "Conscious fabrication for unconscious sick-role need",
+          "Malingering = conscious fabrication for external reward"
+        ],
+        "p2": [
+          "Often healthcare worker; dramatic but vague history",
+          "Exogenous insulin -> ↑ insulin + ↓ C-peptide"
+        ],
+        "p3": [
+          "Avoid unnecessary invasive procedures",
+          "Non-confrontational interdisciplinary psychiatric referral"
+        ]
+      }
+    },
+    {
+      "id": "PY05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Eating, Sleep & Somatic",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Conversion_Disorder",
+        "Functional_Neuro",
+        "Hoover_Sign"
+      ],
+      "shortAnswer": "Functional neurological symptom (conversion) disorder",
+      "stem": "A 24-year-old woman develops sudden complete paralysis of both legs immediately after witnessing a family argument. Brain/spine MRI and EMG are normal. When asked to lift her 'good' heel against resistance, the examiner feels downward pressure from the 'paralyzed' heel (positive Hoover sign). What is the diagnosis?",
+      "clue": "Acute neurologic deficit incompatible with neuroanatomy, triggered by stress, with positive Hoover sign.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Functional neurological symptom (conversion) disorder",
+        "Illness anxiety disorder",
+        "Guillain-Barré syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Conversion (functional neurologic symptom) disorder presents with involuntary motor/sensory deficits incompatible with neuroanatomy (e.g., positive Hoover sign, non-dermatomal sensory loss), often following acute psychological stress.<br>Distractor exclusion: Illness anxiety is preoccupation with having a serious disease despite minimal symptoms; GBS has areflexia and albuminocytologic dissociation.",
+      "secondOrderClue": "Non-anatomic deficit + positive Hoover sign + normal MRI = conversion disorder.",
+      "phase1Pearl": "Unconscious psychological conflict converted into involuntary neurologic dysfunction.",
+      "phase2Hallmark": "Positive Hoover sign, give-way weakness, midline-splitting vibration loss; normal MRI/EMG.",
+      "phase3Secret": "Reassure patient symptoms are real and reversible; physical therapy + CBT.",
+      "dossierBullets": {
+        "p1": [
+          "Involuntary deficit incompatible with known neuroanatomy",
+          "Often preceded by acute emotional stressor"
+        ],
+        "p2": [
+          "Positive Hoover sign; normal MRI, EEG, EMG",
+          "May show 'la belle indifférence' (not required)"
+        ],
+        "p3": [
+          "Validate symptoms + physical therapy + CBT",
+          "Avoid reinforcing disability with unnecessary aids"
+        ]
+      }
+    },
+    {
+      "id": "PY06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Neurodevelopmental",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "ADHD_Criteria",
+        "Two_Settings",
+        "Stimulant_First_Line"
+      ],
+      "shortAnswer": "Attention-deficit/hyperactivity disorder (ADHD) treated with methylphenidate",
+      "stem": "An 8-year-old boy has been unable to sit still, blurts out answers, and loses assignments both at school and at home since age 6. Hearing and vision are normal. What is the diagnosis and first-line pharmacotherapy?",
+      "clue": "Inattention/hyperactivity beginning before age 12 across >=2 settings.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Attention-deficit/hyperactivity disorder (ADHD) treated with methylphenidate",
+        "Oppositional defiant disorder treated with risperidone",
+        "Autism spectrum disorder treated with guanfacine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ADHD requires >=6 inattentive or hyperactive-impulsive symptoms for >=6 months, onset <12 years, in >=2 settings (e.g., home and school); stimulants (methylphenidate/amphetamine) are first-line >=6 years.<br>Distractor exclusion: ODD is angry/defiant behavior without core inattention; ASD features social communication deficits and restricted interests.",
+      "secondOrderClue": "Age <12 + >=2 settings + >=6 mo inattention/hyperactivity = ADHD -> stimulant.",
+      "phase1Pearl": "Prefrontal/striatal dopamine and norepinephrine hypofunction.",
+      "phase2Hallmark": "Monitor height, weight, BP, and HR on stimulants (screen family sudden cardiac death history).",
+      "phase3Secret": "Behavioral therapy (<6y first-line); stimulants + behavioral therapy (>=6y); atomoxetine/guanfacine if nonstimulant needed.",
+      "dossierBullets": {
+        "p1": [
+          "Frontostriatal DA/NE hypofunction",
+          "Onset <12y, >=6 mo, >=2 settings"
+        ],
+        "p2": [
+          "Screen cardiac history before starting stimulants",
+          "Atomoxetine (NRI) or α2-agonists if tics/substance risk"
+        ],
+        "p3": [
+          "<6y: parent behavioral therapy first",
+          ">=6y: stimulant (methylphenidate/amphetamine)"
+        ]
+      }
+    },
+    {
+      "id": "PY06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Neurodevelopmental",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Tourette_Syndrome",
+        "Motor_Vocal_Tics",
+        "Guanfacine_Tics"
+      ],
+      "shortAnswer": "Tourette syndrome",
+      "stem": "A 10-year-old boy has had blinking, shoulder shrugging, and involuntary throat-clearing/grunting for 18 months. He can briefly suppress the movements but feels an internal urge until he performs them. What is the diagnosis?",
+      "clue": "Multiple motor tics plus at least one vocal tic lasting >1 year with onset before age 18.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Tourette syndrome",
+        "Provisional tic disorder",
+        "Sydenham chorea"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tourette disorder requires >=2 motor tics AND >=1 vocal tic (not necessarily concurrent) lasting >1 year with onset <18 years; tics are preceded by a premonitory urge.<br>Distractor exclusion: Provisional tic disorder lasts <1 year; Sydenham chorea lacks vocal tics and follows GABHS.",
+      "secondOrderClue": ">=2 motor + >=1 vocal tic >1 year (<18y) = Tourette syndrome.",
+      "phase1Pearl": "Cortico-striato-thalamo-cortical dopaminergic hyperresponsiveness; commonly comorbid with ADHD and OCD.",
+      "phase2Hallmark": "Premonitory sensory urge relieved by tic; wax and wane over >1 year.",
+      "phase3Secret": "Comprehensive behavioral intervention for tics (CBIT) + guanfacine/clonidine first-line; risperidone/haloperidol/tetrabenazine if severe.",
+      "dossierBullets": {
+        "p1": [
+          "CSTC dopaminergic dysregulation",
+          "High comorbidity with ADHD and OCD"
+        ],
+        "p2": [
+          ">=2 motor + >=1 vocal tic for >1 year (<18y)",
+          "Preceded by premonitory urge"
+        ],
+        "p3": [
+          "1st-line: CBIT + α2-agonist (guanfacine/clonidine)",
+          "Antipsychotics (risperidone/haloperidol) if disabling"
+        ]
+      }
+    },
+    {
+      "id": "PY06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Neurodevelopmental",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Fragile_X_Syndrome",
+        "FMR1_CGG_Repeat",
+        "Macroorchidism"
+      ],
+      "shortAnswer": "CGG trinucleotide repeat expansion silencing the FMR1 gene",
+      "stem": "A 7-year-old boy with intellectual disability, hyperactivity, and hand-flapping has a long narrow face, large protruding ears, and enlarged testes on exam. What is the genetic mechanism?",
+      "clue": "The most common inherited cause of intellectual disability features X-linked CGG hypermethylation.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Genetics",
+          "name": "FMR1 CGG Repeats",
+          "value": ">200 (Methylated)",
+          "ref": "5-44",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "CGG trinucleotide repeat expansion silencing the FMR1 gene",
+        "Loss-of-function MECP2 mutation on the X chromosome",
+        "22q11.2 deletion affecting TBX1"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fragile X syndrome is caused by a CGG trinucleotide repeat expansion (>200 repeats) in the 5'-UTR of *FMR1* (Xq27.3), causing promoter hypermethylation and loss of FMRP.<br>Distractor exclusion: *MECP2* causes Rett syndrome in girls; 22q11.2 causes DiGeorge syndrome.",
+      "secondOrderClue": "Long face + big ears + macroorchidism + ID = Fragile X (FMR1 CGG >200 methylation).",
+      "phase1Pearl": "CGG >200 -> CpG island hypermethylation -> FMR1 transcriptional silencing.",
+      "phase2Hallmark": "Elongated face, prominent ears, macroorchidism (post-puberty), mitral valve prolapse.",
+      "phase3Secret": "Supportive educational/behavioral therapy and cardiac screening for MVP/aortic root dilation.",
+      "dossierBullets": {
+        "p1": [
+          "X-linked dominant CGG expansion (>200) in FMR1",
+          "Hypermethylation silences FMRP RNA-binding protein"
+        ],
+        "p2": [
+          "Long face, large ears, macroorchidism, MVP",
+          "55–200 repeats = premutation (ataxia/tremor, POI)"
+        ],
+        "p3": [
+          "DNA PCR/Southern blot for FMR1 repeats",
+          "Supportive therapy + screen for MVP/ASD"
+        ]
+      }
+    },
+    {
+      "id": "PY06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Neurodevelopmental",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Rett_Syndrome",
+        "MECP2_Mutation",
+        "Hand_Wringing"
+      ],
+      "shortAnswer": "X-linked MECP2 mutation causing regression and hand-wringing",
+      "stem": "A 2-year-old girl who developed normally until 9 months now shows head growth deceleration, loss of purposeful hand use and speech, gait ataxia, and repetitive midline hand-wringing. What is the etiology?",
+      "clue": "Normal early development followed by deceleration of head growth and hand-wringing in a girl.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "X-linked dominant MECP2 mutation causing regression and stereotyped hand-wringing",
+        "Autosomal recessive phenylalanine hydroxylase deficiency",
+        "Trisomy 21 APP overexpression"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rett syndrome is an X-linked dominant de novo *MECP2* mutation (almost exclusively in girls; lethal in males) causing normal development for 6–18 months followed by microcephaly, regression, and midline hand-wringing.<br>Distractor exclusion: PKU causes musty odor and fair skin; Trisomy 21 is present at birth.",
+      "secondOrderClue": "Girl + normal until 6–18m -> regression + microcephaly + hand-wringing = Rett (MECP2).",
+      "phase1Pearl": "Loss of MeCP2 impairs epigenetic transcriptional regulation and synaptic maturation.",
+      "phase2Hallmark": "Acquired microcephaly, loss of speech/motor skills, stereotypic hand-wringing.",
+      "phase3Secret": "Supportive multidisciplinary therapy (PT/OT/speech) and seizure/scoliosis monitoring.",
+      "dossierBullets": {
+        "p1": [
+          "X-linked dominant de novo MECP2 mutation",
+          "Usually lethal in XY males"
+        ],
+        "p2": [
+          "Regression after 6–18m normal milestones",
+          "Decelerating head circumference + midline hand-wringing"
+        ],
+        "p3": [
+          "Supportive PT/OT + monitor seizures and QT prolongation",
+          "Genetic testing for MECP2"
+        ]
+      }
+    },
+    {
+      "id": "PY06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Neurodevelopmental",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Autism_Spectrum",
+        "Social_Communication",
+        "Early_Intervention"
+      ],
+      "shortAnswer": "ASD referred for early behavioral intervention",
+      "stem": "A 22-month-old boy fails to respond to his name, avoids eye contact, never points to share interest, and lines up his toy cars for hours while flapping his hands when interrupted. Hearing test is normal. What is the diagnosis and next step?",
+      "clue": "Deficits in social-emotional reciprocity/joint attention plus restricted repetitive behaviors.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Autism spectrum disorder (ASD) referred for early behavioral intervention",
+        "Rett syndrome treated with vigabatrin",
+        "Reactive attachment disorder treated with risperidone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ASD combines persistent deficits in social communication/interaction (absent joint attention, poor eye contact) with restricted, repetitive behaviors; refer immediately for early intensive behavioral intervention (ABA/speech/OT).<br>Distractor exclusion: Rett causes motor regression and microcephaly; RAD lacks stereotyped repetitive behaviors.",
+      "secondOrderClue": "Poor eye contact + no pointing + lining up toys = ASD -> early behavioral intervention.",
+      "phase1Pearl": "Altered early synaptic connectivity/pruning; associated with advanced paternal age and Fragile X/TSC.",
+      "phase2Hallmark": "Deficits in social reciprocity + restricted/repetitive behaviors (M-CHAT screen at 18 and 24 mo).",
+      "phase3Secret": "Early behavioral/educational intervention (ABA, speech); risperidone/aripiprazole only for severe irritability.",
+      "dossierBullets": {
+        "p1": [
+          "Early synaptic connectivity differences",
+          "Screen all toddlers at 18 and 24 mo (M-CHAT)"
+        ],
+        "p2": [
+          "Impaired social communication + repetitive behaviors",
+          "Always obtain formal audiology first"
+        ],
+        "p3": [
+          "Immediate early behavioral/speech intervention",
+          "Risperidone/aripiprazole only for severe aggression/irritability"
+        ]
+      }
+    },
+    {
+      "id": "PY06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Neurodevelopmental",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "RAD_vs_DSED",
+        "Attachment_Trauma",
+        "Foster_Care"
+      ],
+      "shortAnswer": "Reactive attachment disorder (RAD)",
+      "stem": "A 3-year-old boy recently placed in foster care after severe early neglect rarely seeks comfort when distressed, shows minimal social/emotional responsiveness, and has episodes of unexplained irritability. Language is delayed, but he lacks repetitive rituals. What is the diagnosis?",
+      "clue": "Pathogenic early neglect leading to inhibited, emotionally withdrawn attachment behavior.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Reactive attachment disorder (RAD)",
+        "Disinhibited social engagement disorder",
+        "Autism spectrum disorder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Reactive attachment disorder (RAD) follows severe early neglect/institutionalization and manifests as inhibited, emotionally withdrawn behavior toward caregivers (fails to seek or respond to comfort).<br>Distractor exclusion: Disinhibited social engagement disorder (DSED) shows overly familiar, indiscriminate approach to strangers; ASD features restricted repetitive behaviors.",
+      "secondOrderClue": "Early neglect + fails to seek comfort/withdrawn = RAD; indiscriminate with strangers = DSED.",
+      "phase1Pearl": "Insufficient consistent caregiving prevents secure attachment formation.",
+      "phase2Hallmark": "Inhibited, withdrawn affect without ASD repetitive behaviors.",
+      "phase3Secret": "Safe, stable, nurturing caregiving environment and trauma-informed attachment therapy.",
+      "dossierBullets": {
+        "p1": [
+          "Severe early neglect/insufficient care (<5y)",
+          "Inhibited/withdrawn = RAD; overly familiar = DSED"
+        ],
+        "p2": [
+          "Does not seek or respond to caregiver comfort",
+          "Lacks ASD restricted/repetitive behaviors"
+        ],
+        "p3": [
+          "Place in stable, consistent caregiving environment",
+          "Attachment-focused dyadic therapy"
+        ]
+      }
+    },
+    {
+      "id": "PY07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Delirium & Substance",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Wernicke_Encephalopathy",
+        "Thiamine_Before_Glucose",
+        "Mammillary_Bodies"
+      ],
+      "shortAnswer": "IV thiamine BEFORE dextrose (Wernicke encephalopathy)",
+      "stem": "A 52-year-old man with chronic alcohol use is brought to the ED confused, ataxic, and with horizontal nystagmus and bilateral lateral rectus palsy. Fingerstick glucose is 62 mg/dL. What is the mandatory order of treatment?",
+      "clue": "The triad of confusion, ataxia, and ophthalmoplegia reflects acute thiamine deficiency; dextrose alone precipitates fatal neuronal injury.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IV thiamine BEFORE dextrose (Wernicke encephalopathy)",
+        "IV D50W immediately, followed by oral folate",
+        "IV lorazepam and haloperidol"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Wernicke encephalopathy (confusion, ataxia, ophthalmoplegia/nystagmus) requires immediate IV thiamine BEFORE glucose administration, because glucose metabolism consumes remaining thiamine (cofactor for pyruvate/α-KG dehydrogenase) and worsens mammillary body necrosis.<br>Distractor exclusion: Giving D50W first precipitates acute Wernicke/Korsakoff; lorazepam treats alcohol withdrawal.",
+      "secondOrderClue": "Confusion + ataxia + ophthalmoplegia = Wernicke -> IV thiamine BEFORE glucose.",
+      "phase1Pearl": "Thiamine pyrophosphate deficiency impairs PDH, α-KGDH, and transketolase -> ATP failure.",
+      "phase2Hallmark": "Hemorrhagic necrosis of mammillary bodies and periaqueductal gray.",
+      "phase3Secret": "High-dose IV thiamine x 3–5 days before/with dextrose; irreversible progression causes Korsakoff (confabulation).",
+      "dossierBullets": {
+        "p1": [
+          "Thiamine cofactor for PDH, α-KGDH, transketolase",
+          "Dextrose without thiamine depletes residual TPP"
+        ],
+        "p2": [
+          "Mammillary body hemorrhage/atrophy on MRI",
+          "Triad: confusion, ataxia, ophthalmoplegia"
+        ],
+        "p3": [
+          "IV thiamine BEFORE IV dextrose",
+          "Untreated -> irreversible Korsakoff psychosis (confabulation)"
+        ]
+      }
+    },
+    {
+      "id": "PY07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Delirium & Substance",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Delirium_Tremens",
+        "Alcohol_Withdrawal",
+        "CIWA_Benzos"
+      ],
+      "shortAnswer": "Delirium tremens treated with IV benzodiazepines (lorazepam/diazepam)",
+      "stem": "Seventy-two hours after his last drink, a 49-year-old man in the surgical ward develops T 38.6°C, HR 132/min, BP 178/102 mmHg, coarse tremor, diaphoresis, and agitation while swatting at imaginary bugs on the wall. What is the diagnosis and treatment?",
+      "clue": "Autonomic instability, fever, and visual/tactile hallucinations peaking 48–96 hours after alcohol cessation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Delirium tremens treated with IV benzodiazepines (lorazepam/diazepam)",
+        "Wernicke encephalopathy treated with haloperidol",
+        "Opioid withdrawal treated with clonidine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Delirium tremens (48–96h post-cessation) is the most severe form of alcohol withdrawal, carrying high mortality from autonomic instability/arrhythmias; treat aggressively with IV benzodiazepines (lorazepam in liver disease) + IV thiamine.<br>Distractor exclusion: Haloperidol lowers seizure threshold; opioid withdrawal is not life-threatening and lacks hallucinations/delirium.",
+      "secondOrderClue": "48–96h post-alcohol + fever + ↑↑ HR/BP + visual hallucinations = DTs -> IV benzodiazepines.",
+      "phase1Pearl": "Chronic ethanol enhances GABA-A and inhibits NMDA; abrupt cessation causes unopposed glutamate/SNS surge.",
+      "phase2Hallmark": "Timeline: 6–24h tremor/insomnia -> 12–48h hallucinations/seizures -> 48–96h DTs.",
+      "phase3Secret": "Symptom-triggered IV lorazepam/diazepam (LOT: lorazepam/oxazepam/temazepam in cirrhosis) + thiamine.",
+      "dossierBullets": {
+        "p1": [
+          "Downregulated GABA-A + upregulated NMDA receptors",
+          "Timeline: tremor 6–24h; seizures 12–48h; DTs 48–96h"
+        ],
+        "p2": [
+          "Tachycardia, HTN, fever, diaphoresis, visual/tactile hallucinations",
+          "AST:ALT >=2:1, ↑ GGT, ↑ MCV"
+        ],
+        "p3": [
+          "IV benzodiazepines (lorazepam preferred in cirrhosis)",
+          "Avoid haloperidol monotherapy (lowers seizure threshold)"
+        ]
+      }
+    },
+    {
+      "id": "PY07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Delirium & Substance",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Delirium_Neurotransmitters",
+        "Acetylcholine_Deficit",
+        "CAM_Criteria"
+      ],
+      "shortAnswer": "Acute cortical acetylcholine deficiency and dopamine excess",
+      "stem": "An 80-year-old hospitalized man with a UTI develops acute fluctuating confusion, inability to spell 'WORLD' backward, and visual hallucinations, worsening every evening. Which neurotransmitter change underlies delirium?",
+      "clue": "Acute fluctuating inattention ('sundowning') precipitated by infection or anticholinergic drugs.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Acute cortical acetylcholine deficiency and dopamine excess",
+        "Chronic nigrostriatal dopamine loss with Lewy bodies",
+        "Selective loss of hypothalamic orexin neurons"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Delirium is driven by acute global cortical dysfunction characterized by decreased acetylcholine (worsened by anticholinergics/diphenhydramine) and relative dopamine excess.<br>Distractor exclusion: Chronic nigral loss is Parkinson; orexin loss is narcolepsy.",
+      "secondOrderClue": "Acute fluctuating inattention = delirium (↓ ACh, ↑ DA) -> treat underlying cause.",
+      "phase1Pearl": "Systemic inflammation/drugs/hypoxia ↓ ACh and ↑ DA -> impaired attention network.",
+      "phase2Hallmark": "CAM criteria: acute onset/fluctuating + inattention + (disorganized thinking OR altered consciousness); diffuse EEG slowing.",
+      "phase3Secret": "Identify/treat trigger (UTI, hypoxia, meds), reorient, and use low-dose haloperidol ONLY if dangerously agitated.",
+      "dossierBullets": {
+        "p1": [
+          "Acute ↓ ACh and ↑ DA (avoid anticholinergics!)",
+          "Fluctuating course with impaired attention"
+        ],
+        "p2": [
+          "Diffuse background slowing on EEG (except DTs = fast)",
+          "CAM positive: acute/fluctuating + inattention"
+        ],
+        "p3": [
+          "Treat underlying infection/electrolyte/med cause",
+          "Low-dose antipsychotic only for severe safety risk"
+        ]
+      }
+    },
+    {
+      "id": "PY07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Delirium & Substance",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Pseudodementia_MDD",
+        "Dementia_vs_Depression",
+        "Effort_Comparison"
+      ],
+      "shortAnswer": "Major depressive disorder ('pseudodementia') with preserved effort-dependent recall",
+      "stem": "A 71-year-old widower reports 'I can't remember anything' over the past 6 weeks since his spouse died. During the MMSE, he frequently answers 'I don't know' without trying, but improves when encouraged. How does this differ from Alzheimer dementia?",
+      "clue": "Subacute onset, prominent subjective complaints, and 'I don't know' answers rather than confabulation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Major depressive disorder ('pseudodementia') with preserved effort-dependent recall",
+        "Alzheimer dementia with global cortical atrophy",
+        "Multi-infarct vascular dementia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Depressive pseudodementia presents subacutely with depressed affect, prominent memory complaints, and 'I don't know' answers (poor effort) that improve with cueing, whereas Alzheimer patients minimize deficits and confabulate/give near-miss answers.<br>Distractor exclusion: Alzheimer is insidious with poor insight; vascular dementia shows stepwise focal deficits.",
+      "secondOrderClue": "Subacute + 'I don't know' + improves with cueing = depressive pseudodementia -> treat MDD.",
+      "phase1Pearl": "Reversible psychomotor retardation/apathy impairs attention and retrieval rather than encoding.",
+      "phase2Hallmark": "Normal brain MRI for age; intact orientation when coaxed.",
+      "phase3Secret": "Treat underlying depression (SSRI + psychotherapy); cognition recovers as mood improves.",
+      "dossierBullets": {
+        "p1": [
+          "Subacute onset tied to mood/stressor",
+          "Retrieval deficit rather than true encoding loss"
+        ],
+        "p2": [
+          "Patient complains of memory loss and says 'I don't know'",
+          "Alzheimer patient hides deficits and confabulates"
+        ],
+        "p3": [
+          "Treat MDD with SSRI + therapy",
+          "Monitor longitudinally (higher risk of future dementia)"
+        ]
+      }
+    },
+    {
+      "id": "PY07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Delirium & Substance",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Anticholinergic_Toxidrome",
+        "Physostigmine_Antidote",
+        "Mad_As_Hatter"
+      ],
+      "shortAnswer": "Anticholinergic toxicity (supportive care; physostigmine if severe)",
+      "stem": "A 68-year-old man who took large doses of diphenhydramine for sleep presents agitated and picking at imaginary threads, with T 38.4°C, HR 124/min, flushed dry skin, dilated pupils, and absent bowel sounds with a distended bladder. What is the diagnosis?",
+      "clue": "'Hot as a hare, dry as a bone, red as a beet, blind as a bat, mad as a hatter' plus urinary retention.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Anticholinergic toxicity treated with supportive care (physostigmine if severe)",
+        "Sympathomimetic cocaine intoxication",
+        "Opioid overdose"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Antimuscarinic overdose (diphenhydramine, TCAs, scopolamine) causes anhidrosis/dry skin, hyperthermia, flushing, mydriasis, ileus, urinary retention, and delirium; treat supportively (BZDs for agitation, NaHCO3 if TCA QRS >100 ms, physostigmine only for pure severe antimuscarinic delirium).<br>Distractor exclusion: Sympathomimetics cause diaphoresis (wet skin) and hyperactive bowel sounds; opioids cause miosis and bradypnea.",
+      "secondOrderClue": "Dry flushed skin + mydriasis + urinary retention + delirium = anticholinergic toxidrome.",
+      "phase1Pearl": "Competitive muscarinic (M1–M5) receptor blockade.",
+      "phase2Hallmark": "Dry mucous membranes/axillae (vs. wet diaphoretic sympathomimetic), absent bowel sounds, distended bladder.",
+      "phase3Secret": "IV fluids + benzodiazepines + Foley catheter; physostigmine (tertiary AChE-i) ONLY if pure anticholinergic without TCA QRS widening.",
+      "dossierBullets": {
+        "p1": [
+          "Competitive M1–M5 blockade",
+          "Dry skin/axillae distinguishes from sympathomimetic"
+        ],
+        "p2": [
+          "Mydriasis, ileus, urinary retention, delirium",
+          "Check ECG for QRS widening (TCA co-ingestion)"
+        ],
+        "p3": [
+          "Supportive + benzodiazepines + Foley",
+          "Physostigmine contraindicated if QRS >100 ms (TCA)"
+        ]
+      }
+    },
+    {
+      "id": "PY07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Delirium & Substance",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Neonatal_Abstinence",
+        "Opioid_Withdrawal",
+        "Methadone_Morphine"
+      ],
+      "shortAnswer": "Neonatal abstinence syndrome (swaddling and oral morphine)",
+      "stem": "Thirty-six hours after birth, a term newborn develops a high-pitched cry, sneezing, yawning, poor feeding, watery diarrhea, and hyperactive Moro reflex. Maternal urine drug screen is positive for opioids. What is the diagnosis and treatment?",
+      "clue": "Autonomic, GI, and CNS hyperirritability in an exposed newborn 24–72 hours after delivery.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Toxicology",
+          "name": "Maternal UDS",
+          "value": "Positive (Opioids)",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Neonatal abstinence syndrome treated with swaddling and oral morphine/methadone",
+        "Fetal alcohol syndrome treated with diazepam",
+        "Neonatal sepsis treated with ampicillin and gentamicin alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Neonatal abstinence syndrome (opioid withdrawal) presents 24–72h after birth with high-pitched cry, yawning, sneezing, diarrhea, and hypertonia; start nonpharmacologic rooming-in/swaddling and add oral morphine or methadone if Finnegan scores remain high.<br>Distractor exclusion: FAS causes smooth philtrum, thin vermilion, and microcephaly; sepsis presents with lethargy/hypothermia/apnea.",
+      "secondOrderClue": "Opioid-exposed newborn + high-pitched cry + sneezing + diarrhea = NAS -> swaddling + morphine.",
+      "phase1Pearl": "Abrupt loss of transplacental maternal opioids triggers neonatal locus coeruleus NE rebound.",
+      "phase2Hallmark": "CNS irritability (high-pitched cry, tremors), GI (diarrhea, vomiting), autonomic (yawning, sneezing, fever).",
+      "phase3Secret": "Swaddling/skin-to-skin/breastfeeding (if mother in stable MAT without HIV/illicit use) + oral morphine/methadone.",
+      "dossierBullets": {
+        "p1": [
+          "Locus coeruleus noradrenergic rebound post-delivery",
+          "Onset 24–72h (later for methadone/buprenorphine)"
+        ],
+        "p2": [
+          "High-pitched cry, yawning, sneezing, diarrhea, hypertonia",
+          "Score severity with Finnegan tool"
+        ],
+        "p3": [
+          "Nonpharmacologic care first (swaddling, low stimulation)",
+          "Oral morphine or methadone taper if severe"
+        ]
+      }
+    },
+    {
+      "id": "PY08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Emergencies, Ethics & OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "NMS_vs_Serotonin",
+        "Lead_Pipe_Rigidity",
+        "Dantrolene_Bromocriptine"
+      ],
+      "shortAnswer": "NMS (stop haloperidol; give dantrolene and bromocriptine)",
+      "stem": "Four days after starting haloperidol, a 36-year-old man develops T 40.3°C, BP 174/106 mmHg, HR 128/min, generalized 'lead-pipe' rigidity, and CK 24,000 U/L. What is the diagnosis and treatment?",
+      "clue": "D2 blockade + fever + autonomic instability + lead-pipe rigidity + massively elevated CK.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Labs",
+          "name": "Serum CK",
+          "value": "24,000 U/L",
+          "ref": "30-200",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Neuroleptic malignant syndrome (stop haloperidol, give dantrolene + bromocriptine)",
+        "Serotonin syndrome (give cyproheptadine)",
+        "Malignant hyperthermia (give succinylcholine)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Neuroleptic malignant syndrome (NMS) is caused by central D2 blockade (haloperidol, metoclopramide), presenting over days with lead-pipe rigidity, hyperthermia, autonomic instability, and ↑↑ CK; stop the antipsychotic, hydrate, and give dantrolene + bromocriptine.<br>Distractor exclusion: Serotonin syndrome has rapid onset (<24h) with hyperreflexia and inducible clonus; MH is triggered by volatile anesthetics/succinylcholine.",
+      "secondOrderClue": "Haloperidol + fever + lead-pipe rigidity + ↑↑ CK = NMS -> stop D2 + dantrolene + bromocriptine.",
+      "phase1Pearl": "Sudden central D2 receptor blockade in hypothalamus (fever) and nigrostriatum (rigidity).",
+      "phase2Hallmark": "Lead-pipe rigidity (vs. clonus in serotonin syndrome), CK >10,000 U/L, leukocytosis, myoglobinuria.",
+      "phase3Secret": "Stop offending agent + IV hydration + dantrolene (RYR1 blocker) + bromocriptine (D2 agonist).",
+      "dossierBullets": {
+        "p1": [
+          "Central D2 blockade in hypothalamus and basal ganglia",
+          "Develops over days (vs. <24h in serotonin syndrome)"
+        ],
+        "p2": [
+          "Lead-pipe rigidity + CK 24,000 U/L + myoglobinuria",
+          "Risk of rhabdomyolysis-induced ATN"
+        ],
+        "p3": [
+          "Stop antipsychotic + aggressive IV fluids",
+          "Dantrolene + bromocriptine"
+        ]
+      }
+    },
+    {
+      "id": "PY08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Emergencies, Ethics & OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Suicide_Risk",
+        "Prior_Attempt",
+        "Safety_Hospitalization"
+      ],
+      "shortAnswer": "Immediate psychiatric hospitalization (prior attempt is strongest predictor)",
+      "stem": "A 48-year-old divorced, unemployed man with alcohol use disorder presents after a severe suicide attempt by hanging that was interrupted by his neighbor. He still wishes he were dead. Which factor in his history is the single strongest predictor of completed suicide?",
+      "clue": "Distinguish demographic risk factors from the single most powerful clinical predictor of future completion.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Immediate psychiatric hospitalization (prior attempt is strongest predictor)",
+        "Male sex and age over 45",
+        "Recent job loss"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A previous suicide attempt is the single strongest predictor of future suicide completion (and any patient with active suicidal intent/plan or recent lethal attempt requires immediate inpatient admission/1:1 observation).<br>Distractor exclusion: Male sex, age, unemployment, and alcohol use are important SAD PERSONS risk factors, but a prior attempt carries the highest predictive weight.",
+      "secondOrderClue": "Strongest single predictor of suicide = prior suicide attempt; active intent = inpatient admission.",
+      "phase1Pearl": "Lethal prior attempt + ongoing intent indicates imminent high-risk state.",
+      "phase2Hallmark": "SAD PERSONS: Sex (male), Age, Depression, Previous attempt, Ethanol, Rational thinking loss, Social support lacking, Organized plan, No spouse, Sickness.",
+      "phase3Secret": "1:1 constant observation, remove lethal means, and involuntary/voluntary inpatient psychiatric admission.",
+      "dossierBullets": {
+        "p1": [
+          "Prior suicide attempt is #1 predictor of completion",
+          "Men complete more (firearms); women attempt more"
+        ],
+        "p2": [
+          "Evaluate plan, intent, access to lethal means",
+          "Always ask directly about suicide (does NOT plant the idea)"
+        ],
+        "p3": [
+          "Inpatient hospitalization + 1:1 sitter",
+          "Remove firearms/medications before discharge"
+        ]
+      }
+    },
+    {
+      "id": "PY08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Emergencies, Ethics & OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Tarasoff_Duty_Warn",
+        "Confidentiality_Exception",
+        "Imminent_Threat"
+      ],
+      "shortAnswer": "Warn identifiable intended victim and notify police",
+      "stem": "During an outpatient session, a 30-year-old man states he has purchased a gun and plans to shoot his ex-girlfriend at her workplace tonight. What is the physician's legal and ethical obligation under the Tarasoff ruling?",
+      "clue": "A specific, credible threat of serious physical violence against an identifiable victim overrides HIPAA confidentiality.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Breach confidentiality to warn the identifiable intended victim and notify police",
+        "Maintain strict HIPAA confidentiality and schedule follow-up tomorrow",
+        "Notify the patient's employer without contacting the victim or police"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Under the Tarasoff duty to warn/protect, when a patient expresses a credible threat of imminent harm to an identifiable victim, the physician MUST breach confidentiality to warn the intended victim and notify law enforcement (and hospitalize if indicated).<br>Distractor exclusion: Maintaining confidentiality risks homicide; notifying the patient's employer alone does not protect the victim.",
+      "secondOrderClue": "Credible threat to identifiable victim = Tarasoff duty to warn victim + notify police.",
+      "phase1Pearl": "Public safety exception to medical confidentiality when serious imminent harm threatens a named person.",
+      "phase2Hallmark": "Requires specific, credible threat + identifiable target (unlike vague non-specific anger).",
+      "phase3Secret": "Warn victim + notify police + initiate involuntary psychiatric hold if warranted.",
+      "dossierBullets": {
+        "p1": [
+          "Tarasoff duty to protect overrides confidentiality",
+          "Requires credible threat + identifiable victim"
+        ],
+        "p2": [
+          "Also report child/elder abuse and certain infectious diseases",
+          "Document threat and notifications thoroughly"
+        ],
+        "p3": [
+          "Warn the intended victim AND notify police",
+          "Evaluate for involuntary psychiatric admission"
+        ]
+      }
+    },
+    {
+      "id": "PY08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Emergencies, Ethics & OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Decision_Capacity",
+        "Four_Pillars",
+        "Refusal_Of_Care"
+      ],
+      "shortAnswer": "Understand, appreciate, reason, and communicate a choice",
+      "stem": "A 55-year-old man with mild depression refuses a recommended below-the-knee amputation for wet gangrene, preferring antibiotics and palliative care. He accurately explains the risks of sepsis/death and reasons consistently about his quality of life. Which criteria determine whether his refusal must be honored?",
+      "clue": "A psychiatric diagnosis does not automatically strip medical decision-making capacity; assess the 4 functional pillars.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Ability to understand, appreciate, reason through, and communicate a choice",
+        "Absence of any psychiatric diagnosis in the medical record",
+        "Agreement with the physician's recommended surgery"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Decision-making capacity is decision-specific and requires 4 abilities: Understanding relevant info, Appreciating consequences to self, Reasoning through options, and Communicating a consistent choice. Depression alone does not invalidate capacity.<br>Distractor exclusion: Patients may refuse life-saving care even when physicians disagree; psychiatric illness alone does not remove capacity.",
+      "secondOrderClue": "4 pillars of capacity: Understand, Appreciate, Reason, Communicate (depression != incapacity).",
+      "phase1Pearl": "Clinical capacity (physician-assessed, task-specific) vs. legal competence (court-determined).",
+      "phase2Hallmark": "Consistent rationale weighing risks/benefits despite disagreement with medical team.",
+      "phase3Secret": "Honor informed refusal if all 4 pillars are intact; treat depression and offer supportive care.",
+      "dossierBullets": {
+        "p1": [
+          "Capacity = clinical & task-specific; Competence = legal",
+          "4 pillars: Understand, Appreciate, Reason, Communicate"
+        ],
+        "p2": [
+          "Disagreement with doctor or mild depression != incapacity",
+          "Reassess if delirium/intoxication/psychosis impairs reasoning"
+        ],
+        "p3": [
+          "Honor informed refusal when capacity is intact",
+          "If incapacitated, follow advance directive -> surrogate"
+        ]
+      }
+    },
+    {
+      "id": "PY08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Emergencies, Ethics & OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Medical_Clearance_Psych",
+        "Organic_Delirium",
+        "New_Psychosis_40"
+      ],
+      "shortAnswer": "Medical clearance workup before psychiatric admission",
+      "stem": "A 64-year-old man with no psychiatric history is brought in for acute agitation, disorientation, and vivid visual hallucinations of insects. HR is 118/min, T is 38.5°C, and O2 sat is 89%. What is the immediate priority?",
+      "clue": "Late-onset (>40y) visual hallucinations with abnormal vitals and disorientation indicate an organic medical emergency.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Medical clearance workup (vitals, glucose, BMP, UDS, head CT) before psych admission",
+        "Immediate transfer to an inpatient psychiatric ward without labs",
+        "Administer high-dose IV haloperidol without oxygen or workup"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Abnormal vitals, hypoxia, disorientation, and visual hallucinations in a patient >40 without prior psychiatric history indicate organic delirium until proven otherwise; stabilize ABCs/O2 and perform full medical workup before any psychiatric disposition.<br>Distractor exclusion: Sending an unstable delirious patient to psych risks death; giving haloperidol without treating hypoxia is dangerous.",
+      "secondOrderClue": "Age >40 + visual hallucinations + abnormal vitals/hypoxia = organic delirium -> medical workup first.",
+      "phase1Pearl": "Hypoxia, sepsis, withdrawal, metabolic derangement, or CNS lesion mimics psychosis.",
+      "phase2Hallmark": "Visual/tactile hallucinations + disorientation + abnormal vitals point to organic etiology over schizophrenia.",
+      "phase3Secret": "Oxygen, vitals stabilization, fingerstick glucose, CBC/CMP/UA/UDS, CXR, and head CT.",
+      "dossierBullets": {
+        "p1": [
+          "Visual hallucinations + disorientation + abnormal vitals = medical",
+          "Primary psychosis typically has auditory hallucinations + normal vitals"
+        ],
+        "p2": [
+          "Always check O2 sat and fingerstick glucose immediately",
+          "New psychosis >40y warrants brain imaging"
+        ],
+        "p3": [
+          "Stabilize ABCs and complete medical clearance first",
+          "Never transfer medically unstable patient to psych"
+        ]
+      }
+    },
+    {
+      "id": "PY08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Emergencies, Ethics & OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Trauma_Informed_OMT",
+        "Psych_OMT_Safety",
+        "OA_AA_C2_Vagal"
+      ],
+      "shortAnswer": "Defer OMT if agitated; gentle OA/AA/C2 when calm",
+      "stem": "A 30-year-old woman with PTSD and panic disorder is currently calm and cooperative in clinic and asks about OMT for somatic chest tightness and neck tension, noting she feels anxious when touched unexpectedly. Which OMT approach is safest and most appropriate?",
+      "clue": "Trauma-informed OMT requires explicit ongoing consent, clear explanation, and autonomic-balancing techniques—never forceful or unexpected touch.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Defer OMT during acute agitation; use consented gentle OA/AA/C2 MFR and rib raising when calm",
+        "Perform surprise supine cervical HVLA to break sympathetic tone",
+        "Apply forceful abdominal compression without warning"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Trauma-informed OMT obtains explicit permission before each region, explains hand placement in advance, defers OMT during acute agitation/psychosis, and uses gentle OA/AA/C2 suboccipital release and T1–T4 rib raising when calm to balance ANS.<br>Distractor exclusion: Unexpected touch and HVLA trigger panic/dissociation and violate patient safety.",
+      "secondOrderClue": "Trauma-informed OMT = explicit consent + explain touch + gentle OA/AA/C2 & rib raising (defer if agitated).",
+      "phase1Pearl": "OA/AA/C2 release modulates CN X vagal tone; rib raising normalizes T1–T4 sympathetic hyperactivity.",
+      "phase2Hallmark": "Paraspinal hypertonicity and restricted rib/thoracic inlet excursion from chronic hyperarousal.",
+      "phase3Secret": "Defer OMT in acute psychosis/agitation/mania; use gentle MFR/BLT with continuous consent when calm.",
+      "dossierBullets": {
+        "p1": [
+          "Trauma-informed care: ask permission before every touch",
+          "OA/AA/C2 -> CN X vagal balance; rib raising -> T1–T4 SNS"
+        ],
+        "p2": [
+          "Defer OMT during acute agitation, mania, or active psychosis",
+          "Avoid sudden movements or blindfolded/surprise HVLA"
+        ],
+        "p3": [
+          "Explain each step, keep patient in control",
+          "Gentle suboccipital MFR + thoracic inlet + rib raising"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

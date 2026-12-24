@@ -1,0 +1,2564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>06. Endocrine & Reproductive Pathology — Diagnostic Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (94vw x 92dvh via external CSS) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed &amp; Re-Queued</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "06. Endocrine & Reproductive Pathology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-8 // Endocrine & Repro Pathology XR Raid",
+    "lectureTag": "Block_06_Endo_Repro_Pathology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Endocrine Pathology"
+    },
+    {
+      "id": "cat_2",
+      "label": "Reproductive & OB Pathology"
+    },
+    {
+      "id": "cat_3",
+      "label": "Labs, Breast & OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "PITUITARY & HYPOTHALAMUS",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 65, 105",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "THYROID PATHOLOGY",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "PARATHYROID & CALCIUM",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 55",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "ADRENAL & PANCREAS",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "FEMALE REPRODUCTIVE",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "MALE REPRO & OBSTETRICS",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "BREAST & PERINATAL",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "LABS & ENDO/REPRO OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Pituitary & Hypothalamic Pathology",
+      "badgeMeta": "CP 8.1 • Anterior/Posterior Pituitary",
+      "etiology": "Sheehan ischemic infarction from PPH, pituitary apoplexy hemorrhage into macroadenoma, GH somatotroph adenoma, and ADH dysregulation.",
+      "pathogenesis": "Pregnancy lactotroph hyperplasia outstrips blood supply during hypovolemia; GH stimulates hepatic IGF-1; pituitary stalk compression blocks tonic dopamine inhibition.",
+      "hallmarks": "Sheehan: failure to lactate + amenorrhea; Acromegaly: coarse facies, ↑ IGF-1, failure to suppress GH on OGTT; Central DI: ↑ serum Na+ + dilute urine responsive to desmopressin.",
+      "clinical": "Postpartum hypotension -> panhypopituitarism; acute headache + CN III palsy + bitemporal hemianopsia -> apoplexy; SIADH euvolemic hyponatremia.",
+      "management": "Stress-dose hydrocortisone BEFORE levothyroxine in panhypopituitarism; transsphenoidal resection for apoplexy/acromegaly. Guild Master's Secret: Replace cortisol before thyroid hormone to prevent adrenal crisis."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Thyroid Pathology",
+      "badgeMeta": "CP 8.2 • Graves, Hashimoto & Thyroiditis",
+      "etiology": "Graves IgG TSI stimulating TSH-R; Hashimoto anti-TPO/thyroglobulin CD8+ destruction; De Quervain post-viral granulomatous thyroiditis; Riedel IgG4 fibrosis.",
+      "pathogenesis": "TSI causes diffuse follicular hyperplasia and retro-orbital fibroblast GAG deposition; Hashimoto drives Hürthle cell metaplasia and germinal centers.",
+      "hallmarks": "Graves: diffuse ↑ RAIU + scalloped colloid; Hashimoto: Hürthle cells + lymphoid follicles; De Quervain: tender thyroid + ↑ ESR + ↓ RAIU + multinucleated giant cells.",
+      "clinical": "Graves: ophthalmopathy, pretibial myxedema, tachycardia; Thyroid storm: fever, delirium, AFib; Myxedema coma: hypothermia, hypoventilation, hyponatremia.",
+      "management": "Thyroid storm: propranolol -> PTU -> potassium iodide (1h later) -> hydrocortisone; De Quervain: NSAIDs + β-blocker (never PTU). Guild Master's Secret: Always give PTU before iodine to avoid Wolff-Chaikoff/Jod-Basedow trap."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Parathyroid & Calcium Pathology",
+      "badgeMeta": "CP 8.3 • PTH, FHH & Bone",
+      "etiology": "Primary HPT (adenoma 85%), FHH (AD inactivating CaSR mutation), DiGeorge (22q11.2 3rd/4th pouch failure), Albright osteodystrophy (GNAS1).",
+      "pathogenesis": "Excess PTH increases RANKL osteoclast bone resorption, ↑ PCT 1α-hydroxylase, and ↑ DCT Ca2+ reabsorption while wasting PO4.",
+      "hallmarks": "Primary HPT: ↑ Ca2+, ↓ PO4, ↑ PTH, brown tumors ('osteitis fibrosa cystica'); FHH: ↑ Ca2+, ↑/normal PTH, UCCR <0.01; Secondary HPT (CKD): ↓ Ca2+, ↑ PO4, ↑↑ PTH.",
+      "clinical": "Stones, bones, abdominal groans, psychiatric overtones; DiGeorge: neonatal hypocalcemic tetany + absent thymic shadow + conotruncal defect.",
+      "management": "Parathyroidectomy for symptomatic primary HPT or Ca >1 mg/dL above normal; NO surgery in FHH; hungry bone syndrome -> IV calcium. Guild Master's Secret: UCCR <0.01 distinguishes benign FHH from surgical primary HPT."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_1",
+      "entity": "Adrenal & Endocrine Pancreas Pathology",
+      "badgeMeta": "CP 8.4 • Adrenal & Islet Disorders",
+      "etiology": "Autoimmune/TB Addison, 21-OH deficiency CAH, Conn zona glomerulosa adenoma, Cushing pituitary/ectopic/adrenal, DKA vs. HHS, insulinoma.",
+      "pathogenesis": "Loss of 21-OH shunts precursors to androgens (↓ cortisol, ↓ aldosterone); excess aldosterone wastes K+/H+ -> metabolic alkalosis; insulinoma causes endogenous ↑ insulin + ↑ C-peptide.",
+      "hallmarks": "Addison: hyponatremia, hyperkalemia, NAGMA, ↑ ACTH hyperpigmentation; 21-OH CAH: ↑ 17-OHP, salt-wasting; Conn: HTN + hypokalemia + ↑ aldosterone/renin >20.",
+      "clinical": "Adrenal crisis: refractory hypotension + hypoglycemia; DKA: Kussmaul breathing + anion gap + ketones; HHS: glucose >600 + osmolality >320 without ketosis.",
+      "management": "Adrenal crisis: IV normal saline + hydrocortisone; DKA: IV saline -> IV insulin + K+ repletion (hold insulin if K+ <3.3). Guild Master's Secret: Exogenous insulin has ↓ C-peptide, whereas insulinoma/sulfonylurea has ↑ C-peptide."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Female Reproductive Pathology",
+      "badgeMeta": "CP 8.5 • PCOS, Endometriosis & Uterus",
+      "etiology": "PCOS LH/insulin excess, retrograde menstruation/coelomic metaplasia (endometriosis), basal endometrium into myometrium (adenomyosis), Asherman curettage synechiae.",
+      "pathogenesis": "Insulin + LH drive theca-cell androgens -> peripheral estrone -> anovulation; cyclic bleeding of ectopic glands causes fibrosis and 'chocolate' cysts.",
+      "hallmarks": "Endometriosis: endometrial glands/stroma + hemosiderin-laden macrophages outside uterus; Adenomyosis: uniformly enlarged boggy uterus; Leiomyoma: whorled smooth muscle.",
+      "clinical": "PCOS: oligomenorrhea, hirsutism, acanthosis nigricans; Endometriosis: dysmenorrhea, dyspareunia, fixed retroverted uterus; Asherman: secondary amenorrhea post-D&C.",
+      "management": "PCOS: weight loss + OCPs (metformin/clomiphene if fertility); Endometriosis: NSAIDs + OCPs -> laparoscopy; Bartholin abscess: Word catheter. Guild Master's Secret: Uniformly globular boggy uterus = adenomyosis; asymmetric nodular = leiomyoma."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Male Reproductive & Obstetric Pathology",
+      "badgeMeta": "CP 8.6 • Torsion, BPH & OB Emergencies",
+      "etiology": "Bell-clapper deformity torsion, DHT-driven BPH in transitional zone, spiral artery remodeling failure (preeclampsia/HELLP), abruption vs. previa.",
+      "pathogenesis": "Venous then arterial occlusion causes hemorrhagic testicular infarction within 6h; defective trophoblast invasion leads to endothelial dysfunction and vasospasm.",
+      "hallmarks": "Torsion: absent cremasteric reflex + horizontal lie + no flow on Doppler; Previa: painless bright-red 3rd-trimester bleeding; Abruption: painful dark bleeding + rigid uterus.",
+      "clinical": "Preeclampsia: BP >=140/90 + proteinuria/end-organ injury >=20w; HELLP: hemolysis, ↑ AST/ALT, platelets <100k; Accreta: failure of placenta to separate post-delivery.",
+      "management": "Torsion: emergent surgical detorsion + bilateral orchiopexy; Preeclampsia with severe features: IV MgSO4 + labetalol/hydralazine + delivery. Guild Master's Secret: Never perform a digital vaginal exam before ruling out placenta previa by ultrasound."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Benign Breast & Perinatal Pathology",
+      "badgeMeta": "CP 8.7 • Breast Lesions & PPH",
+      "etiology": "Traumatic fat necrosis, fibroadenoma vs. phyllodes tumor, intraductal papilloma, *S. aureus* lactational mastitis, postpartum uterine atony.",
+      "pathogenesis": "Lipase releases fatty acids that saponify with Ca2+; estrogen-sensitive stroma proliferation forms mobile fibroadenoma vs. leaf-like phyllodes.",
+      "hallmarks": "Fat necrosis: lipid-laden macrophages + giant cells + calcifications mimicking cancer; Intraductal papilloma: fibrovascular core + bloody nipple discharge; Phyllodes: leaf-like clefts.",
+      "clinical": "Fibroadenoma: rubbery mobile mass <30y; Mastitis: unilateral erythema + fever; Postpartum hemorrhage: boggy uterus >500 mL vaginal / >1,000 mL C-section.",
+      "management": "Mastitis: dicloxacillin/cephalexin + continue breastfeeding; PPH atony: bimanual massage + oxytocin (avoid methylergonovine in HTN, carboprost in asthma). Guild Master's Secret: Continue breastfeeding during lactational mastitis to prevent abscess."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Endocrine/Repro Labs & OMT Integration",
+      "badgeMeta": "CP 8.8 • Diagnostic Labs & Viscerosomatics",
+      "etiology": "Dawn vs. Somogyi nocturnal glucose physiology, GDM screening, thyroid/adrenal lab localization, and sympathetic/parasympathetic viscerosomatic reflexes.",
+      "pathogenesis": "Dawn: early-AM GH/cortisol surge -> ↑ insulin need; Somogyi: nocturnal hypoglycemia -> counter-regulatory rebound -> ↓ PM insulin.",
+      "hallmarks": "3 AM fingerstick differentiates Dawn (high/normal) from Somogyi (hypoglycemia); thyroid T1–T4, adrenals/gonads T10–L1, uterus/cervix T12–L2 & S2–S4.",
+      "clinical": "Supine aortocaval compression in >20w pregnancy causes maternal hypotension and fetal distress; pelvic floor dysfunction worsens pelvic venous congestion.",
+      "management": "Left lateral tilt (left uterine displacement) relieves IVC compression in pregnancy; gentle myofascial release/pelvic diaphragm OMT avoids HVLA in osteoporosis/placenta previa. Guild Master's Secret: Check 3 AM glucose before adjusting bedtime NPH insulin."
+    }
+  ],
+  "questions": [
+    {
+      "id": "EP01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Pituitary & Hypothalamus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Sheehan_Syndrome",
+        "Panhypopituitarism",
+        "Postpartum_Ischemia"
+      ],
+      "shortAnswer": "Sheehan syndrome (postpartum pituitary necrosis)",
+      "stem": "A 29-year-old woman is evaluated 4 months after a delivery complicated by severe postpartum hemorrhage requiring 4 units of PRBCs. She reports inability to breastfeed, persistent amenorrhea, fatigue, and cold intolerance. Which diagnosis best explains her presentation?",
+      "clue": "Severe postpartum hemorrhage followed by failure to lactate and panhypopituitarism points to anterior pituitary ischemia.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Sheehan syndrome (postpartum pituitary necrosis)",
+        "Lymphocytic hypophysitis",
+        "Empty sella syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lactotroph hyperplasia during pregnancy increases anterior pituitary oxygen demand, making it vulnerable to ischemic necrosis during hemorrhagic shock (Sheehan syndrome).<br>Distractor exclusion: Lymphocytic hypophysitis presents with mass effect/headache rather than acute hemorrhagic shock; empty sella typically spares pituitary function.",
+      "secondOrderClue": "PPH -> failure to lactate + amenorrhea = Sheehan syndrome.",
+      "phase1Pearl": "Anterior pituitary enlarges during pregnancy and has a low-pressure portal venous supply.",
+      "phase2Hallmark": "Coagulative ischemic necrosis of the adenohypophysis; posterior pituitary is usually spared.",
+      "phase3Secret": "Always replace hydrocortisone BEFORE levothyroxine to avoid precipitating adrenal crisis.",
+      "dossierBullets": {
+        "p1": [
+          "Pregnancy lactotroph hyperplasia increases O2 demand",
+          "Hypovolemic shock causes anterior pituitary infarction"
+        ],
+        "p2": [
+          "Ischemic necrosis of adenohypophysis",
+          "Neurohypophysis usually spared (dual arterial supply)"
+        ],
+        "p3": [
+          "Failure to lactate (↓ PRL) + amenorrhea (↓ FSH/LH)",
+          "Replace glucocorticoids before levothyroxine"
+        ]
+      }
+    },
+    {
+      "id": "EP01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Pituitary & Hypothalamus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Pituitary_Apoplexy",
+        "CN_III_Palsy",
+        "Macroadenoma_Hemorrhage"
+      ],
+      "shortAnswer": "Pituitary apoplexy requiring IV hydrocortisone and decompression",
+      "stem": "A 52-year-old man with a known nonfunctioning pituitary macroadenoma develops sudden thunderclap headache, nausea, bitemporal hemianopsia, and right-sided ptosis with a dilated pupil. BP is 82/50 mmHg. What is the diagnosis and immediate priority?",
+      "clue": "Sudden hemorrhage into a pituitary adenoma compressing the optic chiasm and cavernous sinus causes hypotension and ophthalmoplegia.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Pituitary apoplexy requiring IV hydrocortisone and decompression",
+        "Subarachnoid hemorrhage from AComm aneurysm",
+        "Cavernous sinus thrombosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute hemorrhage/infarction into a pituitary adenoma (pituitary apoplexy) causes sudden chiasmal/cavernous sinus compression (CN III) and acute ACTH deficiency; give immediate IV hydrocortisone and surgical decompression.<br>Distractor exclusion: AComm aneurysm causes bitemporal or SAH without sudden ACTH shock; cavernous sinus thrombosis presents with fever and facial infection.",
+      "secondOrderClue": "Known pituitary adenoma + thunderclap headache + CN III palsy + hypotension = pituitary apoplexy.",
+      "phase1Pearl": "Rapidly growing adenoma outstrips blood supply, leading to acute hemorrhage.",
+      "phase2Hallmark": "Hemorrhagic necrosis within the sella compressing the optic chiasm and CN III/IV/VI.",
+      "phase3Secret": "Immediate IV stress-dose hydrocortisone + urgent transsphenoidal decompression.",
+      "dossierBullets": {
+        "p1": [
+          "Acute hemorrhage or infarction of a pituitary adenoma",
+          "Sudden loss of ACTH -> adrenal crisis"
+        ],
+        "p2": [
+          "Intrasellar hemorrhage compressing optic chiasm",
+          "Lateral extension compresses CN III in cavernous sinus"
+        ],
+        "p3": [
+          "Thunderclap headache + diplopia + hypotension",
+          "IV hydrocortisone first, then transsphenoidal surgery"
+        ]
+      }
+    },
+    {
+      "id": "EP01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Pituitary & Hypothalamus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Acromegaly_OGTT",
+        "IGF1_Axis",
+        "GH_Excess"
+      ],
+      "shortAnswer": "Failed GH suppression on OGTT",
+      "stem": "A 44-year-old man presents with enlarging shoe and ring sizes, macroglossia, coarse facial features, and bitemporal hemianopsia. Serum IGF-1 is markedly elevated. Which dynamic test result confirms this diagnosis?",
+      "clue": "Hyperglycemia normally suppresses growth hormone release; autonomous somatotroph adenomas fail to suppress.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "Serum IGF-1",
+          "value": "680 ng/mL",
+          "ref": "85-240",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Failure of GH suppression during oral glucose tolerance test",
+        "Low-dose dexamethasone suppression of cortisol",
+        "Water deprivation test with desmopressin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: An oral glucose tolerance test (OGTT) normally suppresses GH to <1 ng/mL; failure of GH to suppress after a 75 g glucose load confirms acromegaly.<br>Distractor exclusion: Dexamethasone tests Cushing syndrome; water deprivation tests diabetes insipidus.",
+      "secondOrderClue": "Elevated IGF-1 + failed GH suppression on OGTT = acromegaly.",
+      "phase1Pearl": "Somatotroph adenoma secretes GH -> stimulates hepatic IGF-1 -> soft tissue/cartilage/visceral growth.",
+      "phase2Hallmark": "Acidophilic somatotroph adenoma; concentric bone thickening and arthropathy.",
+      "phase3Secret": "First-line transsphenoidal resection; octreotide/lanreotide or pegvisomant if persistent.",
+      "dossierBullets": {
+        "p1": [
+          "GH stimulates hepatic IGF-1 synthesis",
+          "Hyperglycemia normally inhibits GHRH / stimulates somatostatin"
+        ],
+        "p2": [
+          "Acidophilic adenoma on H&E",
+          "Coarse facies, spade-like hands, cardiomegaly"
+        ],
+        "p3": [
+          "Screen with serum IGF-1; confirm with 75 g OGTT",
+          "Leading cause of death is cardiovascular disease"
+        ]
+      }
+    },
+    {
+      "id": "EP01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Pituitary & Hypothalamus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Stalk_Effect",
+        "Dopamine_Prolactin",
+        "Hyperprolactinemia"
+      ],
+      "shortAnswer": "Compression of the pituitary stalk blocking dopamine delivery",
+      "stem": "A 33-year-old woman with galactorrhea and amenorrhea has a 2.8 cm sellar mass on MRI, but her serum prolactin is only mildly elevated at 65 ng/mL (normal <25). Which mechanism explains this mild prolactin elevation?",
+      "clue": "A large mass with prolactin <100–150 ng/mL is not a macroprolactinoma; it is interrupting tonic hypothalamic inhibition.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Compression of the pituitary stalk blocking dopamine delivery",
+        "Autonomous lactotroph microadenoma secretion",
+        "Ectopic placental lactogen production"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pituitary stalk compression blocks tuberoinfundibular dopamine delivery to normal lactotrophs ('stalk effect'), mildly raising prolactin (typically 25–150 ng/mL).<br>Distractor exclusion: A 2.8 cm prolactinoma would produce prolactin >200–500 ng/mL; placental lactogen is pregnancy-related.",
+      "secondOrderClue": "Large sellar mass + mild prolactin (25–150 ng/mL) = stalk effect (loss of dopamine).",
+      "phase1Pearl": "Hypothalamic dopamine tonically inhibits prolactin via D2 receptors.",
+      "phase2Hallmark": "Nonfunctioning macroadenoma or craniopharyngioma compressing the infundibulum.",
+      "phase3Secret": "Distinguish stalk effect (surgery) from true prolactinoma (cabergoline/bromocriptine).",
+      "dossierBullets": {
+        "p1": [
+          "Dopamine is the primary tonic inhibitor of prolactin",
+          "Stalk compression interrupts portal dopamine transport"
+        ],
+        "p2": [
+          "Large sellar mass with PRL typically <150 ng/mL",
+          "True macroprolactinoma yields PRL >200 ng/mL"
+        ],
+        "p3": [
+          "Nonfunctioning adenoma needs surgery, not cabergoline",
+          "Rule out pregnancy and hypothyroidism (↑ TRH) first"
+        ]
+      }
+    },
+    {
+      "id": "EP01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Pituitary & Hypothalamus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Central_DI",
+        "Water_Deprivation",
+        "Desmopressin_Response"
+      ],
+      "shortAnswer": "Central diabetes insipidus responsive to desmopressin",
+      "stem": "A 36-year-old man develops polyuria (7 L/day) and polydipsia after craniopharyngioma resection. Serum Na+ is 150 mEq/L and urine osmolality is 110 mOsm/kg. After desmopressin, urine osmolality rises to 520 mOsm/kg. What is the diagnosis?",
+      "clue": "Hypernatremia with dilute urine that concentrates >50% after desmopressin indicates ADH deficiency rather than renal resistance.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "Serum Na+",
+          "value": "150 mEq/L",
+          "ref": "135-145",
+          "status": "high"
+        },
+        {
+          "category": "Urine",
+          "name": "Baseline Urine Osm",
+          "value": "110 mOsm/kg",
+          "ref": "300-900",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Central diabetes insipidus responsive to desmopressin",
+        "Nephrogenic diabetes insipidus",
+        "Primary psychogenic polydipsia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Central DI results from hypothalamic/posterior pituitary ADH deficiency; urine osmolality remains low during water deprivation but increases >50% after exogenous desmopressin.<br>Distractor exclusion: Nephrogenic DI shows minimal (<10%) response to desmopressin; primary polydipsia has low/normal serum Na+ and concentrates with water deprivation.",
+      "secondOrderClue": "Post-op sellar surgery + polyuria + ↑ Na+ + >50% Uosm rise post-DDAVP = central DI.",
+      "phase1Pearl": "Supraoptic/paraventricular nuclei fail to release ADH -> aquaporin-2 channels stay in cytoplasm.",
+      "phase2Hallmark": "Hypothalamic stalk injury or craniopharyngioma damaging neurohypophysis.",
+      "phase3Secret": "Treat with desmopressin (DDAVP) and free water replacement.",
+      "dossierBullets": {
+        "p1": [
+          "ADH deficiency prevents V2-mediated AQP2 insertion",
+          "Free water loss drives hypernatremia"
+        ],
+        "p2": [
+          "Low baseline Uosm (<300 mOsm/kg)",
+          "Uosm rises >50% after desmopressin"
+        ],
+        "p3": [
+          "Central DI responds to DDAVP",
+          "Nephrogenic DI (lithium/hypercalcemia) uses thiazides/NSAIDs"
+        ]
+      }
+    },
+    {
+      "id": "EP01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Pituitary & Hypothalamus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "SIADH_Hyponatremia",
+        "Osmotic_Demyelination",
+        "Fluid_Restriction"
+      ],
+      "shortAnswer": "Fluid restriction (and hypertonic saline only if severe)",
+      "stem": "A 62-year-old man with pneumonia has serum Na+ 121 mEq/L, serum osmolality 254 mOsm/kg, urine osmolality 480 mOsm/kg, and urine Na+ 62 mEq/L. He is euvolemic and alert without seizures. What is the initial management?",
+      "clue": "Euvolemic hypotonic hyponatremia with inappropriately concentrated urine and high urine sodium is SIADH; asymptomatic/mild cases are managed conservatively.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "Serum Na+",
+          "value": "121 mEq/L",
+          "ref": "135-145",
+          "status": "low"
+        },
+        {
+          "category": "Urine",
+          "name": "Urine Na+",
+          "value": "62 mEq/L",
+          "ref": "<20",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Fluid restriction (and hypertonic saline only if severe)",
+        "Rapid 3% saline bolus to raise Na+ 18 mEq/L in 24h",
+        "IV desmopressin infusion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Euvolemic hyponatremia with Uosm >100 and UNa >40 is SIADH; initial management in alert patients is fluid restriction (and salt tablets/loop diuretics or vaptans if refractory), keeping correction <=8 mEq/L per 24h.<br>Distractor exclusion: Over-rapid correction (>8–10 mEq/L/24h) causes osmotic demyelination syndrome; desmopressin worsens hyponatremia.",
+      "secondOrderClue": "Euvolemic ↓ Na+ + ↑ Uosm + ↑ UNa = SIADH -> fluid restrict; cap rise <=8 mEq/L/24h.",
+      "phase1Pearl": "Excess ADH inserts AQP2 -> free water retention -> secondary natriuresis (UNa >40).",
+      "phase2Hallmark": "Inappropriately concentrated urine despite low serum osmolality.",
+      "phase3Secret": "Fluid restriction first; 3% NaCl only for seizures/coma; cap correction to prevent ODS.",
+      "dossierBullets": {
+        "p1": [
+          "Excess ADH causes free water retention",
+          "Aldosterone suppression causes UNa >40 mEq/L"
+        ],
+        "p2": [
+          "Hypotonic serum (<275) + concentrated urine (>100)",
+          "Euvolemic without edema or orthostasis"
+        ],
+        "p3": [
+          "Fluid restriction first-line",
+          "Never correct >8 mEq/L in 24h (risk of ODS)"
+        ]
+      }
+    },
+    {
+      "id": "EP02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Thyroid Pathology",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Hashimoto_Thyroiditis",
+        "Hurthle_Cells",
+        "Lymphoid_Follicles"
+      ],
+      "shortAnswer": "Hashimoto thyroiditis (chronic autoimmune thyroiditis)",
+      "stem": "A 42-year-old woman presents with a painless, diffusely enlarged, rubbery thyroid, fatigue, and weight gain. Anti-TPO antibodies are elevated. Biopsy shows dense lymphocytic infiltrates with germinal centers and large eosinophilic follicular cells. What is the diagnosis?",
+      "clue": "Germinal centers plus large pink granular Hürthle cells with anti-TPO antibodies define the #1 cause of hypothyroidism in iodine-sufficient regions.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hashimoto thyroiditis (chronic autoimmune thyroiditis)",
+        "Riedel fibrous thyroiditis",
+        "Subacute De Quervain thyroiditis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hashimoto thyroiditis features CD8+ T-cell destruction, anti-TPO/anti-thyroglobulin antibodies, lymphoid follicles with germinal centers, and Hürthle (oncocytic) metaplasia.<br>Distractor exclusion: Riedel thyroiditis shows rock-hard woody fibrosis extending into neck structures; De Quervain is painful with multinucleated giant cells.",
+      "secondOrderClue": "Anti-TPO+ + germinal centers + Hürthle cells = Hashimoto thyroiditis.",
+      "phase1Pearl": "HLA-DR3/DR5 susceptibility -> CD8+ cytotoxicity and anti-TPO/anti-Tg antibodies.",
+      "phase2Hallmark": "Lymphoid follicles with germinal centers + Hürthle cells (abundant mitochondria).",
+      "phase3Secret": "Treat with levothyroxine; monitor for increased risk of primary thyroid B-cell (MALT) lymphoma.",
+      "dossierBullets": {
+        "p1": [
+          "Type IV CD8+ T-cell cytotoxicity + anti-TPO Abs",
+          "Associated with HLA-DR3 and HLA-DR5"
+        ],
+        "p2": [
+          "Lymphoid aggregates with germinal centers",
+          "Hürthle (Askanazy) eosinophilic metaplastic cells"
+        ],
+        "p3": [
+          "Painless firm goiter + hypothyroidism",
+          "Increased risk of thyroid B-cell lymphoma"
+        ]
+      }
+    },
+    {
+      "id": "EP02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Thyroid Pathology",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Graves_Disease",
+        "Scalloped_Colloid",
+        "TSI_Receptor"
+      ],
+      "shortAnswer": "Graves disease (Type II hypersensitivity)",
+      "stem": "A 31-year-old woman has weight loss, heat intolerance, palpitations, proptosis, and non-pitting edema over her anterior shins. Thyroid histology shows tall crowded follicular cells forming papillary infoldings with scalloped colloid. What is the diagnosis?",
+      "clue": "Ophthalmopathy, pretibial myxedema, and scalloped colloid from rapid resorption are unique to TSH-receptor stimulating antibodies.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "TSH",
+          "value": "<0.01 mIU/L",
+          "ref": "0.4-4.0",
+          "status": "low"
+        },
+        {
+          "category": "Endocrine",
+          "name": "Free T4",
+          "value": "4.2 ng/dL",
+          "ref": "0.8-1.8",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Graves disease (Type II hypersensitivity)",
+        "Toxic multinodular goiter",
+        "Factitious thyrotoxicosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Graves disease is caused by IgG thyroid-stimulating immunoglobulins (TSI) activating TSH receptors, producing diffuse hyperplasia, scalloped colloid, exophthalmos, and pretibial myxedema.<br>Distractor exclusion: Toxic MNG and factitious thyrotoxicosis lack infiltrative ophthalmopathy and pretibial myxedema.",
+      "secondOrderClue": "Proptosis + pretibial myxedema + scalloped colloid = Graves disease.",
+      "phase1Pearl": "TSI activates TSH-R (Gs -> cAMP) and orbital/dermal fibroblasts secrete GAGs.",
+      "phase2Hallmark": "Diffuse follicular hyperplasia with papillary projections and scalloped peripheral colloid.",
+      "phase3Secret": "Methimazole (PTU in 1st trimester), radioiodine ablation, or thyroidectomy.",
+      "dossierBullets": {
+        "p1": [
+          "IgG TSI stimulates TSH receptors (Type II HS)",
+          "Fibroblast TSH-R activation deposits dermal/orbital GAGs"
+        ],
+        "p2": [
+          "Tall crowded follicular epithelium",
+          "Scalloped colloid edges from rapid endocytosis"
+        ],
+        "p3": [
+          "Diffuse ↑ RAIU on scan",
+          "Methimazole (or PTU in 1st trimester)"
+        ]
+      }
+    },
+    {
+      "id": "EP02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Thyroid Pathology",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "De_Quervain_Thyroiditis",
+        "Low_RAIU",
+        "Granulomatous_Giant_Cells"
+      ],
+      "shortAnswer": "Inflammatory follicular destruction releasing preformed hormone",
+      "stem": "Two weeks after a viral upper respiratory illness, a 37-year-old woman develops severe anterior neck pain radiating to her jaw, fever, ESR 78 mm/hr, suppressed TSH, and near-zero radioiodine uptake (RAIU). Which mechanism explains her hyperthyroidism?",
+      "clue": "Post-viral painful thyroiditis with high ESR and absent RAIU reflects hormone leakage rather than active synthesis.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Inflammatory",
+          "name": "ESR",
+          "value": "78 mm/hr",
+          "ref": "0-20",
+          "status": "high"
+        },
+        {
+          "category": "Imaging",
+          "name": "24h RAIU",
+          "value": "1%",
+          "ref": "10-30%",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Inflammatory follicular destruction releasing preformed hormone",
+        "Autonomous TSH-receptor stimulation by IgG antibodies",
+        "Increased iodine trapping by hyperplastic follicles"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: De Quervain (subacute granulomatous) thyroiditis causes transient inflammatory follicle rupture, spilling preformed T3/T4 into blood (↓ TSH, ↓ RAIU) before a transient hypothyroid phase.<br>Distractor exclusion: TSI stimulation and hyperplastic trapping produce elevated RAIU.",
+      "secondOrderClue": "Post-URI tender thyroid + ↑ ESR + ↓ RAIU = De Quervain (preformed hormone release).",
+      "phase1Pearl": "Post-viral granulomatous inflammation ruptures follicles -> transient thyrotoxicosis -> euthyroidism.",
+      "phase2Hallmark": "Multinucleated giant cells engulfing colloid with mixed inflammatory infiltrate.",
+      "phase3Secret": "NSAIDs (or prednisone) + propranolol; never give PTU/methimazole.",
+      "dossierBullets": {
+        "p1": [
+          "Post-viral follicular destruction releases stored T3/T4",
+          "Suppressed TSH + damaged follicles -> ↓ RAIU"
+        ],
+        "p2": [
+          "Granulomatous inflammation with giant cells",
+          "Markedly elevated ESR"
+        ],
+        "p3": [
+          "Self-limiting triphasic course",
+          "Treat with NSAIDs + β-blocker (no thionamides)"
+        ]
+      }
+    },
+    {
+      "id": "EP02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Thyroid Pathology",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Riedel_Thyroiditis",
+        "IgG4_Fibrosis",
+        "Anaplastic_Mimic"
+      ],
+      "shortAnswer": "IgG4-related dense storiform fibrosis extending beyond the capsule",
+      "stem": "A 50-year-old woman presents with progressive dysphagia, stridor, and a painless, rock-hard thyroid fixed to adjacent neck structures. Biopsy shows dense keloid-like fibrosis replacing thyroid parenchyma with obliterative phlebitis. What is the underlying process?",
+      "clue": "A stony-hard fixed thyroid invading strap muscles with obliterative phlebitis must be biopsied to distinguish it from anaplastic carcinoma.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IgG4-related dense storiform fibrosis extending beyond the capsule",
+        "Rapidly proliferating pleomorphic giant-cell carcinoma",
+        "Lymphocytic infiltration with Hürthle cell metaplasia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Riedel thyroiditis is an IgG4-related systemic fibrosing disorder causing dense fibrosis that extends beyond the thyroid capsule to encase the trachea and esophagus.<br>Distractor exclusion: Anaplastic carcinoma shows pleomorphic malignant cells; Hashimoto stays confined within the thyroid capsule.",
+      "secondOrderClue": "Rock-hard fixed thyroid + dysphagia + obliterative phlebitis = Riedel IgG4 fibrosis.",
+      "phase1Pearl": "IgG4-mediated fibroinflammatory replacement extends into perithyroidal soft tissues.",
+      "phase2Hallmark": "Dense acellular collagenous fibrosis + IgG4+ plasma cells + obliterative phlebitis.",
+      "phase3Secret": "Biopsy to rule out anaplastic carcinoma; glucocorticoids/tamoxifen + surgical decompression if airway compromised.",
+      "dossierBullets": {
+        "p1": [
+          "IgG4-related fibroinflammatory disease",
+          "Extracapsular extension encases trachea/esophagus"
+        ],
+        "p2": [
+          "Dense storiform fibrosis + obliterative phlebitis",
+          "Must biopsy to exclude anaplastic carcinoma"
+        ],
+        "p3": [
+          "Rock-hard fixed painless goiter",
+          "Glucocorticoids or tamoxifen; surgery for airway"
+        ]
+      }
+    },
+    {
+      "id": "EP02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Thyroid Pathology",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Thyroid_Storm",
+        "PTU_Before_Iodine",
+        "Wolff_Chaikoff"
+      ],
+      "shortAnswer": "Propranolol, PTU, KI (1h later), and hydrocortisone",
+      "stem": "A 28-year-old woman with Graves disease undergoes emergent appendectomy and develops T 40.2°C, HR 164/min, BP 150/60 mmHg, and agitation. Which medication sequence is indicated?",
+      "clue": "Thyroid storm requires immediate adrenergic blockade, synthesis blockade before iodine loading, and peripheral T4->T3 inhibition.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Vitals",
+          "name": "Temp / HR",
+          "value": "40.2°C / 164 bpm",
+          "ref": "37°C / 60-100",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Propranolol, then PTU, then potassium iodide 1 hour later, plus hydrocortisone",
+        "Potassium iodide immediately followed by methimazole 2 hours later",
+        "IV levothyroxine and warm blankets"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Thyroid storm is treated with propranolol (blocks β-receptors and 5'-deiodinase), PTU (blocks TPO synthesis and peripheral T4->T3), potassium iodide given >=1 hour AFTER PTU (Wolff-Chaikoff effect), and hydrocortisone.<br>Distractor exclusion: Giving iodine before PTU fuels new hormone synthesis (Jod-Basedow); levothyroxine treats myxedema coma.",
+      "secondOrderClue": "Thyroid storm sequence: Propranolol -> PTU -> KI (1h later) -> Hydrocortisone.",
+      "phase1Pearl": "Precipitant (surgery/infection) -> massive catecholamine sensitivity and unbound T3/T4.",
+      "phase2Hallmark": "Severe hypermetabolic state without proportional rise in total hormone levels.",
+      "phase3Secret": "PTU + propranolol + hydrocortisone all inhibit peripheral T4 -> T3 conversion.",
+      "dossierBullets": {
+        "p1": [
+          "Acute precipitant triggers adrenergic surge",
+          "PTU, propranolol, steroids block 5'-deiodinase"
+        ],
+        "p2": [
+          "Underlying Graves diffuse hyperplasia",
+          "Hypermetabolic delirium, fever, tachyarrhythmia"
+        ],
+        "p3": [
+          "Give PTU >=1h BEFORE potassium iodide",
+          "Avoid aspirin (displaces T4 from TBG)"
+        ]
+      }
+    },
+    {
+      "id": "EP02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Thyroid Pathology",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Myxedema_Coma",
+        "IV_Levothyroxine",
+        "Hydrocortisone_First"
+      ],
+      "shortAnswer": "IV levothyroxine, IV hydrocortisone, and passive rewarming",
+      "stem": "A 74-year-old woman with untreated hypothyroidism is brought in stuporous during winter with T 33.8°C, HR 44/min, RR 8/min, and serum Na+ 122 mEq/L. What is the immediate management?",
+      "clue": "Decompensated hypothyroidism with hypothermia, hypoventilation, and hyponatremia requires IV hormone replacement and empiric adrenal coverage.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IV levothyroxine plus empiric IV hydrocortisone and passive rewarming",
+        "Rapid active external rewarming with oral methimazole",
+        "High-dose propranolol and potassium iodide"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Myxedema coma requires airway support, IV levothyroxine (often with T3), empiric IV hydrocortisone (for possible concurrent adrenal insufficiency), and passive rewarming.<br>Distractor exclusion: Rapid external rewarming causes peripheral vasodilation and shock; methimazole/propranolol treat hyperthyroidism.",
+      "secondOrderClue": "Hypothermia + hypoventilation + hyponatremia + bradycardia = myxedema coma -> IV T4 + hydrocortisone.",
+      "phase1Pearl": "Severe thyroid hormone deficit depresses medullary ventilatory drive and free water clearance.",
+      "phase2Hallmark": "Dermal mucopolysaccharide (GAG) accumulation causing non-pitting myxedema.",
+      "phase3Secret": "Give IV levothyroxine + IV hydrocortisone + passive rewarming.",
+      "dossierBullets": {
+        "p1": [
+          "Depressed ventilatory drive -> CO2 retention",
+          "Impaired free water excretion -> hyponatremia"
+        ],
+        "p2": [
+          "Non-pitting mucopolysaccharide edema",
+          "Hypothermia + bradycardia + altered mental status"
+        ],
+        "p3": [
+          "IV levothyroxine + empiric IV hydrocortisone",
+          "Passive rewarming (active warming causes shock)"
+        ]
+      }
+    },
+    {
+      "id": "EP03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Parathyroid & Calcium",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Primary_HPT",
+        "Osteitis_Fibrosa_Cystica",
+        "Brown_Tumor"
+      ],
+      "shortAnswer": "Primary hyperparathyroidism from a parathyroid adenoma",
+      "stem": "A 58-year-old woman has recurrent calcium oxalate stones, bone pain, Ca2+ 11.9 mg/dL, PO4 2.1 mg/dL, and elevated PTH. Hand radiographs show subperiosteal resorption of the radial phalanges and cystic bone lesions filled with hemosiderin-laden giant cells. What is the diagnosis?",
+      "clue": "Hypercalcemia, hypophosphatemia, high PTH, and brown tumors ('osteitis fibrosa cystica') point to autonomous PTH secretion.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "Ca2+ / PO4",
+          "value": "11.9 / 2.1 mg/dL",
+          "ref": "8.5-10.5 / 2.5-4.5",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Primary hyperparathyroidism from a parathyroid adenoma",
+        "Familial hypocalciuric hypercalcemia",
+        "Secondary hyperparathyroidism from CKD"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Primary hyperparathyroidism (85% single adenoma) elevates PTH -> ↑ Ca2+, ↓ PO4, and subperiosteal bone resorption with brown tumors (osteitis fibrosa cystica).<br>Distractor exclusion: FHH lacks bone disease/stones and has low urine Ca2+; CKD secondary HPT presents with hypocalcemia and hyperphosphatemia.",
+      "secondOrderClue": "↑ Ca2+ + ↓ PO4 + ↑ PTH + brown tumors = primary hyperparathyroidism.",
+      "phase1Pearl": "PTH stimulates osteoblast RANKL -> osteoclast resorption + renal 1α-hydroxylase.",
+      "phase2Hallmark": "Fibrous replacement, hemosiderin deposition, and multinucleated giant cells ('brown tumor').",
+      "phase3Secret": "Parathyroidectomy (sestamibi scan for localization); cinacalcet if nonsurgical.",
+      "dossierBullets": {
+        "p1": [
+          "Parathyroid adenoma (~85%) secretes excess PTH",
+          "↑ Ca2+ reabsorption + ↓ PCT phosphate reabsorption"
+        ],
+        "p2": [
+          "Subperiosteal resorption on radial aspect of middle phalanges",
+          "Brown tumors (osteitis fibrosa cystica)"
+        ],
+        "p3": [
+          "Stones, bones, groans, psychiatric overtones",
+          "Surgical parathyroidectomy is definitive"
+        ]
+      }
+    },
+    {
+      "id": "EP03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Parathyroid & Calcium",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "FHH_CaSR",
+        "UCCR_Low",
+        "Benign_Hypercalcemia"
+      ],
+      "shortAnswer": "Familial hypocalciuric hypercalcemia (inactivating CaSR mutation)",
+      "stem": "An asymptomatic 27-year-old man is found to have Ca2+ 11.1 mg/dL, mildly elevated PTH, and a urine calcium-to-creatinine clearance ratio (UCCR) of 0.004. His mother and brother have similar asymptomatic labs. What is the diagnosis?",
+      "clue": "Asymptomatic familial hypercalcemia with inappropriately normal/high PTH and very low urinary calcium excretion (<0.01) is a benign receptor defect.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Urine",
+          "name": "UCCR (FeCa)",
+          "value": "0.004",
+          "ref": ">0.02",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Familial hypocalciuric hypercalcemia (inactivating CaSR mutation)",
+        "MEN1 parathyroid hyperplasia",
+        "Humoral hypercalcemia of malignancy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: FHH is caused by an autosomal dominant loss-of-function mutation in the calcium-sensing receptor (CaSR) on the parathyroid and thick ascending limb, raising the Ca2+ set point (UCCR <0.01).<br>Distractor exclusion: MEN1 causes hypercalciuria and stones; HHM suppresses PTH via PTHrP.",
+      "secondOrderClue": "Asymptomatic family history + ↑ Ca2+ + UCCR <0.01 = FHH (NO surgery).",
+      "phase1Pearl": "Mutant CaSR requires higher serum Ca2+ to suppress PTH and increases TAL Ca2+ reabsorption.",
+      "phase2Hallmark": "Normal parathyroid histology; no nephrolithiasis or osteitis fibrosa cystica.",
+      "phase3Secret": "Reassurance and observation; parathyroidectomy is NOT indicated and fails to cure.",
+      "dossierBullets": {
+        "p1": [
+          "AD loss-of-function CaSR mutation",
+          "Parathyroid and renal TAL fail to sense hypercalcemia"
+        ],
+        "p2": [
+          "UCCR <0.01 (low fractional excretion of Ca2+)",
+          "Normal bone density without stones"
+        ],
+        "p3": [
+          "No treatment or surgery required",
+          "Screen UCCR before parathyroidectomy"
+        ]
+      }
+    },
+    {
+      "id": "EP03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Parathyroid & Calcium",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "DiGeorge_Syndrome",
+        "22q11_Deletion",
+        "Pharyngeal_Pouches"
+      ],
+      "shortAnswer": "3rd and 4th pharyngeal pouch developmental failure",
+      "stem": "A 2-day-old neonate develops carpopedal spasm and generalized seizures. Labs show Ca2+ 5.8 mg/dL and undetectable PTH. CXR shows an absent thymic shadow, and echocardiography reveals truncus arteriosus. What is the embryologic defect?",
+      "clue": "Hypocalcemic tetany, absent thymus, and conotruncal cardiac defects reflect a 22q11.2 deletion affecting pharyngeal pouches.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Failure of 3rd and 4th pharyngeal pouch neural crest migration",
+        "Inactivating mutation of the GNAS1 maternal allele",
+        "Autoimmune destruction of parathyroid chief cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: DiGeorge syndrome (22q11.2 deletion, *TBX1*) impairs neural crest migration into the 3rd and 4th pharyngeal pouches, causing thymic and parathyroid aplasia plus conotruncal defects.<br>Distractor exclusion: *GNAS1* causes pseudohypoparathyroidism with high PTH; autoimmune hypoparathyroidism is acquired later.",
+      "secondOrderClue": "Neonatal hypocalcemia + absent thymus + conotruncal defect = DiGeorge (22q11.2, 3rd/4th pouch).",
+      "phase1Pearl": "22q11.2 deletion disrupts pharyngeal pouch development (3rd: thymus + inferior PT; 4th: superior PT).",
+      "phase2Hallmark": "Absent thymic shadow, lymphopenia (↓ T cells), and absent parathyroid tissue.",
+      "phase3Secret": "IV calcium gluconate, vitamin D, and irradiated blood products (avoid live vaccines).",
+      "dossierBullets": {
+        "p1": [
+          "22q11.2 microdeletion (TBX1)",
+          "Failure of 3rd and 4th pharyngeal pouches"
+        ],
+        "p2": [
+          "Absent thymic shadow + T-cell deficiency",
+          "Truncus arteriosus / Tetralogy of Fallot"
+        ],
+        "p3": [
+          "Give irradiated CMV-negative blood",
+          "Contraindication to live-attenuated vaccines"
+        ]
+      }
+    },
+    {
+      "id": "EP03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Parathyroid & Calcium",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Albright_Osteodystrophy",
+        "GNAS1_Imprinting",
+        "Pseudohypoparathyroidism"
+      ],
+      "shortAnswer": "Proximal tubule Gsα (GNAS1) PTH resistance",
+      "stem": "A 14-year-old boy with short stature, round facies, and shortened 4th and 5th metacarpals has Ca2+ 7.1 mg/dL, PO4 5.9 mg/dL, and markedly elevated PTH. His mother had similar physical features without lab abnormalities. What is the mechanism?",
+      "clue": "Hypocalcemia, hyperphosphatemia, and high PTH alongside shortened 4th/5th metacarpals indicate renal PTH resistance with maternal imprinting.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "End-organ Gsα (GNAS1) resistance to PTH in the proximal tubule",
+        "Dietary vitamin D deficiency with secondary HPT",
+        "Maternal hypercalcemia suppressing fetal PTH"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pseudohypoparathyroidism type 1a (Albright hereditary osteodystrophy) is caused by maternal inheritance of an inactivating *GNAS1* (Gsα) mutation, causing renal PTH resistance (↓ Ca2+, ↑ PO4, ↑↑ PTH).<br>Distractor exclusion: Vitamin D deficiency causes hypophosphatemia; fetal PTH suppression is transient and lacks brachydactyly.",
+      "secondOrderClue": "Short 4th/5th metacarpals + ↓ Ca2+ + ↑ PO4 + ↑↑ PTH = GNAS1 pseudohypoparathyroidism 1a.",
+      "phase1Pearl": "Maternal allele is exclusively expressed in the renal proximal tubule (genomic imprinting).",
+      "phase2Hallmark": "Albright skeletal phenotype (short stature, round face, brachydactyly); paternal transmission = pseudopseudohypoparathyroidism.",
+      "phase3Secret": "Treat with oral calcium and calcitriol (active 1,25-(OH)2 D3).",
+      "dossierBullets": {
+        "p1": [
+          "Inactivating maternal GNAS1 (Gsα) mutation",
+          "Renal PCT fails to generate cAMP in response to PTH"
+        ],
+        "p2": [
+          "Shortened 4th/5th metacarpals + round facies",
+          "↓ Ca2+, ↑ PO4, ↑↑ PTH"
+        ],
+        "p3": [
+          "Paternal allele -> phenotype with normal labs",
+          "Treat with calcitriol + calcium"
+        ]
+      }
+    },
+    {
+      "id": "EP03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Parathyroid & Calcium",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Secondary_HPT_CKD",
+        "Renal_Osteodystrophy",
+        "Rugger_Jersey_Spine"
+      ],
+      "shortAnswer": "Secondary hyperparathyroidism with renal osteodystrophy",
+      "stem": "A 61-year-old man on hemodialysis for stage 5 CKD has Ca2+ 7.8 mg/dL, PO4 6.6 mg/dL, and PTH 480 pg/mL. Lateral spine X-ray shows alternating sclerotic endplates and lucent vertebral centers ('rugger-jersey spine'). What is the diagnosis?",
+      "clue": "Hypocalcemia, hyperphosphatemia, very high PTH, and rugger-jersey spine reflect chronic renal phosphate retention and lost 1α-hydroxylase.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "Ca2+ / PO4 / PTH",
+          "value": "7.8 / 6.6 / 480",
+          "ref": "8.5-10.5 / 2.5-4.5 / 10-65",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Secondary hyperparathyroidism with renal osteodystrophy",
+        "Primary hyperparathyroidism",
+        "Paget disease of bone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: CKD impairs phosphate excretion (↑ PO4) and renal 1α-hydroxylase (↓ calcitriol -> ↓ Ca2+), driving diffuse 4-gland parathyroid hyperplasia (secondary HPT) and renal osteodystrophy.<br>Distractor exclusion: Primary HPT has high Ca2+ and low PO4; Paget disease has normal Ca2+/PO4/PTH.",
+      "secondOrderClue": "CKD + ↓ Ca2+ + ↑ PO4 + ↑↑ PTH + rugger-jersey spine = secondary HPT.",
+      "phase1Pearl": "Phosphate retention + ↓ calcitriol -> hypocalcemia -> chronic PTH hypersecretion.",
+      "phase2Hallmark": "Diffuse 4-gland parathyroid hyperplasia; osteitis fibrosa + osteomalacia + osteosclerosis.",
+      "phase3Secret": "Phosphate binders (sevelamer), calcitriol/paricalcitol, and cinacalcet.",
+      "dossierBullets": {
+        "p1": [
+          "CKD -> ↑ PO4 + ↓ 1,25-(OH)2 D3 -> ↓ Ca2+",
+          "Chronic hypocalcemia drives 4-gland hyperplasia"
+        ],
+        "p2": [
+          "Rugger-jersey spine on lateral radiograph",
+          "Metastatic soft-tissue calcifications"
+        ],
+        "p3": [
+          "Dietary PO4 restriction + non-Ca PO4 binders",
+          "Active vitamin D analogs and cinacalcet"
+        ]
+      }
+    },
+    {
+      "id": "EP03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Parathyroid & Calcium",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Hungry_Bone_Syndrome",
+        "Post_Parathyroidectomy",
+        "IV_Calcium"
+      ],
+      "shortAnswer": "Hungry bone syndrome requiring IV calcium and calcitriol",
+      "stem": "Twenty-four hours after parathyroidectomy for severe primary hyperparathyroidism, a 60-year-old woman develops perioral paresthesias, Chvostek sign, Ca2+ 6.4 mg/dL, PO4 1.9 mg/dL, and Mg2+ 1.3 mg/dL. What is the cause and treatment?",
+      "clue": "Sudden PTH withdrawal in severe bone disease causes rapid mineral uptake into bone, dropping calcium, phosphate, and magnesium simultaneously.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hungry bone syndrome requiring IV calcium and calcitriol",
+        "DiGeorge syndrome requiring thymic transplant",
+        "Vitamin D toxicity requiring loop diuretics"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Abrupt removal of high PTH stops osteoclast resorption while osteoblast mineralization continues, pulling Ca2+, PO4, and Mg2+ rapidly into bone (hungry bone syndrome); treat with IV calcium, magnesium, and calcitriol.<br>Distractor exclusion: DiGeorge is congenital; vitamin D toxicity causes hypercalcemia.",
+      "secondOrderClue": "Post-parathyroidectomy ↓ Ca2+ + ↓ PO4 + ↓ Mg2+ = hungry bone syndrome.",
+      "phase1Pearl": "Abrupt ↓ PTH -> unopposed osteoblast influx of Ca2+, PO4, and Mg2+ into osteoid.",
+      "phase2Hallmark": "Pre-op high ALP and osteitis fibrosa cystica predict severe post-op hypocalcemia.",
+      "phase3Secret": "IV calcium gluconate + Mg2+ repletion + oral calcitriol.",
+      "dossierBullets": {
+        "p1": [
+          "Abrupt PTH drop halts osteoclastic resorption",
+          "Unopposed osteoblasts rapidly mineralize bone"
+        ],
+        "p2": [
+          "Concurrent ↓ Ca2+, ↓ PO4, ↓ Mg2+",
+          "Positive Chvostek and Trousseau signs"
+        ],
+        "p3": [
+          "IV calcium gluconate + Mg2+ + calcitriol",
+          "Distinguished from hypoparathyroidism (which has ↑ PO4)"
+        ]
+      }
+    },
+    {
+      "id": "EP04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Adrenal & Pancreas",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Addison_Disease",
+        "Hyperpigmentation",
+        "POMC_ACTH"
+      ],
+      "shortAnswer": "Primary adrenal insufficiency (Addison disease)",
+      "stem": "A 34-year-old woman presents with progressive fatigue, orthostatic hypotension, salt craving, and hyperpigmentation of her palmar creases and buccal mucosa. Labs show Na+ 129 mEq/L, K+ 5.8 mEq/L, and bicarbonate 18 mEq/L. What is the diagnosis?",
+      "clue": "Hyponatremia, hyperkalemia, metabolic acidosis, and hyperpigmentation point to loss of both cortisol and aldosterone with elevated ACTH.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "Na+ / K+ / HCO3-",
+          "value": "129 / 5.8 / 18",
+          "ref": "135-145 / 3.5-5.0 / 22-28",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Primary adrenal insufficiency (Addison disease)",
+        "Secondary adrenal insufficiency from exogenous steroids",
+        "Conn syndrome (primary hyperaldosteronism)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Primary adrenal insufficiency destroys all 3 cortical zones, causing ↓ aldosterone (hyponatremia, hyperkalemia, NAGMA), ↓ cortisol (hypotension, hypoglycemia), and ↑ POMC/ACTH -> MSH hyperpigmentation.<br>Distractor exclusion: Secondary adrenal insufficiency spares aldosterone (normal K+) and lacks hyperpigmentation; Conn causes HTN and hypokalemia.",
+      "secondOrderClue": "↓ Na+ + ↑ K+ + palmar hyperpigmentation = primary adrenal insufficiency (Addison).",
+      "phase1Pearl": "Autoimmune (21-OH antibodies) or TB destruction of adrenal cortex.",
+      "phase2Hallmark": "Lymphocytic cortical atrophy (autoimmune) or caseating granulomas/calcifications (TB).",
+      "phase3Secret": "Replace with hydrocortisone AND fludrocortisone; give IV NS + hydrocortisone in crisis.",
+      "dossierBullets": {
+        "p1": [
+          "Loss of cortisol and aldosterone",
+          "↑ POMC cleavage yields ↑ ACTH and α-MSH"
+        ],
+        "p2": [
+          "Buccal and palmar crease hyperpigmentation",
+          "Adrenal cortical atrophy or TB calcifications"
+        ],
+        "p3": [
+          "Replace both glucocorticoid and mineralocorticoid",
+          "Crisis = IV normal saline + IV hydrocortisone"
+        ]
+      }
+    },
+    {
+      "id": "EP04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Adrenal & Pancreas",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "CAH_21_Hydroxylase",
+        "17_OHP",
+        "Ambiguous_Genitalia"
+      ],
+      "shortAnswer": "21-hydroxylase deficiency (congenital adrenal hyperplasia)",
+      "stem": "A 10-day-old 46,XX newborn presents with vomiting, lethargy, clitoromegaly, Na+ 124 mEq/L, K+ 6.5 mEq/L, glucose 44 mg/dL, and markedly elevated 17-hydroxyprogesterone. What is the diagnosis?",
+      "clue": "Salt-wasting crisis in a virilized 46,XX infant with elevated 17-OHP is the classic presentation of the #1 CAH enzyme defect.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "21-hydroxylase deficiency (congenital adrenal hyperplasia)",
+        "11β-hydroxylase deficiency",
+        "17α-hydroxylase deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: 21-hydroxylase deficiency (>90% of CAH) blocks cortisol and aldosterone synthesis, shunting 17-OHP toward adrenal androgens (virilization in XX) and causing salt-wasting hypotension and hyperkalemia.<br>Distractor exclusion: 11β-OH and 17α-OH deficiencies accumulate 11-deoxycorticosterone, causing hypertension and hypokalemia.",
+      "secondOrderClue": "Virilized 46,XX + salt wasting (↓ Na+, ↑ K+) + ↑ 17-OHP = 21-OH deficiency.",
+      "phase1Pearl": "Defective CYP21A2 blocks 17-OHP -> 11-deoxycortisol and progesterone -> DOC.",
+      "phase2Hallmark": "Bilateral adrenal cortical hyperplasia due to chronic ↑ ACTH.",
+      "phase3Secret": "IV saline + hydrocortisone acutely; chronic hydrocortisone + fludrocortisone.",
+      "dossierBullets": {
+        "p1": [
+          "↓ cortisol & ↓ aldosterone -> ↑ ACTH",
+          "Precursors shunt to DHEA/androstenedione"
+        ],
+        "p2": [
+          "Bilateral adrenocortical hyperplasia",
+          "Clitoromegaly / ambiguous genitalia in 46,XX"
+        ],
+        "p3": [
+          "Newborn screen measures 17-OHP",
+          "11β-OH def causes HTN + ↑ androgens; 17α-OH causes HTN + ↓ androgens"
+        ]
+      }
+    },
+    {
+      "id": "EP04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Adrenal & Pancreas",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Conn_Syndrome",
+        "Primary_Aldosteronism",
+        "Metabolic_Alkalosis"
+      ],
+      "shortAnswer": "ENaC Na+ reabsorption and intercalated-cell H+/K+ secretion",
+      "stem": "A 45-year-old woman has refractory hypertension (172/102 mmHg), K+ 2.8 mEq/L, HCO3- 32 mEq/L, plasma aldosterone 34 ng/dL, and suppressed plasma renin activity. Which renal mechanism produces her hypokalemic metabolic alkalosis?",
+      "clue": "Autonomous aldosterone excess acts on collecting duct principal and α-intercalated cells without causing edema due to aldosterone escape.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "Aldo / Renin Ratio",
+          "value": "85",
+          "ref": "<20",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "ENaC Na+ reabsorption and intercalated-cell H+/K+ secretion",
+        "Proximal tubule carbonic anhydrase inhibition",
+        "Loop of Henle NKCC2 blockade"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aldosterone binds mineralocorticoid receptors in cortical collecting ducts, upregulating principal-cell ENaC/Na+-K+-ATPase (K+ wasting) and α-intercalated-cell H+-ATPase (metabolic alkalosis).<br>Distractor exclusion: CA inhibition causes NAGMA; NKCC2 blockade raises renin and aldosterone secondarily.",
+      "secondOrderClue": "HTN + ↓ K+ + metabolic alkalosis + ↑ Aldo/Renin (>20) = Conn syndrome.",
+      "phase1Pearl": "Autonomous zona glomerulosa adenoma or bilateral hyperplasia; ↑ ANP causes 'aldosterone escape' (no edema).",
+      "phase2Hallmark": "Golden-yellow lipid-rich zona glomerulosa adenoma.",
+      "phase3Secret": "Unilateral adenoma -> laparoscopic adrenalectomy; bilateral hyperplasia -> spironolactone/eplerenone.",
+      "dossierBullets": {
+        "p1": [
+          "↑ ENaC Na+ uptake creates lumen-negative charge",
+          "Drives K+ and H+ secretion into urine"
+        ],
+        "p2": [
+          "Aldosterone-to-renin ratio >20",
+          "Aldosterone escape via ANP prevents edema"
+        ],
+        "p3": [
+          "Adrenal vein sampling localizes lateralization",
+          "Spironolactone for bilateral hyperplasia"
+        ]
+      }
+    },
+    {
+      "id": "EP04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Adrenal & Pancreas",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Insulinoma_C_Peptide",
+        "Whipple_Triad",
+        "Endogenous_Insulin"
+      ],
+      "shortAnswer": "Endogenous β-cell proinsulin cleavage (↑ insulin/C-peptide)",
+      "stem": "A 41-year-old woman has recurrent morning diaphoresis and confusion relieved by eating. During a supervised fast, glucose is 38 mg/dL, insulin is 28 μU/mL, and C-peptide is 4.2 ng/mL (elevated), with negative sulfonylurea screen. What explains the elevated C-peptide?",
+      "clue": "Whipple triad with elevated insulin, elevated C-peptide, and negative sulfonylurea screen distinguishes a tumor from exogenous insulin.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Autonomous pancreatic β-cell proinsulin cleavage elevating both insulin and C-peptide",
+        "Surreptitious injection of recombinant insulin",
+        "IGF-2 secretion from a retroperitoneal sarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: An insulinoma cleaves endogenous proinsulin into equimolar insulin and C-peptide, so both are elevated during hypoglycemia (whereas exogenous insulin suppresses C-peptide).<br>Distractor exclusion: Exogenous insulin yields high insulin with suppressed C-peptide; IGF-2 suppresses both insulin and C-peptide.",
+      "secondOrderClue": "Whipple triad + ↑ insulin + ↑ C-peptide + negative sulfonylurea = insulinoma.",
+      "phase1Pearl": "Proinsulin -> equimolar insulin + C-peptide; loss of glucose-regulated suppression.",
+      "phase2Hallmark": "Small solitary pancreatic neuroendocrine tumor (chromogranin+/synaptophysin+); screen for MEN1.",
+      "phase3Secret": "Surgical enucleation; diazoxide or octreotide if unresectable.",
+      "dossierBullets": {
+        "p1": [
+          "Endogenous proinsulin cleavage yields equimolar C-peptide",
+          "Exogenous insulin suppresses C-peptide"
+        ],
+        "p2": [
+          "Positive neuroendocrine markers (chromogranin/synaptophysin)",
+          "Screen for MEN1 (3 Ps)"
+        ],
+        "p3": [
+          "72h supervised fast is diagnostic gold standard",
+          "Always check plasma/urine sulfonylurea screen"
+        ]
+      }
+    },
+    {
+      "id": "EP04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Adrenal & Pancreas",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cushing_Syndrome",
+        "High_Dose_Dex",
+        "ACTH_Localization"
+      ],
+      "shortAnswer": "Pituitary corticotroph adenoma (Cushing disease)",
+      "stem": "A 38-year-old woman with central obesity, violaceous striae, and proximal muscle weakness has elevated 24h urine free cortisol and ACTH 88 pg/mL. Cortisol fails to suppress with 1 mg dexamethasone but suppresses >50% after 8 mg dexamethasone. What is the diagnosis?",
+      "clue": "High ACTH rules out an adrenal tumor; partial suppression on high-dose dexamethasone differentiates pituitary origin from ectopic ACTH.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Pituitary corticotroph adenoma (Cushing disease)",
+        "Ectopic ACTH from small cell lung carcinoma",
+        "Primary cortisol-secreting adrenal adenoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Elevated ACTH indicates ACTH-dependent Cushing syndrome, and >50% cortisol suppression on high-dose (8 mg) dexamethasone localizes it to a pituitary corticotroph adenoma (Cushing disease).<br>Distractor exclusion: Ectopic SCLC ACTH resists 8 mg dexamethasone; adrenal adenoma has suppressed ACTH.",
+      "secondOrderClue": "↑ ACTH + suppresses on 8 mg dexamethasone = pituitary Cushing disease.",
+      "phase1Pearl": "Pituitary corticotroph adenomas retain partial glucocorticoid feedback sensitivity at high doses.",
+      "phase2Hallmark": "Basophilic corticotroph adenoma + Crooke hyaline change in normal corticotrophs.",
+      "phase3Secret": "Pituitary MRI (and IPSS if equivocal) -> transsphenoidal resection.",
+      "dossierBullets": {
+        "p1": [
+          "↑ ACTH drives bilateral zona fasciculata hyperplasia",
+          "Retains partial negative feedback to 8 mg dex"
+        ],
+        "p2": [
+          "Basophilic adenoma; Crooke hyaline change",
+          "Violaceous striae from ↓ collagen synthesis"
+        ],
+        "p3": [
+          "Screen: 24h UFC, late-night salivary cortisol, 1 mg dex",
+          "Transsphenoidal resection first-line"
+        ]
+      }
+    },
+    {
+      "id": "EP04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Adrenal & Pancreas",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "DKA_Potassium",
+        "Insulin_Safety",
+        "Anion_Gap_Acidosis"
+      ],
+      "shortAnswer": "IV normal saline and KCl before insulin",
+      "stem": "A 21-year-old man with T1DM presents with abdominal pain, Kussmaul respirations, glucose 490 mg/dL, pH 7.14, HCO3- 10 mEq/L, anion gap 24, and serum K+ 3.0 mEq/L. What is the immediate management step?",
+      "clue": "Although DKA causes total-body K+ depletion, starting insulin when serum K+ is <3.3 mEq/L risks fatal hypokalemic arrhythmia.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "K+ / HCO3- / Gap",
+          "value": "3.0 / 10 / 24",
+          "ref": "3.5-5.0 / 22-28 / <12",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "IV normal saline and IV KCl before starting insulin",
+        "Immediate IV regular insulin bolus followed by NaHCO3",
+        "Subcutaneous glargine and oral metformin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In DKA with K+ <3.3 mEq/L, give aggressive IV normal saline and IV KCl first—and HOLD insulin—until K+ >=3.3 mEq/L to prevent life-threatening hypokalemia.<br>Distractor exclusion: Insulin drives K+ intracellularly and worsens arrhythmias; bicarbonate is reserved for pH <6.9.",
+      "secondOrderClue": "DKA + K+ <3.3 mEq/L -> IV fluids + IV KCl FIRST; hold insulin until K+ >=3.3.",
+      "phase1Pearl": "Insulin deficiency + ↑ glucagon -> lipolysis -> β-hydroxybutyrate/acetoacetate + osmotic diuresis.",
+      "phase2Hallmark": "High anion gap metabolic acidosis + ketonemia/ketonuria.",
+      "phase3Secret": "NS resuscitation -> K+ repletion -> IV regular insulin; switch to D5-1/2NS when glucose <=200.",
+      "dossierBullets": {
+        "p1": [
+          "Total-body K+ is depleted despite normal/high initial K+",
+          "Insulin shifts K+ intracellularly via Na+/K+-ATPase"
+        ],
+        "p2": [
+          "Anion gap >12 + ↑ β-hydroxybutyrate",
+          "Kussmaul hyperventilation compensates for acidosis"
+        ],
+        "p3": [
+          "Hold insulin if K+ <3.3 mEq/L",
+          "Close anion gap (not just glucose) before stopping IV insulin"
+        ]
+      }
+    },
+    {
+      "id": "EP05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Female Reproductive",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Endometriosis",
+        "Chocolate_Cyst",
+        "Hemosiderin_Macrophages"
+      ],
+      "shortAnswer": "Endometriosis with ovarian endometrioma",
+      "stem": "A 30-year-old nulliparous woman has severe dysmenorrhea, deep dyspareunia, and infertility. Exam reveals a fixed, retroverted uterus and uterosacral nodularity. Ovarian cystectomy reveals a dark brown cyst with endometrial glands, stroma, and hemosiderin-laden macrophages. What is the diagnosis?",
+      "clue": "Uterosacral nodularity, fixed retroverted uterus, and 'chocolate' ovarian cysts with hemosiderin-laden macrophages are classic for ectopic endometrium.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Endometriosis with ovarian endometrioma",
+        "Uterine adenomyosis",
+        "Pelvic inflammatory disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Endometriosis features functional endometrial glands and stroma outside the uterus (most commonly ovary -> 'chocolate cyst'), causing cyclic inflammation, fibrosis, and uterosacral nodularity.<br>Distractor exclusion: Adenomyosis stays confined within the myometrium; PID shows neutrophils/plasma cells rather than cyclic hemosiderin cysts.",
+      "secondOrderClue": "Dysmenorrhea + dyspareunia + uterosacral nodules + chocolate cyst = endometriosis.",
+      "phase1Pearl": "Retrograde menstruation or coelomic metaplasia implants estrogen-responsive glands.",
+      "phase2Hallmark": "Ectopic endometrial glands + stroma + hemosiderin-laden macrophages.",
+      "phase3Secret": "NSAIDs + continuous OCPs/progestins first-line; laparoscopy for definitive diagnosis/ablation.",
+      "dossierBullets": {
+        "p1": [
+          "Retrograde menstruation / coelomic metaplasia",
+          "Cyclic bleeding causes fibrosis and adhesions"
+        ],
+        "p2": [
+          "Endometrial glands + stroma + hemosiderin macrophages",
+          "Ovarian 'chocolate cyst' (endometrioma)"
+        ],
+        "p3": [
+          "Normal-sized fixed uterus + uterosacral nodularity",
+          "NSAIDs + OCPs; GnRH agonists/laparoscopy if refractory"
+        ]
+      }
+    },
+    {
+      "id": "EP05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Female Reproductive",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Adenomyosis",
+        "Boggy_Uterus",
+        "Basal_Endometrium"
+      ],
+      "shortAnswer": "Uterine adenomyosis",
+      "stem": "A 43-year-old multiparous woman has progressively worsening menorrhagia and dysmenorrhea. Pelvic exam shows a symmetrically enlarged, uniformly globular, tender ('boggy') uterus. Hysterectomy reveals endometrial glands and stroma deep within hypertrophied myometrium. What is the diagnosis?",
+      "clue": "Multiparity, menorrhagia, and a symmetrically enlarged boggy uterus distinguish intramyometrial glands from asymmetric fibroids.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Adenomyosis",
+        "Uterine leiomyoma",
+        "Asherman syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Adenomyosis is extension of basal endometrial glands and stroma >2.5 mm into the myometrium, inducing smooth muscle hypertrophy and a uniformly enlarged, boggy uterus.<br>Distractor exclusion: Leiomyomas create asymmetric, firm, nodular uterine enlargement; Asherman causes amenorrhea.",
+      "secondOrderClue": "Multiparous + menorrhagia + uniformly boggy uterus = adenomyosis.",
+      "phase1Pearl": "Invagination of stratum basalis into myometrium -> reactive smooth muscle hyperplasia.",
+      "phase2Hallmark": "Endometrial glands and stroma surrounded by hypertrophic myometrium (>2.5 mm below junction).",
+      "phase3Secret": "Levonorgestrel IUD or OCPs; hysterectomy is definitive if childbearing is complete.",
+      "dossierBullets": {
+        "p1": [
+          "Basal endometrium invaginates into myometrium",
+          "Hormonally responsive -> myometrial hypertrophy"
+        ],
+        "p2": [
+          "Glands + stroma deep in myometrium",
+          "Uniformly globular ('boggy') uterus"
+        ],
+        "p3": [
+          "Common in multiparous women >35y",
+          "Levonorgestrel IUD or hysterectomy"
+        ]
+      }
+    },
+    {
+      "id": "EP05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Female Reproductive",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "PCOS_Insulin",
+        "LH_FSH_Ratio",
+        "Unopposed_Estrogen"
+      ],
+      "shortAnswer": "Insulin-driven theca androgens and peripheral estrone",
+      "stem": "A 25-year-old woman with BMI 34 kg/m2 has oligomenorrhea, facial hirsutism, and acanthosis nigricans. Ultrasound shows peripheral ovarian cysts ('string of pearls'). Which endocrine mechanism drives her anovulation?",
+      "clue": "Hyperinsulinemia and elevated LH stimulate ovarian theca cells while suppressing hepatic SHBG, creating unopposed estrone.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "LH : FSH Ratio",
+          "value": "3.1 : 1",
+          "ref": "~1 : 1",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Insulin-driven ovarian theca androgen excess and peripheral estrone conversion",
+        "Premature ovarian failure with elevated FSH",
+        "Prolactin-mediated suppression of GnRH pulsatility"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In PCOS, insulin resistance and elevated LH:FSH (>2:1) drive theca-cell androgen synthesis and ↓ SHBG; adipose aromatase converts androgens to estrone (E1), inhibiting FSH and follicular maturation.<br>Distractor exclusion: Premature ovarian failure has ↑↑ FSH; hyperprolactinemia lowers LH.",
+      "secondOrderClue": "PCOS = ↑ LH:FSH + insulin resistance -> theca androgens -> adipose estrone -> anovulation.",
+      "phase1Pearl": "Hyperinsulinemia + ↑ LH -> theca cell testosterone; ↓ SHBG -> ↑ free androgens; ↑ E1 -> ↓ FSH.",
+      "phase2Hallmark": "Multiple subcapsular follicular cysts ('string of pearls') + stromal hyperplasia.",
+      "phase3Secret": "Weight loss + combined OCPs (protects endometrium); letrozole/clomiphene for ovulation induction.",
+      "dossierBullets": {
+        "p1": [
+          "Insulin + ↑ LH stimulate theca-cell androgens",
+          "Adipose aromatization to estrone suppresses FSH"
+        ],
+        "p2": [
+          "Peripheral ovarian cysts ('string of pearls')",
+          "Endometrial hyperplasia risk from unopposed E1"
+        ],
+        "p3": [
+          "Weight loss + OCPs; spironolactone for hirsutism",
+          "Letrozole first-line for fertility"
+        ]
+      }
+    },
+    {
+      "id": "EP05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Female Reproductive",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Leiomyoma",
+        "Red_Degeneration",
+        "Estrogen_Sensitive"
+      ],
+      "shortAnswer": "Estrogen-sensitive monoclonal smooth muscle proliferation outgrowing blood supply",
+      "stem": "A 32-year-old pregnant woman at 22 weeks gestation develops acute localized uterine pain and low-grade fever. Ultrasound shows a 7 cm intramural mass with central cystic change. Prior to pregnancy, she had menorrhagia and a firm, irregular uterus. What explains the acute pain?",
+      "clue": "Fibroids enlarge rapidly under pregnancy estrogen and can undergo painful hemorrhagic infarction ('red degeneration').",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Estrogen-sensitive monoclonal smooth muscle proliferation outgrowing blood supply",
+        "Malignant transformation into leiomyosarcoma",
+        "Torsion of the entire gravid uterus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uterine leiomyomas are benign estrogen/progesterone-sensitive monoclonal smooth muscle tumors; pregnancy hormone surges cause rapid growth that outstrips blood supply -> 'red degeneration'.<br>Distractor exclusion: Leiomyomas almost never transform into leiomyosarcoma (which arises de novo); uterine torsion is rare.",
+      "secondOrderClue": "Pregnant woman + acute focal pain over fibroid = red degeneration (conservative Tx).",
+      "phase1Pearl": "Estrogen/progesterone drive rapid fibroid growth -> venous thrombosis/ischemic necrosis.",
+      "phase2Hallmark": "Whorled bundles of well-differentiated smooth muscle; hemorrhagic red necrosis.",
+      "phase3Secret": "Supportive analgesia (acetaminophen/short-course NSAIDs <20w); never myomectomy during pregnancy.",
+      "dossierBullets": {
+        "p1": [
+          "Monoclonal benign smooth muscle neoplasm",
+          "Pregnancy estrogen/progesterone triggers rapid growth"
+        ],
+        "p2": [
+          "Whorled fascicles without atypia/mitoses",
+          "Hemorrhagic ('red') degeneration"
+        ],
+        "p3": [
+          "Asymmetric irregular firm uterus",
+          "Manage red degeneration conservatively"
+        ]
+      }
+    },
+    {
+      "id": "EP05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Female Reproductive",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Asherman_Syndrome",
+        "Progestin_Challenge",
+        "Intrauterine_Adhesions"
+      ],
+      "shortAnswer": "Asherman syndrome (intrauterine synechiae)",
+      "stem": "A 31-year-old woman has secondary amenorrhea 6 months after a sharp dilation and curettage (D&C) for postpartum retained products. Serum β-hCG, TSH, prolactin, and FSH are normal, and she fails to bleed after an estrogen-progestin challenge. What is the diagnosis?",
+      "clue": "Amenorrhea after vigorous curettage that fails to respond to exogenous estrogen + progestin indicates anatomic outflow/endometrial scarring.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Asherman syndrome (intrauterine synechiae)",
+        "Polycystic ovary syndrome",
+        "Kallmann syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vigorous curettage damages the stratum basalis, causing intrauterine adhesions (Asherman syndrome) that prevent endometrial proliferation even with estrogen-progestin challenge.<br>Distractor exclusion: PCOS bleeds after progestin; Kallmann is primary amenorrhea with anosmia and low FSH/LH.",
+      "secondOrderClue": "Post-D&C amenorrhea + negative estrogen-progestin withdrawal = Asherman syndrome.",
+      "phase1Pearl": "Stratum basalis destruction prevents endometrial regeneration and causes fibrous synechiae.",
+      "phase2Hallmark": "Fibrous intrauterine bands on hysteroscopy/HSG.",
+      "phase3Secret": "Hysteroscopic adhesiolysis followed by postoperative estrogen and temporary IUD/balloon stent.",
+      "dossierBullets": {
+        "p1": [
+          "Basalis trauma from D&C or endometritis",
+          "Fibrous adhesions obliterate uterine cavity"
+        ],
+        "p2": [
+          "Filling defects on hysterosalpingography",
+          "Normal FSH, LH, TSH, prolactin"
+        ],
+        "p3": [
+          "Negative estrogen-progestin withdrawal bleed",
+          "Hysteroscopic lysis of adhesions"
+        ]
+      }
+    },
+    {
+      "id": "EP05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Female Reproductive",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bartholin_Abscess",
+        "Word_Catheter",
+        "Vulvar_Care"
+      ],
+      "shortAnswer": "Incision and drainage with Word catheter placement",
+      "stem": "A 26-year-old woman presents with a painful, fluctuant, erythematous 4 cm mass at the posterolateral lower vaginal vestibule (5 o'clock position) making sitting painful. What is the definitive office treatment?",
+      "clue": "A fluctuant painful mass at 4–5 or 7–8 o'clock in a reproductive-age woman requires drainage plus tract epithelialization to prevent recurrence.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Incision and drainage with Word catheter placement",
+        "Oral fluconazole alone",
+        "Radical vulvectomy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A symptomatic Bartholin gland abscess requires incision and drainage with Word catheter placement (for 4–6 weeks) to create an epithelialized tract; biopsy is only needed in women >40 to rule out adenocarcinoma.<br>Distractor exclusion: Simple I&D without catheter has high recurrence; radical vulvectomy is for invasive cancer.",
+      "secondOrderClue": "Fluctuant 5/7 o'clock vestibular mass = Bartholin abscess -> I&D + Word catheter.",
+      "phase1Pearl": "Obstruction of Bartholin duct -> cyst -> polymicrobial secondary infection.",
+      "phase2Hallmark": "Stratified squamous/transitional epithelium; biopsy if age >40 to rule out carcinoma.",
+      "phase3Secret": "I&D + Word catheter (or marsupialization if recurrent).",
+      "dossierBullets": {
+        "p1": [
+          "Bartholin duct obstruction at 4–5 or 7–8 o'clock",
+          "Polymicrobial abscess formation"
+        ],
+        "p2": [
+          "Fluctuant tender posterolateral vestibular mass",
+          "Biopsy if >40y to exclude Bartholin carcinoma"
+        ],
+        "p3": [
+          "I&D + Word catheter (4–6 weeks)",
+          "Marsupialization for recurrent abscesses"
+        ]
+      }
+    },
+    {
+      "id": "EP06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Male Repro & Obstetrics",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Testicular_Torsion",
+        "Cremasteric_Reflex",
+        "Emergent_Detorsion"
+      ],
+      "shortAnswer": "Emergent surgical detorsion and bilateral orchiopexy",
+      "stem": "A 15-year-old boy awakens with sudden severe left scrotal pain and vomiting. The left testis is high-riding with a horizontal lie, Prehn sign is negative, and the cremasteric reflex is absent. What is the immediate next step?",
+      "clue": "Sudden pain, high-riding horizontal testis, and absent cremasteric reflex carry a 6-hour salvage window; do not delay surgery for imaging if clinical suspicion is high.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Emergent surgical detorsion and bilateral orchiopexy",
+        "10-day course of ciprofloxacin for epididymitis",
+        "Elective scrotal ultrasound in 48 hours"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Testicular torsion (bell-clapper deformity) is a surgical emergency requiring immediate detorsion and bilateral orchiopexy within 6 hours to prevent hemorrhagic infarction.<br>Distractor exclusion: Epididymitis has a positive Prehn sign and intact cremasteric reflex; delaying 48 hours guarantees necrosis.",
+      "secondOrderClue": "Sudden scrotal pain + high-riding lie + absent cremasteric reflex = emergent detorsion.",
+      "phase1Pearl": "Congenital bell-clapper deformity allows spermatic cord twisting -> venous then arterial occlusion.",
+      "phase2Hallmark": "Hemorrhagic infarction of seminiferous tubules if >6–12h.",
+      "phase3Secret": "Immediate surgical exploration/detorsion + bilateral orchiopexy.",
+      "dossierBullets": {
+        "p1": [
+          "Bell-clapper deformity (high tunica vaginalis attachment)",
+          "Venous occlusion -> edema -> arterial infarction"
+        ],
+        "p2": [
+          "Absent cremasteric reflex + negative Prehn sign",
+          "Absent arterial flow on color Doppler"
+        ],
+        "p3": [
+          "Emergent detorsion (<6h salvage window)",
+          "Bilateral orchiopexy prevents contralateral torsion"
+        ]
+      }
+    },
+    {
+      "id": "EP06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Male Repro & Obstetrics",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "BPH_Transitional_Zone",
+        "DHT_5_Alpha_Reductase",
+        "Bladder_Hypertrophy"
+      ],
+      "shortAnswer": "Benign prostatic hyperplasia of the periurethral transitional zone",
+      "stem": "A 68-year-old man has urinary hesitancy, weak stream, nocturia, and incomplete emptying. DRE shows a smooth, symmetrically enlarged, non-tender prostate, and PSA is 2.1 ng/mL. Which zone is affected?",
+      "clue": "Smooth symmetric enlargement causing obstructive LUTS originates around the prostatic urethra, distinct from posterior-zone adenocarcinoma.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Benign prostatic hyperplasia of the periurethral transitional zone",
+        "Prostate adenocarcinoma of the peripheral zone",
+        "Acute bacterial prostatitis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: BPH is DHT-mediated nodular hyperplasia of stromal and epithelial cells in the periurethral transitional zone, compressing the urethra and causing bladder detrusor hypertrophy/trabeculation.<br>Distractor exclusion: Adenocarcinoma arises in the peripheral (posterior) zone and feels hard/nodular; acute prostatitis is exquisitely tender with fever.",
+      "secondOrderClue": "Smooth symmetric prostate + obstructive LUTS = BPH in transitional zone.",
+      "phase1Pearl": "5α-reductase converts testosterone -> DHT -> stromal/epithelial hyperplasia.",
+      "phase2Hallmark": "Hyperplastic nodules with intact basal cell layer (p63+); corpora amylacea.",
+      "phase3Secret": "Tamsulosin (α1A-blocker) for fast relief; finasteride (5α-reductase inhibitor) shrinks prostate over months.",
+      "dossierBullets": {
+        "p1": [
+          "5α-reductase converts T -> DHT in prostate stroma",
+          "Periurethral compression -> bladder trabeculation"
+        ],
+        "p2": [
+          "Transitional zone nodular hyperplasia",
+          "Intact basal cell layer (p63+)"
+        ],
+        "p3": [
+          "Tamsulosin relaxes smooth muscle immediately",
+          "Finasteride shrinks gland and lowers PSA by ~50%"
+        ]
+      }
+    },
+    {
+      "id": "EP06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Male Repro & Obstetrics",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Preeclampsia_Spiral_Arteries",
+        "HELLP_Syndrome",
+        "Endothelial_Dysfunction"
+      ],
+      "shortAnswer": "Failure of cytotrophoblast invasion and spiral artery remodeling",
+      "stem": "A 29-year-old G1P0 woman at 34 weeks gestation presents with BP 164/106 mmHg, RUQ pain, schistocytes, AST 240 U/L, and platelets 62,000/mm3. What is the primary placental pathogenesis?",
+      "clue": "Preeclampsia with severe features and HELLP syndrome stem from shallow placentation and high-resistance maternal vessels.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC/LFT",
+          "name": "Platelets / AST",
+          "value": "62k / 240 U/L",
+          "ref": "150-400k / <40",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Failure of cytotrophoblast invasion and spiral artery remodeling",
+        "Ascending Group B Streptococcus chorioamnionitis",
+        "RhD alloimmunization causing fetal hydrops"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Defective cytotrophoblast invasion leaves maternal spiral arteries narrow and muscular, causing placental ischemia, sFlt-1/anti-angiogenic release, systemic endothelial dysfunction, vasospasm, and HELLP.<br>Distractor exclusion: GBS causes sepsis; RhD causes fetal hemolytic anemia.",
+      "secondOrderClue": "BP >=160/110 + RUQ pain + ↓ platelets + ↑ AST + schistocytes = HELLP -> spiral artery failure.",
+      "phase1Pearl": "Failure of spiral artery remodeling -> placental hypoxia -> sFlt-1 -> maternal endothelial injury.",
+      "phase2Hallmark": "Fibrinoid necrosis of placental vessels, periportal hepatic hemorrhage, glomerular endotheliosis.",
+      "phase3Secret": "IV MgSO4 for seizure prophylaxis + IV labetalol/hydralazine + prompt delivery.",
+      "dossierBullets": {
+        "p1": [
+          "Shallow cytotrophoblast invasion of spiral arteries",
+          "sFlt-1 antagonizes VEGF -> endothelial dysfunction"
+        ],
+        "p2": [
+          "Glomerular endotheliosis; periportal liver necrosis",
+          "Schistocytes + ↑ AST/ALT + platelets <100k (HELLP)"
+        ],
+        "p3": [
+          "IV MgSO4 + BP control + delivery is definitive",
+          "Low-dose aspirin at 12–28w for high-risk prevention"
+        ]
+      }
+    },
+    {
+      "id": "EP06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Male Repro & Obstetrics",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Placenta_Previa",
+        "Placental_Abruption",
+        "Obstetric_Hemorrhage"
+      ],
+      "shortAnswer": "Premature separation of the placenta with retroplacental hematoma",
+      "stem": "A 33-year-old woman with chronic hypertension and cocaine use at 33 weeks gestation presents with sudden severe abdominal pain, dark vaginal bleeding, a rigid 'board-like' uterus, and fetal bradycardia. What is the pathophysiology?",
+      "clue": "Painful third-trimester bleeding with a rigid tetanic uterus and cocaine/hypertension risk points to premature separation rather than previa.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Premature separation of the placenta with retroplacental hematoma",
+        "Painless implantation of placenta over the internal cervical os",
+        "Abnormal invasion of chorionic villi into the myometrium"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Placental abruption is premature separation of a normally implanted placenta before delivery, driven by decidual hemorrhage/vasospasm (HTN, cocaine, smoking, trauma) -> retroplacental clot and uterine hypertonicity.<br>Distractor exclusion: Placenta previa causes painless bright-red bleeding; placenta accreta causes post-delivery hemorrhage.",
+      "secondOrderClue": "Cocaine/HTN + painful dark bleeding + rigid uterus = placental abruption.",
+      "phase1Pearl": "Decidual spiral artery rupture -> retroplacental hematoma -> fetal hypoxia and DIC.",
+      "phase2Hallmark": "Retroplacental clot indenting maternal surface; Couvelaire uterus if blood infiltrates myometrium.",
+      "phase3Secret": "Resuscitate, continuous fetal monitoring, and emergent delivery if unstable/distress; monitor for DIC.",
+      "dossierBullets": {
+        "p1": [
+          "Decidual hemorrhage separates placenta before delivery",
+          "Risks: HTN, cocaine, smoking, trauma, prior abruption"
+        ],
+        "p2": [
+          "Retroplacental hematoma + Couvelaire uterus",
+          "Thromboplastin release can trigger DIC"
+        ],
+        "p3": [
+          "Painful bleeding + rigid uterus + fetal distress",
+          "Never confuse with painless previa"
+        ]
+      }
+    },
+    {
+      "id": "EP06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Male Repro & Obstetrics",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Placenta_Previa_Rule",
+        "Ultrasound_First",
+        "Third_Trimester_Bleed"
+      ],
+      "shortAnswer": "Transabdominal/transvaginal ultrasound before any digital exam",
+      "stem": "A 31-year-old G3P2 woman at 32 weeks gestation (prior C-section x2) presents with painless bright-red vaginal bleeding. Vitals are stable and fetal heart tracing is reassuring. What is the most important initial diagnostic step?",
+      "clue": "Painless third-trimester bleeding after prior C-sections requires placental localization before touching the cervix.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Transabdominal/transvaginal ultrasound before any digital exam",
+        "Immediate sterile digital cervical exam for dilation",
+        "High-dose oxytocin infusion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Painless bright-red bleeding in the 3rd trimester is placenta previa until proven otherwise; perform ultrasound FIRST and strictly avoid digital cervical exams (which can trigger catastrophic hemorrhage).<br>Distractor exclusion: Digital exam can tear the placenta; oxytocin is contraindicated.",
+      "secondOrderClue": "Painless bright-red 3rd-trimester bleed = placenta previa -> US first, NO digital exam.",
+      "phase1Pearl": "Placental implantation over/near internal os; prior C-sections increase risk of previa and accreta.",
+      "phase2Hallmark": "Check ultrasound for placenta accreta spectrum (loss of retroplacental clear zone).",
+      "phase3Secret": "Pelvic rest/expectant management if stable/preterm; scheduled C-section at 36–37 weeks.",
+      "dossierBullets": {
+        "p1": [
+          "Placenta implants over internal cervical os",
+          "Prior C-section scars increase previa + accreta risk"
+        ],
+        "p2": [
+          "Painless bright-red vaginal bleeding",
+          "US confirms placental edge relative to os"
+        ],
+        "p3": [
+          "STRICTLY avoid digital cervical exam",
+          "C-section delivery (with hysterectomy if accreta)"
+        ]
+      }
+    },
+    {
+      "id": "EP06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Male Repro & Obstetrics",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Ischemic_Priapism",
+        "Corpora_Cavernosa_Gas",
+        "Phenylephrine_Aspiration"
+      ],
+      "shortAnswer": "Emergent corporal aspiration and intracavernosal phenylephrine",
+      "stem": "A 24-year-old man with sickle cell disease has had a painful erection for 6 hours. Corpora cavernosa are rigid while the glans is soft. Corporal blood gas shows pH 7.12, PO2 22 mmHg, and PCO2 68 mmHg. What is the immediate management?",
+      "clue": "Acidotic, hypoxic corporal blood confirms low-flow ischemic priapism requiring urgent decompression to prevent fibrosis.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Corporal Gas",
+          "name": "pH / PO2 / PCO2",
+          "value": "7.12 / 22 / 68",
+          "ref": "7.40 / >80 / 40",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Emergent corporal aspiration and intracavernosal phenylephrine",
+        "Warm compresses and oral sildenafil",
+        "Immediate angiography for high-flow fistula"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Low-flow (ischemic) priapism (pH <7.25, PO2 <30, PCO2 >60) is a compartment syndrome of the corpora cavernosa; treat emergently with corporal aspiration/irrigation + intracavernosal phenylephrine (α1 agonist).<br>Distractor exclusion: Sildenafil worsens erection; high-flow priapism is painless with normal arterial blood gas.",
+      "secondOrderClue": "Painful erection >4h + pH <7.25/PO2 <30 = ischemic priapism -> aspirate + phenylephrine.",
+      "phase1Pearl": "Sickled RBCs obstruct venous outflow -> compartment ischemia -> permanent erectile fibrosis.",
+      "phase2Hallmark": "Rigid corpora cavernosa with soft glans/spongiosum; hypoxic acidotic blood gas.",
+      "phase3Secret": "Corporal aspiration + intracavernosal phenylephrine (and hydration/exchange transfusion in sickle cell).",
+      "dossierBullets": {
+        "p1": [
+          "Venous outflow obstruction (sickle cell, trazodone, PDE5i)",
+          "Hypoxia and acidosis cause smooth muscle necrosis"
+        ],
+        "p2": [
+          "Corporal ABG: pH <7.25, PO2 <30, PCO2 >60",
+          "Rigid corpora cavernosa, soft glans"
+        ],
+        "p3": [
+          "Emergent aspiration + intracavernosal phenylephrine",
+          "High-flow (trauma) is painless with arterial ABG"
+        ]
+      }
+    },
+    {
+      "id": "EP07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Breast & Perinatal",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Fat_Necrosis",
+        "Breast_Trauma",
+        "Lipid_Macrophages"
+      ],
+      "shortAnswer": "Fat necrosis of the breast",
+      "stem": "A 49-year-old woman notices a firm, painless, irregular 2 cm breast lump 5 weeks after a seatbelt injury. Mammography shows oil cysts with peripheral calcifications, and biopsy shows necrotic adipocytes, foamy macrophages, and foreign-body giant cells. What is the diagnosis?",
+      "clue": "Trauma followed by a firm mass that mimics carcinoma clinically/radiologically but shows lipid-laden macrophages on biopsy.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Fat necrosis of the breast",
+        "Invasive lobular carcinoma",
+        "Lactational mastitis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fat necrosis follows blunt trauma or surgery, producing saponified adipocytes, foamy lipid-laden macrophages, giant cells, and calcified oil cysts that can mimic breast cancer.<br>Distractor exclusion: Invasive lobular carcinoma shows single-file malignant cells; mastitis presents with acute erythema and fever.",
+      "secondOrderClue": "Seatbelt trauma + calcified oil cyst + foamy macrophages/giant cells = fat necrosis.",
+      "phase1Pearl": "Adipocyte rupture releases triglycerides -> lipase forms fatty acids -> Ca2+ saponification.",
+      "phase2Hallmark": "Necrotic fat, lipid-laden macrophages, multinucleated giant cells, and dystrophic calcification.",
+      "phase3Secret": "Reassurance and excision only if symptomatic or biopsy is equivocal.",
+      "dossierBullets": {
+        "p1": [
+          "Blunt trauma/surgery ruptures breast adipocytes",
+          "Lipase + Ca2+ -> saponification"
+        ],
+        "p2": [
+          "Foamy macrophages + giant cells + calcified oil cysts",
+          "Clinically and mammographically mimics carcinoma"
+        ],
+        "p3": [
+          "Core biopsy rules out malignancy",
+          "Benign; reassurance only"
+        ]
+      }
+    },
+    {
+      "id": "EP07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Breast & Perinatal",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Intraductal_Papilloma",
+        "Bloody_Nipple_Discharge",
+        "Fibrovascular_Core"
+      ],
+      "shortAnswer": "Intraductal papilloma",
+      "stem": "A 41-year-old woman presents with unilateral spontaneous bloody nipple discharge from a single duct without a palpable mass. Excision reveals a small papillary projection within a subareolar lactiferous duct lined by dual epithelial-myoepithelial layers on a fibrovascular core. What is the diagnosis?",
+      "clue": "Unilateral bloody nipple discharge in a premenopausal woman with preserved myoepithelial cells on a fibrovascular stalk.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Intraductal papilloma",
+        "Paget disease of the breast",
+        "Fibroadenoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Intraductal papilloma is the most common cause of unilateral bloody nipple discharge; histology shows benign papillary projections with fibrovascular cores and an intact myoepithelial layer.<br>Distractor exclusion: Paget disease causes eczematous nipple scaling with malignant intraepithelial cells; fibroadenoma does not cause bloody discharge.",
+      "secondOrderClue": "Bloody nipple discharge + fibrovascular core + intact myoepithelial layer = intraductal papilloma.",
+      "phase1Pearl": "Benign proliferation of lactiferous duct epithelium on fibrovascular stalks.",
+      "phase2Hallmark": "Dual epithelial + myoepithelial layers (excludes papillary carcinoma).",
+      "phase3Secret": "Surgical microdochectomy/excision to rule out occult papillary carcinoma.",
+      "dossierBullets": {
+        "p1": [
+          "Subareolar lactiferous duct papillary proliferation",
+          "Stalk torsion causes microbleeding"
+        ],
+        "p2": [
+          "Fibrovascular core with intact myoepithelial layer",
+          "No stromal invasion"
+        ],
+        "p3": [
+          "#1 cause of bloody nipple discharge",
+          "Excision required to exclude papillary carcinoma"
+        ]
+      }
+    },
+    {
+      "id": "EP07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Breast & Perinatal",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Phyllodes_Tumor",
+        "Leaf_Like_Stroma",
+        "Fibroadenoma_Contrast"
+      ],
+      "shortAnswer": "Rapidly growing cellular stroma forming leaf-like projections",
+      "stem": "A 47-year-old woman develops a rapidly enlarging 8 cm breast mass. Biopsy shows hypercellular stroma with cleft-like spaces forming leaf-like ('phyllodes') projections and scattered mitoses. How does this differ from a fibroadenoma?",
+      "clue": "Older age, rapid growth to large size, and hypercellular leaf-like stroma distinguish this fibroepithelial tumor.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Rapidly growing cellular stroma forming leaf-like projections",
+        "Estrogen-sensitive well-circumscribed nodule in women <30y",
+        "Dermal lymphatic invasion causing peau d'orange"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Phyllodes tumor arises in older women (40–50s), grows rapidly, and shows hypercellular stroma with leaf-like clefts and potential for local recurrence or hematogenous metastasis.<br>Distractor exclusion: Fibroadenoma occurs in women <30y with low-cellularity stroma; dermal lymphatic invasion is inflammatory breast cancer.",
+      "secondOrderClue": "40–50s + rapid large breast mass + leaf-like stroma = phyllodes tumor -> wide excision.",
+      "phase1Pearl": "Fibroepithelial neoplasm with predominant stromal hypercellularity and mitotic activity.",
+      "phase2Hallmark": "Leaf-like ('phyllodes') stromal projections into epithelial-lined clefts.",
+      "phase3Secret": "Wide local excision with >=1 cm clear margins (axillary dissection usually unnecessary).",
+      "dossierBullets": {
+        "p1": [
+          "Stromal-predominant fibroepithelial tumor",
+          "Malignant variants metastasize hematogenously (lung)"
+        ],
+        "p2": [
+          "Leaf-like clefts + hypercellular stroma + mitoses",
+          "Occurs in older women (40–50s) vs. fibroadenoma (<30y)"
+        ],
+        "p3": [
+          "Wide excision with >=1 cm margins",
+          "High local recurrence if margins positive"
+        ]
+      }
+    },
+    {
+      "id": "EP07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Breast & Perinatal",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Uterine_Atony",
+        "Postpartum_Hemorrhage",
+        "Oxytocin_Uterotonics"
+      ],
+      "shortAnswer": "Failure of myometrial spiral-artery compression after placental delivery",
+      "stem": "Immediately after vaginal delivery of a 4.4 kg infant following a prolonged labor, a woman has brisk vaginal bleeding (>700 mL) and a soft, boggy uterine fundus above the umbilicus. What is the underlying mechanism of her hemorrhage?",
+      "clue": "Macrosomia and prolonged labor exhaust myometrial contractility, preventing physiological clamping of placental bed vessels.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Failure of myometrial spiral-artery compression after placental delivery",
+        "Retained placenta invading into the myometrium",
+        "Congenital factor VIII deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uterine atony (#1 cause of postpartum hemorrhage) occurs when the myometrium fails to contract and compress torn spiral arteries at the placental site.<br>Distractor exclusion: Accreta prevents placental separation; coagulopathy causes oozing despite a firm contracted uterus.",
+      "secondOrderClue": "Soft boggy uterus + PPH = uterine atony (#1 cause of PPH).",
+      "phase1Pearl": "Interlacing myometrial fibers ('living ligatures') fail to contract and occlude spiral arteries.",
+      "phase2Hallmark": "Overdistended boggy uterus (macrosomia, twins, polyhydramnios, prolonged oxytocin).",
+      "phase3Secret": "Bimanual massage + IV oxytocin (avoid methylergonovine in HTN, carboprost in asthma).",
+      "dossierBullets": {
+        "p1": [
+          "Myometrium fails to clamp spiral arteries",
+          "Risks: macrosomia, twins, chorioamnionitis, prolonged labor"
+        ],
+        "p2": [
+          "Soft, boggy, enlarged fundus",
+          "Blood loss >500 mL vaginal / >1,000 mL C-section"
+        ],
+        "p3": [
+          "Bimanual massage + oxytocin first-line",
+          "Methylergonovine CI: HTN; Carboprost CI: asthma"
+        ]
+      }
+    },
+    {
+      "id": "EP07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Breast & Perinatal",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Lactational_Mastitis",
+        "Staph_Aureus_Breast",
+        "Continue_Breastfeeding"
+      ],
+      "shortAnswer": "Dicloxacillin (or cephalexin) and continued breastfeeding",
+      "stem": "A 27-year-old woman 3 weeks postpartum develops fever (38.7°C), chills, and a wedge-shaped, erythematous, tender area on the right breast without a fluctuant mass. What is the recommended management?",
+      "clue": "Wedge-shaped erythema without fluctuance in a nursing mother is lactational mastitis, where milk stasis worsens if feeding stops.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Dicloxacillin (or cephalexin) and continued breastfeeding",
+        "Immediate cessation of breastfeeding and bromocriptine",
+        "Radical mastectomy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lactational mastitis (usually *S. aureus*) is treated with antistaphylococcal antibiotics (dicloxacillin/cephalexin, or clindamycin/TMP-SMX if MRSA) AND continued breastfeeding/pumping to relieve milk stasis.<br>Distractor exclusion: Stopping breastfeeding increases abscess risk; mastectomy is for malignancy.",
+      "secondOrderClue": "Postpartum wedge-shaped breast erythema + no fluctuance = mastitis -> abx + keep breastfeeding.",
+      "phase1Pearl": "Nipple fissure allows *S. aureus* entry into stagnant milk ducts.",
+      "phase2Hallmark": "Acute neutrophilic inflammation without walled-off abscess cavity.",
+      "phase3Secret": "Dicloxacillin/cephalexin + continued milk expression; if fluctuant abscess -> I&D/aspiration.",
+      "dossierBullets": {
+        "p1": [
+          "Nipple trauma + milk stasis -> S. aureus entry",
+          "Stopping feeds worsens stasis -> abscess"
+        ],
+        "p2": [
+          "Wedge-shaped erythema without fluctuance",
+          "Perform US if fluctuant or failing 48h abx"
+        ],
+        "p3": [
+          "Dicloxacillin or cephalexin",
+          "Continue breastfeeding or pumping"
+        ]
+      }
+    },
+    {
+      "id": "EP07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Breast & Perinatal",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Eclampsia_Seizure",
+        "Magnesium_Sulfate",
+        "Toxicity_Antidote"
+      ],
+      "shortAnswer": "IV MgSO4 (calcium gluconate antidote ready)",
+      "stem": "A 25-year-old woman at 36 weeks gestation with BP 168/108 mmHg develops a generalized tonic-clonic seizure. Which medication is first-line to stop and prevent recurrent seizures, and what reverses its toxicity?",
+      "clue": "Eclamptic seizures respond specifically to magnesium rather than standard benzodiazepines, and toxicity is monitored via reflexes.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Therapeutic Mg2+",
+          "value": "4.8-8.4 mg/dL",
+          "ref": "1.7-2.2",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "IV magnesium sulfate, airway protection, and calcium gluconate ready for toxicity",
+        "IV phenytoin loading with flumazenil antidote",
+        "Oral labetalol alone with naloxone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: IV magnesium sulfate is first-line for both preventing and treating eclamptic seizures; monitor for loss of deep tendon reflexes and respiratory depression, and reverse toxicity with IV calcium gluconate.<br>Distractor exclusion: Phenytoin is inferior to MgSO4 in eclampsia; flumazenil/naloxone do not reverse MgSO4.",
+      "secondOrderClue": "Eclampsia seizure = IV MgSO4; loss of patellar reflexes/respirations -> IV calcium gluconate.",
+      "phase1Pearl": "Mg2+ blocks NMDA receptors and stabilizes cerebral vascular endothelium.",
+      "phase2Hallmark": "Loss of DTRs (>7–10 mEq/L) precedes respiratory arrest (>12 mEq/L).",
+      "phase3Secret": "IV MgSO4 loading + maintenance, BP control, and delivery once stabilized.",
+      "dossierBullets": {
+        "p1": [
+          "Mg2+ inhibits NMDA receptors and vasospasm",
+          "Renally cleared -> watch oliguria"
+        ],
+        "p2": [
+          "Loss of patellar DTRs is earliest toxicity sign",
+          "Followed by somnolence and respiratory arrest"
+        ],
+        "p3": [
+          "IV MgSO4 first-line for eclampsia",
+          "Antidote = IV calcium gluconate"
+        ]
+      }
+    },
+    {
+      "id": "EP08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Labs & Endo/Repro OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Dawn_vs_Somogyi",
+        "Nocturnal_Glucose",
+        "Insulin_Adjustment"
+      ],
+      "shortAnswer": "Dawn phenomenon (increase bedtime NPH insulin)",
+      "stem": "A 19-year-old man with T1DM on bedtime NPH insulin has fasting morning glucose of 215 mg/dL. A 3:00 AM fingerstick glucose check is 155 mg/dL. Which phenomenon is occurring and how should insulin be adjusted?",
+      "clue": "A normal/elevated 3 AM glucose followed by a morning rise reflects physiologic early-morning counter-regulatory hormones.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Glucose",
+          "name": "3 AM / 7 AM Glucose",
+          "value": "155 / 215 mg/dL",
+          "ref": "70-110",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Dawn phenomenon requiring an increase in bedtime NPH insulin",
+        "Somogyi effect requiring a decrease in bedtime NPH insulin",
+        "Factitious hypoglycemia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Dawn phenomenon is early-morning hyperglycemia (5–8 AM) caused by normal nocturnal GH and cortisol surges increasing hepatic gluconeogenesis; 3 AM glucose is normal/high, so increase bedtime basal insulin.<br>Distractor exclusion: Somogyi effect shows 3 AM hypoglycemia (<70 mg/dL) triggering rebound hyperglycemia.",
+      "secondOrderClue": "3 AM glucose 155 -> 7 AM glucose 215 = Dawn phenomenon -> ↑ bedtime insulin.",
+      "phase1Pearl": "Nocturnal GH/cortisol surge induces transient morning insulin resistance.",
+      "phase2Hallmark": "3 AM glucose normal/high in Dawn vs. <70 mg/dL in Somogyi.",
+      "phase3Secret": "Increase evening basal insulin for Dawn; decrease evening insulin for Somogyi.",
+      "dossierBullets": {
+        "p1": [
+          "Early-AM GH/cortisol surge increases hepatic glucose output",
+          "Somogyi = nocturnal hypoglycemia -> rebound catecholamines"
+        ],
+        "p2": [
+          "3 AM glucose >70 mg/dL = Dawn",
+          "3 AM glucose <70 mg/dL = Somogyi"
+        ],
+        "p3": [
+          "Increase bedtime insulin for Dawn",
+          "Decrease bedtime insulin for Somogyi"
+        ]
+      }
+    },
+    {
+      "id": "EP08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Labs & Endo/Repro OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Gestational_Diabetes",
+        "Two_Step_OGTT",
+        "Macrosomia_Risk"
+      ],
+      "shortAnswer": "50 g 1-hour glucose challenge (24–28w)",
+      "stem": "A 30-year-old G1P0 woman with no prior diabetes risk factors is at 25 weeks gestation. Which routine screening test is indicated now, and what is the primary fetal complication of untreated hyperglycemia?",
+      "clue": "Placental human placental lactogen peaks in the late second trimester, prompting universal screening.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Two-step 50 g 1-hour glucose challenge at 24–28 weeks",
+        "Fasting C-peptide level at 36 weeks",
+        "24-hour urine free cortisol at 12 weeks"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Universal GDM screening uses a non-fasting 50 g 1-hour oral glucose challenge at 24–28 weeks (followed by 100 g 3-hour OGTT if >=130–140 mg/dL); fetal hyperinsulinemia causes macrosomia and neonatal hypoglycemia.<br>Distractor exclusion: C-peptide and urine cortisol are not GDM screens.",
+      "secondOrderClue": "24–28w pregnancy -> 50 g 1h glucose challenge; maternal hyperglycemia -> fetal ↑ insulin -> macrosomia.",
+      "phase1Pearl": "Human placental lactogen (hPL) induces maternal insulin resistance to shunt glucose to fetus.",
+      "phase2Hallmark": "Fetal pancreatic islet hyperplasia; neonatal hypoglycemia after cord clamping.",
+      "phase3Secret": "Diet/exercise first-line -> insulin if refractory; check postpartum 75 g OGTT at 4–12 weeks.",
+      "dossierBullets": {
+        "p1": [
+          "hPL causes maternal insulin resistance",
+          "Maternal glucose crosses placenta; maternal insulin does NOT"
+        ],
+        "p2": [
+          "Fetal hyperinsulinemia -> macrosomia + shoulder dystocia",
+          "Neonatal hypoglycemia + ↓ surfactant (RDS)"
+        ],
+        "p3": [
+          "Screen at 24–28w with 50 g 1h GCT",
+          "Insulin is first-line pharmacotherapy if diet fails"
+        ]
+      }
+    },
+    {
+      "id": "EP08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Labs & Endo/Repro OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Thyroid_Lab_Patterns",
+        "Subclinical_Hypothyroid",
+        "Central_Hypothyroid"
+      ],
+      "shortAnswer": "Central hypothyroidism (low TSH, low free T4)",
+      "stem": "A 40-year-old man with a history of craniopharyngioma radiation presents with fatigue and constipation. Labs show TSH 0.3 mIU/L (reference 0.4–4.0) and free T4 0.4 ng/dL (reference 0.8–1.8). Which mechanism explains this pattern?",
+      "clue": "Low free T4 without a compensatory TSH surge points to pituitary/hypothalamic failure rather than primary thyroid disease.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "TSH / Free T4",
+          "value": "0.3 / 0.4",
+          "ref": "0.4-4.0 / 0.8-1.8",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Central hypothyroidism with low TSH and low free T4",
+        "Primary hypothyroidism with anti-TPO destruction",
+        "Subclinical hyperthyroidism"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pituitary/hypothalamic damage impairs TSH secretion, producing low free T4 with low or inappropriately normal TSH (central hypothyroidism); monitor free T4 (not TSH) when titrating levothyroxine.<br>Distractor exclusion: Primary hypothyroidism has markedly elevated TSH; subclinical hyperthyroidism has normal free T4.",
+      "secondOrderClue": "↓ Free T4 + ↓/normal TSH = central hypothyroidism -> titrate by Free T4, NOT TSH.",
+      "phase1Pearl": "Loss of pituitary thyrotrophs -> ↓ TSH -> ↓ thyroid T4/T3 synthesis.",
+      "phase2Hallmark": "Normal thyroid gland atrophy from lack of trophic TSH stimulation.",
+      "phase3Secret": "Check AM cortisol first (replace cortisol before T4), then titrate levothyroxine to mid-normal free T4.",
+      "dossierBullets": {
+        "p1": [
+          "Hypothalamic TRH or pituitary TSH deficiency",
+          "Failure of negative feedback loop to raise TSH"
+        ],
+        "p2": [
+          "↓ Free T4 with ↓ or inappropriately normal TSH",
+          "Primary hypothyroidism has ↑↑ TSH"
+        ],
+        "p3": [
+          "Titrate levothyroxine using Free T4, not TSH",
+          "Rule out concurrent adrenal insufficiency first"
+        ]
+      }
+    },
+    {
+      "id": "EP08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Labs & Endo/Repro OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Viscerosomatic_Endo_Repro",
+        "Adrenal_Gonads_T10_L1",
+        "Uterus_T12_L2"
+      ],
+      "shortAnswer": "T10–L1 (adrenals/gonads) and T12–L2 + S2–S4 (uterus/cervix)",
+      "stem": "During an osteopathic structural exam of a patient with endometriosis and chronic pelvic pain, tissue texture changes are found at the thoracolumbar junction and sacrum. Which autonomic levels innervate the ovaries/adrenals versus the uterus?",
+      "clue": "Remember the cephalad-to-caudad abdominal/pelvic sympathetic and pelvic splanchnic innervation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "T10–L1 (adrenals/gonads) and T12–L2 + S2–S4 (uterus/cervix)",
+        "T1–T4 (adrenals/gonads) and T5–T9 (uterus)",
+        "C3–C5 (ovaries) and L4–L5 (uterus)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sympathetic innervation to the adrenals and gonads arises at T10–L1, while the uterus/cervix receives sympathetics from T12–L2 and parasympathetics from S2–S4 (pelvic splanchnics).<br>Distractor exclusion: T1–T4 supplies heart/lungs/thyroid; T5–T9 supplies foregut.",
+      "secondOrderClue": "Thyroid = T1–T4; Adrenals/Gonads = T10–L1; Uterus/Cervix = T12–L2 + S2–S4.",
+      "phase1Pearl": "Viscerosomatic afferents travel with sympathetics to facilitate corresponding spinal cord segments.",
+      "phase2Hallmark": "Boggy/hypertonic paraspinal tissue at T10–L2 and sacral restriction.",
+      "phase3Secret": "Gentle rib raising, thoracic inlet release, and sacral/pelvic diaphragm MFR.",
+      "dossierBullets": {
+        "p1": [
+          "Thyroid: T1–T4; Adrenals & Gonads: T10–L1",
+          "Uterus/Prostate/Bladder: T12–L2 (SNS) + S2–S4 (PNS)"
+        ],
+        "p2": [
+          "Segmental facilitation at T10–L2",
+          "Pelvic diaphragm restriction impairs venous/lymphatic return"
+        ],
+        "p3": [
+          "Treat thoracic inlet first for lymphatic drainage",
+          "Defer deep pelvic OMT in acute torsion/abruption"
+        ]
+      }
+    },
+    {
+      "id": "EP08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Labs & Endo/Repro OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Pregnancy_OMT",
+        "Left_Lateral_Tilt",
+        "Aortocaval_Compression"
+      ],
+      "shortAnswer": "Left lateral tilt (uterine displacement)",
+      "stem": "A 29-year-old woman at 32 weeks gestation develops dizziness, BP 84/52 mmHg, and fetal heart decelerations while lying supine on the examination table for OMT. What is the immediate maneuver?",
+      "clue": "A gravid uterus >20 weeks compresses the inferior vena cava when supine, reducing venous return and cardiac output.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Place the patient in left lateral tilt (left uterine displacement)",
+        "Apply supine abdominal lymphatic pump",
+        "Perform lumbar HVLA in the supine position"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Placing the patient in left lateral tilt (15–30°) or left lateral decubitus immediately shifts the gravid uterus off the IVC, restoring venous return and uteroplacental perfusion.<br>Distractor exclusion: Supine pumps and lumbar HVLA worsen IVC compression and are contraindicated in late pregnancy.",
+      "secondOrderClue": "Supine hypotension in >20w pregnancy -> left lateral tilt (relieves IVC compression).",
+      "phase1Pearl": "Gravid uterus compresses the right-sided IVC against the lumbar spine -> ↓ preload.",
+      "phase2Hallmark": "Maternal hypotension + fetal late/variable decelerations resolving on left side.",
+      "phase3Secret": "Use left lateral recumbent positioning for 3rd-trimester OMT; avoid aggressive lumbar/pelvic HVLA.",
+      "dossierBullets": {
+        "p1": [
+          "Gravid uterus >20w compresses IVC when supine",
+          "Decreased preload -> maternal hypotension + ↓ uterine flow"
+        ],
+        "p2": [
+          "Resolves rapidly with left uterine displacement",
+          "Avoid prolonged supine positioning in 2nd/3rd trimester"
+        ],
+        "p3": [
+          "Left lateral tilt is immediate first step",
+          "Use gentle MFR/BLT and pelvic diaphragm release in pregnancy"
+        ]
+      }
+    },
+    {
+      "id": "EP08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Labs & Endo/Repro OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "OMT_Contraindications",
+        "Osteoporosis_HVLA",
+        "Pelvic_Lymphatics"
+      ],
+      "shortAnswer": "Thoracic inlet, rib raising, and pelvic MFR",
+      "stem": "A 64-year-old woman with severe postmenopausal osteoporosis (T-score -3.4) and chronic pelvic venous congestion requests OMT for lower-extremity edema and low-back ache. Which OMT plan is safe and effective?",
+      "clue": "Severe osteoporosis is an absolute contraindication to HVLA; lymphatic drainage always opens proximally first.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Thoracic inlet release followed by gentle rib raising and pelvic diaphragm MFR",
+        "High-velocity low-amplitude (HVLA) lumbar and thoracic thrust",
+        "Forceful deep abdominal compression over the aorta"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Severe osteoporosis contraindicates HVLA due to fracture risk; safely open the thoracic inlet first, then apply gentle rib raising, diaphragm release, and pelvic diaphragm MFR.<br>Distractor exclusion: HVLA risks vertebral compression fracture; deep aortic compression is unsafe.",
+      "secondOrderClue": "Severe osteoporosis (T <= -2.5) = NO HVLA -> thoracic inlet first + gentle MFR/rib raising.",
+      "phase1Pearl": "Osteoporotic trabecular thinning makes vertebrae vulnerable to thrust forces.",
+      "phase2Hallmark": "DEXA T-score <= -2.5 indicates osteoporosis; thoracic inlet fascia must be cleared before distal pumps.",
+      "phase3Secret": "Start at thoracic inlet -> respiratory diaphragm -> pelvic diaphragm using gentle indirect/MFR techniques.",
+      "dossierBullets": {
+        "p1": [
+          "Estrogen loss increases RANKL -> trabecular fragility",
+          "Proximal thoracic inlet must open before distal drainage"
+        ],
+        "p2": [
+          "DEXA T-score <= -2.5 defines osteoporosis",
+          "HVLA risks vertebral compression fractures"
+        ],
+        "p3": [
+          "Thoracic inlet -> gentle rib raising -> pelvic MFR",
+          "Strictly avoid HVLA in severe osteoporosis"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

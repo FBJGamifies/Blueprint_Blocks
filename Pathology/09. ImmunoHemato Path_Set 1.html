@@ -1,0 +1,2472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>09. Immunology & Hematology Pathology — Diagnostic Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (94vw x 92dvh via external CSS) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed &amp; Re-Queued</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "09. Immunology & Hematology Pathology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-11 // Immuno & Heme Pathology XR Raid",
+    "lectureTag": "Block_09_Immuno_Heme_Pathology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Red Cell & Marrow Pathology"
+    },
+    {
+      "id": "cat_2",
+      "label": "Hemostasis & Coagulation"
+    },
+    {
+      "id": "cat_3",
+      "label": "Immunology, Transfusion & OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "MICROCYTIC ANEMIAS",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 65, 105",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "HEMOLYTIC ANEMIAS",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "MACROCYTIC & MARROW",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 55",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "PLATELETS & MAHA",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "COAGULATION DISORDERS",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "HYPERSENSITIVITY I–IV",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "IMMUNODEFICIENCY & TX",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "TRANSFUSION, SLE & OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Microcytic Anemias",
+      "badgeMeta": "CP 11.1 • IDA, ACD, Lead & Thalassemia",
+      "etiology": "Iron deficiency, IL-6 hepcidin-mediated ACD, ALAS2/lead sideroblastic anemia, and α/β-thalassemia globin defects.",
+      "pathogenesis": "Hepcidin degrades ferroportin -> traps iron in macrophages; lead inhibits ferrochelatase & ALA dehydratase; α/β chain imbalance precipitates unpaired globin.",
+      "hallmarks": "IDA: ↓ ferritin, ↑ TIBC; ACD: ↑ ferritin, ↓ TIBC; Sideroblastic: ringed sideroblasts + ↑ Fe; β-thalassemia minor: ↑ HbA2 (>3.5%) + target cells.",
+      "clinical": "IDA: koilonychia, pica, colon CA workup in >50y; Lead: basophilic stippling + Burton lines + wrist drop.",
+      "management": "Oral iron + colon/celiac workup in IDA; succimer/EDTA/dimercaprol for lead; folate + transfusions + deferasirox in β-thal major. Guild Master's Secret: Mentzer index (MCV/RBC) <13 suggests thalassemia; >13 suggests IDA."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Hemolytic Anemias",
+      "badgeMeta": "CP 11.2 • HS, G6PD, Sickle, PNH & AIHA",
+      "etiology": "Spectrin/ankyrin HS, G6PD ↓ NADPH, HbS β-Glu6Val polymerization, PIGA/CD55-59 loss (PNH), and IgG warm vs. IgM cold AIHA.",
+      "pathogenesis": "HS loses RBC membrane surface area -> spherocytes trapped in splenic cords; G6PD fails to reduce glutathione -> Heinz bodies -> bite cells; PNH lacks GPI anchor.",
+      "hallmarks": "HS: ↑ MCHC + osmotic fragility + EMA binding; G6PD: Heinz bodies + bite cells; PNH: ↓ CD55/CD59 + dark morning urine; Warm AIHA: IgG +DAT.",
+      "clinical": "Sickle cell: dactylitis, autosplenectomy (Howell-Jolly), acute chest syndrome; Cold AIHA: painful acrocyanosis + IgM agglutination.",
+      "management": "Splenectomy + folate for severe HS; avoid oxidative triggers in G6PD; hydroxyurea/exchange transfusion for sickle cell; eculizumab for PNH. Guild Master's Secret: Eculizumab (anti-C5) requires meningococcal vaccination before initiation."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Macrocytic Anemias & Marrow Failure",
+      "badgeMeta": "CP 11.3 • B12, Folate, Aplastic & DBA",
+      "etiology": "B12/folate impaired dTMP DNA synthesis, aplastic pancytopenia, Diamond-Blackfan RPS19, and Fanconi DNA cross-link repair defect.",
+      "pathogenesis": "Impaired DNA synthesis with intact RNA/cytoplasmic maturation causes megaloblastic nuclear-cytoplasmic asynchrony; Fanconi fails homologous recombination repair.",
+      "hallmarks": "B12/Folate: MCV >100, hypersegmented PMNs (>=5 lobes); B12 specifically elevates MMA; Aplastic: hypocellular fatty marrow; DBA: triphalangeal thumbs.",
+      "clinical": "B12: dorsal column + CST subacute combined degeneration; Aplastic: pancytopenia without splenomegaly; Fanconi: short stature + absent radii + diepoxybutane chromosomal breakage.",
+      "management": "IM B12 for pernicious anemia (never folate alone); ATG + cyclosporine or HSCT for aplastic anemia; steroids for DBA. Guild Master's Secret: Normal MMA + high homocysteine = folate deficiency; high MMA + high homocysteine = B12 deficiency."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Platelets & Microangiopathic Hemolytic Anemias",
+      "badgeMeta": "CP 11.4 • ITP, TTP, HUS, BSS & HIT",
+      "etiology": "Anti-GPIIb/IIIa ITP, ADAMTS13 deficiency (TTP), Shiga-toxin endothelial injury (HUS), GPIb BSS, GPIIb/IIIa Glanzmann, and PF4-heparin HIT.",
+      "pathogenesis": "Uncleaved ultra-large vWF multimers consume platelets -> schistocytes + fever + CNS/renal injury (TTP); PF4-heparin IgG activates platelets -> venous/arterial thrombosis.",
+      "hallmarks": "ITP: isolated ↓ platelets + ↑ megakaryocytes; TTP: ↓ platelets + schistocytes + normal PT/aPTT; BSS: giant platelets + abnormal ristocetin; Glanzmann: normal ristocetin.",
+      "clinical": "Mucocutaneous bleeding (petechiae/epistaxis); HIT: >50% platelet drop 5–10d post-heparin + thrombosis; HUS: post-EHEC bloody diarrhea + AKI.",
+      "management": "TTP: emergent plasma exchange (NO platelet transfusion!); ITP: steroids/IVIG; HIT: stop ALL heparin + start argatroban/bivalirudin. Guild Master's Secret: Never transfuse platelets in TTP or HIT unless life-threatening hemorrhage."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Coagulation Disorders",
+      "badgeMeta": "CP 11.5 • vWD, Hemophilia, DIC & APS",
+      "etiology": "AD vWF deficiency, X-linked FVIII/FIX deficiency, consumptive DIC, Vit K deficiency, acquired FVIII inhibitor, and antiphospholipid syndrome.",
+      "pathogenesis": "vWD impairs both platelet adhesion (↑ bleeding time) and FVIII stabilization (↑ aPTT); DIC consumes clotting factors and platelets while activating fibrinolysis (↑↑ D-dimer).",
+      "hallmarks": "Hemophilia A/B: isolated ↑ aPTT correcting on 1:1 mixing study; FVIII inhibitor: ↑ aPTT failing to correct on mixing; DIC: ↑ PT, ↑ aPTT, ↓ fibrinogen, ↑ D-dimer, schistocytes.",
+      "clinical": "Deep hemarthroses/intramuscular hematomas (hemophilia); paradoxical thrombosis + recurrent miscarriages + ↑ aPTT (APS).",
+      "management": "Desmopressin (DDAVP) for mild vWD/hemophilia A; recombinant FVIII/FIX; FFP/cryo + treat underlying trigger in DIC; warfarin/LMWH for APS. Guild Master's Secret: Mixing study corrects in factor deficiency; fails to correct in factor inhibitor or lupus anticoagulant."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_3",
+      "entity": "Hypersensitivity Types I–IV",
+      "badgeMeta": "CP 11.6 • Anaphylaxis, Arthus, SJS & Type IV",
+      "etiology": "IgE mast-cell degranulation (I), IgG/IgM cytotoxicity (II), immune-complex complement (III), and T-cell CD4+/CD8+ (IV).",
+      "pathogenesis": "Preformed histamine/tryptase (I); MAC/ADCC (II); subendothelial IgG-C3b neutrophil vasculitis (III); APC -> CD4+ Th1/CD8+ CTL apoptosis (IV).",
+      "hallmarks": "Serum sickness: fever, urticaria, arthralgias, ↓ C3/C4 7–14d post-drug; SJS/TEN: full-thickness epidermal necrosis + >=2 mucosal sites + Nikolsky sign.",
+      "clinical": "Anaphylaxis: stridor/hypotension; Arthus: localized painful erythema 4–10h post-vaccine; Contact dermatitis: poison ivy urushiol vesicles.",
+      "management": "IM epinephrine (anterolateral thigh) FIRST for anaphylaxis; stop offending drug + burn ICU for SJS/TEN; topical steroids for Type IV. Guild Master's Secret: IM epinephrine is always first-line for anaphylaxis—never delay for antihistamines/steroids."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Immunodeficiencies & Transplant",
+      "badgeMeta": "CP 11.7 • SCID, WAS, Rejection & GVHD",
+      "etiology": "IL-2RG/ADA SCID, CD40L Hyper-IgM, WAS (WASp), Hyperacute/Acute/Chronic rejection, and donor T-cell GVHD.",
+      "pathogenesis": "Hyperacute: preformed recipient anti-ABO/HLA IgG -> thrombosis within minutes; Acute: T-cell tubulitis/endotheliitis (weeks–months); Chronic: obliterative vascular fibrosis.",
+      "hallmarks": "SCID: absent thymic shadow + ↓ T/B/NK; WAS: triad of thrombocytopenia (small platelets), eczema, recurrent infections; GVHD: maculopapular rash + diarrhea + ↑ bilirubin.",
+      "clinical": "Chronic rejection: bronchiolitis obliterans (lung), accelerated CAD (heart), interstitial fibrosis (kidney); Hyper-IgM: ↑ IgM, ↓ IgG/IgA/IgE + PJP.",
+      "management": "Irradiated CMV-negative blood for SCID/T-cell defects; pulse steroids for acute cellular rejection; high-dose steroids for acute GVHD. Guild Master's Secret: Prevent transfusion-associated GVHD in T-cell immunodeficiencies with irradiated blood."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Transfusion Reactions, SLE & Lymphatic OMT",
+      "badgeMeta": "CP 11.8 • TRALI, SLE & Lymphatic Pumps",
+      "etiology": "Acute hemolytic (ABO), TRALI (anti-HLA/neutrophil), TACO (volume overload), SLE/Sjögren autoantibodies, and lymphatic OMT sequencing.",
+      "pathogenesis": "TRALI activates pulmonary neutrophils -> noncardiogenic permeability edema <6h; TACO causes hydrostatic overload (↑ BNP, responds to furosemide); SLE forms dsDNA/Sm complexes.",
+      "hallmarks": "AHTR: fever, flank pain, hemoglobinuria, +DAT; IgA deficiency: anaphylaxis to plasma/PRBCs; SLE: anti-dsDNA (nephritis) + anti-Sm (specific); Sjögren: anti-SSA/SSB.",
+      "clinical": "TRALI: bilateral infiltrates + normal BNP + fever/hypotension; TACO: JVD + ↑ BNP + HTN; SLE: malar rash, serositis, cytopenias.",
+      "management": "Stop transfusion immediately for ANY reaction; thoracic inlet -> diaphragm -> peripheral pumps (NEVER splenic pump in EBV/mononucleosis or active lymphoma). Guild Master's Secret: Thoracic inlet release MUST precede distal lymphatic pumps."
+    }
+  ],
+  "questions": [
+    {
+      "id": "IH01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Microcytic Anemias",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Beta_Thalassemia_Minor",
+        "Mentzer_Index",
+        "HbA2_Elevation"
+      ],
+      "shortAnswer": "β-thalassemia minor (trait)",
+      "stem": "A 26-year-old Mediterranean woman has asymptomatic mild anemia with Hb 11.2 g/dL, MCV 66 fL, RBC 5.9 million/mm3, normal ferritin, target cells on smear, and HbA2 5.4% on electrophoresis. What is the diagnosis?",
+      "clue": "Microcytic anemia with elevated RBC count (Mentzer index <13), target cells, normal iron stores, and elevated HbA2.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC/Hb",
+          "name": "MCV / RBC / HbA2",
+          "value": "66 fL / 5.9M / 5.4%",
+          "ref": "80-100 / 4.2-5.4 / <3.5%",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "β-thalassemia minor (trait)",
+        "Iron deficiency anemia",
+        "Anemia of chronic disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: β-thalassemia minor (heterozygous β+/β or β0/β) presents with mild microcytic anemia, ↑ RBC count (Mentzer MCV/RBC = 66/5.9 = 11.2 <13), target cells, and compensatory ↑ HbA2 (α2δ2 >3.5%).<br>Distractor exclusion: IDA has low ferritin and Mentzer >13; ACD has normal HbA2 and low TIBC.",
+      "secondOrderClue": "Mentzer <13 + target cells + HbA2 >3.5% = β-thalassemia minor.",
+      "phase1Pearl": "Reduced β-globin synthesis -> compensatory δ-globin pairing (↑ HbA2).",
+      "phase2Hallmark": "Target cells, basophilic stippling, HbA2 >3.5%, normal ferritin.",
+      "phase3Secret": "Genetic counseling only; avoid unnecessary iron supplementation.",
+      "dossierBullets": {
+        "p1": [
+          "Heterozygous β-globin mutation",
+          "Excess α-chains pair with δ-chains (↑ HbA2)"
+        ],
+        "p2": [
+          "Mentzer index (MCV/RBC) <13",
+          "Target cells + HbA2 >3.5% on electrophoresis"
+        ],
+        "p3": [
+          "Asymptomatic; do NOT give empiric iron",
+          "Partner screening for genetic counseling"
+        ]
+      }
+    },
+    {
+      "id": "IH01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Microcytic Anemias",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Lead_Poisoning",
+        "Basophilic_Stippling",
+        "Sideroblastic_Anemia"
+      ],
+      "shortAnswer": "Lead poisoning inhibiting ferrochelatase and ALA dehydratase",
+      "stem": "A 4-year-old boy living in a 1930s apartment with peeling paint presents with abdominal colic, constipation, developmental delay, and gingival lead lines. Smear shows microcytic anemia with coarse basophilic stippling. What is the diagnosis?",
+      "clue": "Peeling pre-1978 paint, abdominal colic, and coarse basophilic stippling from ribosomal RNA precipitation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Lead poisoning inhibiting ferrochelatase and ALA dehydratase",
+        "Folate deficiency inhibiting thymidylate synthase",
+        "Vitamin B12 deficiency inhibiting methionine synthase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lead inhibits ALA dehydratase and ferrochelatase (blocking heme synthesis -> ringed sideroblasts, ↑ protoporphyrin) and 5'-nucleotidase (preventing rRNA degradation -> coarse basophilic stippling).<br>Distractor exclusion: Folate and B12 deficiencies cause macrocytic anemia with hypersegmented neutrophils.",
+      "secondOrderClue": "Old paint + abdominal colic + basophilic stippling = lead poisoning (ferrochelatase + ALAD).",
+      "phase1Pearl": "Lead inhibits ALAD, ferrochelatase, and ribosomal 5'-nucleotidase.",
+      "phase2Hallmark": "Coarse basophilic stippling, ringed sideroblasts, Burton gingival lines, dense metaphyseal lines.",
+      "phase3Secret": "Succimer (oral) for mild-moderate; dimercaprol + CaNa2-EDTA (IV) for severe/encephalopathy.",
+      "dossierBullets": {
+        "p1": [
+          "Inhibits ALAD, ferrochelatase, and 5'-nucleotidase",
+          "↑ Free erythrocyte protoporphyrin & ↑ ALA"
+        ],
+        "p2": [
+          "Coarse basophilic stippling + ringed sideroblasts",
+          "Metaphyseal 'lead lines' on knee/wrist X-ray"
+        ],
+        "p3": [
+          "Mild: oral succimer; Encephalopathy: BAL + EDTA",
+          "Remove environmental lead source"
+        ]
+      }
+    },
+    {
+      "id": "IH01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Microcytic Anemias",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Anemia_Chronic_Disease",
+        "Hepcidin_Ferroportin",
+        "IL6_Iron_Trap"
+      ],
+      "shortAnswer": "IL-6-induced hepcidin degrading macrophage and enterocyte ferroportin",
+      "stem": "A 64-year-old man with rheumatoid arthritis has Hb 9.8 g/dL, MCV 79 fL, serum iron 32 μg/dL, TIBC 210 μg/dL (low), and ferritin 380 ng/mL (high). Which cytokine-mediated mechanism produces this iron profile?",
+      "clue": "Low serum iron with low TIBC and high ferritin indicates iron sequestration rather than true depletion.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Iron Studies",
+          "name": "Fe / TIBC / Ferritin",
+          "value": "32 / 210 / 380",
+          "ref": "60-170 / 250-400 / 30-300",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "IL-6-induced hepcidin degrading macrophage and enterocyte ferroportin",
+        "Increased duodenal DMT1 absorption of dietary iron",
+        "Autoimmune destruction of gastric parietal cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic inflammation elevates IL-6, stimulating hepatic hepcidin release; hepcidin binds and degrades ferroportin on macrophages and duodenal enterocytes, trapping iron in storage (↑ ferritin, ↓ serum Fe, ↓ TIBC).<br>Distractor exclusion: Increased DMT1 occurs in hemochromatosis; parietal cell loss causes B12 deficiency.",
+      "secondOrderClue": "↓ Fe + ↓ TIBC + ↑ ferritin = ACD (IL-6 -> hepcidin degrades ferroportin).",
+      "phase1Pearl": "IL-6 -> hepatic hepcidin -> ferroportin internalization -> iron trapped in reticuloendothelial macrophages.",
+      "phase2Hallmark": "Prussian blue marrow stain shows abundant macrophage iron with ↓ sideroblasts.",
+      "phase3Secret": "Treat underlying inflammatory/infectious/neoplastic disorder (avoid unnecessary oral iron).",
+      "dossierBullets": {
+        "p1": [
+          "IL-6 stimulates hepatic hepcidin synthesis",
+          "Hepcidin degrades ferroportin on macrophages/enterocytes"
+        ],
+        "p2": [
+          "↓ Serum Fe, ↓ TIBC, ↑ ferritin",
+          "Prussian blue: abundant macrophage iron"
+        ],
+        "p3": [
+          "Treat underlying chronic inflammation",
+          "Oral iron is poorly absorbed due to blocked ferroportin"
+        ]
+      }
+    },
+    {
+      "id": "IH01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Microcytic Anemias",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Sideroblastic_Anemia",
+        "ALAS2_B6",
+        "Ringed_Sideroblasts"
+      ],
+      "shortAnswer": "Defective protoporphyrin synthesis trapping iron in erythroblast mitochondria",
+      "stem": "A 55-year-old man on isoniazid for latent TB develops fatigue, Hb 9.4 g/dL, MCV 76 fL, elevated serum iron, and elevated ferritin. Bone marrow Prussian blue stain shows erythroblasts with blue granules encircling the nucleus. What is the mechanism?",
+      "clue": "Vitamin B6 depletion impairs the rate-limiting step of heme synthesis, leaving unused iron in mitochondria.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Defective protoporphyrin synthesis trapping iron in erythroblast mitochondria",
+        "Defective α-globin chain synthesis on chromosome 16",
+        "Intravascular complement-mediated RBC lysis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Isoniazid depletes pyridoxine (vitamin B6), cofactor for δ-aminolevulinate synthase (ALAS2), impairing protoporphyrin synthesis so iron accumulates in perinuclear mitochondria ('ringed sideroblasts').<br>Distractor exclusion: α-thalassemia lacks ringed sideroblasts; complement lysis causes normocytic hemolysis.",
+      "secondOrderClue": "Isoniazid (↓ B6) + ↑ Fe + ↑ ferritin + perinuclear blue rings = sideroblastic anemia.",
+      "phase1Pearl": "B6 deficiency (or X-linked ALAS2 mutation/alcohol/MDS) blocks ALA synthesis -> mitochondrial iron overload.",
+      "phase2Hallmark": "Prussian blue stain: ringed sideroblasts (>=5 iron granules covering >=1/3 nuclear circumference).",
+      "phase3Secret": "Pyridoxine (vitamin B6) supplementation and stop offending agent if possible.",
+      "dossierBullets": {
+        "p1": [
+          "ALAS2 requires pyridoxal phosphate (B6)",
+          "Mitochondrial iron cannot enter protoporphyrin IX"
+        ],
+        "p2": [
+          "Ringed sideroblasts on Prussian blue marrow stain",
+          "↑ Serum Fe, ↑ ferritin, ↓ TIBC, basophilic stippling"
+        ],
+        "p3": [
+          "Always co-prescribe B6 with isoniazid",
+          "Treat reversible causes (B6, alcohol, Cu deficiency)"
+        ]
+      }
+    },
+    {
+      "id": "IH01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Microcytic Anemias",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "IDA_Colonoscopy",
+        "Occult_GI_Bleed",
+        "Elderly_IDA"
+      ],
+      "shortAnswer": "Colonoscopy and EGD for occult GI malignancy",
+      "stem": "A 63-year-old man presents with fatigue, Hb 8.9 g/dL, MCV 72 fL, ferritin 9 ng/mL, and TIBC 460 μg/dL. He denies melena or hematochezia. Besides starting oral iron, what diagnostic step is mandatory?",
+      "clue": "New iron deficiency anemia in an older adult or postmenopausal woman is GI malignancy until proven otherwise.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Colonoscopy (and upper endoscopy) to evaluate for occult GI malignancy",
+        "Bone marrow biopsy for ringed sideroblasts",
+        "Oral iron alone with repeat CBC in 1 year"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: New-onset IDA (↓ ferritin, ↑ TIBC) in a man or postmenopausal woman requires bidirectional endoscopy (colonoscopy + EGD) to rule out occult colorectal carcinoma or peptic ulcer/gastric cancer.<br>Distractor exclusion: Bone marrow biopsy is unnecessary when ferritin is <15; empiric iron alone misses colon cancer.",
+      "secondOrderClue": "Adult male / postmenopausal female + IDA -> mandatory colonoscopy (+ EGD).",
+      "phase1Pearl": "Occult right-sided colon adenocarcinoma causes chronic microscopic blood loss.",
+      "phase2Hallmark": "Microcytic hypochromic RBCs, pencil cells, ↑ RDW, ferritin <15 ng/mL.",
+      "phase3Secret": "Colonoscopy + oral ferrous sulfate (alternate-day dosing improves absorption via hepcidin dynamics).",
+      "dossierBullets": {
+        "p1": [
+          "Chronic occult blood loss depletes iron stores first",
+          "Right-sided CRC presents with painless IDA"
+        ],
+        "p2": [
+          "↓ Ferritin (<15) + ↑ TIBC + ↑ RDW + pencil cells",
+          "Thrombocytosis often accompanies IDA"
+        ],
+        "p3": [
+          "Mandatory colonoscopy in men & postmenopausal women",
+          "Oral iron + vitamin C (enhances Fe2+ absorption)"
+        ]
+      }
+    },
+    {
+      "id": "IH01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Microcytic Anemias",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Alpha_Thalassemia",
+        "Four_Gene_Deletion",
+        "Hb_Barts"
+      ],
+      "shortAnswer": "Hydrops fetalis with Hb Bart's (γ4 tetramers)",
+      "stem": "A fetus of Southeast Asian descent develops severe generalized edema, ascites, and hepatosplenomegaly in utero. Hemoglobin electrophoresis of cord blood reveals predominantly γ4 tetramers and no HbF. What is the diagnosis?",
+      "clue": "Chromosome 16 carries four α-globin alleles; deleting all four prevents fetal and adult hemoglobin synthesis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hydrops fetalis with Hb Bart's (γ4 tetramers) from 4-gene α-globin deletion",
+        "HbH disease (β4 tetramers) from 3-gene α-globin deletion",
+        "β-thalassemia major from homozygous β0 mutation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Deletion of all four α-globin genes (--/--) on chromosome 16 prevents α-chain production, forming high-affinity Hb Bart's (γ4) that cannot offload O2 to fetal tissues, causing hydrops fetalis.<br>Distractor exclusion: 3-gene deletion produces HbH (β4) in adults; β-thalassemia major presents after 6 months as HbF declines.",
+      "secondOrderClue": "4-gene α-globin deletion (--/--) = Hb Bart's (γ4) -> hydrops fetalis.",
+      "phase1Pearl": "α-chains are required for HbF (α2γ2) and HbA (α2β2); γ4 tetramers have extreme O2 affinity.",
+      "phase2Hallmark": "Severe fetal hypoxia, extramedullary hematopoiesis, hydrops fetalis.",
+      "phase3Secret": "Often fatal in utero/neonatally without intrauterine transfusion; genetic counseling.",
+      "dossierBullets": {
+        "p1": [
+          "4 α-globin alleles on chromosome 16",
+          "4-gene loss -> γ4 (Hb Bart's) with zero O2 delivery"
+        ],
+        "p2": [
+          "3-gene loss = HbH (β4) Heinz bodies",
+          "2-gene loss = α-thal trait (cis in Asian, trans in African)"
+        ],
+        "p3": [
+          "Hydrops fetalis in utero",
+          "β-thal major presents at 6 mo when γ -> β switch completes"
+        ]
+      }
+    },
+    {
+      "id": "IH02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Hemolytic Anemias",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Hereditary_Spherocytosis",
+        "Osmotic_Fragility",
+        "Splenectomy"
+      ],
+      "shortAnswer": "Hereditary spherocytosis (spectrin/ankyrin defect)",
+      "stem": "A 14-year-old boy has mild jaundice, splenomegaly, and pigmented gallstones. Labs show Hb 10.6 g/dL, MCHC 37.5 g/dL (elevated), reticulocytes 7%, and spherocytes without central pallor on smear. Direct Coombs is negative. What is the diagnosis?",
+      "clue": "Elevated MCHC, negative Coombs, pigmented gallstones, and spherocytes point to an intrinsic RBC cytoskeleton defect.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC/Smear",
+          "name": "MCHC / DAT",
+          "value": "37.5 g/dL / Negative",
+          "ref": "32-36 / Negative",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Hereditary spherocytosis (spectrin/ankyrin defect)",
+        "Warm autoimmune hemolytic anemia",
+        "G6PD deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hereditary spherocytosis (usually AD spectrin or ankyrin mutation) causes RBC membrane blebbing and loss of surface area -> small round spherocytes (↑ MCHC) trapped and destroyed in splenic cords; DAT is negative.<br>Distractor exclusion: Warm AIHA is DAT-positive; G6PD shows Heinz bodies/bite cells.",
+      "secondOrderClue": "Spherocytes + ↑ MCHC + negative DAT + pigmented gallstones = hereditary spherocytosis.",
+      "phase1Pearl": "Spectrin/ankyrin/band 3 defect -> vertical membrane instability -> ↓ surface-to-volume ratio.",
+      "phase2Hallmark": "Spherocytes lacking central pallor; ↑ osmotic fragility and positive EMA-binding flow cytometry.",
+      "phase3Secret": "Folate supplementation; splenectomy (after age 6 with encapsulated vaccines) if severe.",
+      "dossierBullets": {
+        "p1": [
+          "AD spectrin/ankyrin/band 3 defect",
+          "Splenic macrophages nibble unstable membrane -> spherocytes"
+        ],
+        "p2": [
+          "↑ MCHC + ↑ osmotic fragility + negative DAT",
+          "Pigmented bilirubin gallstones + splenomegaly"
+        ],
+        "p3": [
+          "Folate + splenectomy if severe (vaccinate first!)",
+          "Watch for Parvovirus B19 aplastic crisis"
+        ]
+      }
+    },
+    {
+      "id": "IH02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Hemolytic Anemias",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "G6PD_Deficiency",
+        "Heinz_Bodies",
+        "Bite_Cells"
+      ],
+      "shortAnswer": "G6PD deficiency with Heinz bodies and bite cells",
+      "stem": "Two days after starting TMP-SMX for a UTI, a 22-year-old African American man develops dark urine, back pain, and jaundice. Labs show Hb 8.1 g/dL, ↑ LDH, ↑ indirect bilirubin, and undetectable haptoglobin. Smear shows bite cells. What is the diagnosis?",
+      "clue": "Oxidative drug exposure triggering intravascular/extravascular hemolysis with denatured hemoglobin precipitates.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "G6PD deficiency with Heinz bodies and bite cells",
+        "Paroxysmal nocturnal hemoglobinuria",
+        "Pyruvate kinase deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: G6PD deficiency (X-linked recessive) impairs NADPH regeneration -> reduced glutathione drops during oxidative stress (sulfa drugs, dapsone, primaquine, fava beans, infection), precipitating oxidized Hb (Heinz bodies) that splenic macrophages bite out.<br>Distractor exclusion: PNH lacks bite cells and is complement-mediated; PK deficiency causes ↑ 2,3-BPG and echinocytes.",
+      "secondOrderClue": "TMP-SMX/primaquine/fava beans + dark urine + bite cells = G6PD deficiency.",
+      "phase1Pearl": "↓ G6PD -> ↓ NADPH -> ↓ reduced glutathione -> H2O2 oxidizes Hb sulfhydryl groups.",
+      "phase2Hallmark": "Supravital stain: Heinz bodies; peripheral smear: degmacytes (bite cells).",
+      "phase3Secret": "Stop offending oxidative drug and hydrate; note G6PD assay can be falsely normal during acute hemolysis (repeat later).",
+      "dossierBullets": {
+        "p1": [
+          "X-linked recessive ↓ NADPH -> ↓ reduced glutathione",
+          "Triggers: TMP-SMX, dapsone, primaquine, fava beans, infection"
+        ],
+        "p2": [
+          "Heinz bodies (denatured Hb) + bite cells",
+          "↓ Haptoglobin, ↑ LDH, ↑ indirect bilirubin"
+        ],
+        "p3": [
+          "Stop trigger + supportive hydration",
+          "Repeat G6PD enzyme assay weeks after acute crisis"
+        ]
+      }
+    },
+    {
+      "id": "IH02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Hemolytic Anemias",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "PNH_CD55_CD59",
+        "Eculizumab_Meningococcus",
+        "GPI_Anchor"
+      ],
+      "shortAnswer": "Acquired PIGA mutation eliminating CD55/CD59 complement-regulatory proteins",
+      "stem": "A 33-year-old man presents with dark red morning urine, Budd-Chiari hepatic vein thrombosis, and pancytopenia. Flow cytometry shows absent CD55 and CD59 on RBCs and granulocytes. What is the molecular defect?",
+      "clue": "Acquired hematopoietic stem cell mutation eliminating GPI-anchored complement inhibitors leads to nocturnal intravascular lysis and thrombosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Acquired PIGA mutation eliminating CD55/CD59 complement-regulatory proteins",
+        "Autoimmune IgM cold agglutinins fixing C3b at 4°C",
+        "β-globin Glu6Val hydrophobic polymerization"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Paroxysmal nocturnal hemoglobinuria (PNH) is an acquired somatic *PIGA* mutation in hematopoietic stem cells, preventing GPI-anchor synthesis for CD55 (DAF) and CD59 (MIRL) and causing uninhibited complement MAC lysis.<br>Distractor exclusion: Cold AIHA is IgM-mediated; Glu6Val is sickle cell disease.",
+      "secondOrderClue": "Dark morning urine + Budd-Chiari thrombosis + ↓ CD55/CD59 = PNH (PIGA -> eculizumab).",
+      "phase1Pearl": "Somatic PIGA mutation -> absent GPI anchor -> unopposed C3/C5b-9 MAC RBC lysis + platelet activation.",
+      "phase2Hallmark": "Flow cytometry: absent CD55/CD59; hemosiderinuria, ↓ haptoglobin, venous thrombosis.",
+      "phase3Secret": "Eculizumab/ravulizumab (anti-C5 mAb; MUST vaccinate against *N. meningitidis* first).",
+      "dossierBullets": {
+        "p1": [
+          "Acquired PIGA stem cell mutation -> no GPI anchor",
+          "Absent CD55 (DAF) & CD59 (MIRL) -> MAC lysis"
+        ],
+        "p2": [
+          "Flow cytometry for CD55/CD59 is gold standard",
+          "Triad: hemolytic anemia, pancytopenia, venous thrombosis"
+        ],
+        "p3": [
+          "Eculizumab (anti-C5) blocks MAC",
+          "Meningococcal vaccination required before eculizumab"
+        ]
+      }
+    },
+    {
+      "id": "IH02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Hemolytic Anemias",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Sickle_Cell_Pathogenesis",
+        "Autosplenectomy",
+        "Howell_Jolly"
+      ],
+      "shortAnswer": "Deoxygenated HbS polymerization causing sickling and splenic vaso-occlusion",
+      "stem": "A 7-year-old boy with sickle cell disease presents with fever and left leg pain. Peripheral smear shows target cells and small round nuclear remnants inside RBCs (Howell-Jolly bodies). Why is he at extreme risk for *S. pneumoniae* and *Salmonella*?",
+      "clue": "Repeated splenic vaso-occlusive infarcts leave a fibrotic nubbin incapable of clearing encapsulated organisms.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Deoxygenated HbS polymerization causing sickling and splenic vaso-occlusion",
+        "Congenital absence of B-cell Bruton tyrosine kinase",
+        "Defective NADPH oxidase in neutrophils"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Point mutation (β-globin Glu6Val) causes deoxygenated HbS to polymerize, sickling RBCs and causing recurrent splenic infarcts (autosplenectomy -> Howell-Jolly bodies) and impaired clearance of encapsulated bacteria (*S. pneumoniae*, *H. influenzae*, *Salmonella*).<br>Distractor exclusion: BTK causes XLA (no Howell-Jolly); NADPH oxidase causes CGD.",
+      "secondOrderClue": "Sickle cell + Howell-Jolly bodies = autosplenectomy -> encapsulated sepsis & Salmonella osteo.",
+      "phase1Pearl": "Deoxygenated HbS polymerizes -> rigid sickled RBCs -> microvascular occlusion + extravascular/intravascular hemolysis.",
+      "phase2Hallmark": "Sickled cells, target cells, Howell-Jolly bodies (nuclear remnants from absent splenic pitting).",
+      "phase3Secret": "Hydroxyurea (↑ HbF), penicillin prophylaxis until age 5, pneumococcal/meningococcal/Hib vaccines; vanc + ceftriaxone for osteo.",
+      "dossierBullets": {
+        "p1": [
+          "β-globin Glu6Val -> HbS polymerization in hypoxia/acidosis",
+          "Recurrent splenic infarcts -> autosplenectomy"
+        ],
+        "p2": [
+          "Howell-Jolly bodies + target cells + sickled RBCs",
+          "Bone infarcts predispose to Salmonella osteomyelitis"
+        ],
+        "p3": [
+          "Hydroxyurea ↑ HbF; vaccinate against encapsulated bugs",
+          "Acute chest: O2, incentive spirometry, abx, exchange transfusion"
+        ]
+      }
+    },
+    {
+      "id": "IH02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Hemolytic Anemias",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Warm_vs_Cold_AIHA",
+        "Coombs_DAT",
+        "Rituximab_Steroids"
+      ],
+      "shortAnswer": "Warm IgG autoimmune hemolytic anemia treated with glucocorticoids",
+      "stem": "A 36-year-old woman with SLE develops fatigue, Hb 7.6 g/dL, reticulocytes 11%, spherocytes on smear, and a positive direct antiglobulin (Coombs) test for IgG. What is the diagnosis and first-line treatment?",
+      "clue": "IgG-coated RBCs cleared by splenic macrophages at body temperature (37°C) in SLE/CLL/methyldopa.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Warm IgG autoimmune hemolytic anemia treated with glucocorticoids",
+        "Cold IgM agglutinin disease treated with glucocorticoids",
+        "Hereditary spherocytosis treated with IVIG alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Warm AIHA is IgG-mediated extravascular hemolysis in the spleen (associated with SLE, CLL, methyldopa, penicillin), showing spherocytes and +DAT for IgG; treat first-line with glucocorticoids (rituximab/splenectomy if refractory).<br>Distractor exclusion: Cold AIHA is IgM/C3d-mediated and responds poorly to steroids (keep warm + rituximab); HS is DAT-negative.",
+      "secondOrderClue": "SLE + spherocytes + +DAT (IgG) = warm AIHA -> glucocorticoids first-line.",
+      "phase1Pearl": "IgG binds RBCs at 37°C -> Fc-mediated splenic macrophage phagocytosis -> spherocytes.",
+      "phase2Hallmark": "Spherocytes + positive DAT (IgG) + ↑ indirect bilirubin + ↑ reticulocytes.",
+      "phase3Secret": "Prednisone first-line; rituximab or splenectomy if steroid-refractory.",
+      "dossierBullets": {
+        "p1": [
+          "IgG binds RBCs at 37°C (SLE, CLL, methyldopa)",
+          "Splenic macrophages remove membrane -> spherocytes"
+        ],
+        "p2": [
+          "Positive DAT (IgG); Cold AIHA = IgM + C3d",
+          "↑ Reticulocytes, ↑ LDH, ↓ haptoglobin"
+        ],
+        "p3": [
+          "Warm AIHA: prednisone first-line",
+          "Cold AIHA: avoid cold + rituximab (steroids ineffective)"
+        ]
+      }
+    },
+    {
+      "id": "IH02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Hemolytic Anemias",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Sickle_Acute_Chest",
+        "Exchange_Transfusion",
+        "Aplastic_Crisis"
+      ],
+      "shortAnswer": "Parvovirus B19 aplastic crisis (check reticulocytes; supportive transfusion)",
+      "stem": "A 9-year-old boy with sickle cell disease presents with severe pallor and fatigue after a mild febrile illness. His Hb dropped from 8.5 to 4.2 g/dL, and his reticulocyte count is 0.2% (markedly low). What is the diagnosis and management?",
+      "clue": "Sudden severe drop in hemoglobin with absent reticulocyte response in chronic hemolytic anemia.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hb / Reticulocytes",
+          "value": "4.2 g/dL / 0.2%",
+          "ref": "11.5-15.5 / 0.5-2.0%",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Parvovirus B19 aplastic crisis (check reticulocytes; supportive transfusion)",
+        "Splenic sequestration crisis",
+        "Vaso-occlusive pain crisis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Parvovirus B19 infects erythroid precursors via the P antigen, halting erythropoiesis for 7–10 days; in sickle cell patients (short RBC lifespan), this causes life-threatening aplastic crisis with ↓ reticulocytes -> treat with cautious PRBC transfusion and isolation.<br>Distractor exclusion: Splenic sequestration and vaso-occlusive crises show elevated reticulocytes.",
+      "secondOrderClue": "Sickle cell + acute ↓ Hb + ↓ reticulocytes (<1%) = Parvovirus B19 aplastic crisis.",
+      "phase1Pearl": "Parvovirus B19 lyses bone marrow pronormoblasts via P antigen (globoside).",
+      "phase2Hallmark": "Markedly ↓ reticulocytes (<1%) and giant pronormoblasts in marrow.",
+      "phase3Secret": "Supportive PRBC transfusion and droplet isolation (IVIG if immunocompromised).",
+      "dossierBullets": {
+        "p1": [
+          "Parvovirus B19 targets erythroid P antigen",
+          "Transiently halts RBC production in chronic hemolysis"
+        ],
+        "p2": [
+          "Acute ↓ Hb with ↓ reticulocytes (<1%)",
+          "Splenic sequestration has ↑ retics + massive spleen"
+        ],
+        "p3": [
+          "Cautious PRBC transfusion + droplet precautions",
+          "Spontaneously recovers in 7–10 days"
+        ]
+      }
+    },
+    {
+      "id": "IH03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Macrocytic & Marrow",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Megaloblastic_Anemia",
+        "Hypersegmented_PMN",
+        "Pernicious_Anemia"
+      ],
+      "shortAnswer": "Megaloblastic anemia from vitamin B12 deficiency (pernicious anemia)",
+      "stem": "A 64-year-old woman with Hashimoto thyroiditis has fatigue, beefy-red tongue, MCV 118 fL, pancytopenia, and 6-lobed neutrophils on smear. Anti-intrinsic factor antibodies are positive, and methylmalonic acid is elevated. What is the diagnosis?",
+      "clue": "Macrocytic anemia with hypersegmented neutrophils, autoimmune polyglandular history, and high MMA.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC/Labs",
+          "name": "MCV / MMA",
+          "value": "118 fL / 1,200 nmol/L",
+          "ref": "80-100 / <370",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Megaloblastic anemia from vitamin B12 deficiency (pernicious anemia)",
+        "Folate deficiency from poor diet",
+        "Aplastic anemia from benzene"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pernicious anemia (autoimmune anti-parietal cell / anti-intrinsic factor antibodies) prevents terminal ileal B12 absorption, causing megaloblastic pancytopenia (MCV >100, >=5-lobed PMNs) and ↑ MMA.<br>Distractor exclusion: Folate deficiency has normal MMA; aplastic anemia is normocytic without hypersegmented PMNs.",
+      "secondOrderClue": "MCV >100 + >=5-lobed PMNs + ↑ MMA + anti-IF = pernicious anemia (B12).",
+      "phase1Pearl": "Loss of intrinsic factor impairs B12 uptake in terminal ileum -> impaired dTMP & MMA mutase.",
+      "phase2Hallmark": "Hypersegmented neutrophils (>=5 lobes), macro-ovalocytes, megaloblastic erythroid precursors.",
+      "phase3Secret": "Lifelong parenteral (IM) or high-dose oral B12; screen for gastric adenocarcinoma/carcinoid risk.",
+      "dossierBullets": {
+        "p1": [
+          "Autoimmune destruction of parietal cells / IF",
+          "B12-IF complex absorbed in terminal ileum"
+        ],
+        "p2": [
+          "MCV >100 + macro-ovalocytes + hypersegmented PMNs",
+          "↑ MMA + ↑ homocysteine"
+        ],
+        "p3": [
+          "IM cyanocobalamin lifelong",
+          "Increased risk of gastric intestinal-type adenocarcinoma"
+        ]
+      }
+    },
+    {
+      "id": "IH03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Macrocytic & Marrow",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Aplastic_Anemia",
+        "Hypocellular_Marrow",
+        "Pancytopenia"
+      ],
+      "shortAnswer": "Aplastic anemia",
+      "stem": "A 29-year-old man who recently took chloramphenicol presents with fatigue, petechiae, and recurrent infections. Labs show Hb 6.8 g/dL, WBC 1,200/mm3, platelets 18,000/mm3, reticulocytes 0.2%, and no splenomegaly. Marrow biopsy shows 95% fat with minimal hematopoietic cells. What is the diagnosis?",
+      "clue": "Pancytopenia with low reticulocytes, absent splenomegaly, and an empty fatty bone marrow.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Aplastic anemia",
+        "Myelodysplastic syndrome",
+        "Primary myelofibrosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aplastic anemia (idiopathic/autoimmune, chloramphenicol, benzene, radiation, parvovirus/hepatitis) destroys hematopoietic stem cells, yielding pancytopenia, ↓ reticulocytes, no organomegaly, and a hypocellular fatty marrow.<br>Distractor exclusion: MDS shows hypercellular dysplastic marrow; myelofibrosis causes massive splenomegaly and dacrocytes.",
+      "secondOrderClue": "Pancytopenia + ↓ retics + no splenomegaly + empty fatty marrow = aplastic anemia.",
+      "phase1Pearl": "T-cell autoimmune or toxic destruction of CD34+ hematopoietic stem cells.",
+      "phase2Hallmark": "Severely hypocellular ('empty') marrow replaced by adipocytes without fibrosis or blasts.",
+      "phase3Secret": "Allogeneic HSCT (young) or immunosuppressive therapy (ATG + cyclosporine + eltrombopag).",
+      "dossierBullets": {
+        "p1": [
+          "Stem cell destruction (idiopathic, benzene, chloramphenicol, viral)",
+          "Absolute ↓ in all 3 cell lines + ↓ retics"
+        ],
+        "p2": [
+          "Hypocellular fatty bone marrow biopsy",
+          "No splenomegaly or hepatomegaly"
+        ],
+        "p3": [
+          "Young: matched allogeneic HSCT",
+          "Older/no donor: ATG + cyclosporine"
+        ]
+      }
+    },
+    {
+      "id": "IH03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Macrocytic & Marrow",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Folate_vs_B12",
+        "Methotrexate_Folate",
+        "NTD_Prevention"
+      ],
+      "shortAnswer": "Inhibition of dTMP synthesis by impaired N5,N10-methylene-THF regeneration",
+      "stem": "A 48-year-old man with chronic alcohol use and a diet of tea and toast presents with MCV 112 fL, hypersegmented neutrophils, elevated homocysteine, and NORMAL methylmalonic acid. Which biochemical pathway is impaired?",
+      "clue": "Folate stores last only 3–4 months (unlike years for B12) and impair thymidylate synthesis without affecting odd-chain fatty acids.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Inhibition of dTMP synthesis by impaired N5,N10-methylene-THF regeneration",
+        "Impaired conversion of methylmalonyl-CoA to succinyl-CoA",
+        "Defective spectrin cross-linking in the RBC membrane"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Folate deficiency (alcoholism, goat's milk, phenytoin, MTX, pregnancy) depletes THF cofactors needed for thymidylate synthase (dUMP -> dTMP), causing megaloblastic anemia and ↑ homocysteine while sparing MMA mutase (normal MMA).<br>Distractor exclusion: MMA mutase depends solely on B12; spectrin causes HS.",
+      "secondOrderClue": "Tea/toast/alcohol + ↑ homocysteine + NORMAL MMA = folate deficiency.",
+      "phase1Pearl": "THF is required for purine synthesis and dUMP -> dTMP; B12 also regenerates THF from N5-methyl-THF.",
+      "phase2Hallmark": "Macro-ovalocytes + hypersegmented PMNs; normal neurologic exam.",
+      "phase3Secret": "Oral folic acid (always rule out B12 deficiency first so neuropathy isn't masked).",
+      "dossierBullets": {
+        "p1": [
+          "Folate stores last only 3–4 months (B12 lasts 3–5 years)",
+          "Alcohol, pregnancy, phenytoin, MTX, hemolysis deplete folate"
+        ],
+        "p2": [
+          "↑ Homocysteine + NORMAL methylmalonic acid",
+          "No subacute combined degeneration"
+        ],
+        "p3": [
+          "Oral folic acid; rule out B12 deficiency first",
+          "400–800 μg daily preconception prevents NTDs"
+        ]
+      }
+    },
+    {
+      "id": "IH03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Macrocytic & Marrow",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Fanconi_Anemia",
+        "DNA_Repair_Defect",
+        "Diepoxybutane_Test"
+      ],
+      "shortAnswer": "Defective homologous recombination DNA interstrand cross-link repair",
+      "stem": "A 7-year-old boy with short stature, café-au-lait macules, and bilateral absent thumbs/radii develops progressive pancytopenia. Lymphocytes treated with diepoxybutane show marked chromosomal breakage. What is the underlying defect?",
+      "clue": "Radial ray anomalies, short stature, and diepoxybutane chromosomal breakage define an inherited marrow failure syndrome.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Defective homologous recombination DNA interstrand cross-link repair",
+        "Ribosomal protein RPS19 haploinsufficiency",
+        "Telomerase TERC mutation causing nail dystrophy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fanconi anemia is an AR defect in the FANC DNA repair pathway (homologous recombination of interstrand cross-links), causing radial/thumb anomalies, short stature, marrow failure, and AML/SCC risk.<br>Distractor exclusion: *RPS19* causes Diamond-Blackfan pure red cell aplasia; *TERC* causes dyskeratosis congenita.",
+      "secondOrderClue": "Absent thumbs/radii + pancytopenia + diepoxybutane breakage = Fanconi anemia (DNA cross-link repair).",
+      "phase1Pearl": "Mutant FANC proteins fail to repair DNA interstrand cross-links -> stem cell apoptosis.",
+      "phase2Hallmark": "Chromosomal breaks/radial figures on diepoxybutane (DEB) or mitomycin C testing.",
+      "phase3Secret": "Allogeneic HSCT for marrow failure; avoid DNA cross-linking chemo/radiation.",
+      "dossierBullets": {
+        "p1": [
+          "AR FANC DNA interstrand cross-link repair defect",
+          "Hypocellular marrow + high risk of AML and HNSCC"
+        ],
+        "p2": [
+          "Absent thumbs/radii + café-au-lait spots + short stature",
+          "Positive diepoxybutane chromosomal breakage test"
+        ],
+        "p3": [
+          "Allogeneic HSCT",
+          "Avoid alkylators/radiation due to extreme sensitivity"
+        ]
+      }
+    },
+    {
+      "id": "IH03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Macrocytic & Marrow",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Diamond_Blackfan",
+        "Pure_Red_Cell_Aplasia",
+        "Triphalangeal_Thumb"
+      ],
+      "shortAnswer": "Diamond-Blackfan anemia",
+      "stem": "A 4-month-old infant presents with severe pallor, Hb 5.1 g/dL, MCV 102 fL, reticulocytes 0.1%, normal WBCs and platelets, and triphalangeal thumbs. Bone marrow shows absent erythroid precursors with elevated RBC adenosine deaminase. What is the diagnosis?",
+      "clue": "Infantile macrocytic pure red cell aplasia with triphalangeal thumbs and high RBC adenosine deaminase.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Diamond-Blackfan anemia",
+        "Fanconi anemia",
+        "Transient erythroblastopenia of childhood"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Diamond-Blackfan anemia (AD *RPS19* ribosomal protein mutation) causes congenital pure red cell aplasia (↓ Hb, ↑ MCV, ↓ retics, normal WBC/platelets), ↑ RBC adenosine deaminase, ↑ HbF, and triphalangeal thumbs.<br>Distractor exclusion: Fanconi causes pancytopenia; TEC occurs >1y without congenital anomalies or ↑ ADA.",
+      "secondOrderClue": "Infant + pure RBC aplasia + ↑ MCV + triphalangeal thumbs + ↑ ADA = Diamond-Blackfan.",
+      "phase1Pearl": "Ribosomal protein haploinsufficiency (RPS19) triggers p53-mediated erythroid progenitor apoptosis.",
+      "phase2Hallmark": "Macrocytic anemia, absent marrow erythroid precursors, normal myeloid/megakaryocytes, ↑ RBC ADA.",
+      "phase3Secret": "Corticosteroids, chronic PRBC transfusions with iron chelation, or HSCT.",
+      "dossierBullets": {
+        "p1": [
+          "AD RPS19 ribosomal defect -> erythroid apoptosis",
+          "Pure red cell aplasia (WBC and platelets normal)"
+        ],
+        "p2": [
+          "Triphalangeal thumbs + cleft palate + short stature",
+          "↑ MCV, ↓ retics, ↑ HbF, ↑ RBC adenosine deaminase"
+        ],
+        "p3": [
+          "Glucocorticoids + PRBC transfusions",
+          "Monitor for iron overload"
+        ]
+      }
+    },
+    {
+      "id": "IH03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Macrocytic & Marrow",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Nonmegaloblastic_Macrocytosis",
+        "Alcohol_Liver_Reticulocytosis",
+        "MCV_Differential"
+      ],
+      "shortAnswer": "Non-megaloblastic macrocytosis (lipid loading or reticulocytosis)",
+      "stem": "A 54-year-old man with alcoholic cirrhosis has Hb 11.4 g/dL, MCV 104 fL, normal B12, normal folate, normal MMA, and NO hypersegmented neutrophils on smear. What explains his elevated MCV?",
+      "clue": "Macrocytosis without hypersegmented neutrophils or megaloblastic changes points to membrane lipid or reticulocyte causes.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Non-megaloblastic macrocytosis from hepatic lipid membrane loading or reticulocytosis",
+        "Occult pernicious anemia with false-normal B12",
+        "Lead poisoning impairing ferrochelatase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Alcoholism, chronic liver disease (excess cholesterol/phospholipid deposition into RBC membranes), hypothyroidism, and marked reticulocytosis cause non-megaloblastic macrocytosis (MCV typically 100–110 fL without hypersegmented PMNs).<br>Distractor exclusion: Pernicious anemia shows hypersegmented PMNs and MCV often >110; lead is microcytic.",
+      "secondOrderClue": "MCV 100–110 + NO hypersegmented PMNs + liver disease/alcohol = non-megaloblastic macrocytosis.",
+      "phase1Pearl": "Altered plasma lipoproteins expand RBC membrane surface area (liver disease/alcohol) or large young reticulocytes raise MCV.",
+      "phase2Hallmark": "Round macrocytes + target cells (no macro-ovalocytes or hypersegmented PMNs).",
+      "phase3Secret": "Alcohol cessation and supportive liver care (no benefit from empiric B12 if levels normal).",
+      "dossierBullets": {
+        "p1": [
+          "Liver disease deposits cholesterol/phospholipid into RBC membrane",
+          "Reticulocytosis also raises MCV (larger immature RBCs)"
+        ],
+        "p2": [
+          "Round macrocytes WITHOUT hypersegmented PMNs",
+          "MCV usually 100–110 fL (rarely >115)"
+        ],
+        "p3": [
+          "Check B12/folate/TSH/retics to exclude megaloblastic causes",
+          "Alcohol cessation"
+        ]
+      }
+    },
+    {
+      "id": "IH04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Platelets & MAHA",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "TTP_Plasma_Exchange",
+        "ADAMTS13_Deficiency",
+        "No_Platelet_Transfusion"
+      ],
+      "shortAnswer": "Emergent plasma exchange (plasmapheresis); avoid platelet transfusion",
+      "stem": "A 34-year-old woman presents with confusion, fever, petechiae, Hb 7.8 g/dL, platelets 12,000/mm3, Cr 2.1 mg/dL, normal PT/aPTT, and numerous schistocytes on smear. What is the immediate life-saving treatment?",
+      "clue": "Pentad/MAHA + thrombocytopenia with normal PT/aPTT signals ultra-large vWF microthrombi; transfusing platelets 'fuels the fire'.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC/Coags",
+          "name": "Platelets / PT / aPTT",
+          "value": "12k / 11s / 28s",
+          "ref": "150-400k / 11-13 / 25-35",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Emergent plasma exchange (plasmapheresis); avoid platelet transfusion",
+        "Immediate platelet transfusion and heparin infusion",
+        "IV antibiotics and observation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Thrombotic thrombocytopenic purpura (TTP, acquired autoantibody to ADAMTS13) has >90% mortality untreated; initiate emergent plasma exchange (removes autoantibody, replaces ADAMTS13) + steroids, and AVOID platelet transfusions.<br>Distractor exclusion: Platelet transfusion worsens microvascular thrombosis; heparin treats neither TTP nor DIC.",
+      "secondOrderClue": "Fever + CNS + AKI + ↓ platelets + schistocytes + normal PT/aPTT = TTP -> emergent plasmapheresis (NO platelets).",
+      "phase1Pearl": "ADAMTS13 deficiency fails to cleave ultra-large vWF multimers -> platelet microthrombi.",
+      "phase2Hallmark": "Schistocytes (helmet cells), ↑ LDH, ↓ haptoglobin, normal PT/aPTT/fibrinogen.",
+      "phase3Secret": "Emergent plasma exchange + glucocorticoids (+ caplacizumab/rituximab).",
+      "dossierBullets": {
+        "p1": [
+          "Autoantibodies inhibit ADAMTS13 vWF-cleaving protease",
+          "Ultra-large vWF multimers trap platelets in microvessels"
+        ],
+        "p2": [
+          "Schistocytes + ↑↑ LDH + normal PT/aPTT",
+          "Classic pentad: MAHA, ↓ Plt, fever, CNS, renal"
+        ],
+        "p3": [
+          "Emergent plasma exchange is life-saving",
+          "NEVER transfuse platelets unless life-threatening bleed"
+        ]
+      }
+    },
+    {
+      "id": "IH04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Platelets & MAHA",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Bernard_Soulier",
+        "GPIb_Deficiency",
+        "Giant_Platelets"
+      ],
+      "shortAnswer": "Bernard-Soulier syndrome (GPIb deficiency)",
+      "stem": "A 12-year-old boy has lifelong epistaxis and easy bruising. Platelets are 75,000/mm3 and abnormally large (giant platelets) on smear. Aggregation is normal with ADP, collagen, and epinephrine, but absent with ristocetin. What is the diagnosis?",
+      "clue": "Giant platelets with isolated failure of ristocetin-induced agglutination points to the vWF platelet receptor.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Bernard-Soulier syndrome (GPIb deficiency)",
+        "Glanzmann thrombasthenia (GPIIb/IIIa deficiency)",
+        "Immune thrombocytopenia (ITP)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Bernard-Soulier syndrome is an AR deficiency of platelet GPIb (vWF receptor), causing defective platelet adhesion, mild thrombocytopenia with giant platelets, ↑ bleeding time, and absent ristocetin aggregation.<br>Distractor exclusion: Glanzmann has normal platelet size/count and normal ristocetin (fails ADP/collagen/epinephrine); ITP has normal ristocetin.",
+      "secondOrderClue": "Giant platelets + absent ristocetin aggregation = Bernard-Soulier (GPIb).",
+      "phase1Pearl": "Absent GPIb prevents platelet-vWF adhesion to subendothelial collagen.",
+      "phase2Hallmark": "Giant platelets on smear; absent aggregation with ristocetin (normal with ADP/collagen).",
+      "phase3Secret": "Platelet transfusions for severe bleeding and antifibrinolytics (TXA); avoid aspirin/NSAIDs.",
+      "dossierBullets": {
+        "p1": [
+          "AR GPIb deficiency impairs platelet-vWF adhesion",
+          "Glanzmann = AR GPIIb/IIIa (impairs fibrinogen aggregation)"
+        ],
+        "p2": [
+          "Giant platelets + mild thrombocytopenia",
+          "Absent ristocetin; normal ADP/collagen/epinephrine"
+        ],
+        "p3": [
+          "Avoid antiplatelet drugs; TXA/platelets for bleeding",
+          "vWD also fails ristocetin but corrects with normal plasma"
+        ]
+      }
+    },
+    {
+      "id": "IH04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Platelets & MAHA",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HIT_Management",
+        "PF4_Heparin",
+        "Argatroban_Bivalirudin"
+      ],
+      "shortAnswer": "Anti-PF4–heparin IgG activating platelets",
+      "stem": "Seven days after starting unfractionated heparin for a DVT, a 62-year-old man's platelets drop from 240,000 to 95,000/mm3 and he develops a new arterial thrombosis. What is the pathogenesis and immediate action?",
+      "clue": "A >50% platelet drop 5–10 days after heparin exposure with paradoxical thrombosis indicates an immune-mediated prothrombotic state.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IgG autoantibodies against platelet factor 4–heparin complexes activating platelets",
+        "Direct bone marrow megakaryocyte suppression by heparin",
+        "Complement-mediated consumption of ADAMTS13"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Heparin-induced thrombocytopenia (HIT type II) is mediated by IgG antibodies against PF4–heparin complexes that cross-link platelet FcγRIIa receptors, triggering massive platelet activation and thrombosis; IMMEDIATELY stop all heparin and start a non-heparin anticoagulant (argatroban/bivalirudin).<br>Distractor exclusion: Type I HIT is mild non-immune (<48h); ADAMTS13 is TTP.",
+      "secondOrderClue": ">50% ↓ platelets 5–10d post-heparin + thrombosis = HIT -> stop ALL heparin + start argatroban.",
+      "phase1Pearl": "IgG binds PF4-heparin -> activates platelets via FcγRIIa -> prothrombotic microparticles + thrombosis.",
+      "phase2Hallmark": "4Ts score >=4; ELISA + serotonin release assay (SRA) confirms.",
+      "phase3Secret": "Stop ALL heparin (including flushes/LMWH) + start argatroban/bivalirudin/fondaparinux; NO warfarin until platelets >150k.",
+      "dossierBullets": {
+        "p1": [
+          "IgG against PF4-heparin activates platelets",
+          "Causes venous/arterial thrombosis (not bleeding!)"
+        ],
+        "p2": [
+          ">50% platelet drop 5–10d after heparin start",
+          "Confirm with PF4 ELISA -> Serotonin Release Assay"
+        ],
+        "p3": [
+          "Stop ALL heparin + start argatroban/bivalirudin",
+          "Do NOT start warfarin acutely (skin necrosis risk)"
+        ]
+      }
+    },
+    {
+      "id": "IH04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Platelets & MAHA",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Glanzmann_Thrombasthenia",
+        "GPIIb_IIIa",
+        "Platelet_Aggregation"
+      ],
+      "shortAnswer": "Defective GPIIb/IIIa preventing fibrinogen-mediated platelet-to-platelet aggregation",
+      "stem": "A 10-year-old girl has lifelong mucocutaneous bleeding, normal platelet count, normal platelet morphology, and prolonged bleeding time. Platelet aggregometry shows normal ristocetin response, but absent aggregation with ADP, collagen, and epinephrine. What is the defect?",
+      "clue": "Normal platelet count and normal ristocetin response with failure to aggregate to all other agonists.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Defective GPIIb/IIIa preventing fibrinogen-mediated platelet-to-platelet aggregation",
+        "Defective GPIb preventing vWF adhesion",
+        "Autoantibodies against ADAMTS13"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Glanzmann thrombasthenia is an AR deficiency of GPIIb/IIIa (integrin αIIbβ3), preventing fibrinogen cross-linking between platelets; ristocetin (which only tests GPIb–vWF) is normal, while ADP/collagen/epinephrine fail.<br>Distractor exclusion: Bernard-Soulier fails ristocetin and has giant platelets; TTP causes thrombocytopenia and schistocytes.",
+      "secondOrderClue": "Normal platelet count + normal ristocetin + absent ADP/collagen/epi = Glanzmann (GPIIb/IIIa).",
+      "phase1Pearl": "Loss of GPIIb/IIIa blocks fibrinogen bridging between adjacent activated platelets.",
+      "phase2Hallmark": "Normal platelet count/size, ↑ bleeding time, absent clot retraction.",
+      "phase3Secret": "Antifibrinolytics, rFVIIa, and HLA-matched platelet transfusions if severe.",
+      "dossierBullets": {
+        "p1": [
+          "AR GPIIb/IIIa deficiency blocks fibrinogen cross-linking",
+          "Mucocutaneous bleeding with normal platelet count"
+        ],
+        "p2": [
+          "Normal ristocetin; absent ADP, collagen, epinephrine",
+          "No clot retraction"
+        ],
+        "p3": [
+          "TXA, rFVIIa, or platelet transfusion for bleeding",
+          "Drugs mimicking this: abciximab, eptifibatide, tirofiban"
+        ]
+      }
+    },
+    {
+      "id": "IH04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Platelets & MAHA",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "ITP_Management",
+        "Anti_GPIIb_IIIa",
+        "Steroids_IVIG"
+      ],
+      "shortAnswer": "Glucocorticoids (plus IVIG if bleeding/severe)",
+      "stem": "A 28-year-old woman presents with new petechiae and epistaxis 2 weeks after a viral URI. Labs show Hb 13.1 g/dL, WBC 7,000/mm3, platelets 9,000/mm3, normal PT/aPTT, and normal smear without schistocytes. What is the diagnosis and treatment?",
+      "clue": "Isolated severe thrombocytopenia with normal smear and normal coag studies after a viral illness.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Glucocorticoids (plus IVIG if active bleeding or severe thrombocytopenia)",
+        "Emergent plasma exchange",
+        "Immediate splenectomy on day 1"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Immune thrombocytopenia (ITP) is caused by splenic macrophage clearance of anti-GPIIb/IIIa IgG-coated platelets; treat adults with platelets <30,000 or bleeding using glucocorticoids + IVIG (kids with mild ITP often resolve spontaneously).<br>Distractor exclusion: Plasma exchange is for TTP (schistocytes); splenectomy is reserved for refractory chronic ITP.",
+      "secondOrderClue": "Isolated ↓ platelets + normal smear/coags = ITP -> steroids + IVIG (adults <30k or bleeding).",
+      "phase1Pearl": "Anti-GPIIb/IIIa IgG opsonizes platelets for splenic macrophage destruction.",
+      "phase2Hallmark": "Isolated thrombocytopenia + increased bone marrow megakaryocytes.",
+      "phase3Secret": "Prednisone/dexamethasone + IVIG; thrombopoietin agonists (romiplostim/eltrombopag) or rituximab/splenectomy if chronic.",
+      "dossierBullets": {
+        "p1": [
+          "Anti-GPIIb/IIIa IgG -> splenic clearance",
+          "Diagnosis of exclusion (check HIV, HCV, H. pylori)"
+        ],
+        "p2": [
+          "Isolated ↓ platelets; normal RBC/WBC/coags",
+          "↑ Marrow megakaryocytes (biopsy rarely needed)"
+        ],
+        "p3": [
+          "Adult <30k or bleeding: steroids + IVIG",
+          "Pediatrics without bleeding: observation often suffices"
+        ]
+      }
+    },
+    {
+      "id": "IH04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Platelets & MAHA",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HUS_EHEC",
+        "Shiga_Toxin",
+        "No_Antibiotics_EHEC"
+      ],
+      "shortAnswer": "Supportive care and dialysis; avoid antibiotics",
+      "stem": "A 5-year-old boy develops pallor, oliguria, Cr 3.2 mg/dL, platelets 28,000/mm3, and schistocytes 5 days after bloody diarrhea from undercooked ground beef. Stool is positive for Shiga-toxin *E. coli* O157:H7. What is the appropriate management?",
+      "clue": "Microangiopathic hemolytic anemia, thrombocytopenia, and acute kidney injury after bloody diarrhea.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Supportive care (fluids, transfusion, dialysis if needed); avoid antibiotics",
+        "Immediate TMP-SMX and loperamide",
+        "High-dose IV cyclophosphamide"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Typical HUS (Shiga-like toxin from EHEC O157:H7 or *Shigella*) damages glomerular endothelial cells -> MAHA + thrombocytopenia + AKI; manage supportively (fluids, PRBCs, dialysis) and AVOID antibiotics/antimotility agents (which increase Shiga toxin release).<br>Distractor exclusion: TMP-SMX worsens HUS; cyclophosphamide is for vasculitis.",
+      "secondOrderClue": "Child + bloody diarrhea + AKI + ↓ platelets + schistocytes = HUS -> supportive ONLY (NO abx).",
+      "phase1Pearl": "Shiga toxin cleaves 60S rRNA in glomerular endothelial cells -> microvascular platelet thrombi.",
+      "phase2Hallmark": "Schistocytes, thrombocytopenia, ↑ Cr, normal PT/aPTT.",
+      "phase3Secret": "Supportive hydration/dialysis/transfusions; eculizumab is reserved for atypical (complement-mediated) HUS.",
+      "dossierBullets": {
+        "p1": [
+          "Shiga toxin injures glomerular endothelium",
+          "Antibiotics lyse bacteria and worsen toxin release"
+        ],
+        "p2": [
+          "Triad: MAHA + thrombocytopenia + AKI",
+          "Normal PT/aPTT (distinguishes from DIC)"
+        ],
+        "p3": [
+          "Supportive care + dialysis if needed",
+          "Strictly avoid antibiotics and antimotility drugs"
+        ]
+      }
+    },
+    {
+      "id": "IH05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Coagulation Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Von_Willebrand_Disease",
+        "Ristocetin_Correction",
+        "Desmopressin_vWD"
+      ],
+      "shortAnswer": "Von Willebrand disease (Type 1)",
+      "stem": "A 23-year-old woman has menorrhagia, easy bruising, and prolonged bleeding after dental extractions. Labs show normal platelets, prolonged bleeding time, aPTT 41s (normal PT), and reduced ristocetin cofactor activity that corrects with normal plasma. What is the diagnosis?",
+      "clue": "Mucocutaneous bleeding with both prolonged bleeding time AND mildly prolonged aPTT.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Coagulation",
+          "name": "BT / PT / aPTT",
+          "value": "12 min / 12s / 41s",
+          "ref": "<9 / 11-13 / 25-35",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Von Willebrand disease (Type 1)",
+        "Hemophilia A",
+        "Glanzmann thrombasthenia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Von Willebrand disease (#1 inherited bleeding disorder, AD) impairs platelet adhesion (↑ bleeding time, ↓ ristocetin cofactor) and destabilizes Factor VIII (↑ aPTT).<br>Distractor exclusion: Hemophilia A has normal bleeding time; Glanzmann has normal aPTT and normal ristocetin.",
+      "secondOrderClue": "Mucocutaneous bleeding + ↑ bleeding time + ↑ aPTT = von Willebrand disease.",
+      "phase1Pearl": "vWF bridges platelet GPIb to subendothelial collagen and protects Factor VIII from degradation.",
+      "phase2Hallmark": "Normal platelet count, ↑ bleeding time, ↑ aPTT, ↓ vWF antigen and ristocetin cofactor.",
+      "phase3Secret": "Desmopressin (DDAVP) releases endothelial Weibel-Palade vWF/FVIII for mild Type 1; vWF concentrates for Type 3.",
+      "dossierBullets": {
+        "p1": [
+          "AD defect in vWF (#1 inherited bleeding disorder)",
+          "vWF carries FVIII -> ↓ vWF lowers FVIII (↑ aPTT)"
+        ],
+        "p2": [
+          "↑ Bleeding time + ↑ aPTT + normal PT/platelets",
+          "Abnormal ristocetin cofactor assay"
+        ],
+        "p3": [
+          "DDAVP for Type 1 (avoid in Type 2B -> thrombocytopenia)",
+          "vWF-FVIII concentrate for Type 3 or major surgery"
+        ]
+      }
+    },
+    {
+      "id": "IH05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Coagulation Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Hemophilia_A",
+        "Mixing_Study_Correction",
+        "Deep_Hemarthrosis"
+      ],
+      "shortAnswer": "Hemophilia A (Factor VIII deficiency)",
+      "stem": "A 4-year-old boy presents with painful knee swelling (hemarthrosis) after minor trauma. Platelets and PT are normal, bleeding time is normal, and aPTT is 78 seconds, which corrects completely on a 1:1 mixing study with normal plasma. What is the diagnosis?",
+      "clue": "Deep tissue/joint bleeding in a boy with isolated prolonged aPTT that corrects on mixing.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hemophilia A (Factor VIII deficiency)",
+        "Acquired Factor VIII inhibitor",
+        "Von Willebrand disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hemophilia A (X-linked recessive FVIII deficiency) causes deep hemarthroses/hematomas, normal PT/bleeding time/platelets, and isolated ↑ aPTT that corrects 1:1 with normal plasma (confirm with FVIII assay).<br>Distractor exclusion: Factor inhibitor fails to correct on mixing; vWD causes mucocutaneous bleeding and ↑ bleeding time.",
+      "secondOrderClue": "Boy + hemarthrosis + isolated ↑ aPTT correcting on 1:1 mix = Hemophilia A/B.",
+      "phase1Pearl": "X-linked recessive deficiency of intrinsic pathway Factor VIII (or IX in Hemophilia B).",
+      "phase2Hallmark": "Isolated ↑ aPTT correcting on 1:1 mixing study; ↓ Factor VIII activity.",
+      "phase3Secret": "Recombinant Factor VIII (or emicizumab prophylaxis); DDAVP for mild Hemophilia A.",
+      "dossierBullets": {
+        "p1": [
+          "X-linked recessive FVIII (A) or FIX (B) deficiency",
+          "Impaired intrinsic tenase complex -> ↓ fibrin clot"
+        ],
+        "p2": [
+          "Isolated ↑ aPTT correcting on 1:1 mix",
+          "Normal PT, platelets, and bleeding time"
+        ],
+        "p3": [
+          "Recombinant FVIII/FIX (or emicizumab)",
+          "Avoid IM injections, aspirin, and contact sports"
+        ]
+      }
+    },
+    {
+      "id": "IH05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Coagulation Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "DIC_Pathogenesis",
+        "D_Dimer_Fibrinogen",
+        "Tissue_Factor"
+      ],
+      "shortAnswer": "Systemic tissue factor consumption and secondary fibrinolysis",
+      "stem": "A 31-year-old woman with amniotic fluid embolism develops oozing from all IV sites. Labs show platelets 35,000/mm3, PT 24s, aPTT 62s, fibrinogen 65 mg/dL, D-dimer 8,400 ng/mL, and schistocytes. What drives this coagulopathy?",
+      "clue": "Simultaneous microthrombosis and diffuse hemorrhage with consumed fibrinogen and markedly elevated D-dimer.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Systemic tissue factor activation consuming factors/platelets with secondary fibrinolysis",
+        "Isolated vitamin K malabsorption from cholestasis",
+        "Autoimmune destruction of Factor VIII"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: DIC is triggered by massive tissue factor/endothelial activation (sepsis, trauma, amniotic fluid embolism, APL, snake venom), consuming platelets and clotting factors (↑ PT, ↑ aPTT, ↓ fibrinogen) while plasmin cleaves cross-linked fibrin (↑↑ D-dimer).<br>Distractor exclusion: Vitamin K deficiency spares platelets/fibrinogen/D-dimer; FVIII inhibitor elevates only aPTT.",
+      "secondOrderClue": "↑ PT + ↑ aPTT + ↓ platelets + ↓ fibrinogen + ↑↑ D-dimer + schistocytes = DIC.",
+      "phase1Pearl": "Widespread thrombin generation -> fibrin microthrombi (schistocytes) + factor consumption + plasmin fibrinolysis.",
+      "phase2Hallmark": "Elevated PT/aPTT/D-dimer, decreased platelets and fibrinogen, schistocytes.",
+      "phase3Secret": "Treat underlying cause immediately; transfuse platelets, FFP, and cryoprecipitate if actively bleeding.",
+      "dossierBullets": {
+        "p1": [
+          "Massive TF release (sepsis, OB, trauma, APL)",
+          "Consumes platelets + factors while activating plasmin"
+        ],
+        "p2": [
+          "↑ PT, ↑ aPTT, ↓ fibrinogen, ↓ platelets, ↑↑ D-dimer",
+          "Schistocytes from fibrin meshwork shearing"
+        ],
+        "p3": [
+          "Treat underlying trigger FIRST",
+          "Cryoprecipitate if fibrinogen <100; FFP/platelets if bleeding"
+        ]
+      }
+    },
+    {
+      "id": "IH05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Coagulation Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Factor_Inhibitor_Mix",
+        "Mixing_Study_Fail",
+        "Acquired_Hemophilia"
+      ],
+      "shortAnswer": "Factor VIII autoantibody failing 1:1 mixing study",
+      "stem": "A 68-year-old postpartum/autoimmune-history patient develops spontaneous large muscle hematomas. PT and platelets are normal, aPTT is 84s, and a 1:1 mixing study with normal plasma remains prolonged at 79s. Why did the mixing study fail to correct?",
+      "clue": "Adding 50% normal plasma corrects a missing factor, but an active antibody neutralizes the added factor too.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Autoantibody neutralizing Factor VIII that fails to correct on a 1:1 mixing study",
+        "Congenital Factor IX deficiency",
+        "Early vitamin K deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Failure of a prolonged aPTT to correct on a 1:1 mixing study (especially after incubation) indicates an inhibitor—either an acquired Factor VIII autoantibody (bleeding) or lupus anticoagulant (thrombosis).<br>Distractor exclusion: Factor IX and vitamin K deficiencies correct when 50% normal plasma is added.",
+      "secondOrderClue": "↑ aPTT failing 1:1 mix + spontaneous hematomas = acquired Factor VIII inhibitor.",
+      "phase1Pearl": "IgG autoantibody against FVIII (postpartum, SLE, malignancy, elderly) neutralizes exogenous FVIII.",
+      "phase2Hallmark": "Prolonged aPTT that fails to correct on 1:1 mixing study.",
+      "phase3Secret": "Bypassing agents (rFVIIa or FEIBA) for bleeding + immunosuppression (steroids + cyclophosphamide/rituximab).",
+      "dossierBullets": {
+        "p1": [
+          "Inhibitor (autoantibody) neutralizes donor plasma FVIII",
+          "Contrast with factor deficiency (corrects on 1:1 mix)"
+        ],
+        "p2": [
+          "Failed 1:1 mixing study + low FVIII activity",
+          "Severe soft-tissue/retroperitoneal bleeding"
+        ],
+        "p3": [
+          "Bypassing agents (rFVIIa/aPCC) + steroids/rituximab",
+          "Do NOT use standard FVIII (neutralized)"
+        ]
+      }
+    },
+    {
+      "id": "IH05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Coagulation Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Antiphospholipid_Syndrome",
+        "Lupus_Anticoagulant",
+        "APS_Thrombosis"
+      ],
+      "shortAnswer": "Antiphospholipid syndrome (treat with therapeutic anticoagulation)",
+      "stem": "A 30-year-old woman with SLE and three prior second-trimester miscarriages presents with an unprovoked DVT. Labs show normal platelets, normal PT, aPTT 58s (uncorrected on 1:1 mix), and positive anti-cardiolipin/anti-β2-glycoprotein I antibodies. What is the diagnosis?",
+      "clue": "Paradoxical prolongation of in vitro phospholipid-dependent aPTT alongside in vivo thrombosis and pregnancy loss.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Antiphospholipid syndrome (treat with therapeutic anticoagulation)",
+        "Factor XII deficiency",
+        "Acquired hemophilia A"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Antiphospholipid syndrome (APS) causes arterial/venous thrombosis and >=3 consecutive pregnancy losses (<10w) or >=1 loss >=10w, with persistent lupus anticoagulant, anti-cardiolipin, or anti-β2-GPI antibodies (causing in vitro ↑ aPTT and false-positive RPR).<br>Distractor exclusion: FXII deficiency causes ↑ aPTT without bleeding or thrombosis; acquired hemophilia causes bleeding.",
+      "secondOrderClue": "SLE + miscarriages + DVT + ↑ aPTT (uncorrected mix) = APS -> lifelong warfarin (or LMWH+ASA in pregnancy).",
+      "phase1Pearl": "Antibodies against β2-GPI/cardiolipin activate endothelial cells and platelets in vivo while interfering with phospholipids in vitro.",
+      "phase2Hallmark": "Elevated aPTT (fails 1:1 mix; corrects with excess phospholipid) + false-positive RPR/VDRL.",
+      "phase3Secret": "Lifelong warfarin (INR 2–3) for thrombosis (DOACs inferior in triple-positive APS); LMWH + low-dose aspirin in pregnancy.",
+      "dossierBullets": {
+        "p1": [
+          "Anti-β2-GPI / anticardiolipin / lupus anticoagulant",
+          "Causes thrombosis in vivo despite ↑ aPTT in vitro"
+        ],
+        "p2": [
+          "Unexplained thrombosis or recurrent pregnancy loss",
+          "False-positive RPR/VDRL"
+        ],
+        "p3": [
+          "Warfarin lifelong for thrombosis (avoid DOACs if triple+)",
+          "Pregnancy: prophylactic/therapeutic LMWH + low-dose ASA"
+        ]
+      }
+    },
+    {
+      "id": "IH05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Coagulation Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Vitamin_K_Deficiency",
+        "Neonatal_Bleed",
+        "Warfarin_Reversal"
+      ],
+      "shortAnswer": "Vitamin K deficiency (give Vit K; FFP/PCC)",
+      "stem": "A 5-day-old exclusively breastfed home-delivered newborn who received no birth injections develops umbilical stump oozing and melena. Platelets and fibrinogen are normal, PT is 32s, and aPTT is 68s. What is the diagnosis and treatment?",
+      "clue": "Newborn without birth prophylaxis lacking gut flora and maternal vitamin K transfer.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Vitamin K deficiency (give IV/IM vitamin K; FFP/PCC if actively bleeding)",
+        "Hemophilia A (give Factor VIII)",
+        "Neonatal alloimmune thrombocytopenia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vitamin K deficiency (hemorrhagic disease of the newborn) impairs hepatic γ-carboxylation of Factors II, VII, IX, X, Protein C, and Protein S, prolonging PT first then aPTT; treat with vitamin K (and FFP if severe bleeding).<br>Distractor exclusion: Hemophilia A has normal PT; NAIT causes severe thrombocytopenia.",
+      "secondOrderClue": "Home-birth breastfed newborn + bleeding + ↑ PT & ↑ aPTT = Vit K deficiency -> IM/IV Vit K.",
+      "phase1Pearl": "Newborn gut lacks vitamin K-synthesizing bacteria and breast milk is low in vitamin K.",
+      "phase2Hallmark": "Elevated PT (Factor VII shortest t1/2) then ↑ aPTT; normal platelets and fibrinogen.",
+      "phase3Secret": "Universal IM vitamin K at birth prevents hemorrhagic disease of the newborn.",
+      "dossierBullets": {
+        "p1": [
+          "Impairs γ-carboxylation of II, VII, IX, X, C, S",
+          "Breast milk is low in Vit K; sterile neonatal gut"
+        ],
+        "p2": [
+          "↑ PT first (VII shortest half-life), then ↑ aPTT",
+          "Normal platelets, fibrinogen, D-dimer"
+        ],
+        "p3": [
+          "Prevent with routine IM vitamin K at birth",
+          "Give vitamin K + FFP if active hemorrhage"
+        ]
+      }
+    },
+    {
+      "id": "IH06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Hypersensitivity I–IV",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Anaphylaxis_Epinephrine",
+        "Type_I_IgE",
+        "Tryptase_Mast_Cell"
+      ],
+      "shortAnswer": "Immediate IM epinephrine in the anterolateral thigh",
+      "stem": "Ten minutes after eating shrimp, a 24-year-old man develops generalized urticaria, hoarseness, inspiratory stridor, wheezing, and BP 76/44 mmHg. What is the single most critical first-line medication?",
+      "clue": "IgE-mediated mast cell degranulation causing airway edema and distributive shock requires immediate α/β-adrenergic rescue.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Immediate IM epinephrine in the anterolateral thigh",
+        "Oral diphenhydramine and IV hydrocortisone alone",
+        "Inhaled albuterol alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Type I IgE-mediated anaphylaxis requires IMMEDIATE IM epinephrine (anterolateral thigh, 0.3–0.5 mg) to reverse bronchospasm (β2), mucosal edema/hypotension (α1), and mast cell degranulation (β2 ↑ cAMP).<br>Distractor exclusion: Antihistamines and steroids are slow adjuncts and do NOT reverse airway edema or shock.",
+      "secondOrderClue": "Stridor + hypotension + urticaria = anaphylaxis -> IM epinephrine IMMEDIATELY.",
+      "phase1Pearl": "Antigen cross-links mast-cell/basophil FcεRI-bound IgE -> histamine, tryptase, leukotrienes.",
+      "phase2Hallmark": "Elevated serum tryptase (draw within 1–3 hours of onset).",
+      "phase3Secret": "IM epinephrine -> supine positioning + IV fluids + H1/H2 blockers + steroids; prescribe EpiPen.",
+      "dossierBullets": {
+        "p1": [
+          "Cross-linking of mast cell IgE releases histamine/tryptase",
+          "Biphasic reaction can occur 4–12h later"
+        ],
+        "p2": [
+          "Serum tryptase peaks 1–2h post-onset",
+          "Two+ organ systems or hypotension after allergen"
+        ],
+        "p3": [
+          "IM epinephrine anterolateral thigh FIRST",
+          "H1/H2 blockers & steroids are adjuncts only"
+        ]
+      }
+    },
+    {
+      "id": "IH06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Hypersensitivity I–IV",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Serum_Sickness",
+        "Type_III_Immune_Complex",
+        "Complement_Consumption"
+      ],
+      "shortAnswer": "Type III hypersensitivity (serum sickness)",
+      "stem": "Ten days after starting cefaclor for otitis media, a 19-year-old woman develops fever, urticarial rash, symmetric polyarthralgias, lymphadenopathy, and low C3/C4 complement levels. What is the diagnosis and mechanism?",
+      "clue": "Systemic fever, urticaria, arthralgias, and hypocomplementemia 1–2 weeks after a drug/protein exposure.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Immunology",
+          "name": "C3 / C4 Complement",
+          "value": "Low / Low",
+          "ref": "Normal",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Type III hypersensitivity (serum sickness)",
+        "Type I IgE-mediated anaphylaxis",
+        "Type IV contact dermatitis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Serum sickness is a systemic Type III hypersensitivity where circulating antigen–antibody complexes deposit in vessels/joints/glomeruli 7–14 days post-exposure, activating complement (↓ C3/C4) and recruiting neutrophils.<br>Distractor exclusion: Type I occurs within minutes–hours with normal C3/C4; Type IV is T-cell mediated without immune-complex ↓ C3.",
+      "secondOrderClue": "7–14d post-drug + fever + urticaria + arthralgias + ↓ C3/C4 = serum sickness (Type III).",
+      "phase1Pearl": "Circulating IgG-antigen immune complexes deposit in small vessels -> C3a/C5a neutrophil vasculitis.",
+      "phase2Hallmark": "Low serum C3/C4; leukocytoclastic vasculitis on skin biopsy.",
+      "phase3Secret": "Discontinue offending drug and give supportive NSAIDs or short-course prednisone.",
+      "dossierBullets": {
+        "p1": [
+          "Type III systemic immune-complex deposition",
+          "Occurs 7–14 days after drug/antitoxin/mAb"
+        ],
+        "p2": [
+          "↓ C3/C4 complement levels",
+          "Fever, urticaria/purpura, arthralgias, LAD"
+        ],
+        "p3": [
+          "Stop offending agent",
+          "NSAIDs or short course of corticosteroids"
+        ]
+      }
+    },
+    {
+      "id": "IH06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Hypersensitivity I–IV",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "SJS_TEN_CD8",
+        "Granulysin_Apoptosis",
+        "Nikolsky_Positive"
+      ],
+      "shortAnswer": "CD8+ cytotoxic T-cell granulysin/perforin-mediated keratinocyte apoptosis (Type IV)",
+      "stem": "Three weeks after starting lamotrigine, a 29-year-old woman develops fever, hemorrhagic oral/ocular mucositis, dusky targetoid macules, and epidermal detachment over 35% of her body surface area with a positive Nikolsky sign. What is the pathogenesis?",
+      "clue": "Drug-induced full-thickness epidermal necrosis with severe mucosal involvement (>30% BSA = TEN).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "CD8+ cytotoxic T-cell granulysin/perforin-mediated keratinocyte apoptosis (Type IV)",
+        "IgG autoantibodies against desmoglein-3",
+        "IgE-mediated mast cell degranulation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: SJS (<10% BSA) and TEN (>30% BSA) are severe Type IVb/IVc cytotoxic CD8+ T-cell reactions releasing granulysin, perforin, and FasL to induce widespread keratinocyte apoptosis.<br>Distractor exclusion: Anti-desmoglein-3 causes pemphigus vulgaris (Type II); IgE causes urticaria/anaphylaxis.",
+      "secondOrderClue": "Lamotrigine/TMP-SMX/allopurinol + mucosal erosions + Nikolsky+ = SJS/TEN (CD8+ granulysin).",
+      "phase1Pearl": "Drug-specific CD8+ CTLs release granulysin/perforin -> full-thickness epidermal apoptosis.",
+      "phase2Hallmark": "Full-thickness epidermal necrosis with subepidermal detachment and minimal dermal infiltrate.",
+      "phase3Secret": "Immediately stop culprit drug and transfer to burn ICU (aggressive fluids, wound care, ophthalmology).",
+      "dossierBullets": {
+        "p1": [
+          "Type IV CD8+ CTL granulysin-induced apoptosis",
+          "Triggers: allopurinol, lamotrigine, carbamazepine, TMP-SMX"
+        ],
+        "p2": [
+          "SJS <10% BSA; Overlap 10–30%; TEN >30% BSA",
+          "Nikolsky+ + >=2 mucosal surfaces (oral, ocular, genital)"
+        ],
+        "p3": [
+          "Stop offending drug IMMEDIATELY",
+          "Burn ICU supportive care + ophthalmology consult"
+        ]
+      }
+    },
+    {
+      "id": "IH06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Hypersensitivity I–IV",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Type_II_Cytotoxicity",
+        "ADCC_Complement",
+        "Goodpasture_Graves"
+      ],
+      "shortAnswer": "IgG/IgM targeting fixed cell or matrix antigens",
+      "stem": "Which immunologic mechanism defines Type II hypersensitivity reactions such as Goodpasture syndrome, acute hemolytic transfusion reaction, and rheumatic fever?",
+      "clue": "Antibodies bind directly to intrinsic or adsorbed cellular/matrix antigens rather than circulating soluble complexes.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IgG/IgM antibodies targeting fixed cell-surface or basement membrane antigens",
+        "Soluble circulating antigen–antibody complexes depositing in vessel walls",
+        "Sensitized CD4+ Th1 cells activating macrophages"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Type II hypersensitivity involves IgG or IgM binding to fixed tissue/cell-surface antigens, causing complement MAC lysis, opsonization/phagocytosis, ADCC (NK cells), or receptor modulation (e.g., Graves TSI, MG AChR).<br>Distractor exclusion: Soluble circulating complexes = Type III; Th1/macrophage = Type IV.",
+      "secondOrderClue": "Fixed tissue/cell-surface IgG/IgM = Type II; circulating soluble complexes = Type III.",
+      "phase1Pearl": "Fixed antigen binding triggers MAC, Fc phagocytosis, NK ADCC, or receptor stimulation/blockade.",
+      "phase2Hallmark": "Linear IgG immunofluorescence in Goodpasture (vs. granular in Type III PSGN/lupus).",
+      "phase3Secret": "Remove trigger, immunosuppress (steroids/rituximab), or plasmapheresis (Goodpasture/MG).",
+      "dossierBullets": {
+        "p1": [
+          "IgG/IgM binds fixed cell-surface or ECM antigens",
+          "3 mechanisms: complement/phagocytosis, inflammation, receptor dysfunction"
+        ],
+        "p2": [
+          "Linear IF = Type II (Goodpasture)",
+          "Granular IF = Type III (PSGN, lupus)"
+        ],
+        "p3": [
+          "Plasmapheresis removes pathogenic IgG",
+          "Rituximab/steroids reduce autoantibody synthesis"
+        ]
+      }
+    },
+    {
+      "id": "IH06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Hypersensitivity I–IV",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Arthus_Reaction",
+        "Localized_Type_III",
+        "Subacute_Vasculitis"
+      ],
+      "shortAnswer": "Arthus reaction (localized Type III immune-complex vasculitis)",
+      "stem": "Six hours after receiving a tetanus booster, a 35-year-old man develops a painful, indurated, hemorrhagic 6 cm plaque at the deltoid injection site. Biopsy shows fibrinoid necrosis of dermal vessel walls with neutrophils. What is the diagnosis?",
+      "clue": "Painful localized necrotizing vasculitis peaking 4–10 hours after booster immunization in a person with high preexisting IgG.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Arthus reaction (localized Type III immune-complex vasculitis)",
+        "Delayed-type IV tuberculin reaction",
+        "Type I IgE wheal-and-flare"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The Arthus reaction is a localized Type III hypersensitivity occurring 4–10 hours post-injection when injected antigen meets high preexisting circulating IgG, forming local immune complexes -> complement activation -> fibrinoid vasculitis.<br>Distractor exclusion: Type IV PPD peaks at 48–72 hours; Type I peaks in 15–30 minutes.",
+      "secondOrderClue": "4–10h post-booster painful indurated plaque + fibrinoid vasculitis = Arthus (Type III).",
+      "phase1Pearl": "Local antigen + high preexisting IgG -> subendothelial immune complexes -> C5a PMNs.",
+      "phase2Hallmark": "Fibrinoid necrosis of dermal vessel walls + dense neutrophilic infiltrate.",
+      "phase3Secret": "Supportive cold compresses and analgesics (avoid unnecessary repeat boosters).",
+      "dossierBullets": {
+        "p1": [
+          "Local antigen + high preexisting IgG -> Type III complexes",
+          "Onset 4–10 hours (PPD Type IV = 48–72h)"
+        ],
+        "p2": [
+          "Fibrinoid vascular necrosis + PMNs",
+          "Complement C3a/C5a-driven local edema/hemorrhage"
+        ],
+        "p3": [
+          "Self-limiting; supportive analgesia/ice",
+          "Defer non-urgent booster if recent high titers"
+        ]
+      }
+    },
+    {
+      "id": "IH06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Hypersensitivity I–IV",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Allergic_Contact_Dermatitis",
+        "Type_IV_Urushiol",
+        "PPD_Delayed"
+      ],
+      "shortAnswer": "Type IV cell-mediated hypersensitivity (treat with topical corticosteroids)",
+      "stem": "Forty-eight hours after hiking in woods, a 27-year-old woman develops intensely pruritic linear erythematous vesicles on her exposed forearms. What is the mechanism and first-line treatment?",
+      "clue": "Delayed (48–72h) linear vesicular eruption at sites of plant hapten contact.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Type IV cell-mediated hypersensitivity (treat with topical corticosteroids)",
+        "Type I IgE urticaria (treat with IM epinephrine)",
+        "Type III immune-complex vasculitis (treat with plasmapheresis)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Poison ivy (urushiol) allergic contact dermatitis is a classic Type IV delayed hypersensitivity where Langerhans cells present hapten-modified self-peptides to CD4+ Th1 and CD8+ T cells; treat localized disease with potent topical steroids (oral prednisone taper if extensive/facial).<br>Distractor exclusion: Type I is immediate wheal-and-flare without vesicles; Type III causes purpura/vasculitis.",
+      "secondOrderClue": "48h linear vesicles post-hike = urushiol contact dermatitis (Type IV) -> topical/oral steroids.",
+      "phase1Pearl": "Urushiol hapten binds skin proteins -> Langerhans presentation -> Th1/CTL epidermal spongiosis.",
+      "phase2Hallmark": "Epidermal spongiosis with lymphocytic infiltrate.",
+      "phase3Secret": "Potent topical steroids (or 2–3 week oral prednisone taper if >20% BSA or face/genitals to prevent rebound).",
+      "dossierBullets": {
+        "p1": [
+          "Hapten + self-protein presented by Langerhans cells",
+          "Memory CD4+ Th1 + CD8+ T cells respond in 48–72h"
+        ],
+        "p2": [
+          "Linear streaks of vesicles/bullae",
+          "Histology: epidermal spongiosis + lymphocytes"
+        ],
+        "p3": [
+          "Topical steroids for localized",
+          "2–3 week oral prednisone taper if facial/extensive"
+        ]
+      }
+    },
+    {
+      "id": "IH07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Immunodeficiency & Tx",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "SCID_IL2RG",
+        "Absent_Thymic_Shadow",
+        "Irradiated_Blood"
+      ],
+      "shortAnswer": "Severe combined immunodeficiency (SCID)",
+      "stem": "A 4-month-old boy has chronic diarrhea, oral thrush, failure to thrive, and PJP pneumonia. CXR shows an absent thymic shadow. Lymphocyte count is 250/mm3 with absent T cells and NK cells, and IgG/IgA/IgM are all markedly low. What is the diagnosis?",
+      "clue": "Severe viral/fungal/bacterial infections in early infancy with profound lymphopenia and absent thymic shadow.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Immunology",
+          "name": "ALC / IgG / IgA / IgM",
+          "value": "250 / Low / Low / Low",
+          "ref": ">2,500 / Normal",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Severe combined immunodeficiency (SCID)",
+        "Bruton X-linked agammaglobulinemia",
+        "Chronic granulomatous disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: SCID (most commonly X-linked *IL2RG* common γ-chain mutation -> T-B+NK- or AR *ADA* deficiency -> T-B-NK-) impairs both cellular and humoral immunity; newborns present <6 mo with opportunistic infections and absent thymic shadow/TRECs.<br>Distractor exclusion: Bruton XLA presents >6 mo after maternal IgG wanes with normal T cells; CGD has normal lymphocytes and catalase+ infections.",
+      "secondOrderClue": "<6 mo + thrush/PJP/diarrhea + absent thymus + ↓ T cells = SCID -> HSCT + irradiated blood.",
+      "phase1Pearl": "IL2RG defect blocks IL-2/4/7/9/15/21 signaling; ADA deficiency accumulates toxic dATP in lymphocytes.",
+      "phase2Hallmark": "Absent thymic shadow, absent lymph node germinal centers/paracortex, undetectable TRECs on newborn screen.",
+      "phase3Secret": "Allogeneic HSCT (curative), IVIG, PJP prophylaxis, and strictly IRRADIATED CMV-negative blood (avoid all live vaccines!).",
+      "dossierBullets": {
+        "p1": [
+          "X-linked IL2RG (common γ-chain) or AR ADA deficiency",
+          "Detected on newborn screen via absent TRECs"
+        ],
+        "p2": [
+          "Absent thymic shadow + absent LN cortex/paracortex",
+          "Profund lymphopenia (<500/mm3)"
+        ],
+        "p3": [
+          "Curative HSCT; strictly NO live vaccines",
+          "Transfuse ONLY irradiated CMV-negative blood"
+        ]
+      }
+    },
+    {
+      "id": "IH07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Immunodeficiency & Tx",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Wiskott_Aldrich",
+        "WAS_Triad",
+        "Small_Platelets"
+      ],
+      "shortAnswer": "Wiskott-Aldrich syndrome (WAS)",
+      "stem": "A 10-month-old boy presents with recurrent otitis media, severe eczema, and bloody diarrhea. CBC shows platelets 22,000/mm3 with abnormally small platelet volume (MPV 4.5 fL), ↓ IgM, and ↑ IgA/IgE. What is the diagnosis?",
+      "clue": "X-linked triad of microthrombocytopenia, eczema, and recurrent infections.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Wiskott-Aldrich syndrome (WAS)",
+        "Hyper-IgE (Job) syndrome",
+        "Ataxia-telangiectasia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Wiskott-Aldrich syndrome (X-linked *WAS* gene mutation) impairs actin cytoskeleton remodeling in leukocytes and platelets, causing the triad of thrombocytopenia with SMALL platelets, eczema, and recurrent pyogenic/viral infections.<br>Distractor exclusion: Job syndrome has normal platelets and cold abscesses; ataxia-telangiectasia has cerebellar ataxia and oculocutaneous telangiectasias.",
+      "secondOrderClue": "Boy + eczema + recurrent infections + SMALL platelets = Wiskott-Aldrich (WATER).",
+      "phase1Pearl": "Mutant WASp impairs actin cytoskeleton assembly -> defective immune synapse and platelet shedding.",
+      "phase2Hallmark": "Microthrombocytopenia (small MPV), ↓ IgM, ↑ IgA and ↑ IgE.",
+      "phase3Secret": "Curative allogeneic HSCT; IVIG and antibiotic prophylaxis.",
+      "dossierBullets": {
+        "p1": [
+          "X-linked WASp actin cytoskeleton defect",
+          "Mnemonic WATER: Wiskott-Aldrich, Thrombocytopenia, Eczema, Recurrent infx"
+        ],
+        "p2": [
+          "Hallmark SMALL platelets (↓ MPV)",
+          "↓ IgM, ↑ IgA, ↑ IgE"
+        ],
+        "p3": [
+          "Allogeneic HSCT is curative",
+          "High risk of autoimmune disease and lymphoma"
+        ]
+      }
+    },
+    {
+      "id": "IH07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Immunodeficiency & Tx",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Hyperacute_Rejection",
+        "Preformed_Antibodies",
+        "Type_II_Thrombosis"
+      ],
+      "shortAnswer": "Preformed anti-ABO/HLA IgG causing vascular thrombosis",
+      "stem": "Minutes after releasing vascular clamps on a transplanted kidney in the OR, the allograft turns mottled blue, cyanotic, and flaccid, with absent urine output. Biopsy shows widespread fibrinoid thrombosis and neutrophils in glomerular capillaries. What is the mechanism?",
+      "clue": "Immediate intraoperative cyanosis of an allograft reflects preexisting humoral immunity.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Preformed recipient IgG against donor ABO or HLA antigens causing vascular thrombosis",
+        "Recipient CD8+ T-cell infiltration of renal tubules",
+        "Chronic intimal smooth muscle proliferation causing interstitial fibrosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hyperacute rejection is a Type II hypersensitivity mediated by preformed recipient antibodies (against donor ABO or HLA) that activate complement immediately upon reperfusion, causing endothelial injury and microvascular thrombosis.<br>Distractor exclusion: Acute cellular rejection occurs over weeks–months; chronic rejection occurs over months–years.",
+      "secondOrderClue": "Minutes post-reperfusion + blue mottled kidney = hyperacute rejection (preformed Ab, Type II).",
+      "phase1Pearl": "Preformed anti-donor ABO/HLA IgG fixes complement -> immediate endothelial necrosis & thrombosis.",
+      "phase2Hallmark": "Widespread fibrin thrombi, PMNs in capillaries, C4d deposition, ischemic infarction.",
+      "phase3Secret": "Immediate surgical graft removal; prevented by pre-transplant ABO matching and HLA crossmatch.",
+      "dossierBullets": {
+        "p1": [
+          "Preformed recipient anti-ABO or anti-HLA antibodies",
+          "Type II complement-mediated vascular thrombosis"
+        ],
+        "p2": [
+          "Occurs within minutes of anastomosis",
+          "Thrombosed capillaries + C4d+ + ischemic necrosis"
+        ],
+        "p3": [
+          "Prevent with ABO typing + HLA crossmatch",
+          "Irreversible -> immediate graft nephrectomy"
+        ]
+      }
+    },
+    {
+      "id": "IH07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Immunodeficiency & Tx",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Hyper_IgM_Syndrome",
+        "CD40L_Class_Switch",
+        "PJP_Susceptibility"
+      ],
+      "shortAnswer": "Defective CD40L preventing class switching",
+      "stem": "A 2-year-old boy presents with PJP pneumonia and recurrent sinopulmonary infections. Labs show IgM 420 mg/dL (elevated), undetectable IgG/IgA/IgE, and normal T/B-cell counts. Lymph node biopsy lacks germinal centers. What is the defect?",
+      "clue": "High IgM with absent IgG/IgA/IgE and absent germinal centers indicates failed immunoglobulin class-switch recombination.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Defective T-cell CD40L preventing B-cell class switching and germinal center formation",
+        "Absent BTK arresting pre-B cell maturation in bone marrow",
+        "Defective C1 esterase inhibitor causing bradykinin edema"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: X-linked Hyper-IgM syndrome is caused by a *CD40LG* mutation on activated CD4+ T cells, preventing interaction with B-cell/macrophage CD40 -> no class switching (↑ IgM, ↓ IgG/IgA/IgE), no germinal centers, and opportunistic PJP/*Cryptosporidium*.<br>Distractor exclusion: Bruton XLA has absent B cells and ↓ ALL immunoglobulins including IgM; C1-INH causes hereditary angioedema.",
+      "secondOrderClue": "Boy + PJP + ↑ IgM + absent IgG/IgA/IgE + no germinal centers = Hyper-IgM (CD40L).",
+      "phase1Pearl": "T-cell CD40L cannot engage B-cell CD40 (no class switching) or macrophage CD40 (↓ intracellular killing).",
+      "phase2Hallmark": "Absent lymph node germinal centers; ↑ IgM with ↓ IgG/IgA/IgE.",
+      "phase3Secret": "IVIG replacement + TMP-SMX prophylaxis (HSCT if curative option available).",
+      "dossierBullets": {
+        "p1": [
+          "X-linked CD40L mutation on CD4+ T cells",
+          "Impairs B-cell class switching & macrophage activation"
+        ],
+        "p2": [
+          "↑/normal IgM; undetectable IgG, IgA, IgE",
+          "Absent lymph node germinal centers"
+        ],
+        "p3": [
+          "IVIG + TMP-SMX prophylaxis against PJP",
+          "Avoid unboiled water (Cryptosporidium cholangitis)"
+        ]
+      }
+    },
+    {
+      "id": "IH07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Immunodeficiency & Tx",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Acute_GVHD",
+        "Donor_T_Cells",
+        "HSCT_Complication"
+      ],
+      "shortAnswer": "Acute graft-versus-host disease (treat with high-dose corticosteroids)",
+      "stem": "Three weeks after an allogeneic bone marrow transplant for AML, a 45-year-old man develops a maculopapular rash on his palms and soles, profuse watery diarrhea, and total bilirubin 5.2 mg/dL. Skin biopsy shows apoptotic keratinocytes with lymphocytic satellitosis. What is the diagnosis and treatment?",
+      "clue": "Allogeneic HSCT followed within 100 days by skin (palms/soles), GI (diarrhea), and liver (cholestatic jaundice) injury.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Acute graft-versus-host disease (treat with high-dose corticosteroids)",
+        "Acute hepatic veno-occlusive disease",
+        "Cytomegalovirus colitis alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute GVHD (<100 days post-allogeneic HSCT) occurs when immunocompetent donor T cells attack host MHC on skin (palms/soles rash), GI crypts (diarrhea), and bile ducts (jaundice); treat with high-dose systemic corticosteroids.<br>Distractor exclusion: SOS/VOD lacks palms/soles rash and apoptotic keratinocytes; CMV lacks the classic GVHD triad.",
+      "secondOrderClue": "Post-HSCT palms/soles rash + diarrhea + ↑ bilirubin = acute GVHD -> high-dose steroids.",
+      "phase1Pearl": "Donor CD8+/CD4+ T cells recognize host HLA disparities -> epithelial apoptosis.",
+      "phase2Hallmark": "Apoptotic keratinocytes/crypt cells + lymphocytic satellitosis; bile duct damage.",
+      "phase3Secret": "Prophylaxis with tacrolimus + methotrexate; treat acute GVHD with systemic corticosteroids.",
+      "dossierBullets": {
+        "p1": [
+          "Donor T cells attack immunocompromised host",
+          "Target triad: skin, GI tract, liver"
+        ],
+        "p2": [
+          "Apoptotic epithelial cells + lymphocytic infiltrate",
+          "Rash involves palms and soles + ↑ direct bilirubin"
+        ],
+        "p3": [
+          "1st-line Tx: high-dose systemic glucocorticoids",
+          "Prevent with HLA matching + tacrolimus/MTX"
+        ]
+      }
+    },
+    {
+      "id": "IH07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Immunodeficiency & Tx",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Chronic_Rejection",
+        "Obliterative_Arteriopathy",
+        "Bronchiolitis_Obliterans"
+      ],
+      "shortAnswer": "Chronic allograft rejection",
+      "stem": "Four years after a lung transplant, a 50-year-old man develops progressive dyspnea and an irreversible decline in FEV1. Transbronchial biopsy shows concentric fibrous obliteration of small airways (bronchiolitis obliterans). What is the diagnosis?",
+      "clue": "Late (>1 year) progressive fibrotic obliteration of allograft ducts/airways/vessels unresponsive to immunosuppression.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Chronic allograft rejection",
+        "Hyperacute antibody-mediated rejection",
+        "Acute T-cell-mediated rejection"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic rejection (months–years post-transplant) is a combined cellular + humoral (Type II + IV) response causing irreversible concentric vascular/airway fibrosis—bronchiolitis obliterans in lung, accelerated arteriosclerosis in heart, interstitial fibrosis/tubular atrophy in kidney.<br>Distractor exclusion: Hyperacute occurs in minutes; acute rejection is reversible with pulse steroids.",
+      "secondOrderClue": "Years post-transplant + bronchiolitis obliterans / concentric fibrosis = chronic rejection.",
+      "phase1Pearl": "Chronic low-grade T-cell + donor-specific Ab endothelial injury -> TGF-β smooth muscle/fibrous proliferation.",
+      "phase2Hallmark": "Concentric intimal fibrosis (heart/kidney) or bronchiolitis obliterans (lung).",
+      "phase3Secret": "Largely irreversible; optimize maintenance immunosuppression (azithromycin may slow lung BOS) or consider re-transplantation.",
+      "dossierBullets": {
+        "p1": [
+          "Mixed chronic Type II + Type IV alloimmune injury",
+          "TGF-β drives smooth muscle/fibrous obliteration"
+        ],
+        "p2": [
+          "Lung: bronchiolitis obliterans; Heart: accelerated CAD",
+          "Kidney: interstitial fibrosis + tubular atrophy"
+        ],
+        "p3": [
+          "Poorly responsive to pulse steroids",
+          "Prevent via strict adherence to tacrolimus/MMF"
+        ]
+      }
+    },
+    {
+      "id": "IH08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Transfusion, SLE & OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Acute_Hemolytic_Transfusion",
+        "ABO_Incompatibility",
+        "Stop_Transfusion"
+      ],
+      "shortAnswer": "Stop transfusion immediately, give IV normal saline",
+      "stem": "Fifteen minutes into a PRBC transfusion, a 58-year-old man develops fever (39.1°C), chills, severe flank pain, BP 82/48 mmHg, and red urine. Direct antiglobulin test on post-transfusion blood is newly positive. What is the diagnosis and immediate action?",
+      "clue": "Rapid onset of fever, flank pain, hypotension, and hemoglobinuria during PRBC infusion signals clerical ABO mismatch.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Transfusion",
+          "name": "Post-Rxn DAT / Plasma",
+          "value": "Positive / Pink (Hemolyzed)",
+          "ref": "Negative / Clear",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Stop transfusion immediately, give IV normal saline, and notify blood bank",
+        "Slow the transfusion rate and give oral acetaminophen",
+        "Administer IV furosemide and continue the unit"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute hemolytic transfusion reaction (ABO incompatibility, IgM complement-mediated intravascular hemolysis) risks DIC and ATN; IMMEDIATELY stop the transfusion, maintain IV normal saline (urine output), and return the bag for clerical/DAT check.<br>Distractor exclusion: Continuing or slowing the unit is fatal; furosemide alone without stopping/saline worsens renal ischemia.",
+      "secondOrderClue": "Minutes into PRBC + fever + flank pain + ↓ BP + red urine = AHTR -> STOP transfusion + IV NS.",
+      "phase1Pearl": "Preformed anti-A/B IgM fixes complement -> massive intravascular hemolysis -> DIC + Hb-induced ATN.",
+      "phase2Hallmark": "+DAT, pink plasma (free Hb), hemoglobinuria, ↓ haptoglobin, ↑ LDH.",
+      "phase3Secret": "Stop transfusion immediately, aggressive IV normal saline, monitor for DIC/AKI.",
+      "dossierBullets": {
+        "p1": [
+          "Clerical error -> ABO mismatch -> IgM MAC lysis",
+          "Free Hb scavenges NO and causes pigment ATN"
+        ],
+        "p2": [
+          "Positive DAT + hemoglobinemia + hemoglobinuria",
+          "Watch for DIC (↑ PT/aPTT/D-dimer, ↓ fibrinogen)"
+        ],
+        "p3": [
+          "STOP transfusion immediately + IV normal saline",
+          "Return blood bag/tubing to blood bank"
+        ]
+      }
+    },
+    {
+      "id": "IH08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Transfusion, SLE & OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "TRALI_vs_TACO",
+        "Noncardiogenic_Edema",
+        "Donor_Anti_HLA"
+      ],
+      "shortAnswer": "Transfusion-related acute lung injury (TRALI)",
+      "stem": "Two hours after receiving FFP, a 49-year-old woman develops acute hypoxemia (SpO2 84%), fever, BP 88/54 mmHg, and bilateral pulmonary infiltrates. BNP is normal (70 pg/mL) and JVP is flat. What is the diagnosis?",
+      "clue": "Acute noncardiogenic pulmonary edema (<6 hours) with fever, hypotension, and normal BNP after plasma-rich transfusion.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Transfusion-related acute lung injury (TRALI)",
+        "Transfusion-associated circulatory overload (TACO)",
+        "IgA-deficiency anaphylactic reaction"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: TRALI (#1 cause of transfusion-related mortality) occurs <6 hours post-transfusion when donor anti-HLA/anti-neutrophil antibodies prime recipient pulmonary neutrophils -> capillary leak, fever, hypotension, bilateral infiltrates, and normal BNP.<br>Distractor exclusion: TACO causes hypertension, JVD, and ↑ BNP (responds to furosemide); IgA anaphylaxis causes urticaria/stridor.",
+      "secondOrderClue": "<6h post-FFP/platelets + bilateral infiltrates + hypotension + normal BNP = TRALI.",
+      "phase1Pearl": "Donor anti-HLA/HNA antibodies activate primed neutrophils in pulmonary capillaries -> alveolar capillary leak.",
+      "phase2Hallmark": "Bilateral pulmonary infiltrates, PaO2/FiO2 <300, normal BNP/PCWP (<=18 mmHg).",
+      "phase3Secret": "Stop transfusion immediately + oxygen/mechanical ventilation + supportive fluids (diuretics are NOT helpful).",
+      "dossierBullets": {
+        "p1": [
+          "Donor anti-HLA/anti-neutrophil Abs (multipara FFP)",
+          "Two-hit neutrophil activation -> capillary leak"
+        ],
+        "p2": [
+          "Bilateral infiltrates + normal BNP + flat JVP",
+          "Hypotension + fever (TACO = HTN + ↑ BNP + JVD)"
+        ],
+        "p3": [
+          "Stop transfusion + respiratory support",
+          "Prevent by using male-only / nulliparous FFP"
+        ]
+      }
+    },
+    {
+      "id": "IH08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Transfusion, SLE & OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "SLE_Autoantibodies",
+        "Anti_dsDNA_Lupus",
+        "Type_III_Nephritis"
+      ],
+      "shortAnswer": "Anti-dsDNA and anti-Sm immune-complex deposition with complement activation",
+      "stem": "A 27-year-old woman has a malar rash sparing nasolabial folds, painless oral ulcers, pleurisy, and proteinuria. Labs show +ANA (1:640), +anti-dsDNA, +anti-Sm, and low C3/C4. Which autoantibody correlates best with lupus nephritis activity?",
+      "clue": "Distinguish the highly specific SLE marker from the marker that tracks active renal flares and complement consumption.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Anti-dsDNA and anti-Sm immune-complex deposition with complement activation",
+        "Anti-histone antibodies from hydralazine without renal involvement",
+        "Anti-SSA/SSB antibodies destroying lacrimal glands"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Both anti-dsDNA and anti-Sm are highly specific for SLE, and rising anti-dsDNA titers (with falling C3/C4) directly correlate with active lupus nephritis (wire-loop subendothelial Type III complexes).<br>Distractor exclusion: Anti-histone marks drug-induced lupus (rarely causes nephritis); anti-SSA/SSB marks Sjögren (and neonatal lupus).",
+      "secondOrderClue": "Anti-Sm = specific; Anti-dsDNA + ↓ C3/C4 = tracks lupus nephritis flare.",
+      "phase1Pearl": "Defective apoptotic debris clearance exposes nuclear antigens -> Type III immune complexes.",
+      "phase2Hallmark": "Wire-loop subendothelial IgG/C3 deposits on renal biopsy; full-house IF (IgG, IgA, IgM, C3, C1q).",
+      "phase3Secret": "Hydroxychloroquine for ALL SLE patients (screen retina); MMF/cyclophosphamide + steroids for Class III/IV nephritis.",
+      "dossierBullets": {
+        "p1": [
+          "Defective apoptotic body clearance -> anti-nuclear Abs",
+          "Anti-dsDNA complexes deposit in glomeruli"
+        ],
+        "p2": [
+          "Anti-Sm = highest specificity; Anti-dsDNA = nephritis/activity",
+          "Wire-loop capillaries + full-house IF"
+        ],
+        "p3": [
+          "Hydroxychloroquine for all SLE patients",
+          "Steroids + MMF/cyclophosphamide for severe nephritis"
+        ]
+      }
+    },
+    {
+      "id": "IH08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Transfusion, SLE & OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "IgA_Deficiency_Anaphylaxis",
+        "Washed_RBCs",
+        "Selective_IgA"
+      ],
+      "shortAnswer": "Preformed recipient anti-IgA antibodies reacting with donor IgA",
+      "stem": "Within 2 minutes of starting a blood transfusion, a 29-year-old man with a history of recurrent sinopulmonary infections and *Giardia* diarrhea develops severe bronchospasm, urticaria, and anaphylactic shock. What caused this reaction?",
+      "clue": "The most common primary immunodeficiency creates anti-IgA antibodies that trigger anaphylaxis upon exposure to standard blood products.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Preformed recipient anti-IgA antibodies reacting with donor IgA",
+        "Donor anti-HLA antibodies activating pulmonary neutrophils",
+        "ABO clerical mismatch causing IgM RBC lysis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Selective IgA deficiency (failed B-cell differentiation into IgA plasma cells) leads to recurrent sinus/GI (*Giardia*) infections and preformed anti-IgA IgG/IgE; donor plasma IgA triggers immediate anaphylaxis.<br>Distractor exclusion: TRALI takes 1–6 hours without urticaria; ABO mismatch causes fever/flank pain/hemoglobinuria.",
+      "secondOrderClue": "Sinus/Giardia history + immediate anaphylaxis to blood = Selective IgA deficiency -> washed RBCs.",
+      "phase1Pearl": "Absent serum/secretory IgA -> sensitization to exogenous IgA -> anti-IgA anaphylaxis.",
+      "phase2Hallmark": "Undetectable serum IgA (<7 mg/dL) with normal IgG and IgM.",
+      "phase3Secret": "Stop transfusion + IM epinephrine; future transfusions require WASHED RBCs or IgA-deficient donor blood.",
+      "dossierBullets": {
+        "p1": [
+          "Most common primary immunodeficiency",
+          "Anti-IgA Abs react with donor plasma IgA"
+        ],
+        "p2": [
+          "Serum IgA <7 mg/dL; normal IgG and IgM",
+          "False-negative celiac IgA tTG (check IgG DGP!)"
+        ],
+        "p3": [
+          "IM epinephrine acutely",
+          "Use washed RBCs or IgA-deficient blood products"
+        ]
+      }
+    },
+    {
+      "id": "IH08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Transfusion, SLE & OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Sjogren_Syndrome",
+        "Anti_SSA_SSB",
+        "MALT_Lymphoma_Risk"
+      ],
+      "shortAnswer": "Sjögren syndrome (monitor for parotid B-cell MALT lymphoma)",
+      "stem": "A 52-year-old woman has dry eyes, dry mouth, dental caries, positive Schirmer test, anti-SSA (Ro) and anti-SSB (La) antibodies, and persistent unilateral parotid swelling. Minor salivary gland biopsy shows lymphocytic sialadenitis. What is the diagnosis and long-term malignancy risk?",
+      "clue": "Keratoconjunctivitis sicca + xerostomia + anti-SSA/SSB carries a markedly elevated risk of non-Hodgkin lymphoma.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Sjögren syndrome (monitor for parotid B-cell MALT lymphoma)",
+        "Systemic sclerosis (monitor for renal crisis)",
+        "Sarcoidosis (monitor for hypercalcemia)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sjögren syndrome causes CD4+ T-cell destruction of lacrimal and salivary glands (anti-SSA/SSB); persistent/hard unilateral parotid enlargement warrants biopsy for extranodal marginal zone (MALT) B-cell lymphoma.<br>Distractor exclusion: Systemic sclerosis causes skin thickening and scleroderma renal crisis; sarcoidosis causes noncaseating granulomas.",
+      "secondOrderClue": "Dry eyes/mouth + anti-SSA/SSB + hard parotid swelling = Sjögren -> screen B-cell MALT lymphoma.",
+      "phase1Pearl": "CD4+ T-cell/B-cell autoimmune destruction of exocrine glands; chronic antigenic stimulation drives MALToma.",
+      "phase2Hallmark": "Lymphocytic sialadenitis on minor salivary gland biopsy; positive Schirmer tear test.",
+      "phase3Secret": "Artificial tears, pilocarpine/cevimeline (muscarinic agonists), and biopsy persistent parotid masses.",
+      "dossierBullets": {
+        "p1": [
+          "CD4+ T-cell destruction of exocrine glands",
+          "Anti-SSA (Ro) crosses placenta -> neonatal lupus/heart block"
+        ],
+        "p2": [
+          "Focal lymphocytic sialadenitis on lip biopsy",
+          "Positive Schirmer test (<5 mm in 5 min)"
+        ],
+        "p3": [
+          "Pilocarpine/cevimeline + artificial tears",
+          "40x ↑ risk of parotid B-cell MALT lymphoma"
+        ]
+      }
+    },
+    {
+      "id": "IH08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Transfusion, SLE & OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Lymphatic_OMT_Safety",
+        "Thoracic_Inlet_First",
+        "Splenic_Pump_CI"
+      ],
+      "shortAnswer": "Thoracic inlet first; defer splenic pump in splenomegaly",
+      "stem": "A 24-year-old man recovering from viral mononucleosis has mild residual splenomegaly and axillary/cervical lymphadenopathy. Which lymphatic OMT plan is safe and follows proper biomechanical sequencing?",
+      "clue": "Lymphatic drainage must always open centrally before moving peripherally, and splenomegaly is a strict contraindication to splenic pump.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Release thoracic inlet first, then diaphragm/rib raising; defer splenic pump in splenomegaly",
+        "Perform vigorous splenic pump directly over the left upper quadrant",
+        "Start with distal pedal pump without opening the thoracic inlet"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Always open the thoracic inlet (terminal lymphatic duct drainage) FIRST, followed by respiratory diaphragm/rib raising; strictly avoid splenic pump or vigorous LUQ compression in EBV/splenomegaly (risk of splenic rupture) and defer pumps in active bacteremia/DVT/cancer.<br>Distractor exclusion: Splenic pump in splenomegaly risks rupture; distal-first pumps back up fluid against a closed inlet.",
+      "secondOrderClue": "Lymphatic OMT = thoracic inlet FIRST -> diaphragm -> peripheral; NEVER splenic pump in splenomegaly.",
+      "phase1Pearl": "Thoracic duct (left) and right lymphatic duct empty into subclavian-IJ venous junctions.",
+      "phase2Hallmark": "Left 7th–8th ICS Chapman point (spleen); splenomegaly thins capsule.",
+      "phase3Secret": "Thoracic inlet MFR -> respiratory diaphragm doming -> gentle rib raising; defer splenic pump until splenomegaly resolves.",
+      "dossierBullets": {
+        "p1": [
+          "Lymphatics drain at left/right venous angles (thoracic inlet)",
+          "Splenic capsule is fragile in EBV/hematologic splenomegaly"
+        ],
+        "p2": [
+          "Check for splenomegaly, DVT, sepsis, and active cancer",
+          "Proximal-to-distal sequence prevents congestion"
+        ],
+        "p3": [
+          "Thoracic inlet FIRST -> diaphragm -> peripheral",
+          "Splenic pump strictly contraindicated in splenomegaly"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

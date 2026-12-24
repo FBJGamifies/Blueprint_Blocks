@@ -1,0 +1,2548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>01. GI Pathology — Diagnostic Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (94vw x 92dvh via external CSS) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed &amp; Re-Queued</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "01. GI Pathology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-7 // GI Pathology XR Raid",
+    "lectureTag": "Block_01_GI_Pathology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Upper GI & Malabsorption"
+    },
+    {
+      "id": "cat_2",
+      "label": "Lower GI & Vascular"
+    },
+    {
+      "id": "cat_3",
+      "label": "Hepatobiliary, Pancreas & OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "ESOPHAGEAL & BARRETT",
+      "particleColor": "#f5dc62",
+      "gridRgb": "140, 120, 50",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "GASTRITIS & PUD",
+      "particleColor": "#ff6b6b",
+      "gridRgb": "150, 65, 65",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "MALABSORPTION",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "IBD (CROHN VS UC)",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "ISCHEMIA & VOLVULUS",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "BILIARY & PANCREATITIS",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "CIRRHOSIS & METABOLIC",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "GI EXAM & OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Esophageal Motility, Tears & Barrett Esophagus",
+      "badgeMeta": "CP 7.4 / 7.9 • Foregut",
+      "etiology": "Achalasia (myenteric plexus loss or Chagas), Zenker (Killian dehiscence), Boerhaave/Mallory-Weiss (retching), GERD (chronic acid reflux).",
+      "pathogenesis": "Achalasia: loss of NO/VIP inhibitory ganglion cells -> failure of LES relaxation. Barrett: stem cell reprogramming from squamous to intestinal goblet-cell columnar epithelium.",
+      "hallmarks": "Achalasia: 'bird-beak' barium swallow, high LES pressure. Barrett: salmon-colored mucosa + goblet cells. Boerhaave: pneumomediastinum + left pleural effusion.",
+      "clinical": "Achalasia: dysphagia to both solids and liquids. Zenker: halitosis + regurgitation. Mallory-Weiss: painless hematemesis. Boerhaave: severe chest pain + subcutaneous emphysema.",
+      "management": "Achalasia: pneumatic dilation or Heller myotomy. Barrett: PPI + endoscopic surveillance. Boerhaave: emergent surgical repair. Guild Master's Secret: Dysphagia to solids AND liquids = motility (achalasia); solids only = mechanical."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Gastritis & Peptic Ulcer Disease (PUD)",
+      "badgeMeta": "CP 7.10 • Gastric & Duodenal",
+      "etiology": "Autoimmune gastritis (anti-parietal/IF antibodies), H. pylori antral gastritis, NSAIDs (↓ PGE2), Curling (burns) & Cushing (↑ ICP) stress ulcers.",
+      "pathogenesis": "Autoimmune: T-cell destruction of body/fundus parietal cells -> achlorhydria + ↑ gastrin -> ECL hyperplasia. H. pylori: urease + cagA -> ↓ D-cell somatostatin. NSAIDs: ↓ COX-1 PGE2 mucus/HCO3-.",
+      "hallmarks": "Autoimmune: megaloblastic B12 anemia (↑ MMA, ↑ homocysteine), ECL carcinoid risk. Duodenal ulcer: clean punched-out base, Brunner gland hypertrophy. Gastric ulcer biopsy rules out malignancy.",
+      "clinical": "Duodenal ulcer pain improves with meals; gastric ulcer pain worsens with meals. Posterior duodenal ulcer perforation -> gastroduodenal artery hemorrhage.",
+      "management": "H. pylori: bismuth quadruple or PPI + clarithromycin + amoxicillin. Posterior duodenal bleed: endoscopic hemostasis + IV PPI. Guild Master's Secret: Posterior duodenal ulcer -> gastroduodenal artery; anterior -> free air."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Malabsorption & Small Bowel Pathology",
+      "badgeMeta": "CP 7.3 / 7.11 • Midgut Absorption",
+      "etiology": "Celiac disease (HLA-DQ2/DQ8 gliadin), Whipple disease (Tropheryma whipplei), lactase deficiency, abetalipoproteinemia (MTP gene).",
+      "pathogenesis": "Celiac: tTG deamidates gliadin -> CD4+ IFN-γ/IL-21 + CD8+ intraepithelial lymphocytes destroy distal duodenal/proximal jejunal villi. Whipple: macrophage inability to clear T. whipplei.",
+      "hallmarks": "Celiac: IgA anti-tTG, anti-endomysial, blunted villi, crypt hyperplasia, abnormal D-xylose. Whipple: PAS+ foamy macrophages in lamina propria. Abetalipoproteinemia: acanthocytes + lipid-laden enterocytes.",
+      "clinical": "Celiac: steatorrhea, IDA, dermatitis herpetiformis. Whipple: CAN triad (Cardiac, Arthralgias, Neurologic) + late diarrhea. Lactase: osmotic diarrhea + ↓ stool pH + ↑ breath H2.",
+      "management": "Celiac: strict gluten-free diet (check total IgA first). Whipple: IV ceftriaxone then prolonged TMP-SMX. Guild Master's Secret: Abnormal D-xylose = mucosal defect (celiac); normal D-xylose = pancreatic insufficiency."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Inflammatory Bowel Disease (Crohn vs. UC)",
+      "badgeMeta": "CP 7.5 • Autoimmune Colitis",
+      "etiology": "Crohn disease (NOD2, smoking worsens, terminal ileum/skip lesions) vs. Ulcerative colitis (smoking protective, rectum-continuous colon).",
+      "pathogenesis": "Crohn: Th1/Th17 transmural granulomatous inflammation -> fistulas, strictures, fat malabsorption -> Ca-oxalate stones. UC: Th2 mucosal/submucosal inflammation -> crypt abscesses.",
+      "hallmarks": "Crohn: cobblestone mucosa, creeping fat, noncaseating granulomas, 'string sign'. UC: friable pseudopolyps, 'lead-pipe' loss of haustra, p-ANCA+, PSC association.",
+      "clinical": "Crohn: RLQ pain, non-bloody/bloody diarrhea, perianal fistulas. UC: bloody diarrhea, tenesmus, toxic megacolon (avoid colonoscopy/loperamide).",
+      "management": "Crohn: steroids, thiopurines, anti-TNF (infliximab). UC: 5-ASA (mesalamine), steroids, infliximab, curative colectomy. Guild Master's Secret: Toxic megacolon (>6 cm) = NPO, NG suction, IV steroids, surgical consult; NO colonoscopy."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Mesenteric Ischemia, Diverticular & Volvulus",
+      "badgeMeta": "CP 7.6 / 7.8 • Bowel Emergencies",
+      "etiology": "Acute mesenteric ischemia (AFib SMA embolus), ischemic colitis (splenic flexure/rectosigmoid watersheds), diverticulosis/diverticulitis (LLQ), sigmoid/cecal volvulus.",
+      "pathogenesis": "SMA occlusion -> transmural small bowel necrosis -> lactic acidosis. Diverticula: ↑ intraluminal pressure -> mucosa/submucosa herniate where vasa recta penetrate taeniae coli.",
+      "hallmarks": "Mesenteric ischemia: pain out of proportion + pneumatosis intestinalis. Sigmoid volvulus: 'coffee-bean' sign pointing to RUQ. Diverticulitis: pericolic fat stranding on CT.",
+      "clinical": "Ischemic colitis: LLQ pain + bloody diarrhea after hypotension. Diverticulosis: painless hematochezia. Diverticulitis: LLQ pain, fever, leukocytosis (avoid acute colonoscopy).",
+      "management": "Mesenteric ischemia: emergent laparotomy + revascularization. Sigmoid volvulus (stable): flexible sigmoidoscopy decompression. Guild Master's Secret: Pain out of proportion + AFib = acute SMA embolism; colon watersheds = Griffith & Sudeck points."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_3",
+      "entity": "Bilirubin Disorders, Gallstones & Pancreatitis",
+      "badgeMeta": "CP 7.1 / 7.2 / 7.7 • Hepatobiliary",
+      "etiology": "Gilbert/Crigler-Najjar (UGT1A1), Dubin-Johnson/Rotor (MRP2), cholesterol vs. pigment gallstones, acute/chronic pancreatitis (gallstones/EtOH).",
+      "pathogenesis": "Gallstones: cholesterol supersaturation/stasis -> cystic duct obstruction -> cholecystitis; CBD stone -> ascending cholangitis. Pancreatitis: premature trypsinogen -> zymogen autodigestion.",
+      "hallmarks": "Dubin-Johnson: black liver pigment, ↑ urine coproporphyrin I. Acute pancreatitis: lipase > 3x ULN, fat necrosis (saponification -> ↓ Ca2+). Chronic: chain-of-lakes duct, calcifications, ↓ fecal elastase.",
+      "clinical": "Charcot triad (RUQ pain, fever, jaundice) -> Reynolds pentad (+ shock, AMS). Gallstone ileus: Rigler triad (pneumobilia, SBO, ectopic stone). Pancreatitis: epigastric pain radiating to back + Cullen/Grey Turner.",
+      "management": "Cholecystitis: IV fluids, abx, cholecystectomy. Cholangitis: IV abx + urgent ERCP decompression. Pancreatitis: aggressive LR + early PO/enteral nutrition. Guild Master's Secret: Rigler triad = cholecystoduodenal fistula -> stone at ileocecal valve."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Cirrhosis, Portal HTN & Metabolic Liver Disease",
+      "badgeMeta": "CP 7.1 / 7.2 • Chronic Liver",
+      "etiology": "Alcoholic/MASLD steatohepatitis, hemochromatosis (HFE C282Y), Wilson disease (ATP7B chr 13), α1-AT deficiency (SERPINA1), PBC (AMA+) vs. PSC (p-ANCA+).",
+      "pathogenesis": "Stellate (Ito) cell TGF-β -> collagen in space of Disse -> sinusoidal resistance -> portal HTN. Hemochromatosis: ↓ hepcidin -> ↑ Fe absorption. Wilson: ↓ ceruloplasmin -> Cu in liver/basal ganglia/Descemet.",
+      "hallmarks": "Alcohol: AST:ALT >= 2:1, Mallory-Denk hyaline. Hemochromatosis: ↑ ferritin/Fe, ↓ TIBC, Prussian blue. α1-AT: PAS+ diastase-resistant globules + panacinar emphysema. PBC: florid duct lesions.",
+      "clinical": "Portal HTN: varices, ascites (SAAG >= 1.1), caput medusae, asterixis. Hemochromatosis: bronze diabetes + pseudogout + HCC. Wilson: Kayser-Fleischer rings + parkinsonism <40y.",
+      "management": "Varices: octreotide + ceftriaxone + banding + propranolol. Wilson: penicillamine/trientine + zinc. Hemochromatosis: serial phlebotomy. Guild Master's Secret: SAAG >= 1.1 g/dL = portal HTN; SBP PMNs >= 250 = IV cefotaxime + albumin."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "GI Diagnostics & Viscerosomatic OMT",
+      "badgeMeta": "CP 7.16 / 7.17 • Integration & OMT",
+      "etiology": "Portosystemic anastomoses, Meckel diverticulum (vitelline duct), Hirschsprung (RET neural crest), GI viscerosomatics (T5–T9, T10–T11, T12–L2) & Chapman points.",
+      "pathogenesis": "Foregut (T5–T9, vagus, celiac ganglion); midgut (T10–T11, vagus, SMA ganglion); hindgut (T12–L2, S2–S4 pelvic splanchnic, IMA ganglion).",
+      "hallmarks": "Meckel: 'Rule of 2s', Tc-99m pertechnetate scan (ectopic gastric mucosa). Hirschsprung: absent Auerbach/Meissner ganglion cells -> megacolon proximal to constricted rectum.",
+      "clinical": "Boerhaave/varices/appendicitis red flags. Right-sided T5–T9 Chapman/paraspinal hypertonicity -> gallbladder/liver; left T5–T9 -> stomach; T12–L2 -> colon/rectum.",
+      "management": "Treat thoracic inlet first, rib raising to balance sympathetics, sacral rocking/OA-AA-C2 for vagal/pelvic parasympathetics; defer deep abdominal/visceral OMT in acute abdomen/peritonitis/varices. Guild Master's Secret: Foregut T5–T9, Midgut T10–T11, Hindgut T12–L2."
+    }
+  ],
+  "questions": [
+    {
+      "id": "GP01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Motility, GERD & Barrett",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Achalasia_Motility",
+        "Solids_And_Liquids",
+        "Bird_Beak"
+      ],
+      "shortAnswer": "Achalasia (myenteric plexus loss)",
+      "stem": "A 42-year-old woman reports 18 months of progressive dysphagia to both solids and liquids accompanied by regurgitation of undigested food at night. Barium esophagram demonstrates a dilated esophagus tapering smoothly to a 'bird-beak' narrowing at the gastroesophageal junction. Which diagnosis best explains her presentation?",
+      "clue": "Dysphagia to BOTH solids and liquids from the outset points to a motility disorder rather than a fixed mechanical stricture. Look for smooth distal tapering on barium swallow.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Achalasia (loss of LES inhibitory neurons)",
+        "Esophageal squamous cell carcinoma",
+        "Zenker pharyngoesophageal diverticulum"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Achalasia presents with dysphagia to both solids and liquids and a 'bird-beak' appearance at the LES due to impaired relaxation.<br>Distractor exclusion: Esophageal carcinoma causes progressive solids-then-liquids dysphagia with weight loss; Zenker diverticulum causes upper cervical dysphagia, halitosis, and gurgling.",
+      "secondOrderClue": "Dysphagia to solids AND liquids + bird-beak barium swallow = Achalasia.",
+      "phase1Pearl": "Degeneration of nitric oxide and VIP inhibitory neurons in Auerbach myenteric plexus prevents LES relaxation.",
+      "phase2Hallmark": "Manometry shows elevated resting LES pressure and absent distal esophageal peristalsis.",
+      "phase3Secret": "Treat with pneumatic balloon dilation or laparoscopic Heller myotomy (botulinum toxin if poor surgical candidate).",
+      "dossierBullets": {
+        "p1": [
+          "Loss of NO/VIP inhibitory ganglion cells in myenteric plexus",
+          "Secondary achalasia can occur in Chagas disease (Trypanosoma cruzi)"
+        ],
+        "p2": [
+          "'Bird-beak' tapering on barium swallow",
+          "High resting LES pressure and aperistalsis on manometry"
+        ],
+        "p3": [
+          "Dysphagia to both solids and liquids",
+          "Pneumatic dilation or Heller myotomy"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Motility, GERD & Barrett",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Barrett_Metaplasia",
+        "GERD_Adaptation",
+        "Stem_Cell_Reprogramming"
+      ],
+      "shortAnswer": "Stem cell reprogramming to goblet cells",
+      "stem": "A 56-year-old man with 15 years of poorly controlled gastroesophageal reflux undergoes upper endoscopy, which reveals tongues of salmon-colored mucosa extending 4 cm above the gastroesophageal junction. Biopsy confirms Barrett esophagus without dysplasia. Which cellular mechanism drives this mucosal transformation?",
+      "clue": "Metaplasia is an adaptive substitution of one mature cell type for another better suited to chronic acid stress. Identify the specific histologic hallmark required for US diagnosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Reprogramming of stem cells into intestinal columnar epithelium with goblet cells",
+        "Direct transdifferentiation of submucosal fibroblasts into squamous cells",
+        "Neoplastic clonal expansion of parietal cells into the distal esophagus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic acid exposure reprograms esophageal basal stem cells into nonciliated intestinal-type columnar epithelium containing mucin-producing goblet cells.<br>Distractor exclusion: Fibroblasts do not transdifferentiate into squamous mucosa here; parietal cells do not undergo clonal expansion into the esophagus.",
+      "secondOrderClue": "Barrett esophagus = squamous -> intestinal columnar metaplasia WITH goblet cells.",
+      "phase1Pearl": "Stem cell reprogramming replaces nonkeratinized stratified squamous mucosa with acid-resistant intestinal goblet-cell epithelium.",
+      "phase2Hallmark": "Endoscopy shows salmon-colored tongues; histology requires goblet cells (intestinal metaplasia).",
+      "phase3Secret": "Persistent acid insult risks progression through dysplasia to lower-third esophageal adenocarcinoma.",
+      "dossierBullets": {
+        "p1": [
+          "Chronic GERD reprograms basal stem cells",
+          "Reversible early if acid reflux is controlled"
+        ],
+        "p2": [
+          "Salmon-colored mucosa above GEJ",
+          "Intestinal-type columnar epithelium with goblet cells"
+        ],
+        "p3": [
+          "Treat with PPI and endoscopic surveillance",
+          "Precursor to esophageal adenocarcinoma"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Motility, GERD & Barrett",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Boerhaave_Syndrome",
+        "Pneumomediastinum",
+        "Transmural_Rupture"
+      ],
+      "shortAnswer": "Boerhaave transmural esophageal rupture",
+      "stem": "A 49-year-old man develops sudden, excruciating retrosternal chest pain radiating to the back after forceful vomiting following an alcohol binge. Physical examination reveals subcutaneous crepitus in the supraclavicular fossa, and chest imaging shows pneumomediastinum and a left-sided pleural effusion. Which structural pathology accounts for these findings?",
+      "clue": "Forced retching against a closed glottis sharply spikes intraesophageal pressure, threatening full-thickness rupture. Subcutaneous air and left pleural effusion distinguish this from a superficial mucosal tear.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Transmural rupture of the distal esophagus (Boerhaave syndrome)",
+        "Superficial longitudinal mucosal tear at the GEJ (Mallory-Weiss)",
+        "False diverticulum herniating through Killian dehiscence (Zenker)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Boerhaave syndrome is a full-thickness transmural esophageal rupture (typically left posterolateral distal esophagus) causing pneumomediastinum, Hamman crunch, subcutaneous emphysema, and left pleural effusion.<br>Distractor exclusion: Mallory-Weiss is a partial-thickness mucosal/submucosal tear causing painful or painless hematemesis without pneumomediastinum; Zenker is a chronic upper esophageal outpouching.",
+      "secondOrderClue": "Forceful vomiting + subcutaneous emphysema + pneumomediastinum = Boerhaave syndrome.",
+      "phase1Pearl": "Lack of a serosal layer in the esophagus facilitates rapid spread of air and gastric contents into the mediastinum.",
+      "phase2Hallmark": "Water-soluble contrast esophagram (Gastrografin) confirms the site of perforation; avoid barium initially.",
+      "phase3Secret": "Manage as a surgical emergency with NPO, broad-spectrum IV antibiotics, and operative repair.",
+      "dossierBullets": {
+        "p1": [
+          "Barogenic transmural tear of distal left posterolateral esophagus",
+          "Lack of serosa allows rapid mediastinitis"
+        ],
+        "p2": [
+          "Pneumomediastinum, subcutaneous crepitus, left pleural effusion",
+          "High pleural fluid amylase"
+        ],
+        "p3": [
+          "Emergent IV antibiotics and surgical repair",
+          "Avoid oral intake and blind NG tube placement"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Motility, GERD & Barrett",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Zenker_Diverticulum",
+        "Killian_Dehiscence",
+        "Halitosis"
+      ],
+      "shortAnswer": "Zenker false diverticulum",
+      "stem": "A 74-year-old man presents with a 1-year history of halitosis, neck gurgling during swallowing, and regurgitation of foul-smelling undigested food several hours after meals. Physical exam notes a soft, compressible left-sided cervical mass. Which diagnosis is most likely?",
+      "clue": "Think of an elderly male with foul-smelling regurgitation of undigested food and halitosis arising from a posterior hypopharyngeal outpouching.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Zenker diverticulum herniating through Killian dehiscence",
+        "Traction diverticulum caused by mediastinal TB lymphadenitis",
+        "Plummer-Vinson esophageal web with iron deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Zenker diverticulum is a false (pulsation) diverticulum of mucosa/submucosa herniating posteriorly through Killian dehiscence between the inferior pharyngeal constrictor and cricopharyngeus.<br>Distractor exclusion: Traction diverticula are mid-esophageal true diverticula from healed granulomatous nodes; Plummer-Vinson causes upper esophageal webs with koilonychia and glossitis.",
+      "secondOrderClue": "Elderly male + halitosis + undigested food regurgitation = Zenker diverticulum.",
+      "phase1Pearl": "Cricopharyngeal spasm increases intraluminal hypopharyngeal pressure, forcing mucosa through Killian triangle.",
+      "phase2Hallmark": "Barium swallow shows a posterior pouch at C5–C6; avoid blind endoscopy/NG intubation due to perforation risk.",
+      "phase3Secret": "Treat with surgical cricopharyngeal myotomy and diverticulectomy.",
+      "dossierBullets": {
+        "p1": [
+          "False diverticulum (mucosa + submucosa only)",
+          "Herniates through Killian dehiscence above cricopharyngeus"
+        ],
+        "p2": [
+          "Posterior cervical pouch on barium esophagram",
+          "Risk of aspiration pneumonia"
+        ],
+        "p3": [
+          "Halitosis + regurgitation of undigested food",
+          "Cricopharyngeal myotomy; avoid blind endoscopy"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Motility, GERD & Barrett",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Plummer_Vinson",
+        "Esophageal_Web",
+        "SCC_Risk"
+      ],
+      "shortAnswer": "Plummer-Vinson triad",
+      "stem": "A 52-year-old woman presents with fatigue, brittle spoon-shaped nails, beefy red tongue, and difficulty swallowing solid foods. Complete blood count shows microcytic hypochromic anemia, and barium swallow reveals a thin upper esophageal web. This syndrome increases her long-term risk for which complication?",
+      "clue": "Recognize the classic triad of iron-deficiency anemia, dysphagia, and esophageal webs. Remember its malignant potential.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "8.4 g/dL",
+          "ref": "12.0–16.0 g/dL",
+          "status": "low"
+        },
+        {
+          "category": "CBC",
+          "name": "MCV",
+          "value": "68 fL",
+          "ref": "80–100 fL",
+          "status": "low"
+        },
+        {
+          "category": "Iron",
+          "name": "Serum Ferritin",
+          "value": "7 ng/mL",
+          "ref": "15–150 ng/mL",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Esophageal squamous cell carcinoma",
+        "Barrett-associated esophageal adenocarcinoma",
+        "Gastric MALT lymphoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Plummer-Vinson syndrome (iron-deficiency anemia, postcricoid esophageal webs, atrophic glossitis) carries an increased risk of upper/postcricoid esophageal squamous cell carcinoma.<br>Distractor exclusion: Adenocarcinoma arises from Barrett esophagus in the lower third; MALT lymphoma is driven by H. pylori in the stomach.",
+      "secondOrderClue": "Plummer-Vinson = IDA + esophageal web + glossitis -> risk of esophageal SCC.",
+      "phase1Pearl": "Severe iron deficiency impairs epithelial turnover in the postcricoid hypopharynx and upper esophagus.",
+      "phase2Hallmark": "Microcytic anemia with low ferritin, koilonychia, and thin upper esophageal webs on barium swallow.",
+      "phase3Secret": "Treat with oral iron repletion (often resolves web) and endoscopic dilation if dysphagia persists.",
+      "dossierBullets": {
+        "p1": [
+          "Severe iron deficiency impairs mucosal repair",
+          "Forms thin mucosal webs in upper esophagus"
+        ],
+        "p2": [
+          "Microcytic hypochromic anemia, koilonychia, glossitis",
+          "Upper esophageal web on barium swallow"
+        ],
+        "p3": [
+          "Iron supplementation + surveillance for upper esophageal SCC",
+          "Dilation if refractory"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Motility, GERD & Barrett",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Eosinophilic_Esophagitis",
+        "Food_Impaction",
+        "Topical_Steroids"
+      ],
+      "shortAnswer": "Swallowed topical fluticasone/budesonide",
+      "stem": "A 26-year-old man with a history of asthma and allergic rhinitis presents with recurrent solid-food impaction. Upper endoscopy reveals concentric tracheal-like rings ('feline esophagus') and linear furrows, and biopsy shows >15 eosinophils per high-power field that fail to respond to high-dose PPI therapy. What is the most appropriate first-line pharmacologic treatment?",
+      "clue": "An atopic young adult with trachealization of the esophagus and >15 eosinophils/HPF has eosinophilic esophagitis (EoE). How are steroids delivered to the esophageal mucosa?",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Swallowed topical corticosteroids (fluticasone or budesonide)",
+        "High-dose systemic IV methylprednisolone",
+        "Oral fluconazole for 14 days"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Eosinophilic esophagitis is treated first-line with swallowed (topical) corticosteroids such as fluticasone or budesonide alongside elimination diets.<br>Distractor exclusion: Systemic IV steroids are unnecessary for uncomplicated EoE; fluconazole treats Candida esophagitis (white plaques + pseudohyphae).",
+      "secondOrderClue": "Atopic young male + tracheal rings + >=15 eos/HPF = EoE -> swallowed topical steroids.",
+      "phase1Pearl": "Food-allergen-driven Th2 (IL-5, IL-13, eotaxin-3) inflammation recruits eosinophils to the esophageal epithelium.",
+      "phase2Hallmark": "Endoscopic concentric rings ('feline esophagus'), linear furrows, and >=15 eosinophils/HPF.",
+      "phase3Secret": "Swallowed fluticasone/budesonide + food elimination diet (6-food elimination).",
+      "dossierBullets": {
+        "p1": [
+          "Allergen-driven Th2 (IL-5, IL-13) eosinophilic infiltration",
+          "Distinct from GERD (<15 eos/HPF, distal only)"
+        ],
+        "p2": [
+          "Concentric rings ('feline esophagus') & linear furrows",
+          "Biopsy: >=15 eosinophils/HPF"
+        ],
+        "p3": [
+          "Swallowed topical fluticasone or budesonide",
+          "Six-food elimination diet"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Gastritis & Peptic Ulcer Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Autoimmune_Gastritis",
+        "Pernicious_Anemia",
+        "Parietal_Cell_Loss"
+      ],
+      "shortAnswer": "Autoimmune metaplastic atrophic gastritis",
+      "stem": "A 58-year-old woman with Hashimoto thyroiditis presents with progressive fatigue, symmetric paresthesias in her feet, and loss of vibration sense. Labs reveal macrocytic anemia with hypersegmented neutrophils, elevated serum gastrin, and elevated methylmalonic acid. Upper endoscopy shows mucosal atrophy confined to the gastric body and fundus. Which diagnosis explains this presentation?",
+      "clue": "Autoimmune destruction of body/fundus parietal cells eliminates both HCl and intrinsic factor, causing B12 deficiency and compensatory G-cell hypergastrinemia.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Autoimmune gastritis (pernicious anemia)",
+        "Helicobacter pylori antral gastritis",
+        "Zollinger-Ellison syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Autoimmune gastritis targets parietal cells in the gastric body/fundus via anti-parietal cell and anti-intrinsic factor antibodies, leading to B12 deficiency (↑ MMA, subacute combined degeneration) and reactive hypergastrinemia.<br>Distractor exclusion: H. pylori predominantly affects the antrum and causes duodenal ulcers without anti-IF antibodies; Zollinger-Ellison causes hypergastrinemia with hyperacidity and multiple duodenal ulcers.",
+      "secondOrderClue": "Body/fundus atrophy + ↑ gastrin + ↑ MMA + Hashimoto = Autoimmune gastritis.",
+      "phase1Pearl": "CD4+ T-cell and autoantibody destruction of parietal cells causes achlorhydria and loss of intrinsic factor.",
+      "phase2Hallmark": "Megaloblastic anemia (MCV >100, hypersegmented PMNs), ↑ MMA, ↑ homocysteine, and antiparietal/anti-IF antibodies.",
+      "phase3Secret": "Treat with lifelong parenteral (IM) or high-dose vitamin B12 and monitor for ECL carcinoid/gastric adenocarcinoma.",
+      "dossierBullets": {
+        "p1": [
+          "Anti-parietal cell & anti-IF antibodies destroy body/fundus",
+          "Loss of acid -> antral G-cell hypergastrinemia -> ECL hyperplasia"
+        ],
+        "p2": [
+          "Megaloblastic anemia + hypersegmented PMNs",
+          "↑ MMA + ↑ homocysteine"
+        ],
+        "p3": [
+          "Lifelong IM vitamin B12 replacement",
+          "Increased risk of gastric carcinoid & adenocarcinoma"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Gastritis & Peptic Ulcer Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "H_Pylori_Somatostatin",
+        "Gastrin_Hypersecretion",
+        "Urease_NH3"
+      ],
+      "shortAnswer": "Loss of antral D-cell somatostatin",
+      "stem": "A 44-year-old man has epigastric burning pain that improves immediately after eating and wakes him at 2:00 AM. Urease breath testing is positive, and endoscopy reveals a clean, punched-out duodenal bulb ulcer. How does H. pylori colonization of the gastric antrum drive excess acid production?",
+      "clue": "Antral inflammation damages a specific inhibitory endocrine cell, removing the physiologic brake on G-cell gastrin release.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Decreased antral D-cell somatostatin -> uninhibited G-cell gastrin secretion",
+        "Direct stimulation of parietal H+/K+-ATPase by bacterial CagA protein",
+        "Autoimmune destruction of chief cells leading to rebound acid surge"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: H. pylori antral gastritis destroys somatostatin-producing D cells, removing tonic inhibition on G cells -> ↑ gastrin -> ↑ parietal cell HCl secretion -> duodenal ulceration.<br>Distractor exclusion: CagA drives epithelial injury/oncogenesis rather than directly binding H+/K+-ATPase; chief cells secrete pepsinogen, not acid.",
+      "secondOrderClue": "H. pylori antral gastritis -> ↓ D-cell somatostatin -> ↑ gastrin -> duodenal ulcer.",
+      "phase1Pearl": "Urease splits urea into NH3 + CO2 to neutralize gastric acid; urease-generated ammonia and cytotoxins injure antral D cells.",
+      "phase2Hallmark": "Clean, punched-out duodenal ulcer with Brunner gland hypertrophy; positive urea breath or stool antigen test.",
+      "phase3Secret": "Eradicate with bismuth quadruple therapy (PPI + bismuth + metronidazole + tetracycline) for 14 days.",
+      "dossierBullets": {
+        "p1": [
+          "Urease produces NH3 cloud to survive gastric acid",
+          "Antral D-cell injury -> ↓ somatostatin -> ↑ gastrin"
+        ],
+        "p2": [
+          "Clean punched-out ulcer in anterior/posterior duodenal bulb",
+          "Urea breath test or stool antigen positive"
+        ],
+        "p3": [
+          "Pain improves with food, wakes patient at night",
+          "Bismuth quadruple therapy x 14 days"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Gastritis & Peptic Ulcer Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Posterior_Duodenal_Ulcer",
+        "Gastroduodenal_Artery",
+        "Upper_GI_Bleed"
+      ],
+      "shortAnswer": "Gastroduodenal artery erosion",
+      "stem": "A 63-year-old man with chronic knee osteoarthritis taking daily naproxen presents to the ED with massive hematemesis, melena, and hypotension (BP 82/48 mmHg). Urgent endoscopy identifies a deep, actively spurting ulcer on the posterior wall of the first portion of the duodenum. Erosion into which vessel is responsible for this hemorrhage?",
+      "clue": "Anatomically, posterior duodenal bulb ulcers erode into a major branch of the celiac trunk running directly behind the first part of the duodenum.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Gastroduodenal artery",
+        "Left gastric artery",
+        "Superior mesenteric artery"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Posterior duodenal ulcers erode into the gastroduodenal artery, producing life-threatening upper GI hemorrhage.<br>Distractor exclusion: The left gastric artery supplies the lesser curvature of the stomach (classic site for bleeding gastric ulcers); the SMA crosses anterior to the third part of the duodenum.",
+      "secondOrderClue": "Posterior duodenal ulcer = gastroduodenal artery bleed; lesser curvature gastric ulcer = left gastric artery.",
+      "phase1Pearl": "NSAID inhibition of COX-1 reduces PGE2-mediated mucosal blood flow, mucus, and bicarbonate secretion.",
+      "phase2Hallmark": "Melena/hematemesis with elevated BUN:Cr ratio (>20:1) due to digested blood protein absorption.",
+      "phase3Secret": "Resuscitate with IV fluids/PRBCs, give IV PPI, and perform urgent endoscopic hemostasis.",
+      "dossierBullets": {
+        "p1": [
+          "COX-1 inhibition -> ↓ PGE2 -> impaired mucosal defense",
+          "Posterior D1 lies directly over gastroduodenal artery"
+        ],
+        "p2": [
+          "Elevated BUN:Cr (>20:1) from GI blood digestion",
+          "Active arterial spurting on EGD"
+        ],
+        "p3": [
+          "Resuscitation + IV PPI + endoscopic clipping/thermal therapy",
+          "Anterior D1 ulcer -> free air under diaphragm"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Gastritis & Peptic Ulcer Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Curling_Ulcer",
+        "Hypovolemic_Ischemia",
+        "Burn_Stress_Ulcer"
+      ],
+      "shortAnswer": "Curling stress ulcer",
+      "stem": "A 31-year-old man admitted to the burn ICU with 45% total body surface area full-thickness thermal burns develops coffee-ground emesis and melena on hospital day 5. Nasogastric lavage confirms fresh upper GI bleeding from multiple shallow gastric erosions. Which stress-ulcer pathophysiology explains his bleed?",
+      "clue": "Severe burns trigger profound hypovolemia and splanchnic vasoconstriction, starving the gastric mucosa of oxygen and bicarbonate buffer.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Curling ulcer from burn-induced hypovolemia and gastric mucosal ischemia",
+        "Cushing ulcer from vagal hyperstimulation due to elevated intracranial pressure",
+        "Dieulafoy lesion from a congenital submucosal arterial malformation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Curling ulcers occur in severe burn or trauma patients due to hypovolemia causing splanchnic vasoconstriction and acute ischemic necrosis of the gastric mucosa.<br>Distractor exclusion: Cushing ulcers occur with elevated ICP/head trauma via vagal stimulation of parietal cell acid secretion; Dieulafoy lesions are dilated aberrant submucosal arteries.",
+      "secondOrderClue": "Severe burns + GI bleed = Curling ulcer (hypovolemic mucosal ischemia).",
+      "phase1Pearl": "Hypovolemia triggers sympathetic splanchnic vasoconstriction, leading to superficial mucosal ischemia and sloughing.",
+      "phase2Hallmark": "Multiple shallow gastric/duodenal erosions without surrounding fibrosis (unlike chronic PUD).",
+      "phase3Secret": "Provide stress ulcer prophylaxis (PPI) in ICU patients with major burns, coagulopathy, or mechanical ventilation.",
+      "dossierBullets": {
+        "p1": [
+          "Burn-induced hypovolemia -> splanchnic vasoconstriction",
+          "Mucosal ischemia impairs H+ back-diffusion barrier"
+        ],
+        "p2": [
+          "Multiple shallow acute mucosal erosions",
+          "Coffee-ground emesis + ↓ hemoglobin"
+        ],
+        "p3": [
+          "ICU PPI prophylaxis for major burns/ventilation",
+          "Contrast with Cushing ulcer (↑ ICP -> ↑ vagal ACh)"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Gastritis & Peptic Ulcer Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Menetrier_Disease",
+        "TGF_Alpha",
+        "Protein_Losing"
+      ],
+      "shortAnswer": "TGF-α hyperplasia of mucus cells",
+      "stem": "A 50-year-old man presents with weight loss, peripheral edema, and chronic epigastric pain. Labs reveal severe hypoalbuminemia, and upper endoscopy shows massive, tortuous 'brain-like' rugal folds in the gastric body and fundus with markedly reduced acid output. Excess signaling of which mediator drives this condition?",
+      "clue": "Think of giant hypertrophic gastropathy (Ménétrier disease) characterized by foveolar mucus cell hyperplasia and protein-losing enteropathy.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Metabolic",
+          "name": "Serum Albumin",
+          "value": "1.9 g/dL",
+          "ref": "3.5–5.5 g/dL",
+          "status": "low"
+        },
+        {
+          "category": "Gastric",
+          "name": "Gastric pH",
+          "value": "6.5",
+          "ref": "1.5–3.5",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Transforming growth factor-alpha (TGF-α) overactivation of EGFR",
+        "Autoantibodies against parietal cell H+/K+-ATPase",
+        "Ectopic gastrin secretion from a duodenal neuroendocrine tumor"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ménétrier disease is driven by excessive TGF-α binding to EGFR on gastric mucous cells, causing foveolar hyperplasia, loss of parietal/chief cells (hypochlorhydria), and protein-losing gastropathy.<br>Distractor exclusion: Anti-H+/K+-ATPase antibodies cause autoimmune atrophic gastritis (thin flat folds, not giant rugae); gastrinoma causes parietal cell hyperplasia and hyperacidity.",
+      "secondOrderClue": "Giant 'brain-like' rugae + hypoalbuminemia + hypochlorhydria = Ménétrier disease (↑ TGF-α).",
+      "phase1Pearl": "TGF-α stimulates mucous neck cell proliferation while replacing acid-secreting parietal cells.",
+      "phase2Hallmark": "Markedly thickened rugal folds sparing the antrum; biopsy shows foveolar hyperplasia with cystic dilation.",
+      "phase3Secret": "High-protein diet and cetuximab (anti-EGFR); carries increased risk of gastric adenocarcinoma.",
+      "dossierBullets": {
+        "p1": [
+          "Excess TGF-α activates EGFR on foveolar mucous cells",
+          "Parietal cell atrophy -> hypochlorhydria"
+        ],
+        "p2": [
+          "Giant cerebriform rugal folds on EGD/CT",
+          "Severe hypoalbuminemia from protein loss"
+        ],
+        "p3": [
+          "Supportive high-protein diet or cetuximab",
+          "Premalignant for gastric adenocarcinoma"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Gastritis & Peptic Ulcer Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Gastric_Ulcer_Biopsy",
+        "Rule_Out_Cancer",
+        "H_Pylori_Test"
+      ],
+      "shortAnswer": "Multiple ulcer-edge biopsies to exclude malignancy",
+      "stem": "A 66-year-old man with epigastric pain that worsens immediately after meals undergoes upper endoscopy, which shows a 2.5-cm ulcer with heaped-up, irregular margins along the lesser curvature of the stomach. What is the mandatory diagnostic step during this procedure?",
+      "clue": "Unlike duodenal ulcers (almost always benign), gastric ulcers—especially with heaped-up margins in an older adult—must always be differentiated from gastric adenocarcinoma.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Obtain multiple biopsies of the ulcer base and margins to rule out gastric adenocarcinoma",
+        "Start empirical PPI therapy alone and repeat endoscopy only if bleeding occurs",
+        "Measure fasting serum gastrin before taking any tissue samples"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gastric ulcers can mimic ulcerated gastric adenocarcinoma; multiple biopsies of the ulcer margins and base (plus H. pylori testing) are mandatory.<br>Distractor exclusion: Empirical PPI alone risks missing curable gastric cancer; gastrin levels evaluate ZES rather than excluding localized adenocarcinoma.",
+      "secondOrderClue": "Gastric ulcer (especially heaped-up/lesser curvature) -> mandatory biopsy to rule out cancer.",
+      "phase1Pearl": "Chronic H. pylori gastritis -> intestinal metaplasia -> dysplasia -> intestinal-type gastric adenocarcinoma.",
+      "phase2Hallmark": "Malignant gastric ulcers classically have heaped-up, irregular, necrotic margins, whereas benign ulcers are punched-out.",
+      "phase3Secret": "Biopsy all gastric ulcers at index EGD and repeat EGD after PPI therapy to confirm healing.",
+      "dossierBullets": {
+        "p1": [
+          "Intestinal-type gastric cancer ulcerates like benign PUD",
+          "Lesser curvature is classic site for both"
+        ],
+        "p2": [
+          "Heaped-up irregular margins on EGD",
+          "Signet-ring or glandular adenocarcinoma on biopsy"
+        ],
+        "p3": [
+          "Mandatory biopsy at index endoscopy",
+          "Repeat EGD in 8–12 weeks to confirm healing"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Malabsorption & Small Bowel Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Celiac_Disease",
+        "Dermatitis_Herpetiformis",
+        "Anti_tTG_IgA"
+      ],
+      "shortAnswer": "Celiac disease (gluten-sensitive enteropathy)",
+      "stem": "A 29-year-old woman presents with chronic foul-smelling, floating stools, iron-deficiency anemia refractory to oral iron, and intensely pruritic, grouped vesicles symmetrically distributed over her elbows and knees. Skin biopsy shows granular IgA deposits at the dermal papillae tips. Which underlying GI disorder is present?",
+      "clue": "Pruritic extensor vesicles with granular dermal IgA (dermatitis herpetiformis) plus refractory IDA and steatorrhea are classic extraintestinal clues to a specific autoimmune enteropathy.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Serology",
+          "name": "IgA anti-tTG",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "CBC",
+          "name": "Ferritin",
+          "value": "8 ng/mL",
+          "ref": "15–150 ng/mL",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Celiac disease (autoimmune sensitivity to gliadin)",
+        "Whipple disease (Tropheryma whipplei infection)",
+        "Tropical sprue (post-infectious small bowel malabsorption)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Celiac disease (HLA-DQ2/DQ8) causes distal duodenal/proximal jejunal villous atrophy (steatorrhea, IDA) and is strongly associated with dermatitis herpetiformis (granular IgA at dermal papillae).<br>Distractor exclusion: Whipple presents in older men with arthralgias, cardiac, and neuro symptoms; tropical sprue responds to antibiotics + folate and lacks dermatitis herpetiformis.",
+      "secondOrderClue": "Steatorrhea + refractory IDA + extensor vesicles (dermatitis herpetiformis) = Celiac disease.",
+      "phase1Pearl": "Tissue transglutaminase deamidates gliadin -> HLA-DQ2/DQ8 presentation -> CD8+ IEL killing of enterocytes.",
+      "phase2Hallmark": "Duodenal biopsy: blunted/flattened villi, crypt hyperplasia, intraepithelial lymphocytosis; serology: IgA anti-tTG.",
+      "phase3Secret": "Strict lifelong gluten-free diet (and dapsone for rapid dermatitis herpetiformis relief); always check total serum IgA.",
+      "dossierBullets": {
+        "p1": [
+          "HLA-DQ2/DQ8 presents deamidated gliadin to CD4+ T cells",
+          "CD8+ IELs destroy distal duodenal/proximal jejunal villi"
+        ],
+        "p2": [
+          "Villous blunting + crypt hyperplasia + IELs",
+          "IgA anti-tTG and anti-endomysial antibodies"
+        ],
+        "p3": [
+          "Gluten-free diet (exclude wheat, barley, rye)",
+          "Increased risk of enteropathy-associated T-cell lymphoma"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Malabsorption & Small Bowel Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "D_Xylose_Test",
+        "Mucosal_vs_Pancreatic",
+        "Celiac_Pathogenesis"
+      ],
+      "shortAnswer": "Impaired mucosal brush-border absorption",
+      "stem": "Two patients present with chronic steatorrhea and weight loss. Patient A has an abnormal D-xylose test (low urinary D-xylose excretion after an oral load), whereas Patient B has a normal D-xylose test and low fecal elastase. Why does D-xylose differentiate these two malabsorptive mechanisms?",
+      "clue": "D-xylose is a simple monosaccharide absorbed passively/facilitatedly in the proximal small bowel without requiring pancreatic enzymes or bile salts.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "D-xylose requires intact small-bowel mucosa for absorption, not pancreatic enzymes",
+        "D-xylose is digested exclusively by pancreatic amylase before entering enterocytes",
+        "D-xylose requires micellar incorporation by bile salts in the terminal ileum"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: D-xylose is absorbed directly by intact proximal small-bowel mucosa without pancreatic digestion or bile micelles; thus, an abnormal test localizes malabsorption to the intestinal mucosa (e.g., celiac) while a normal test points to pancreatic insufficiency.<br>Distractor exclusion: Pancreatic amylase digests starch, not monosaccharide D-xylose; bile salts are needed for fat/ADEK, not water-soluble D-xylose.",
+      "secondOrderClue": "Abnormal D-xylose = mucosal disease (celiac/Whipple); Normal D-xylose + steatorrhea = pancreatic insufficiency.",
+      "phase1Pearl": "Intact brush border and villous surface area are sufficient for D-xylose uptake into portal blood and renal excretion.",
+      "phase2Hallmark": "Celiac shows blunted villi + abnormal D-xylose; chronic pancreatitis shows pancreatic calcifications + ↓ fecal elastase.",
+      "phase3Secret": "Treat mucosal celiac with gluten-free diet; treat pancreatic insufficiency with oral pancreatic enzyme replacement (lipase).",
+      "dossierBullets": {
+        "p1": [
+          "D-xylose requires intact proximal mucosa only",
+          "No pancreatic enzymes or bile salts needed"
+        ],
+        "p2": [
+          "Low urinary D-xylose = mucosal atrophy (celiac)",
+          "Low fecal elastase + normal D-xylose = pancreatic insufficiency"
+        ],
+        "p3": [
+          "Target therapy to mucosa (GFD) vs. pancreas (lipase/ADEK)",
+          "Avoid unnecessary gluten restriction in chronic pancreatitis"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Malabsorption & Small Bowel Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Whipple_Disease",
+        "PAS_Macrophages",
+        "Tropheryma_Whipplei"
+      ],
+      "shortAnswer": "PAS-positive foamy macrophages",
+      "stem": "A 57-year-old man presents with 9 months of migratory polyarthralgias, generalized lymphadenopathy, oculomasticatory myorhythmia, and recent-onset steatorrhea. Duodenal biopsy is performed to confirm the suspected infectious malabsorption. Which histologic finding is diagnostic?",
+      "clue": "Think of Tropheryma whipplei (Whipple disease) in an older male with the CAN triad (Cardiac, Arthralgias, Neurologic) plus steatorrhea.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "PAS-positive, diastase-resistant foamy macrophages in the lamina propria",
+        "Intraepithelial lymphocytosis with complete villous flattening",
+        "Noncaseating epithelioid granulomas extending through the muscularis propria"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Whipple disease (Tropheryma whipplei) shows diastase-resistant, PAS-positive foamy macrophages packed with rod-shaped bacilli distending the small bowel lamina propria.<br>Distractor exclusion: Villous flattening + IELs is celiac disease; transmural noncaseating granulomas are classic for Crohn disease.",
+      "secondOrderClue": "Older man + arthralgias + neuro/cardiac + steatorrhea = Whipple -> PAS+ foamy macrophages.",
+      "phase1Pearl": "Impaired macrophage degradation allows intracellular T. whipplei accumulation and lymphatic obstruction.",
+      "phase2Hallmark": "PAS-positive, Ziehl-Neelsen-negative foamy macrophages in the lamina propria (ZN-negative excludes MAC).",
+      "phase3Secret": "Treat with IV ceftriaxone for 2 weeks followed by oral TMP-SMX for 1 year to prevent CNS relapse.",
+      "dossierBullets": {
+        "p1": [
+          "Intracellular gram-positive actinomycete T. whipplei",
+          "Macrophages fail to clear bacteria -> lymphatic blockage"
+        ],
+        "p2": [
+          "PAS+ / ZN- foamy macrophages in lamina propria",
+          "PCR of duodenal tissue or CSF confirms"
+        ],
+        "p3": [
+          "CAN triad: Cardiac, Arthralgias, Neurologic + diarrhea",
+          "IV ceftriaxone -> 1 year oral TMP-SMX"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Malabsorption & Small Bowel Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Abetalipoproteinemia",
+        "Acanthocytes",
+        "MTP_Mutation"
+      ],
+      "shortAnswer": "Abetalipoproteinemia (MTP deficiency)",
+      "stem": "An 8-month-old infant presents with failure to thrive, steatorrhea, ataxia, and retinitis pigmentosa. Peripheral blood smear shows numerous spur cells (acanthocytes), and serum cholesterol and triglycerides are markedly reduced. Duodenal biopsy reveals enterocytes packed with clear lipid vacuoles. Which disorder is most likely?",
+      "clue": "Autosomal recessive deficiency of microsomal triglyceride transfer protein (MTP) prevents chylomicron and VLDL assembly, trapping lipids inside enterocytes.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Lipids",
+          "name": "Total Cholesterol",
+          "value": "38 mg/dL",
+          "ref": "<170 mg/dL",
+          "status": "low"
+        },
+        {
+          "category": "Lipids",
+          "name": "Triglycerides",
+          "value": "12 mg/dL",
+          "ref": "35–150 mg/dL",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Abetalipoproteinemia (MTP gene mutation)",
+        "Cystic fibrosis (CFTR chloride channel defect)",
+        "Hartnup disease (neutral amino acid transporter defect)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Abetalipoproteinemia causes failure to synthesize ApoB-48 and ApoB-100 lipoproteins (chylomicrons, VLDL, LDL), leading to lipid-laden enterocytes, acanthocytes, steatorrhea, and vitamin E-deficiency ataxia/retinitis pigmentosa.<br>Distractor exclusion: CF causes pancreatic insufficiency without acanthocytes or absent ApoB; Hartnup causes pellagra-like rash from defective tryptophan absorption.",
+      "secondOrderClue": "Steatorrhea + lipid-laden enterocytes + acanthocytes + ↓ cholesterol = Abetalipoproteinemia.",
+      "phase1Pearl": "MTP deficiency blocks lipid loading onto ApoB-48 (chylomicrons) and ApoB-100 (VLDL).",
+      "phase2Hallmark": "Absent serum chylomicrons/VLDL/LDL, acanthocytes on smear, and clear lipid-filled enterocytes on biopsy.",
+      "phase3Secret": "Treat with low-fat diet (medium-chain triglycerides bypass chylomicrons) and high-dose fat-soluble vitamins (especially vitamin E).",
+      "dossierBullets": {
+        "p1": [
+          "AR mutation in MTP -> cannot secrete chylomicrons/VLDL",
+          "Lipids trapped inside enterocytes"
+        ],
+        "p2": [
+          "Acanthocytes (spur cells) on peripheral smear",
+          "Near-zero triglycerides, cholesterol, and ApoB"
+        ],
+        "p3": [
+          "Medium-chain triglycerides + high-dose Vit E/A/D/K",
+          "Prevents spinocerebellar degeneration & retinitis pigmentosa"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Malabsorption & Small Bowel Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Lactose_Intolerance",
+        "Osmotic_Diarrhea",
+        "Hydrogen_Breath"
+      ],
+      "shortAnswer": "Colonic bacterial fermentation lowers stool pH",
+      "stem": "A 24-year-old woman develops bloating, flatulence, and watery diarrhea 1 hour after eating ice cream. Her intestinal villi are histologically normal, but stool osmotic gap is >100 mOsm/kg and stool pH is 5.0. Why is her stool pH acidic?",
+      "clue": "Unabsorbed lactose reaches the colon intact, where resident bacteria metabolize it into osmotically active short-chain organic acids and gases.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Colonic bacteria ferment unabsorbed lactose into lactic/short-chain fatty acids and H2 gas",
+        "Brush-border lactase directly secretes H+ ions into the jejunal lumen",
+        "Pancreatic bicarbonate hypersecretion neutralizes colonic alkaline secretions"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Unabsorbed lactose draws water into the lumen (osmotic diarrhea) and is fermented by colonic flora into acidic metabolites (lowering stool pH <5.5) and hydrogen gas.<br>Distractor exclusion: Lactase is a brush-border disaccharidase that hydrolyzes lactose, not a proton pump; pancreatic bicarbonate raises rather than lowers pH.",
+      "secondOrderClue": "Lactase deficiency -> normal villi + osmotic diarrhea + ↓ stool pH (<5.5) + ↑ breath H2 (>20 ppm).",
+      "phase1Pearl": "Acquired lactase downregulation at villous tips (or transient post-viral loss) leaves lactose undigested.",
+      "phase2Hallmark": "Normal small-bowel histology; positive lactose hydrogen breath test (>20 ppm rise over baseline).",
+      "phase3Secret": "Manage with dairy avoidance, lactose-free milk, or oral lactase enzyme tablets.",
+      "dossierBullets": {
+        "p1": [
+          "Downregulation of brush-border lactase (or secondary viral tip injury)",
+          "Unabsorbed lactose fermented by colonic bacteria"
+        ],
+        "p2": [
+          "Normal villous architecture on biopsy",
+          "Stool pH <5.5; breath H2 >20 ppm rise"
+        ],
+        "p3": [
+          "Avoid lactose or supplement oral lactase",
+          "Diarrhea resolves with fasting"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Malabsorption & Small Bowel Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Carcinoid_Syndrome",
+        "Serotonin_5HIAA",
+        "Pellagra"
+      ],
+      "shortAnswer": "24-hour urinary 5-HIAA and octreotide",
+      "stem": "A 61-year-old man with a 2-cm terminal ileal neuroendocrine tumor and multiple bilobar hepatic metastases presents with episodic facial flushing, secretory diarrhea, and a holosystolic murmur loudest at the left lower sternal border that increases with inspiration. Which diagnostic test and symptom-controlling therapy are most appropriate?",
+      "clue": "Hepatic metastases bypass hepatic first-pass MAO clearance of serotonin, causing carcinoid syndrome (flushing, diarrhea, right-sided heart fibrosis). Remember the classic urine metabolite.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "24-hour urinary 5-HIAA and somatostatin analog (octreotide)",
+        "Serum anti-tTG IgA and gluten-free diet",
+        "Fecal elastase and oral pancreatic lipase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Carcinoid syndrome is confirmed by elevated 24-hour urine 5-HIAA (serotonin breakdown product) and treated symptomatically with octreotide (somatostatin analog).<br>Distractor exclusion: Anti-tTG/GFD is for celiac disease; fecal elastase/lipase is for chronic pancreatitis.",
+      "secondOrderClue": "Ileal carcinoid + liver mets -> ↑ 24h urine 5-HIAA -> tricuspid regurgitation + flushing -> octreotide.",
+      "phase1Pearl": "Serotonin bypasses hepatic MAO when liver mets exist; lung MAO still protects the left heart valves.",
+      "phase2Hallmark": "24-hour urine 5-HIAA elevated; right-sided endocardial fibrosis (TR/PS); chromogranin A+ tumor.",
+      "phase3Secret": "Octreotide suppresses serotonin release; supplement niacin to prevent pellagra (tryptophan shunted to 5-HT).",
+      "dossierBullets": {
+        "p1": [
+          "Liver mets allow 5-HT to bypass hepatic MAO",
+          "Lung MAO inactivates 5-HT before reaching left heart"
+        ],
+        "p2": [
+          "Elevated 24-hour urine 5-HIAA",
+          "Right-sided valve fibrosis (TR/PS) increasing with inspiration"
+        ],
+        "p3": [
+          "Octreotide for flushing/diarrhea + surgical debulking",
+          "Supplement niacin to prevent pellagra"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Inflammatory Bowel Disease (CD vs UC)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Crohn_Disease",
+        "String_Sign",
+        "Transmural_Granulomas"
+      ],
+      "shortAnswer": "Crohn disease with terminal ileal stricture",
+      "stem": "A 25-year-old smoker presents with chronic right lower quadrant cramping, low-grade fever, aphthous oral ulcers, and non-bloody diarrhea. Small bowel follow-through shows marked narrowing of the terminal ileum ('string sign') with skip lesions and rectal sparing. Which diagnosis is most likely?",
+      "clue": "Smoking worsens this transmural, granulomatous IBD that favors the terminal ileum, spares the rectum, and causes cobblestone mucosa and strictures.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Crohn disease",
+        "Ulcerative colitis",
+        "Microscopic (collagenous) colitis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Crohn disease classically affects the terminal ileum with skip lesions, rectal sparing, aphthous ulcers, transmural inflammation, and a 'string sign' on barium follow-through.<br>Distractor exclusion: Ulcerative colitis is continuous from the rectum proximally and confined to the colon (smoking is protective); microscopic colitis has normal imaging/endoscopy.",
+      "secondOrderClue": "Smoker + RLQ pain + skip lesions + rectal sparing + string sign = Crohn disease.",
+      "phase1Pearl": "Th1/Th17-mediated transmural inflammation causes fissures, fistulas, creeping fat, and fibrotic strictures.",
+      "phase2Hallmark": "Noncaseating granulomas, cobblestone mucosa, and linear ulcers on ileocolonoscopy.",
+      "phase3Secret": "Smoking cessation, corticosteroids for flares, and steroid-sparing maintenance with azathioprine or anti-TNF (infliximab).",
+      "dossierBullets": {
+        "p1": [
+          "Th1/Th17 transmural granulomatous inflammation",
+          "NOD2/CARD15 association; smoking worsens disease"
+        ],
+        "p2": [
+          "Cobblestone mucosa, creeping fat, noncaseating granulomas",
+          "Barium 'string sign' at terminal ileum"
+        ],
+        "p3": [
+          "Fistulas (enterovesical/perianal), strictures, Ca-oxalate stones",
+          "Steroids for flares; anti-TNF/thiopurines for maintenance"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Inflammatory Bowel Disease (CD vs UC)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Crohn_Oxalate_Stones",
+        "Fat_Malabsorption",
+        "Terminal_Ileum"
+      ],
+      "shortAnswer": "Enteric hyperoxaluria from fat binding calcium",
+      "stem": "A 33-year-old man with long-standing ileal Crohn disease undergoes a 60-cm terminal ileal resection and later develops severe flank pain with hematuria. Urinalysis reveals envelope-shaped calcium oxalate crystals. What is the mechanism linking his ileal disease to these kidney stones?",
+      "clue": "Terminal ileal disease impairs bile salt reabsorption, leading to fat malabsorption. Think about what unabsorbed free fatty acids bind in the colonic lumen.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Urinalysis",
+          "name": "Urine Crystals",
+          "value": "Envelope Ca-Oxalate",
+          "ref": "None",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Unabsorbed fatty acids bind intestinal calcium, leaving excess free oxalate to be absorbed",
+        "Excessive hepatic synthesis of oxalate driven by circulating TNF-α",
+        "Transmural enterovesical fistula directly depositing fecal oxalate into the bladder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Bile salt loss causes fat malabsorption -> unabsorbed fatty acids saponify luminal Ca2+ -> free oxalate cannot precipitate as Ca-oxalate in stool and is hyperabsorbed in the colon -> calcium oxalate nephrolithiasis.<br>Distractor exclusion: TNF-α does not drive hepatic oxalate synthesis; enterovesical fistulas cause pneumaturia/recurrent UTIs rather than metabolic Ca-oxalate stones.",
+      "secondOrderClue": "Terminal ileal Crohn -> fat malabsorption -> fatty acids bind Ca2+ -> ↑ colonic oxalate absorption.",
+      "phase1Pearl": "Loss of terminal ileal bile salt reabsorption depletes the bile acid pool, causing steatorrhea and cholesterol gallstones.",
+      "phase2Hallmark": "Envelope-shaped calcium oxalate crystals on UA; elevated 24-hour urinary oxalate.",
+      "phase3Secret": "Treat with low-oxalate, low-fat diet, oral calcium citrate (binds oxalate in gut), and hydration.",
+      "dossierBullets": {
+        "p1": [
+          "Terminal ileal loss -> ↓ bile salt reabsorption -> steatorrhea",
+          "Free fatty acids bind Ca2+ -> free oxalate hyperabsorbed"
+        ],
+        "p2": [
+          "Envelope-shaped calcium oxalate crystals",
+          "Also predisposes to cholesterol gallstones"
+        ],
+        "p3": [
+          "Low-fat/low-oxalate diet + oral calcium supplements",
+          "Avoid high-dose vitamin C (metabolized to oxalate)"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Inflammatory Bowel Disease (CD vs UC)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Ulcerative_Colitis",
+        "Crypt_Abscesses",
+        "Lead_Pipe"
+      ],
+      "shortAnswer": "Crypt abscesses without granulomas",
+      "stem": "A 28-year-old ex-smoker presents with 10 bloody stools per day, tenesmus, and left lower quadrant pain. Colonoscopy reveals continuous, friable, erythematous mucosa extending from the rectum to the splenic flexure, and barium enema shows loss of haustra ('lead-pipe' colon). Which histologic finding is expected on mucosal biopsy?",
+      "clue": "Ulcerative colitis is restricted to the mucosa and submucosa with continuous colonic involvement from the rectum.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Neutrophilic crypt abscesses confined to mucosa and submucosa without granulomas",
+        "Transmural lymphoid aggregates with noncaseating epithelioid granulomas",
+        "Thickened subepithelial collagen band with normal-appearing crypts"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ulcerative colitis shows mucosal/submucosal inflammation with neutrophilic crypt abscesses, crypt distortion, and absence of granulomas.<br>Distractor exclusion: Transmural noncaseating granulomas define Crohn disease; a thickened subepithelial collagen band defines collagenous (microscopic) colitis.",
+      "secondOrderClue": "Bloody diarrhea + continuous from rectum + lead-pipe colon = UC -> crypt abscesses, NO granulomas.",
+      "phase1Pearl": "Th2-predominant mucosal/submucosal immune injury; p-ANCA positive; associated with primary sclerosing cholangitis.",
+      "phase2Hallmark": "Friable mucosa, pseudopolyps, crypt abscesses, and loss of haustral markings.",
+      "phase3Secret": "5-ASA (mesalamine) for mild-moderate UC; steroids/anti-TNF for severe; total proctocolectomy is curative.",
+      "dossierBullets": {
+        "p1": [
+          "Th2 mucosal/submucosal inflammation starting at rectum",
+          "MPO-ANCA (p-ANCA) positive; smoking is protective"
+        ],
+        "p2": [
+          "Crypt abscesses without granulomas",
+          "Pseudopolyps and 'lead-pipe' colon"
+        ],
+        "p3": [
+          "Screen for colon cancer 8 years after pancolitis onset",
+          "Total colectomy cures colonic disease (not PSC)"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Inflammatory Bowel Disease (CD vs UC)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Toxic_Megacolon",
+        "Colonoscopy_Contraindicated",
+        "Ulcerative_Colitis"
+      ],
+      "shortAnswer": "Toxic megacolon",
+      "stem": "A 34-year-old woman with ulcerative colitis presents with fever (39.1°C), tachycardia (124/min), severe abdominal distension, and diffuse tenderness after taking loperamide for bloody diarrhea. Plain abdominal radiograph shows a transverse colon diameter of 7.8 cm with loss of haustral markings. Which life-threatening complication has developed?",
+      "clue": "Antimotility agents during an acute UC flare can precipitate paralytic colonic dilation (>6 cm) with systemic toxicity and high perforation risk.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "WBC",
+          "value": "19.4 x10^9/L",
+          "ref": "4.5–11.0 x10^9/L",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Toxic megacolon",
+        "Gallstone ileus",
+        "Sigmoid volvulus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Toxic megacolon is defined by non-obstructive colonic dilation (>6 cm) plus systemic toxicity (fever, tachycardia, leukocytosis) in severe colitis (UC or C. diff).<br>Distractor exclusion: Gallstone ileus causes small bowel obstruction with pneumobilia; sigmoid volvulus shows a 'coffee-bean' loop without bloody UC flare.",
+      "secondOrderClue": "UC + loperamide + fever/tachycardia + transverse colon >6 cm = Toxic megacolon.",
+      "phase1Pearl": "Transmural extension of severe inflammation releases nitric oxide, paralyzing colonic smooth muscle.",
+      "phase2Hallmark": "Transverse colon >6 cm on plain abdominal X-ray with loss of haustra; avoid barium enema and colonoscopy.",
+      "phase3Secret": "Immediate NPO, NG decompression, IV fluids, IV corticosteroids, broad-spectrum antibiotics, and emergent surgical consult.",
+      "dossierBullets": {
+        "p1": [
+          "Deep inflammation -> NO release -> colonic smooth muscle paralysis",
+          "Triggered by loperamide, opioids, or anticholinergics"
+        ],
+        "p2": [
+          "Plain X-ray: transverse colon >6 cm",
+          "Leukocytosis, anemia, hypoalbuminemia"
+        ],
+        "p3": [
+          "NPO, NG suction, IV steroids + abx, surgical consult",
+          "Colonoscopy is strictly contraindicated (perforation risk)"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Inflammatory Bowel Disease (CD vs UC)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "UC_PSC_Association",
+        "Colon_Cancer_Risk",
+        "Fecal_Calprotectin"
+      ],
+      "shortAnswer": "Elevated mucosal neutrophil calprotectin release",
+      "stem": "A 30-year-old woman presents with 4 months of intermittent diarrhea and crampy abdominal pain. Her physician orders a stool fecal calprotectin level, which returns markedly elevated at 480 µg/g, prompting ileocolonoscopy rather than an empiric diagnosis of irritable bowel syndrome. What does fecal calprotectin directly reflect?",
+      "clue": "Calprotectin is a calcium-binding protein abundant in the cytoplasm of a specific innate immune cell infiltrating the inflamed gut.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Intestinal neutrophil infiltration and mucosal inflammation",
+        "Pancreatic acinar cell exocrine enzyme depletion",
+        "Gastric parietal cell intrinsic factor autoantibody binding"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fecal calprotectin is a neutrophil cytosolic protein that rises sharply in active mucosal inflammation (IBD, infectious colitis) and distinguishes IBD from non-inflammatory IBS.<br>Distractor exclusion: Exocrine pancreatic insufficiency lowers fecal elastase; intrinsic factor antibodies are measured in serum for pernicious anemia.",
+      "secondOrderClue": "↑ Fecal calprotectin = active intestinal neutrophil inflammation (IBD vs. normal in IBS).",
+      "phase1Pearl": "Neutrophils migrating into the intestinal mucosa/crypts release calprotectin into the stool.",
+      "phase2Hallmark": "Normal fecal calprotectin (<50 µg/g) strongly argues against active IBD.",
+      "phase3Secret": "Use fecal calprotectin to screen for IBD and monitor mucosal healing without repeated endoscopy.",
+      "dossierBullets": {
+        "p1": [
+          "Calprotectin comprises ~60% of neutrophil cytosolic protein",
+          "Resistant to bacterial degradation in stool"
+        ],
+        "p2": [
+          "Markedly elevated in active CD/UC; normal in IBS",
+          "Correlates with endoscopic mucosal inflammation"
+        ],
+        "p3": [
+          "Guides need for colonoscopy vs. IBS reassurance",
+          "Tracks response to biologics/5-ASA"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Inflammatory Bowel Disease (CD vs UC)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "UC_Colectomy",
+        "PSC_Cholangiocarcinoma",
+        "Extraintestinal_IBD"
+      ],
+      "shortAnswer": "Primary sclerosing cholangitis (MRCP)",
+      "stem": "A 39-year-old man with ulcerative colitis in clinical remission develops progressive pruritus, fatigue, and a serum alkaline phosphatase of 420 U/L with normal AST/ALT. Which extraintestinal complication should be evaluated with MRCP, and does colectomy cure it?",
+      "clue": "Middle-aged male with UC and cholestatic liver enzymes (↑↑ Alk Phos) has a classic fibrosing biliary complication that progresses independently of bowel activity.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Primary sclerosing cholangitis; colectomy does NOT cure it",
+        "Primary biliary cholangitis; colectomy cures it",
+        "Autoimmune hepatitis; colectomy cures it"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Primary sclerosing cholangitis (PSC) presents in males with UC as cholestasis and 'onion-skin' bile duct fibrosis ('beading' on MRCP); it progresses independently of UC and is NOT cured by colectomy.<br>Distractor exclusion: PBC affects middle-aged females (AMA+) and is not tied to UC; autoimmune hepatitis causes hepatocellular (↑ AST/ALT) rather than cholestatic injury.",
+      "secondOrderClue": "Male + UC + ↑ Alk Phos = PSC ('beading' on MRCP, p-ANCA+); colectomy does NOT cure PSC.",
+      "phase1Pearl": "Concentric 'onion-skin' periductal fibrosis narrows intra- and extrahepatic bile ducts.",
+      "phase2Hallmark": "MRCP/ERCP shows multifocal strictures and dilations ('beaded' appearance); p-ANCA positive.",
+      "phase3Secret": "Monitor for cholangiocarcinoma, gallbladder cancer, and colon cancer; liver transplant for end-stage PSC.",
+      "dossierBullets": {
+        "p1": [
+          "Concentric 'onion-skin' fibrosis of intra/extrahepatic ducts",
+          "Strongly linked to UC and MPO/p-ANCA"
+        ],
+        "p2": [
+          "MRCP/ERCP 'beading' pattern; ↑ Alk Phos",
+          "↑ Risk of cholangiocarcinoma & CRC"
+        ],
+        "p3": [
+          "Colectomy cures UC colitis but NOT PSC",
+          "Annual CRC colonoscopy from time of PSC diagnosis"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Mesenteric Ischemia, Diverticular & Volvulus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Acute_Mesenteric_Ischemia",
+        "AFib_SMA_Embolus",
+        "Pain_Out_Of_Proportion"
+      ],
+      "shortAnswer": "Acute mesenteric ischemia (SMA embolism)",
+      "stem": "A 76-year-old man with atrial fibrillation who stopped taking apixaban 2 weeks ago presents with sudden, severe periumbilical abdominal pain. On examination, he is writhing in agony, yet his abdomen is soft, non-distended, and minimally tender to palpation. Labs show WBC 21,000/mm3 and serum lactate 5.8 mmol/L. Which diagnosis is most likely?",
+      "clue": "Sudden severe abdominal pain 'out of proportion to physical exam' in a patient with atrial fibrillation and lactic acidosis is a classic vascular emergency.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Metabolic",
+          "name": "Serum Lactate",
+          "value": "5.8 mmol/L",
+          "ref": "0.5–2.2 mmol/L",
+          "status": "high"
+        },
+        {
+          "category": "CBC",
+          "name": "WBC",
+          "value": "21.0 x10^9/L",
+          "ref": "4.5–11.0 x10^9/L",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Acute mesenteric ischemia from superior mesenteric artery embolism",
+        "Acute uncomplicated sigmoid diverticulitis",
+        "Chronic mesenteric ischemia (intestinal angina)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute mesenteric ischemia presents with sudden, severe abdominal pain out of proportion to exam findings, atrial fibrillation (embolic source), leukocytosis, and lactic acidosis.<br>Distractor exclusion: Diverticulitis causes localized LLQ tenderness and fever without AFib-triggered pain out of proportion; chronic mesenteric ischemia causes postprandial pain and food fear.",
+      "secondOrderClue": "AFib + pain out of proportion to exam + ↑ lactate = Acute mesenteric ischemia (SMA embolus).",
+      "phase1Pearl": "Embolic occlusion of the SMA causes acute transmural small-bowel hypoxia and anaerobic glycolysis (lactic acidosis).",
+      "phase2Hallmark": "CT angiography confirms SMA occlusion; late signs include pneumatosis intestinalis and portal venous gas.",
+      "phase3Secret": "Immediate IV fluids, broad-spectrum antibiotics, heparin, and emergent surgical embolectomy/bowel resection.",
+      "dossierBullets": {
+        "p1": [
+          "Left atrial thrombus embolizes to SMA (oblique takeoff)",
+          "Mucosal -> transmural necrosis with lactic acidosis"
+        ],
+        "p2": [
+          "Severe lactic acidosis & leukocytosis",
+          "CTA shows SMA filling defect; pneumatosis late"
+        ],
+        "p3": [
+          "Pain out of proportion to benign abdominal exam",
+          "Emergent CTA + surgical revascularization"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Mesenteric Ischemia, Diverticular & Volvulus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Ischemic_Colitis",
+        "Watershed_Zones",
+        "Griffith_Point"
+      ],
+      "shortAnswer": "Watershed hypoperfusion at the splenic flexure",
+      "stem": "A 72-year-old woman recovers from transient hemorrhagic shock following hip surgery and develops crampy left-sided abdominal pain and maroon bloody stools 24 hours later. Colonoscopy reveals patchy mucosal necrosis localized to the splenic flexure. Which anatomic mechanism explains this distribution?",
+      "clue": "Two classic colonic watershed zones sit at the junctions between major mesenteric arterial territories, making them vulnerable to low-flow hypotension.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Watershed hypoperfusion between SMA and IMA territories at Griffith point",
+        "Thrombotic occlusion of the celiac trunk supplying the foregut",
+        "Portal hypertension causing variceal rupture in the descending colon"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The splenic flexure (Griffith point) is the watershed zone between the SMA (middle colic) and IMA (left colic) and is the most common site of ischemic colitis during systemic hypotension.<br>Distractor exclusion: The celiac trunk supplies the foregut (to mid-duodenum); portal hypertension causes esophageal/rectal varices rather than splenic flexure mucosal necrosis.",
+      "secondOrderClue": "Hypotension + bloody diarrhea + splenic flexure necrosis = Ischemic colitis (Griffith watershed).",
+      "phase1Pearl": "Low-flow states preferentially injure watershed zones (splenic flexure = SMA/IMA; rectosigmoid = IMA/internal iliac).",
+      "phase2Hallmark": "CT shows segmental colonic wall thickening; 'thumbprinting' from submucosal edema; mucosal sloughing on scope.",
+      "phase3Secret": "Most non-gangrenous cases resolve with bowel rest, IV fluids, and restoring perfusion; resect if peritonitis/gangrene.",
+      "dossierBullets": {
+        "p1": [
+          "Griffith point = SMA/IMA watershed at splenic flexure",
+          "Sudeck point = IMA/internal iliac at rectosigmoid"
+        ],
+        "p2": [
+          "'Thumbprinting' on imaging; patchy mucosal necrosis",
+          "Normal mesenteric vessels on CTA (non-occlusive)"
+        ],
+        "p3": [
+          "Supportive bowel rest + IV fluids + optimize BP",
+          "Emergent colectomy if transmural gangrene/peritonitis"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Mesenteric Ischemia, Diverticular & Volvulus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Sigmoid_Volvulus",
+        "Coffee_Bean_Sign",
+        "Endoscopic_Decompression"
+      ],
+      "shortAnswer": "Flexible sigmoidoscopy decompression",
+      "stem": "An 82-year-old nursing home resident with chronic constipation and Parkinson disease presents with marked abdominal distension, obstipation, and mild diffuse tenderness without fever or rebound. Abdominal radiograph shows a massive dilated colonic loop arising from the pelvis and pointing toward the right upper quadrant ('coffee-bean' sign). What is the best initial management?",
+      "clue": "In a stable patient without peritonitis or perforation, a redundant sigmoid volvulus is treated first-line with non-operative endoscopic untwisting.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Flexible sigmoidoscopy decompression with rectal tube placement",
+        "Emergent total proctocolectomy with ileostomy",
+        "Oral polyethylene glycol bowel preparation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sigmoid volvulus without peritonitis/ischemia is decompressed acutely via flexible sigmoidoscopy (followed by elective sigmoid resection to prevent recurrence).<br>Distractor exclusion: Total proctocolectomy is excessive when the bowel is viable; oral laxatives worsen closed-loop obstruction and risk perforation.",
+      "secondOrderClue": "Elderly + chronic constipation + 'coffee-bean' sign -> Sigmoid volvulus -> flexible sigmoidoscopy.",
+      "phase1Pearl": "Redundant sigmoid colon twists around its mesentery, creating a closed-loop obstruction.",
+      "phase2Hallmark": "Plain X-ray shows inverted U-shaped 'coffee-bean' loop pointing to the RUQ; CT shows mesenteric 'whirl' sign.",
+      "phase3Secret": "Endoscopic detorsion if stable/no peritonitis; emergent laparotomy if gangrene, perforation, or cecal volvulus.",
+      "dossierBullets": {
+        "p1": [
+          "Redundant sigmoid twists on narrow mesentery",
+          "Closed-loop obstruction threatens strangulation"
+        ],
+        "p2": [
+          "'Coffee-bean' sign pointing to RUQ",
+          "CT 'whirl' sign of twisted mesenteric vessels"
+        ],
+        "p3": [
+          "Flexible sigmoidoscopy detorsion if no peritonitis",
+          "Emergent surgery if peritonitis or cecal volvulus"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Mesenteric Ischemia, Diverticular & Volvulus",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Diverticulitis",
+        "LLQ_Pain",
+        "False_Diverticulum"
+      ],
+      "shortAnswer": "Acute sigmoid diverticulitis",
+      "stem": "A 64-year-old man with a low-fiber diet presents with 2 days of worsening left lower quadrant pain, low-grade fever (38.3°C), and mild nausea without hematochezia. Exam reveals LLQ tenderness with localized guarding, and CT abdomen/pelvis shows sigmoid colonic wall thickening with pericolic fat stranding. Which diagnosis is most likely?",
+      "clue": "Think of 'left-sided appendicitis' in an older adult with LLQ pain, fever, and pericolic fat stranding on CT.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Acute sigmoid diverticulitis",
+        "Right-sided angiodysplasia",
+        "Meckel diverticulitis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute diverticulitis results from microperforation of a sigmoid false diverticulum, causing LLQ pain, fever, leukocytosis, and pericolic fat stranding on CT.<br>Distractor exclusion: Angiodysplasia causes painless lower GI bleeding without fever or fat stranding; Meckel diverticulitis mimics appendicitis in the RLQ/periumbilical region in children.",
+      "secondOrderClue": "Older adult + LLQ pain + fever + CT fat stranding = Acute sigmoid diverticulitis.",
+      "phase1Pearl": "Fecalith obstruction of a false diverticulum (mucosa/submucosa herniating where vasa recta pierce muscularis) causes microperforation.",
+      "phase2Hallmark": "CT abdomen/pelvis with contrast shows sigmoid wall thickening and pericolic fat stranding (avoid acute colonoscopy).",
+      "phase3Secret": "Treat uncomplicated cases with bowel rest and antibiotics (or selective observation); drain abscesses >3–4 cm; colonoscopy 6–8 weeks later.",
+      "dossierBullets": {
+        "p1": [
+          "False diverticula form where vasa recta penetrate taeniae coli",
+          "Fecalith impaction -> inflammation -> microperforation"
+        ],
+        "p2": [
+          "CT: sigmoid thickening + pericolic fat stranding",
+          "Leukocytosis; avoid colonoscopy acutely"
+        ],
+        "p3": [
+          "Bowel rest +/- abx; CT-guided drainage for abscess",
+          "Colonoscopy 6–8 weeks post-recovery to rule out CRC"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Mesenteric Ischemia, Diverticular & Volvulus",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Meckel_Diverticulum",
+        "Vitelline_Duct",
+        "Ectopic_Gastric"
+      ],
+      "shortAnswer": "Incomplete obliteration of the vitelline duct",
+      "stem": "A 4-year-old boy presents with painless, bright red/maroon rectal bleeding and hemoglobin of 8.5 g/dL. A technetium-99m pertechnetate scan demonstrates focal uptake in the right lower quadrant. Failure of which embryologic process caused this lesion?",
+      "clue": "Remember the 'Rule of 2s' true diverticulum located 2 feet proximal to the ileocecal valve that frequently contains acid-secreting ectopic tissue.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Failure of the vitelline (omphalomesenteric) duct to obliterate",
+        "Failure of neural crest cells to migrate to the distal rectum",
+        "Disruption of fetal superior mesenteric artery branches in utero"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Meckel diverticulum is a true diverticulum caused by persistent vitelline (omphalomesenteric) duct; ectopic gastric mucosa secretes acid, causing painless ileal ulceration and bleeding detected on Tc-99m pertechnetate scan.<br>Distractor exclusion: Neural crest migration failure causes Hirschsprung disease; fetal SMA disruption causes jejunal/ileal atresia.",
+      "secondOrderClue": "Child + painless melena/hematochezia + Tc-99m scan = Meckel diverticulum (persistent vitelline duct).",
+      "phase1Pearl": "Ectopic gastric parietal cells secrete HCl onto adjacent unprotected ileal mucosa, causing painless ulceration.",
+      "phase2Hallmark": "True diverticulum (all 3 gut wall layers) within 2 feet of ileocecal valve; Tc-99m pertechnetate highlights gastric mucosa.",
+      "phase3Secret": "Treat with surgical resection of the diverticulum and adjacent ulcerated ileum.",
+      "dossierBullets": {
+        "p1": [
+          "Persistent vitelline (omphalomesenteric) duct",
+          "Rule of 2s: 2% pop, 2 in long, 2 ft from IC valve, <2 yr"
+        ],
+        "p2": [
+          "True diverticulum (all 3 layers)",
+          "Tc-99m pertechnetate scan detects ectopic gastric mucosa"
+        ],
+        "p3": [
+          "Painless GI bleeding in toddlers",
+          "Surgical resection"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Mesenteric Ischemia, Diverticular & Volvulus",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Gallstone_Ileus",
+        "Rigler_Triad",
+        "Cholecystoduodenal_Fistula"
+      ],
+      "shortAnswer": "Gallstone ileus (enterolithotomy)",
+      "stem": "A 78-year-old woman with a history of recurrent biliary colic presents with bilious vomiting, abdominal distension, and obstipation. Abdominal CT demonstrates pneumobilia, dilated fluid-filled small bowel loops, and a 3.2-cm calcified mass impacted in the distal ileum near the ileocecal valve. Which condition and surgical principle apply?",
+      "clue": "A classic triad (pneumobilia + SBO + ectopic gallstone) signals that a large stone eroded directly from the gallbladder into the duodenum.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Gallstone ileus (Rigler triad); perform enterolithotomy to remove the impacted stone",
+        "Acute ascending cholangitis; perform immediate ERCP sphincterotomy",
+        "Adhesive small bowel obstruction; administer oral Gastrografin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gallstone ileus occurs when a large gallstone erodes through a cholecystoduodenal fistula and lodges at the narrowest point (ileocecal valve), producing Rigler triad; initial management is enterolithotomy.<br>Distractor exclusion: Ascending cholangitis presents with Charcot triad rather than mechanical SBO; adhesive SBO lacks pneumobilia and an ectopic stone.",
+      "secondOrderClue": "Pneumobilia + SBO + ectopic stone at ileocecal valve = Rigler triad (Gallstone ileus).",
+      "phase1Pearl": "Chronic cholecystitis forms a cholecystoduodenal fistula; the stone travels to impact at the narrow ileocecal valve.",
+      "phase2Hallmark": "Rigler triad on X-ray/CT: (1) pneumobilia, (2) small bowel obstruction, (3) ectopic gallstone.",
+      "phase3Secret": "Resuscitate and perform enterolithotomy (cholecystectomy/fistula repair often staged in elderly).",
+      "dossierBullets": {
+        "p1": [
+          "Cholecystoduodenal fistula allows large stone into GI tract",
+          "Impacts at narrowest point (ileocecal valve)"
+        ],
+        "p2": [
+          "Rigler triad: pneumobilia, SBO, ectopic stone",
+          "Air in biliary tree without prior ERCP"
+        ],
+        "p3": [
+          "IV fluids, NG decompression, surgical enterolithotomy",
+          "Defer complex fistula repair in unstable elderly"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Bilirubin, Gallstones & Pancreatitis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Dubin_Johnson",
+        "Conjugated_Bilirubin",
+        "Black_Liver"
+      ],
+      "shortAnswer": "Dubin-Johnson syndrome (MRP2 defect)",
+      "stem": "A 23-year-old woman develops mild, asymptomatic jaundice after starting combined oral contraceptives. Labs show total bilirubin 3.4 mg/dL with direct (conjugated) bilirubin 2.6 mg/dL, normal AST/ALT, normal alkaline phosphatase, and no hemolysis. Liver biopsy reveals a grossly black liver with dark granules in centrilobular hepatocytes. Which diagnosis is most likely?",
+      "clue": "Think of a benign conjugated hyperbilirubinemia caused by defective canalicular MRP2 transport, distinguished by a grossly black liver.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Hepatic",
+          "name": "Total Bilirubin",
+          "value": "3.4 mg/dL",
+          "ref": "0.1–1.2 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Hepatic",
+          "name": "Direct Bilirubin",
+          "value": "2.6 mg/dL",
+          "ref": "0.0–0.3 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Hepatic",
+          "name": "AST / ALT",
+          "value": "22 / 24 U/L",
+          "ref": "10–40 U/L",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Dubin-Johnson syndrome",
+        "Gilbert syndrome",
+        "Crigler-Najjar syndrome type I"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Dubin-Johnson syndrome is an autosomal recessive defect in the canalicular MRP2 transporter, causing benign conjugated hyperbilirubinemia and impaired epinephrine metabolite excretion (black liver).<br>Distractor exclusion: Gilbert and Crigler-Najjar involve UGT1A1 and cause unconjugated (indirect) hyperbilirubinemia.",
+      "secondOrderClue": "Asymptomatic conjugated hyperbilirubinemia + normal LFTs + black liver = Dubin-Johnson (MRP2).",
+      "phase1Pearl": "Defective MRP2 prevents canalicular excretion of conjugated bilirubin and coproporphyrin III, causing pigment accumulation.",
+      "phase2Hallmark": "Grossly black liver; ↑ conjugated bilirubin; normal liver enzymes; ↑ urinary coproporphyrin I:III ratio.",
+      "phase3Secret": "Benign condition requiring reassurance only (no treatment needed); Rotor syndrome is similar without black liver.",
+      "dossierBullets": {
+        "p1": [
+          "AR mutation in canalicular MRP2 transporter",
+          "Impaired biliary excretion of conjugated bilirubin"
+        ],
+        "p2": [
+          "Grossly black liver (epinephrine metabolite pigment)",
+          "Normal AST/ALT/Alk Phos; ↑ direct bilirubin"
+        ],
+        "p3": [
+          "Benign; reassurance only (no therapy required)",
+          "Contrast with Gilbert (UGT1A1, indirect bilirubin)"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Bilirubin, Gallstones & Pancreatitis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Acute_Pancreatitis",
+        "Trypsinogen_Activation",
+        "Saponification"
+      ],
+      "shortAnswer": "Premature intra-acinar trypsinogen activation",
+      "stem": "A 45-year-old man with gallstones presents with severe epigastric pain radiating to the back, serum lipase 1,450 U/L, and serum calcium 7.4 mg/dL. How does the initiating cellular cascade of acute pancreatitis lead to hypocalcemia?",
+      "clue": "Two sequential events link pancreatic duct obstruction to low serum calcium: premature zymogen activation followed by enzymatic fat necrosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Premature trypsinogen activation -> lipase autodigestion of peripancreatic fat -> calcium saponification",
+        "Parathyroid hormone suppression by circulating pancreatic amylase",
+        "Excessive renal calcium wasting triggered by gallstone-induced aldosterone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ductal obstruction/injury causes premature intra-acinar activation of trypsinogen to trypsin, activating phospholipases and lipase -> fat necrosis -> free fatty acids bind Ca2+ (saponification) -> hypocalcemia.<br>Distractor exclusion: Amylase does not suppress PTH; gallstones do not cause aldosterone-mediated hypercalciuria.",
+      "secondOrderClue": "Trypsinogen -> trypsin -> lipase fat necrosis -> Ca2+ binds FFAs (saponification) -> hypocalcemia.",
+      "phase1Pearl": "Trypsin activates proenzymes (phospholipase A2, elastase, lipase) inside the pancreas, causing autodigestion.",
+      "phase2Hallmark": "Chalky white areas of peripancreatic fat necrosis (saponification); lipase >3x ULN is most specific.",
+      "phase3Secret": "Aggressive Lactated Ringer resuscitation, analgesia, NPO initially then early enteral feeding, and cholecystectomy before discharge.",
+      "dossierBullets": {
+        "p1": [
+          "Premature trypsinogen -> trypsin activates zymogens",
+          "Lipase releases FFAs that chelate Ca2+ (saponification)"
+        ],
+        "p2": [
+          "Lipase >3x ULN (more specific than amylase)",
+          "Chalky white fat necrosis; ↓ serum calcium"
+        ],
+        "p3": [
+          "LR hydration + pain control + early enteral nutrition",
+          "Cullen (periumbilical) & Grey Turner (flank) ecchymoses"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Bilirubin, Gallstones & Pancreatitis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Ascending_Cholangitis",
+        "Reynolds_Pentad",
+        "Urgent_ERCP"
+      ],
+      "shortAnswer": "IV antibiotics and urgent ERCP biliary decompression",
+      "stem": "A 68-year-old woman presents with RUQ pain, fever (39.6°C), scleral icterus, hypotension (BP 78/46 mmHg), and acute confusion. Labs show WBC 22,500/mm3, total bilirubin 6.8 mg/dL, and alkaline phosphatase 540 U/L. Ultrasound reveals a dilated common bile duct (12 mm) with a shadowing stone. What is the definitive next step after resuscitation and broad-spectrum IV antibiotics?",
+      "clue": "Charcot triad plus hypotension and altered mental status equals Reynolds pentad (suppurative ascending cholangitis)—antibiotics alone cannot clear an obstructed biliary tree.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Urgent ERCP for biliary decompression and stone extraction",
+        "Oral ursodeoxycholic acid dissolution therapy",
+        "CT-guided percutaneous liver biopsy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ascending cholangitis with Reynolds pentad requires immediate IV fluids, broad-spectrum antibiotics, and urgent biliary decompression via ERCP.<br>Distractor exclusion: Ursodiol takes months and is useless in septic biliary obstruction; liver biopsy is contraindicated and non-therapeutic.",
+      "secondOrderClue": "RUQ pain + fever + jaundice + shock + AMS = Reynolds pentad -> IV abx + urgent ERCP.",
+      "phase1Pearl": "CBD obstruction causes biliary stasis and bacterial translocation (E. coli, Klebsiella, Enterococcus) into hepatic sinusoids.",
+      "phase2Hallmark": "Dilated CBD (>6–8 mm), leukocytosis, cholestatic LFTs (↑↑ Alk Phos, ↑ direct bilirubin).",
+      "phase3Secret": "IV piperacillin-tazobactam (or ceftriaxone + metronidazole) + urgent ERCP decompression.",
+      "dossierBullets": {
+        "p1": [
+          "CBD stone -> biliary stasis -> ascending enteric infection",
+          "High biliary pressure drives bacteremia/sepsis"
+        ],
+        "p2": [
+          "Dilated CBD on US; ↑↑ Alk Phos & direct bilirubin",
+          "Charcot triad (3) -> Reynolds pentad (+ shock, AMS)"
+        ],
+        "p3": [
+          "IV antibiotics + urgent ERCP decompression",
+          "Elective cholecystectomy after sepsis resolves"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Bilirubin, Gallstones & Pancreatitis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Black_Pigment_Stones",
+        "Hemolytic_Anemia",
+        "Unconjugated_Bilirubin"
+      ],
+      "shortAnswer": "Black pigment gallstones (Ca-bilirubinate)",
+      "stem": "A 27-year-old man with hereditary spherocytosis presents with recurrent postprandial RUQ pain and a positive Murphy sign. Ultrasound shows multiple small, radiopaque stones in the gallbladder. Which stone composition and mechanism explain this finding?",
+      "clue": "Chronic extravascular hemolysis floods the liver with unconjugated bilirubin, which precipitates with calcium in the gallbladder.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Black pigment stones (calcium bilirubinate) from chronic hemolysis",
+        "Pure yellow cholesterol stones from hepatic HMG-CoA reductase upregulation",
+        "Brown pigment stones from E. coli β-glucuronidase in the bile ducts"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic hemolysis (hereditary spherocytosis, sickle cell) increases hepatic bilirubin excretion -> unconjugated bilirubin precipitates with calcium as black pigment stones (~50% radiopaque).<br>Distractor exclusion: Cholesterol stones are linked to estrogen/obesity/4Fs (90% radiolucent); brown pigment stones form in infected bile ducts (Asia/Clonorchis).",
+      "secondOrderClue": "Chronic hemolysis (HS/sickle cell) -> ↑ bilirubin -> radiopaque black pigment stones.",
+      "phase1Pearl": "Excess heme catabolism -> ↑ conjugated bilirubin -> hydrolysis in gallbladder -> insoluble calcium bilirubinate.",
+      "phase2Hallmark": "Dark, friable black stones (~50% radiopaque on X-ray); Howell-Jolly/spherocytes on smear.",
+      "phase3Secret": "Laparoscopic cholecystectomy for symptomatic cholelithiasis or acute cholecystitis.",
+      "dossierBullets": {
+        "p1": [
+          "Chronic hemolysis -> ↑ biliary bilirubin load",
+          "Precipitates with calcium as calcium bilirubinate"
+        ],
+        "p2": [
+          "Black friable stones (~50% radiopaque)",
+          "Positive Murphy sign (inspiratory arrest) in cholecystitis"
+        ],
+        "p3": [
+          "HIDA scan if US equivocal for acute cholecystitis",
+          "Laparoscopic cholecystectomy"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Bilirubin, Gallstones & Pancreatitis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Gilbert_Syndrome",
+        "UGT1A1_Promoter",
+        "Stress_Jaundice"
+      ],
+      "shortAnswer": "Reduced UGT1A1 promoter transcription",
+      "stem": "A 22-year-old medical student notices mild scleral icterus during final exams after 24 hours of fasting and poor sleep. Total bilirubin is 2.6 mg/dL (indirect 2.3 mg/dL), hemoglobin is 15.1 g/dL, reticulocyte count is 1.0%, and AST/ALT are normal. What is the molecular basis of this benign condition?",
+      "clue": "Mild unconjugated hyperbilirubinemia triggered by fasting, stress, or illness in the absence of hemolysis points to Gilbert syndrome.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Reduced transcription of UDP-glucuronosyltransferase (UGT1A1) due to promoter mutation",
+        "Complete absence of UGT1A1 enzyme activity causing neonatal kernicterus",
+        "Defective sinusoidal organic anion uptake transporter (OATP1B1/1B3)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gilbert syndrome is caused by a TA-repeat expansion in the UGT1A1 promoter, reducing UGT1A1 activity to ~30% and causing mild unconjugated hyperbilirubinemia during fasting/stress.<br>Distractor exclusion: Complete absence of UGT1A1 causes Crigler-Najjar type I (severe neonatal kernicterus); OATP1B1/1B3 defect causes Rotor syndrome (conjugated bilirubin).",
+      "secondOrderClue": "Fasting/stress + mild indirect hyperbilirubinemia + normal Hb/retics = Gilbert (↓ UGT1A1).",
+      "phase1Pearl": "Partial UGT1A1 deficiency slows hepatic glucuronidation of unconjugated bilirubin during catabolic stress.",
+      "phase2Hallmark": "Isolated mild ↑ indirect bilirubin (<3–4 mg/dL) with normal CBC, retics, and LFTs.",
+      "phase3Secret": "Reassurance only (no treatment required); note ↑ risk of irinotecan toxicity due to impaired SN-38 glucuronidation.",
+      "dossierBullets": {
+        "p1": [
+          "UGT1A1 promoter mutation -> ~30% enzyme activity",
+          "Precipitated by fasting, illness, or stress"
+        ],
+        "p2": [
+          "Isolated ↑ unconjugated bilirubin; normal retics/LFTs",
+          "No hemolysis"
+        ],
+        "p3": [
+          "Benign; reassurance only",
+          "Caution with irinotecan (impaired SN-38 clearance)"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Bilirubin, Gallstones & Pancreatitis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Chronic_Pancreatitis",
+        "Chain_Of_Lakes",
+        "Pancreatic_Calcifications"
+      ],
+      "shortAnswer": "Oral pancreatic enzyme replacement + fat-soluble vitamins",
+      "stem": "A 54-year-old man with a 20-year history of heavy alcohol use presents with chronic epigastric pain, weight loss, and oily, foul-smelling stools. Abdominal CT reveals diffuse pancreatic calcifications and a dilated, beaded 'chain-of-lakes' pancreatic duct; fecal elastase is markedly decreased. What is the cornerstone of management for his malabsorption?",
+      "clue": "Calcific chronic pancreatitis destroys acinar and islet cells, causing exocrine steatorrhea (↓ fecal elastase) and secondary diabetes.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Oral pancreatic enzyme replacement (lipase) with meals plus fat-soluble vitamins (A, D, E, K)",
+        "Strict gluten-free diet and oral dapsone",
+        "Endoscopic sphincterotomy and lifelong ursodeoxycholic acid"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic pancreatitis with exocrine insufficiency (↓ fecal elastase, calcifications, chain-of-lakes duct) is treated with alcohol/smoking cessation, oral pancreatic enzyme replacement with meals, and fat-soluble vitamin supplementation.<br>Distractor exclusion: Gluten-free diet treats celiac disease (abnormal D-xylose); ursodiol treats primary biliary cholangitis.",
+      "secondOrderClue": "Alcohol + pancreatic calcifications + ↓ fecal elastase + normal D-xylose = Chronic pancreatitis -> oral lipase.",
+      "phase1Pearl": "Recurrent acinar injury activates pancreatic stellate cells -> fibrosis, ductal strictures, and islet loss.",
+      "phase2Hallmark": "Pancreatic calcifications on CT/X-ray, 'chain-of-lakes' duct on MRCP, ↓ fecal elastase, normal D-xylose.",
+      "phase3Secret": "Alcohol/smoking cessation, pancreatic enzymes with meals, ADEK vitamins, and insulin if endocrine diabetes develops.",
+      "dossierBullets": {
+        "p1": [
+          "Recurrent injury -> stellate cell fibrosis & acinar loss",
+          "Normal D-xylose (intact small bowel mucosa)"
+        ],
+        "p2": [
+          "Pancreatic calcifications & 'chain-of-lakes' duct",
+          "Markedly ↓ fecal elastase"
+        ],
+        "p3": [
+          "Oral pancreatic enzyme replacement with meals + ADEK",
+          "Strict alcohol & tobacco cessation"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Cirrhosis, Portal HTN & Metabolic Liver",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Hemochromatosis",
+        "HFE_C282Y",
+        "Bronze_Diabetes"
+      ],
+      "shortAnswer": "Hereditary hemochromatosis",
+      "stem": "A 52-year-old man presents with fatigue, polyuria, skin hyperpigmentation, and bilateral 2nd/3rd MCP joint arthritis. Labs reveal glucose 248 mg/dL, AST 94 U/L, ALT 110 U/L, serum ferritin 1,850 ng/mL, and transferrin saturation 86%. Which diagnosis best explains this systemic presentation?",
+      "clue": "The classic triad of cirrhosis, diabetes mellitus, and skin hyperpigmentation ('bronze diabetes') plus MCP arthropathy and ↑ transferrin saturation (>45%) points to iron overload.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Iron",
+          "name": "Ferritin",
+          "value": "1,850 ng/mL",
+          "ref": "30–300 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Iron",
+          "name": "Transferrin Sat",
+          "value": "86%",
+          "ref": "20–50%",
+          "status": "high"
+        },
+        {
+          "category": "Iron",
+          "name": "TIBC",
+          "value": "185 µg/dL",
+          "ref": "250–450 µg/dL",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Hereditary hemochromatosis (HFE C282Y)",
+        "Wilson disease (ATP7B mutation)",
+        "Primary biliary cholangitis (AMA-positive)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hereditary hemochromatosis (autosomal recessive HFE mutation on chromosome 6) causes ↓ hepcidin -> ↑ intestinal iron absorption -> cirrhosis, 'bronze diabetes', restrictive/dilated cardiomyopathy, pseudogout/MCP arthritis, and ↑ HCC risk.<br>Distractor exclusion: Wilson disease presents <40y with ↓ ceruloplasmin, Kayser-Fleischer rings, and neuropsychiatric symptoms; PBC presents in middle-aged females with ↑ Alk Phos and AMA+.",
+      "secondOrderClue": "'Bronze diabetes' + MCP arthritis + ↑ ferritin/transferrin saturation = Hemochromatosis.",
+      "phase1Pearl": "Mutated HFE decreases hepatic hepcidin -> unopposed ferroportin iron export from enterocytes.",
+      "phase2Hallmark": "↑ Serum iron, ↑↑ ferritin, ↓ TIBC, ↑ transferrin saturation (>45%); Prussian blue stain of liver biopsy.",
+      "phase3Secret": "Treat with serial therapeutic phlebotomy (or deferasirox/deferoxamine if anemic); screen for HCC.",
+      "dossierBullets": {
+        "p1": [
+          "AR HFE (chr 6, C282Y) -> ↓ hepcidin -> ↑ ferroportin",
+          "ROS lipid peroxidation drives fibrosis & HCC"
+        ],
+        "p2": [
+          "↑ Ferritin, ↑ Fe, ↓ TIBC, ↑ transferrin saturation",
+          "Prussian blue golden-brown hemosiderin granules"
+        ],
+        "p3": [
+          "'Bronze diabetes', cardiomyopathy, MCP pseudogout, hypogonadism",
+          "Serial phlebotomy; ↑ risk of Vibrio vulnificus & Listeria"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Cirrhosis, Portal HTN & Metabolic Liver",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Alpha1_Antitrypsin",
+        "SERPINA1_ER",
+        "PAS_Diastase"
+      ],
+      "shortAnswer": "Misfolded α1-antitrypsin polymerizes in hepatocyte ER",
+      "stem": "A 36-year-old nonsmoker with basilar-predominant panacinar emphysema develops cirrhosis. Liver biopsy reveals eosinophilic, PAS-positive, diastase-resistant globules within periportal hepatocytes. Why does this single gene mutation cause both liver and lung disease?",
+      "clue": "α1-Antitrypsin deficiency (PiZZ) produces an abnormal protein that cannot fold or exit the hepatocyte endoplasmic reticulum.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Misfolded α1-antitrypsin aggregates in the hepatocyte ER while uninhibited neutrophil elastase destroys alveoli",
+        "Excess circulating α1-antitrypsin precipitates directly into hepatic bile canaliculi",
+        "Autoantibodies against α1-antitrypsin trigger CD8+ T-cell lysis of both hepatocytes and pneumocytes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In α1-antitrypsin deficiency (codominant SERPINA1), misfolded Z-protein polymerizes in the hepatocyte ER (PAS+, diastase-resistant globules -> cirrhosis) while serum deficiency leaves alveolar neutrophil elastase uninhibited (panacinar emphysema).<br>Distractor exclusion: It is a secretion failure/ER aggregation rather than canalicular precipitation or autoimmune lysis.",
+      "secondOrderClue": "PAS+ diastase-resistant liver globules + panacinar emphysema = α1-Antitrypsin deficiency.",
+      "phase1Pearl": "ER retention of polymerized α1-AT injures hepatocytes; lack of serum α1-AT leaves alveolar elastin unprotected.",
+      "phase2Hallmark": "PAS-positive, diastase-resistant hepatocyte globules; low serum α1-AT; basilar hyperlucency on CXR.",
+      "phase3Secret": "Smoking cessation, supportive bronchodilators, pooled IV α1-AT augmentation (for lung disease; liver requires transplant).",
+      "dossierBullets": {
+        "p1": [
+          "Codominant SERPINA1 (chr 14, PiZZ) misfolds in ER",
+          "Uninhibited neutrophil elastase destroys lower-lobe alveoli"
+        ],
+        "p2": [
+          "PAS+ diastase-resistant globules in periportal hepatocytes",
+          "Panacinar emphysema in lower lobes"
+        ],
+        "p3": [
+          "Avoid tobacco; IV α1-AT helps lung but NOT liver",
+          "Liver transplant cures hepatic production defect"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Cirrhosis, Portal HTN & Metabolic Liver",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Wilson_Disease",
+        "ATP7B_Copper",
+        "Kayser_Fleischer"
+      ],
+      "shortAnswer": "Penicillamine or trientine copper chelation plus oral zinc",
+      "stem": "A 24-year-old man presents with dysarthria, resting tremor, acute hepatitis, and Coombs-negative hemolytic anemia. Slit-lamp examination demonstrates golden-brown Kayser-Fleischer rings in the corneal Descemet membrane. Labs show low serum ceruloplasmin and elevated 24-hour urinary copper. What is the first-line pharmacologic management?",
+      "clue": "Wilson disease (ATP7B mutation on chromosome 13) impairs biliary copper excretion and ceruloplasmin incorporation, depositing copper in liver, basal ganglia, and cornea.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Copper chelation with penicillamine or trientine plus oral zinc",
+        "Serial therapeutic phlebotomy",
+        "Ursodeoxycholic acid monotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Wilson disease is treated lifelong with copper chelators (penicillamine or trientine) to promote urinary excretion and oral zinc to block intestinal copper absorption via metallothionein.<br>Distractor exclusion: Phlebotomy treats iron overload (hemochromatosis); ursodiol treats primary biliary cholangitis.",
+      "secondOrderClue": "Young adult + neuro/liver + Kayser-Fleischer rings + ↓ ceruloplasmin = Wilson -> penicillamine/trientine + zinc.",
+      "phase1Pearl": "ATP7B loss prevents copper incorporation into apoceruloplasmin and biliary excretion.",
+      "phase2Hallmark": "Low serum ceruloplasmin, ↑ 24h urine copper, Kayser-Fleischer rings, ↑ hepatic copper content.",
+      "phase3Secret": "Chelate with penicillamine (give pyridoxine) or trientine + zinc; liver transplant for fulminant failure.",
+      "dossierBullets": {
+        "p1": [
+          "AR ATP7B (chr 13) -> ↓ biliary Cu excretion & ↓ ceruloplasmin",
+          "Cu deposits in liver, putamen/globus pallidus, Descemet membrane"
+        ],
+        "p2": [
+          "Kayser-Fleischer rings on slit lamp",
+          "↓ Ceruloplasmin + ↑ 24h urinary copper"
+        ],
+        "p3": [
+          "Penicillamine/trientine + oral zinc",
+          "Liver transplant in fulminant hepatic failure"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Cirrhosis, Portal HTN & Metabolic Liver",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Primary_Biliary_Cholangitis",
+        "AMA_Positive",
+        "Florid_Duct_Lesion"
+      ],
+      "shortAnswer": "Primary biliary cholangitis (PBC)",
+      "stem": "A 49-year-old woman with rheumatoid arthritis presents with intense generalized pruritus, fatigue, and xanthelasma around her eyelids. Labs show alkaline phosphatase 510 U/L, total bilirubin 2.4 mg/dL, elevated IgM, and positive antimitochondrial antibodies (AMA). Liver biopsy shows lymphocytic destruction of interlobular bile ducts with granulomas. Which diagnosis is most likely?",
+      "clue": "Middle-aged female + intense pruritus + xanthelasma + ↑↑ Alk Phos + positive AMA is the classic signature of PBC.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Primary biliary cholangitis",
+        "Primary sclerosing cholangitis",
+        "Alcoholic steatohepatitis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Primary biliary cholangitis (PBC) is an autoimmune T-cell destruction of small intrahepatic lobular bile ducts in middle-aged women, marked by AMA+, ↑ IgM, xanthelasma, and granulomatous 'florid duct lesions'.<br>Distractor exclusion: PSC affects men with UC, is p-ANCA+, and shows 'onion-skin' large-duct fibrosis; alcoholic hepatitis shows AST:ALT >=2:1 and Mallory bodies.",
+      "secondOrderClue": "Middle-aged female + pruritus + xanthelasma + AMA+ + ↑ IgM = PBC -> ursodiol.",
+      "phase1Pearl": "Autoimmune T-cell attack against mitochondrial pyruvate dehydrogenase complex destroys small intrahepatic bile ducts.",
+      "phase2Hallmark": "Positive AMA (95%), ↑↑ Alk Phos, ↑ IgM, hypercholesterolemia/xanthelasma, florid duct lesions.",
+      "phase3Secret": "First-line ursodeoxycholic acid (ursodiol) slows progression; cholestyramine for pruritus.",
+      "dossierBullets": {
+        "p1": [
+          "Autoimmune lymphocytic/granulomatous destruction of lobular ducts",
+          "Associated with CREST, Hashimoto, RA, celiac"
+        ],
+        "p2": [
+          "Antimitochondrial antibodies (AMA) + ↑ IgM",
+          "Florid duct lesions on biopsy"
+        ],
+        "p3": [
+          "Ursodeoxycholic acid (ursodiol) first-line",
+          "Cholestyramine for bile-salt pruritus"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Cirrhosis, Portal HTN & Metabolic Liver",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cirrhosis_Stellate",
+        "TGF_Beta",
+        "Space_Of_Disse"
+      ],
+      "shortAnswer": "Hepatic stellate (Ito) cell TGF-β activation",
+      "stem": "A 58-year-old man with chronic hepatitis C develops a shrunken, nodular liver, splenomegaly, esophageal varices, and ascites. Activation of which resident hepatic cell in the space of Disse is directly responsible for depositing bridging collagenous scar tissue?",
+      "clue": "Normally quiescent vitamin A-storing cells beneath the sinusoidal endothelium transform into myofibroblasts during chronic hepatocyte injury.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hepatic stellate (Ito) cells releasing TGF-β to deposit extracellular matrix",
+        "Kupffer macrophages secreting alkaline phosphatase into bile canaliculi",
+        "Sinusoidal endothelial cells synthesizing albumin and clotting factors"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Activated by TGF-β and PDGF from injured hepatocytes/Kupffer cells, hepatic stellate (Ito) cells in the space of Disse transform into myofibroblasts and deposit collagen I/III, causing sinusoidal capillarization and portal hypertension.<br>Distractor exclusion: Kupffer cells are resident macrophages that trigger stellate activation via cytokines, not the collagen-depositing cells; endothelial cells do not synthesize albumin.",
+      "secondOrderClue": "Cirrhosis fibrosis = Stellate (Ito) cells in space of Disse activated by TGF-β.",
+      "phase1Pearl": "Stellate cells lose vitamin A droplets, express α-SMA, and secrete collagen -> ↑ intrahepatic sinusoidal resistance.",
+      "phase2Hallmark": "Bridging fibrous septa surrounding regenerative hepatocyte nodules; ↑ PT/INR, ↓ albumin, thrombocytopenia.",
+      "phase3Secret": "Treat underlying cause (antivirals, alcohol cessation), nonselective β-blocker/banding for varices, spironolactone + furosemide for ascites.",
+      "dossierBullets": {
+        "p1": [
+          "Stellate (Ito) cells in space of Disse store Vit A",
+          "TGF-β transforms them into collagen-secreting myofibroblasts"
+        ],
+        "p2": [
+          "Regenerative nodules + bridging fibrosis",
+          "Capillarization of sinusoids -> ↑ portal pressure"
+        ],
+        "p3": [
+          "↓ Albumin, ↑ PT/INR, splenomegaly/thrombocytopenia",
+          "Treat etiology + variceal/ascites prophylaxis"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Cirrhosis, Portal HTN & Metabolic Liver",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "SBP_Paracentesis",
+        "SAAG_Portal_HTN",
+        "Cefotaxime_Albumin"
+      ],
+      "shortAnswer": "IV cefotaxime plus IV albumin",
+      "stem": "A 60-year-old man with alcoholic cirrhosis and ascites presents with low-grade fever, mild diffuse abdominal tenderness, and worsening confusion. Diagnostic paracentesis yields cloudy ascitic fluid with 420 PMNs/mm3 and serum-ascites albumin gradient (SAAG) of 1.6 g/dL. What is the most appropriate immediate treatment?",
+      "clue": "Ascitic PMN count >=250 cells/mm3 confirms spontaneous bacterial peritonitis (SBP). Remember both the antibiotic and the renal-protective adjunct.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IV third-generation cephalosporin (cefotaxime or ceftriaxone) plus IV albumin",
+        "Oral spironolactone monotherapy with outpatient follow-up",
+        "Emergent exploratory laparotomy for perforated viscus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: SBP (ascitic PMNs >=250/mm3) requires immediate IV third-generation cephalosporin (cefotaxime/ceftriaxone) plus IV albumin (days 1 & 3) to prevent hepatorenal syndrome.<br>Distractor exclusion: Diuretics alone will not clear bacterial peritonitis; laparotomy is for secondary peritonitis (polymicrobial, glucose <50, ↑↑ LDH).",
+      "secondOrderClue": "Cirrhosis + ascites + PMNs >=250/mm3 = SBP -> IV cefotaxime + IV albumin.",
+      "phase1Pearl": "Gut bacterial translocation (E. coli, Klebsiella, S. pneumoniae) seeds low-complement ascitic fluid (SAAG >=1.1 = portal HTN).",
+      "phase2Hallmark": "Ascitic PMNs >=250/mm3; SAAG >=1.1 g/dL indicates portal hypertension.",
+      "phase3Secret": "IV cefotaxime + IV albumin acutely; secondary prophylaxis with norfloxacin/ciprofloxacin/TMP-SMX.",
+      "dossierBullets": {
+        "p1": [
+          "SAAG >=1.1 g/dL confirms portal hypertension",
+          "Low ascitic protein/complement predisposes to SBP"
+        ],
+        "p2": [
+          "Diagnostic paracentesis: PMNs >=250/mm3",
+          "Monomicrobial (E. coli most common)"
+        ],
+        "p3": [
+          "IV cefotaxime/ceftriaxone + IV albumin",
+          "Lifelong antibiotic prophylaxis after 1st SBP episode"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: GI Diagnostics & Viscerosomatic OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Spontaneous_Spleen_Rupture",
+        "Left_Shoulder_Kehr",
+        "Viscerosomatic_OMT"
+      ],
+      "shortAnswer": "Acute splenic rupture (Kehr sign)",
+      "stem": "A 19-year-old college student with infectious mononucleosis develops sudden, severe left upper quadrant pain radiating to the left shoulder tip (Kehr sign) after minor abdominal trauma, accompanied by hypotension (BP 84/52 mmHg) and tachycardia. Which complication has occurred, and what OMT rule applies?",
+      "clue": "Left shoulder pain after trauma in mononucleosis signals diaphragmatic irritation (C3–C5 phrenic nerve) from hemoperitoneum; acute abdominal hemorrhage is an absolute OMT contraindication.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "7.8 g/dL",
+          "ref": "12.0–16.0 g/dL",
+          "status": "low"
+        },
+        {
+          "category": "Serology",
+          "name": "Heterophile Ab",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Acute splenic rupture; defer all OMT and obtain emergent surgical stabilization",
+        "Acute gastritis; perform high-velocity thoracic HVLA immediately",
+        "Benign costochondritis; perform splenic lymphatic pump immediately"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Kehr sign (left shoulder pain via C3–C5 phrenic referral) with hypotension in mononucleosis indicates acute splenic rupture; all OMT (especially splenic/lymphatic pumps and HVLA) is strictly contraindicated—prioritize resuscitation and surgery.<br>Distractor exclusion: Gastritis and costochondritis do not cause hemorrhagic shock; splenic pump can catastrophically worsen splenic hemorrhage.",
+      "secondOrderClue": "Mononucleosis + Kehr sign (left shoulder) + shock = Splenic rupture -> NO OMT, emergent stabilization.",
+      "phase1Pearl": "EBV-driven lymphoid hyperplasia thins the splenic capsule, predisposing to rupture; blood irritates left hemidiaphragm (C3–C5).",
+      "phase2Hallmark": "FAST ultrasound shows free intraperitoneal fluid; falling hematocrit.",
+      "phase3Secret": "Resuscitate with IV fluids/blood and emergent surgical/IR management; restrict contact sports >=4 weeks in EBV.",
+      "dossierBullets": {
+        "p1": [
+          "Splenic hyperplasia stretches capsule",
+          "Hemoperitoneum irritates left diaphragm (C3–C5 Kehr sign)"
+        ],
+        "p2": [
+          "FAST US positive for free fluid",
+          "Acute drop in hemoglobin/hematocrit"
+        ],
+        "p3": [
+          "Emergent resuscitation & surgical/embolization care",
+          "Splenic pump/HVLA strictly contraindicated"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: GI Diagnostics & Viscerosomatic OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "GI_Viscerosomatics",
+        "Foregut_Midgut_Hindgut",
+        "Sympathetic_Levels"
+      ],
+      "shortAnswer": "T5–T9 sympathetic and vagal (OA/AA/C2) innervation",
+      "stem": "A 46-year-old man with chronic peptic ulcer disease and GERD has palpable paraspinal tissue texture changes (boggy, warm, hypertonic) on osteopathic structural examination. Which spinal cord sympathetic viscerosomatic levels and parasympathetic innervation correspond to these foregut structures?",
+      "clue": "Match the embryologic gut divisions to their thoracic/lumbar sympathetic levels: Foregut, Midgut, Hindgut.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "T5–T9 (greater splanchnic / celiac ganglion) and CN X (vagus via OA/AA/C2)",
+        "T10–T11 (lesser splanchnic / SMA ganglion) and S2–S4 pelvic splanchnics",
+        "T12–L2 (least/lumbar splanchnic / IMA ganglion) and S2–S4 pelvic splanchnics"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Foregut organs (esophagus, stomach, proximal duodenum, liver, gallbladder, pancreas) map to T5–T9 sympathetics (left T5–T9 stomach/pancreas, right T5–T9 liver/gallbladder) and CN X vagus (OA/AA/C2).<br>Distractor exclusion: T10–T11 maps to midgut; T12–L2 + S2–S4 maps to hindgut (distal 1/3 transverse colon to rectum).",
+      "secondOrderClue": "Foregut = T5–T9 + CN X; Midgut = T10–T11 + CN X; Hindgut = T12–L2 + S2–S4.",
+      "phase1Pearl": "Visceral nociceptive afferents synapse in the dorsal horn at T5–T9, triggering somatovisceral/viscerosomatic paraspinal reflexes.",
+      "phase2Hallmark": "Boggy, erythematous, hypertonic paraspinal muscles at T5–T9 (left = stomach, right = liver/GB).",
+      "phase3Secret": "Treat thoracic inlet first, use rib raising (T5–T9) to normalize sympathetic tone, and OA/AA/C2 release for vagal balance.",
+      "dossierBullets": {
+        "p1": [
+          "Foregut: T5–T9 greater splanchnic -> celiac ganglion",
+          "Parasympathetic: CN X (vagus) to proximal 2/3 transverse colon"
+        ],
+        "p2": [
+          "T5–T9 paraspinal tissue texture changes",
+          "Midgut T10–T11; Hindgut T12–L2 + S2–S4"
+        ],
+        "p3": [
+          "Thoracic inlet first -> rib raising -> OA/AA/C2",
+          "Defer deep abdominal OMT in active GI bleed/perforation"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: GI Diagnostics & Viscerosomatic OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Portosystemic_Shunts",
+        "Esophageal_Varices",
+        "Left_Gastric_Azygos"
+      ],
+      "shortAnswer": "Left gastric (portal) to esophageal (azygos/caval) veins",
+      "stem": "A 55-year-old man with alcoholic cirrhosis presents with painless, massive hematemesis. Urgent upper endoscopy reveals dilated, tortuous submucosal veins in the distal esophagus with red wale signs. Which portosystemic venous anastomosis is responsible for this life-threatening bleed?",
+      "clue": "Portal hypertension forces blood backward through three classic portocaval shunts (esophageal, paraumbilical, and rectal). Identify the exact portal and systemic tributaries at the distal esophagus.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Left gastric vein (portal) anastomosing with esophageal veins draining into the azygos vein (systemic)",
+        "Paraumbilical veins (portal) anastomosing with superficial epigastric veins (systemic)",
+        "Superior rectal vein (portal) anastomosing with middle/inferior rectal veins (systemic)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Esophageal varices arise from dilation of the portosystemic anastomosis between the left gastric vein (portal) and submucosal esophageal veins draining into the azygos system (caval).<br>Distractor exclusion: Paraumbilical-epigastric shunts produce caput medusae; superior-to-middle/inferior rectal shunts produce internal hemorrhoids.",
+      "secondOrderClue": "Esophageal varices = left gastric (portal) <-> esophageal/azygos (caval).",
+      "phase1Pearl": "Hepatic sinusoidal fibrosis elevates portal venous pressure >10–12 mmHg, reversing flow into collateral channels.",
+      "phase2Hallmark": "Tortuous distal esophageal submucosal veins with 'red wale' signs on EGD.",
+      "phase3Secret": "Resuscitate, start IV octreotide + IV ceftriaxone, and perform urgent endoscopic variceal band ligation (propranolol for prophylaxis).",
+      "dossierBullets": {
+        "p1": [
+          "Portal HTN reverses flow into portocaval collaterals",
+          "Left gastric (portal) <-> esophageal/azygos (caval)"
+        ],
+        "p2": [
+          "Distal esophageal varices with red wale signs",
+          "Caput medusae = paraumbilical; hemorrhoids = rectal"
+        ],
+        "p3": [
+          "IV octreotide + ceftriaxone + endoscopic banding",
+          "Nonselective β-blocker (propranolol/nadolol) prophylaxis"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: GI Diagnostics & Viscerosomatic OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Hirschsprung_Disease",
+        "RET_Mutation",
+        "Explosive_Stool"
+      ],
+      "shortAnswer": "Hirschsprung disease (aganglionic megacolon)",
+      "stem": "A 3-day-old full-term boy has failed to pass meconium since birth and presents with bilious vomiting and abdominal distension. Digital rectal examination produces an explosive gush of foul-smelling stool and gas, and contrast enema shows a narrowed distal rectum with proximal colonic dilation. Which diagnosis is most likely?",
+      "clue": "Delayed meconium >48 hours, an empty/tight distal rectum with explosive stool on DRE, and a proximal transition zone point to congenital aganglionosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hirschsprung disease (congenital aganglionic megacolon)",
+        "Duodenal atresia ('double-bubble' sign)",
+        "Hypertrophic pyloric stenosis ('olive' mass)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hirschsprung disease results from failure of neural crest cells (RET loss-of-function) to migrate to the distal colon, causing absent Auerbach and Meissner plexuses, a constricted aganglionic rectum, and proximal dilation.<br>Distractor exclusion: Duodenal atresia presents on day 1 with bilious vomiting and a 'double-bubble' X-ray; pyloric stenosis presents at 2–6 weeks with non-bilious projectile vomiting.",
+      "secondOrderClue": "Failed meconium >48h + explosive DRE + transition zone = Hirschsprung (RET mutation).",
+      "phase1Pearl": "Loss of RET signaling arrests craniocaudal neural crest migration -> absent myenteric/submucosal ganglia.",
+      "phase2Hallmark": "Full-thickness rectal suction biopsy confirms absence of ganglion cells and hypertrophied nerve trunks.",
+      "phase3Secret": "Surgical resection of the aganglionic segment with pull-through anastomosis; watch for Hirschsprung enterocolitis.",
+      "dossierBullets": {
+        "p1": [
+          "RET loss-of-function -> failed neural crest migration",
+          "Absent Auerbach & Meissner plexuses in distal rectum"
+        ],
+        "p2": [
+          "Rectal biopsy: absent ganglion cells",
+          "Barium enema transition zone; explosive DRE"
+        ],
+        "p3": [
+          "Associated with Down syndrome (trisomy 21)",
+          "Surgical pull-through resection"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: GI Diagnostics & Viscerosomatic OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Bile_Salt_Enterohepatic",
+        "Terminal_Ileum_Stones",
+        "Cholesterol_Gallstones"
+      ],
+      "shortAnswer": "Depleted bile acid pool",
+      "stem": "A 40-year-old man who underwent extensive terminal ileal resection develops symptomatic cholesterol gallstones 2 years later. What is the physiologic mechanism linking ileal resection to cholesterol gallstone formation?",
+      "clue": "Bile acids are recycled ~95% in one specific intestinal segment; losing that segment shrinks the bile acid pool needed to keep cholesterol micellar.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Impaired enterohepatic reabsorption of bile salts in the terminal ileum reduces cholesterol solubility in bile",
+        "Excessive duodenal secretin release causes gallbladder smooth muscle spasm",
+        "Loss of colonic vitamin K synthesis directly precipitates cholesterol crystals"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Terminal ileal resection impairs active Na+-coupled bile acid reabsorption, shrinking the bile acid pool -> bile becomes supersaturated with cholesterol -> cholesterol gallstones.<br>Distractor exclusion: Secretin stimulates pancreatic HCO3- rather than causing gallstones; vitamin K does not solubilize biliary cholesterol.",
+      "secondOrderClue": "Terminal ileal loss -> ↓ bile salt recycling -> cholesterol supersaturation -> cholesterol gallstones.",
+      "phase1Pearl": "95% of bile salts are reabsorbed in the terminal ileum; loss exceeds hepatic de novo synthesis capacity.",
+      "phase2Hallmark": "Radiolucent yellow cholesterol stones (90% of Western gallstones; only ~10% radiopaque).",
+      "phase3Secret": "Cholecystectomy if symptomatic; manage concurrent bile-acid diarrhea with cholestyramine.",
+      "dossierBullets": {
+        "p1": [
+          "Terminal ileum reabsorbs 95% of conjugated bile salts",
+          "Depleted bile acid pool -> cholesterol supersaturation"
+        ],
+        "p2": [
+          "Yellow cholesterol stones (90% radiolucent)",
+          "Also causes steatorrhea & Vit B12 deficiency"
+        ],
+        "p3": [
+          "Laparoscopic cholecystectomy if symptomatic",
+          "Cholestyramine for bile-salt-induced diarrhea"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: GI Diagnostics & Viscerosomatic OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Acute_Abdomen_OMT",
+        "Thoracic_Inlet_First",
+        "Post_Op_Ileus"
+      ],
+      "shortAnswer": "Thoracic inlet first -> rib raising + OA/AA/C2",
+      "stem": "A 51-year-old man is 3 days post-laparoscopic cholecystectomy with mild postoperative ileus and no fever, peritonitis, or wound complications. His surgeon clears him for supportive OMT to improve lymphatic drainage and autonomic gut motility. Which OMT sequence is safest and most effective?",
+      "clue": "Apply the foundational rules of OMT lymphatic and autonomic sequencing: open the central drain first, balance sympathetics (T5–T11) and vagal parasympathetics, and avoid aggressive thrusts.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Release the thoracic inlet (Sibson fascia) first, followed by gentle T5–T11 rib raising and OA/AA/C2 MFR",
+        "Perform high-velocity lumbar HVLA before checking the thoracic inlet",
+        "Apply deep, forceful mesenteric lift directly over the fresh RUQ trocar sites"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Always open the thoracic inlet (Sibson fascia) first so central lymphatics can drain, then use gentle T5–T11 rib raising (sympathetic normalization) and OA/AA/C2 MFR (vagal motility) while avoiding fresh incisions.<br>Distractor exclusion: Never perform lymphatic/autonomic work without opening the thoracic inlet first; deep direct pressure over fresh surgical incisions is contraindicated.",
+      "secondOrderClue": "Post-op ileus OMT = Thoracic inlet FIRST -> gentle T5–T11 rib raising + OA/AA/C2 MFR.",
+      "phase1Pearl": "Reducing sympathetic hyperactivity (T5–T11) while supporting vagal parasympathetic tone (OA/AA/C2) restores peristalsis.",
+      "phase2Hallmark": "Paraspinal hypertonicity at T5–T9 (foregut) and OA/AA/C2 suboccipital restriction.",
+      "phase3Secret": "Confirm absence of mechanical obstruction/peritonitis before OMT; progress ambulation and minimize opioids.",
+      "dossierBullets": {
+        "p1": [
+          "Thoracic inlet is final common pathway for thoracic/right lymphatic ducts",
+          "Excess sympathetic tone inhibits gut peristalsis"
+        ],
+        "p2": [
+          "Foregut T5–T9; Midgut T10–T11; OA/AA/C2 CN X",
+          "Verify normal post-op vitals & no peritonitis"
+        ],
+        "p3": [
+          "Open thoracic inlet FIRST -> rib raising -> OA/AA/C2",
+          "Avoid direct pressure over fresh surgical incisions"
+        ]
+      }
+    }
+  ]
+};
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

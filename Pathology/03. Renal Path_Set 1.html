@@ -1,0 +1,2512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>03. Renal Pathology — Diagnostic Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (94vw x 92dvh via external CSS) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed &amp; Re-Queued</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "03. Renal Pathology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-6 // Renal Pathology XR Raid",
+    "lectureTag": "Block_03_Renal_Pathology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Glomerular (Nephrotic & Nephritic)"
+    },
+    {
+      "id": "cat_2",
+      "label": "AKI, CKD & Cystic Disease"
+    },
+    {
+      "id": "cat_3",
+      "label": "Stones, Tubulopathies & OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "NEPHROTIC SYNDROME",
+      "particleColor": "#f5dc62",
+      "gridRgb": "140, 120, 50",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "MPGN, DIABETIC & AMYLOID",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "NEPHRITIC & RPGN",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "AKI (PRERENAL, ATN, AIN)",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "CKD & OSTEODYSTROPHY",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "CYSTIC & CONGENITAL",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "NEPHROLITHIASIS",
+      "particleColor": "#ff6b6b",
+      "gridRgb": "150, 65, 65",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "RTAs, TUBULES & OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Nephrotic Syndrome (MCD, FSGS & Membranous)",
+      "badgeMeta": "CP 6.1 • Podocyte Injury",
+      "etiology": "Minimal change disease (children, post-URI/Hodgkin); FSGS (Black patients, HIV, heroin, obesity, sickle cell); Membranous (PLA2R, HBV, solid tumors, NSAIDs, SLE V).",
+      "pathogenesis": "Loss of glomerular charge/size barrier -> proteinuria >3.5 g/day -> hypoalbuminemia -> ↓ oncotic pressure -> edema + ↑ hepatic lipoprotein synthesis + AT-III urinary loss -> hypercoagulability.",
+      "hallmarks": "MCD: normal LM, podocyte foot process effacement on EM. FSGS: segmental sclerosis/hyalinosis. Membranous: thick GBM, granular IgG/C3 IF, 'spike-and-dome' subepithelial deposits.",
+      "clinical": "Periorbital/pedal edema, frothy urine, hyperlipidemia, fatty/oval fat bodies ('Maltese cross'). Membranous -> renal vein thrombosis (flank pain, hematuria, left varicocele).",
+      "management": "MCD: dramatic steroid response. FSGS: steroids/RAAS blockade (often progresses to ESRD). Membranous: ACEi/ARB, anticoagulate if RVT/severe hypoalbuminemia. Guild Master's Secret: RVT complication = Membranous nephropathy (loss of AT-III)."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "MPGN, Diabetic Nephropathy & Renal Amyloidosis",
+      "badgeMeta": "CP 6.1 / 6.4 • Systemic Glomerular",
+      "etiology": "MPGN Type I (HBV/HCV, cryoglobulinemia) vs. Type II (Dense Deposit Disease, C3 nephritic factor); Diabetic nephropathy; AL/AA renal amyloidosis.",
+      "pathogenesis": "MPGN: subendothelial (I) or intramembranous (II) deposits -> mesangial interposition -> 'tram-track' GBM splitting. DM: non-enzymatic glycation of efferent > afferent arteriole -> hyperfiltration.",
+      "hallmarks": "MPGN: 'tram-track' double contour on silver/PAS stain, ↓ C3. DM: Kimmelstiel-Wilson nodular glomerulosclerosis + hyaline arteriolosclerosis (both afferent & efferent). Amyloid: Congo red apple-green.",
+      "clinical": "MPGN presents with mixed nephrotic-nephritic picture. DM progresses from microalbuminuria (30–300 mg/day) -> macroalbuminuria -> ESRD.",
+      "management": "DM: strict glycemic/BP control + ACEi/ARB (dilates efferent arteriole -> ↓ intraglomerular pressure) + SGLT2i. Guild Master's Secret: DM hyaline arteriolosclerosis hits BOTH afferent & efferent arterioles."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Nephritic Syndrome & RPGN (Crescentic GN)",
+      "badgeMeta": "CP 6.1 • Glomerular Inflammation",
+      "etiology": "PSGN (2–3w post-strep), IgA nephropathy (Berger, 1–3d post-URI/GI), Alport (COL4A5 X-linked), RPGN (Type I Goodpasture linear, Type II granular SLE/PSGN, Type III pauci-immune ANCA).",
+      "pathogenesis": "Immune complexes or ANCA activate complement/neutrophils -> GBM rupture -> fibrin/macrophages leak into Bowman space -> crescent formation.",
+      "hallmarks": "RBC casts + dysmorphic RBCs. PSGN: subepithelial 'humps' + ↓ C3. IgA: mesangial IgA + normal C3. Alport: 'basket-weave' split GBM. Goodpasture: linear IgG IF.",
+      "clinical": "Hematuria (cola-colored), HTN, oliguria. IgA: synpharyngitic gross hematuria. Goodpasture: hemoptysis + hematuria. Alport: hematuria + SNHL + anterior lenticonus.",
+      "management": "RPGN: immediate high-dose IV pulse methylprednisolone + cyclophosphamide/rituximab (+ plasmapheresis for Goodpasture). Guild Master's Secret: IgA = 1–3 days post-URI (normal C3); PSGN = 2–3 weeks post-strep (↓ C3)."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Acute Kidney Injury (Prerenal, ATN & AIN)",
+      "badgeMeta": "CP 6.1 / 6.4 • Acute Azotemia",
+      "etiology": "Prerenal (hypovolemia, CHF, NSAID+ACEi); Intrinsic ATN (ischemia, aminoglycosides, cisplatin, myoglobin, contrast); AIN (β-lactams, NSAIDs, PPIs, TMP-SMX).",
+      "pathogenesis": "Prerenal: intact tubules avidly reabsorb Na+ and urea. ATN: patchy tubular necrosis -> sloughed cells obstruct lumen -> ↓ GFR. AIN: Type IV T-cell/eosinophil tubulointerstitial hypersensitivity.",
+      "hallmarks": "Prerenal: FENa <1%, BUN:Cr >20:1, hyaline casts. ATN: FENa >2%, BUN:Cr <15:1, 'muddy brown' granular casts. AIN: fever, rash, eosinophiluria (Hansel/Wright), WBC casts.",
+      "clinical": "ATN: oliguric -> polyuric recovery phase (watch K+/Mg2+ wasting). Rhabdo: tea-colored urine + heme+ on dipstick with NO RBCs on microscopy + ↑↑ CK.",
+      "management": "Prerenal: IV fluids. Rhabdo ATN: aggressive IV NS (prevent heme cast obstruction). AIN: stop offending drug (+/- steroids). Guild Master's Secret: Dipstick blood+ with 0 RBCs on microscopy = Myoglobinuria (rhabdo) or Hemoglobinuria."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Chronic Kidney Disease & Renal Osteodystrophy",
+      "badgeMeta": "CP 6.1 • ESRD Sequelae",
+      "etiology": "DM (#1) & HTN (#2) -> progressive nephron loss -> uremia, normocytic anemia (↓ EPO), secondary hyperparathyroidism, calciphylaxis.",
+      "pathogenesis": "↓ 1α-hydroxylase -> ↓ calcitriol -> ↓ gut Ca2+ absorption; ↓ GFR -> ↑ PO4 -> binds Ca2+ -> ↓ Ca2+ -> ↑↑ PTH -> osteitis fibrosa cystica ('brown tumors').",
+      "hallmarks": "Waxy, broad casts on UA. Skull 'salt-and-pepper' osteopenia, 'rugger-jersey' spine, subperiosteal radial resorption. Burr cells (echinocytes) + ↑ bleeding time (uremic platelet dysfunction).",
+      "clinical": "Uremia: pericarditis, asterixis, pruritus, bleeding despite normal PT/aPTT/platelets. Calciphylaxis: painful necrotic skin ulcers in ESRD.",
+      "management": "CKD: phosphate binders (sevelamer), calcitriol, erythropoietin (target Hb 10–11.5), DDAVP for uremic bleeding. Dialysis AEIOU. Guild Master's Secret: Uremic bleeding = normal PT/aPTT/platelets + ↑ bleeding time -> give DDAVP."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Cystic & Congenital Renal Disorders",
+      "badgeMeta": "CP 6.1 / 6.10 • Structural",
+      "etiology": "ADPKD (PKD1 chr 16 / PKD2 chr 4), ARPKD (PKHD1 chr 6), Potter sequence (bilateral renal agenesis/ARPKD/PUV), horseshoe kidney (IMA), posterior urethral valves.",
+      "pathogenesis": "Ciliary mechanosensor defects (polycystin-1/2, fibrocystin) -> tubular epithelial proliferation + fluid secretion -> cysts compress parenchyma -> HTN (↑ RAAS).",
+      "hallmarks": "ADPKD: huge bilateral cysts, berry aneurysms (SAH), hepatic cysts, MVP. ARPKD: radial cortical cysts + congenital hepatic fibrosis. Horseshoe: fused lower poles caught on IMA.",
+      "clinical": "ADPKD: adult flank pain, hematuria, HTN, SAH. Potter: oligohydramnios -> flat facies, limb deformities, lethal pulmonary hypoplasia. PUV: male infant + bilateral hydronephrosis.",
+      "management": "ADPKD: strict BP control (ACEi/ARB), tolvaptan (V2 antagonist) to slow cyst growth. PUV: catheter decompression + endoscopic valve ablation. Guild Master's Secret: Horseshoe kidney ascends until blocked by the inferior mesenteric artery (IMA)."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Nephrolithiasis & Obstructive Uropathy",
+      "badgeMeta": "CP 6.2 / 6.3 • Stones & Flow",
+      "etiology": "Calcium oxalate (#1, Crohn/ethylene glycol/Vit C), Calcium phosphate (alkaline urine/RTA 1), Struvite (Proteus/Klebsiella urease), Uric acid (gout/TLS, radiolucent), Cystine (AR dibasic transporter).",
+      "pathogenesis": "Supersaturation + low urine volume/citrate -> crystal nucleation. Urease splits urea -> NH3 + alkaline urine -> Mg-NH4-PO4 staghorn calculi.",
+      "hallmarks": "Ca-oxalate: envelope/dumbbell. Struvite: coffin-lid + staghorn. Uric acid: rhomboid, radiolucent on X-ray (visible on CT). Cystine: hexagonal + positive cyanide-nitroprusside test.",
+      "clinical": "Severe flank pain radiating to groin + hematuria + CVA tenderness. Obstructing stone + fever/pyuria = urologic emergency (obstructive pyelonephritis).",
+      "management": "Uncomplicated <5 mm: hydration + analgesia + tamsulosin. Infected/obstructing stone: emergent ureteral stent or nephrostomy + IV abx. Guild Master's Secret: Obstructing stone + fever = emergent decompression (stent/PCN) + IV antibiotics."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Renal Tubular Acidosis, Bartter/Gitelman & Renal OMT",
+      "badgeMeta": "CP 6.12 / 6.13 • Tubules & OMT",
+      "etiology": "RTA 1 (distal H+ secretion), RTA 2 (proximal HCO3- reabsorption, Fanconi), RTA 4 (hypoaldosteronism/DM ↑ K+), Bartter (NKCC2), Gitelman (NCC), Liddle (↑ ENaC).",
+      "pathogenesis": "RTA 1: urine pH >5.5 + ↓ K+ + Ca-phosphate stones. RTA 2: Fanconi glycosuria/phosphaturia + ↓ K+. RTA 4: ↑ K+ inhibits ammoniagenesis -> ↓ NH4+ excretion.",
+      "hallmarks": "NAGMA (normal anion gap metabolic acidosis) with positive urine anion gap in RTA 1 & 4. Bartter mimics loop diuretic (↑ urine Ca2+); Gitelman mimics thiazide (↓ urine Ca2+).",
+      "clinical": "Renal viscerosomatics: T10–T11 (kidney), T10–L1 (upper ureter), T12–L2 (lower ureter/bladder), S2–S4 (bladder parasympathetic). Chapman: 1 in superior/lateral to umbilicus.",
+      "management": "RTA 1/2: oral potassium citrate/bicarbonate. RTA 4: fludrocortisone or loop diuretic/patiromer. Renal OMT: thoracic inlet first, T10–L2 rib raising/soft tissue; defer in acute obstructive pyelonephritis/Wilms/RCC. Guild Master's Secret: Bartter = loop mimic (↑ urine Ca2+); Gitelman = thiazide mimic (↓ urine Ca2+)."
+    }
+  ],
+  "questions": [
+    {
+      "id": "RP01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Nephrotic Syndrome (MCD, FSGS, MN)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Membranous_Nephropathy",
+        "Renal_Vein_Thrombosis",
+        "AT_III_Loss"
+      ],
+      "shortAnswer": "Renal vein thrombosis (Membranous nephropathy)",
+      "stem": "A 54-year-old man with nephrotic syndrome (proteinuria 9.2 g/day, serum albumin 1.8 g/dL, anti-PLA2R antibodies positive) suddenly develops severe left flank pain, gross hematuria, and a new left-sided varicocele. Renal Doppler ultrasound confirms an occlusive thrombus in the left renal vein. Which mechanism predisposed him to this acute complication?",
+      "clue": "Membranous nephropathy carries the highest thromboembolic risk among nephrotic syndromes due to urinary wasting of a key endogenous anticoagulant.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Serology",
+          "name": "Anti-PLA2R Ab",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Urine",
+          "name": "24h Protein",
+          "value": "9.2 g/day",
+          "ref": "<0.15 g/day",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Urinary loss of antithrombin III causing a systemic hypercoagulable state",
+        "Excessive renal synthesis of erythropoietin causing polycythemia",
+        "Retroperitoneal fibrosis compressing the left gonadal vein"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Severe nephrotic syndrome—especially membranous nephropathy—causes urinary loss of antithrombin III (alongside ↑ hepatic fibrinogen synthesis), predisposing to renal vein thrombosis (left flank pain, hematuria, left varicocele).<br>Distractor exclusion: Nephrotic syndrome does not cause EPO-driven polycythemia; retroperitoneal fibrosis compresses ureters rather than causing acute RVT with anti-PLA2R+.",
+      "secondOrderClue": "Membranous nephropathy (anti-PLA2R+) + flank pain + hematuria + left varicocele = RVT (↓ AT-III).",
+      "phase1Pearl": "Podocyte/GBM injury leaks antithrombin III into urine while hypoalbuminemia stimulates hepatic procoagulant synthesis.",
+      "phase2Hallmark": "Thickened GBM, granular IgG/C3 IF, 'spike-and-dome' subepithelial deposits on EM.",
+      "phase3Secret": "Systemic anticoagulation (heparin -> warfarin) + ACEi/ARB + immunosuppression if high-risk.",
+      "dossierBullets": {
+        "p1": [
+          "Urinary loss of antithrombin III -> hypercoagulable state",
+          "Left renal vein receives left gonadal vein (varicocele)"
+        ],
+        "p2": [
+          "Anti-PLA2R+ membranous nephropathy ('spike-and-dome')",
+          "Doppler US shows absent left renal vein flow"
+        ],
+        "p3": [
+          "Anticoagulate + treat underlying membranous nephropathy",
+          "Consider underlying solid malignancy screen in elderly"
+        ]
+      }
+    },
+    {
+      "id": "RP01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Nephrotic Syndrome (MCD, FSGS, MN)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Minimal_Change_Disease",
+        "Podocyte_Effacement",
+        "Charge_Barrier"
+      ],
+      "shortAnswer": "Cytokine-mediated loss of GBM negative charge",
+      "stem": "A 6-year-old boy develops periorbital edema and frothy urine 10 days after a viral URI. Urinalysis shows 4+ proteinuria (selective albuminuria) with oval fat bodies; light microscopy and immunofluorescence are normal, and electron microscopy shows diffuse effacement of podocyte foot processes. What is the initiating pathophysiology?",
+      "clue": "Minimal change disease is triggered by T-cell cytokines injuring podocytes and disrupting the polyanionic heparan sulfate charge barrier.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "T-cell cytokine injury to podocytes causing foot process effacement and loss of negative GBM charge",
+        "Subepithelial immune-complex deposition with complement-mediated MAC lysis",
+        "Segmental capillary collapse with hyalinosis driven by HIV infection"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Minimal change disease is mediated by T-cell cytokines damaging podocytes and stripping anionic heparan sulfate proteoglycans from the GBM, selectively leaking negatively charged albumin.<br>Distractor exclusion: Subepithelial immune complexes describe membranous nephropathy (or PSGN); segmental collapse with hyalinosis describes FSGS.",
+      "secondOrderClue": "Child + post-URI + selective albuminuria + normal LM/IF + EM effacement = MCD (steroid-responsive).",
+      "phase1Pearl": "Loss of heparan sulfate negative charge allows albumin to cross without structural holes (hence normal LM/IF).",
+      "phase2Hallmark": "Normal LM and negative IF; EM shows diffuse effacement of podocyte foot processes.",
+      "phase3Secret": "Oral corticosteroids (prednisone) induce rapid complete remission in >90% of children.",
+      "dossierBullets": {
+        "p1": [
+          "T-cell cytokines injure podocytes -> ↓ GBM negative charge",
+          "Associated with recent URI, Hodgkin lymphoma, NSAIDs"
+        ],
+        "p2": [
+          "Normal LM & negative IF",
+          "EM: diffuse podocyte foot process effacement"
+        ],
+        "p3": [
+          "Selective albuminuria; fatty casts ('Maltese cross')",
+          "Dramatic response to oral corticosteroids"
+        ]
+      }
+    },
+    {
+      "id": "RP01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Nephrotic Syndrome (MCD, FSGS, MN)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Membranous_Spike_Dome",
+        "Granular_IF",
+        "Hepatitis_B"
+      ],
+      "shortAnswer": "Subepithelial 'spike-and-dome' deposits with granular IgG",
+      "stem": "A 48-year-old man with chronic hepatitis B presents with anasarca, serum albumin 2.0 g/dL, cholesterol 410 mg/dL, and 6.5 g/day proteinuria. Renal biopsy light microscopy shows diffusely thickened glomerular capillary loops. Which immunofluorescence and electron microscopy findings confirm the diagnosis?",
+      "clue": "Membranous nephropathy is the classic adult nephrotic syndrome linked to HBV, solid tumors, SLE (class V), NSAIDs, and anti-PLA2R.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Granular IgG and C3 immunofluorescence with subepithelial 'spike-and-dome' electron-dense deposits",
+        "Negative immunofluorescence with isolated podocyte foot process effacement",
+        "Linear IgG immunofluorescence along the glomerular basement membrane"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Membranous nephropathy shows diffuse GBM thickening on LM, granular IgG/C3 on IF, and subepithelial immune deposits separated by GBM 'spikes' on silver stain/EM.<br>Distractor exclusion: Negative IF + isolated effacement is minimal change disease; linear IgG IF is Goodpasture syndrome (nephritic/RPGN).",
+      "secondOrderClue": "Adult + HBV/tumor + thick GBM = Membranous -> granular IgG + subepithelial 'spike-and-dome'.",
+      "phase1Pearl": "In-situ immune complexes form in the subepithelial space, triggering GBM matrix spikes around deposits.",
+      "phase2Hallmark": "Thick GBM on H&E, granular IgG/C3 IF, 'spike-and-dome' subepithelial deposits on EM.",
+      "phase3Secret": "Treat underlying HBV/malignancy + ACEi/ARB; immunosuppression if persistent heavy proteinuria.",
+      "dossierBullets": {
+        "p1": [
+          "In-situ subepithelial immune complexes (PLA2R, HBV, tumor)",
+          "Complement activation injures podocytes"
+        ],
+        "p2": [
+          "Thickened GBM + granular IgG/C3 IF",
+          "EM: subepithelial 'spike-and-dome' deposits"
+        ],
+        "p3": [
+          "Screen for HBV, SLE, solid tumors",
+          "ACEi/ARB + anticoagulation if high RVT risk"
+        ]
+      }
+    },
+    {
+      "id": "RP01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Nephrotic Syndrome (MCD, FSGS, MN)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "FSGS_HIV_Sickle",
+        "Segmental_Sclerosis",
+        "Collapsing_FSGS"
+      ],
+      "shortAnswer": "Focal segmental glomerulosclerosis (FSGS)",
+      "stem": "A 34-year-old Black man with untreated HIV presents with lower-extremity edema, blood pressure 152/94 mmHg, creatinine 2.1 mg/dL, and 5.8 g/day nonselective proteinuria. Biopsy shows sclerosis and hyalinosis involving portions of some glomeruli, with negative immunofluorescence. Which diagnosis is most likely?",
+      "clue": "FSGS is the #1 cause of nephrotic syndrome in Black and Hispanic adults and is classically associated with HIV (collapsing variant), heroin, obesity, and sickle cell disease.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Focal segmental glomerulosclerosis (FSGS)",
+        "Minimal change disease",
+        "IgA nephropathy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: FSGS affects only some glomeruli ('focal') and only parts of each capillary tuft ('segmental'), with negative/non-specific IF and podocyte effacement; HIV causes the aggressive collapsing variant.<br>Distractor exclusion: Minimal change disease has normal LM without sclerosis; IgA nephropathy presents with hematuria and mesangial IgA on IF.",
+      "secondOrderClue": "HIV/heroin/sickle cell/Black adult + nephrotic + segmental sclerosis = FSGS.",
+      "phase1Pearl": "Podocyte injury + glomerular hyperfiltration leads to focal, segmental capillary collapse and hyalinosis.",
+      "phase2Hallmark": "LM: focal and segmental sclerosis/hyalinosis; IF: negative (or nonspecific IgM/C3 trapping); EM: foot process effacement.",
+      "phase3Secret": "Start ART (in HIV), ACEi/ARB, and corticosteroids (often steroid-resistant and progresses to ESRD).",
+      "dossierBullets": {
+        "p1": [
+          "Podocyte injury + hyperfiltration -> segmental tuft collapse",
+          "Linked to HIV (collapsing), heroin, obesity, sickle cell"
+        ],
+        "p2": [
+          "Focal & segmental sclerosis + hyalinosis on LM",
+          "Negative IF; EM foot process effacement"
+        ],
+        "p3": [
+          "Often steroid-resistant; progresses to CKD/ESRD",
+          "Treat HIV with ART + ACEi/ARB"
+        ]
+      }
+    },
+    {
+      "id": "RP01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Nephrotic Syndrome (MCD, FSGS, MN)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Nephrotic_Hyperlipidemia",
+        "Hepatic_Lipoprotein",
+        "Oval_Fat_Bodies"
+      ],
+      "shortAnswer": "Compensatory hepatic lipoprotein synthesis",
+      "stem": "A 40-year-old woman with newly diagnosed nephrotic syndrome has total serum cholesterol of 440 mg/dL and triglycerides of 380 mg/dL, alongside 'Maltese cross' oval fat bodies in her urine sediment. What is the mechanism of nephrotic hyperlipidemia?",
+      "clue": "As the liver tries to restore low plasma oncotic pressure from urinary albumin loss, it globally upregulates protein and lipid assembly.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Low plasma oncotic pressure stimulates compensatory hepatic synthesis of albumin and lipoproteins (VLDL/LDL)",
+        "Urinary loss of lipoprotein lipase prevents peripheral triglyceride clearance alone",
+        "Podocyte injury directly secretes cholesterol esters into the renal vein"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Severe hypoalbuminemia lowers plasma oncotic pressure, triggering compensatory hepatic upregulation of protein synthesis—including ApoB-containing lipoproteins (VLDL/LDL)—resulting in hypercholesterolemia and lipiduria.<br>Distractor exclusion: Podocytes do not synthesize/secrete cholesterol into blood; hepatic overproduction driven by ↓ oncotic pressure is the primary driver.",
+      "secondOrderClue": "Nephrotic hypoalbuminemia -> ↓ oncotic pressure -> ↑ hepatic lipoprotein synthesis -> ↑↑ cholesterol + oval fat bodies.",
+      "phase1Pearl": "Hypoalbuminemia drives hepatic transcription of albumin and apolipoproteins; filtered lipids appear as fatty casts.",
+      "phase2Hallmark": "Hypercholesterolemia, hypertriglyceridemia, and polarized 'Maltese cross' oval fat bodies in urine.",
+      "phase3Secret": "Treat underlying glomerular disease + statins + ACEi/ARB.",
+      "dossierBullets": {
+        "p1": [
+          "↓ Oncotic pressure -> compensatory hepatic protein/lipoprotein synthesis",
+          "Impaired peripheral chylomicron/VLDL clearance also contributes"
+        ],
+        "p2": [
+          "Total cholesterol >300–400 mg/dL",
+          "Polarized 'Maltese cross' oval fat bodies"
+        ],
+        "p3": [
+          "Statin therapy + low-saturated-fat diet",
+          "ACEi/ARB reduces proteinuria"
+        ]
+      }
+    },
+    {
+      "id": "RP01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Nephrotic Syndrome (MCD, FSGS, MN)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "MCD_Hodgkin_NSAID",
+        "Adult_MCD_Secondary",
+        "Steroid_Therapy"
+      ],
+      "shortAnswer": "Oral corticosteroids and screen for Hodgkin lymphoma",
+      "stem": "A 32-year-old man presents with painless cervical lymphadenopathy, night sweats, and new-onset anasarca with 7.4 g/day selective albuminuria. Renal biopsy shows normal glomeruli on light microscopy and diffuse podocyte foot process effacement on electron microscopy. What is the most appropriate management?",
+      "clue": "In adults, minimal change disease is classically secondary to NSAIDs or a specific hematologic malignancy—treating the underlying neoplasm resolves the nephrotic syndrome.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Start oral corticosteroids and biopsy the cervical lymph node to evaluate for Hodgkin lymphoma",
+        "Start lifelong hemodialysis immediately",
+        "Administer IV cyclophosphamide and plasmapheresis for Goodpasture syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Adult minimal change disease is strongly associated with Hodgkin lymphoma (T-cell cytokine dysregulation) and NSAIDs; treat with corticosteroids and biopsy the node for Hodgkin lymphoma.<br>Distractor exclusion: MCD has preserved renal function (no dialysis needed); plasmapheresis is for anti-GBM Goodpasture syndrome.",
+      "secondOrderClue": "Adult + cervical LAD + B symptoms + MCD = Hodgkin lymphoma -> node biopsy + steroids.",
+      "phase1Pearl": "Reed-Sternberg cells/T-cell dysregulation secrete permeability cytokines (e.g., IL-13) that efface podocytes.",
+      "phase2Hallmark": "Normal LM, negative IF, EM podocyte effacement; Reed-Sternberg CD15+/CD30+ on node biopsy.",
+      "phase3Secret": "Treating Hodgkin lymphoma (ABVD) plus corticosteroids resolves the paraneoplastic MCD.",
+      "dossierBullets": {
+        "p1": [
+          "Hodgkin lymphoma T-cell cytokines -> podocyte effacement",
+          "NSAIDs are the other classic secondary MCD trigger"
+        ],
+        "p2": [
+          "Normal LM + negative IF + EM effacement",
+          "Selective albuminuria"
+        ],
+        "p3": [
+          "Corticosteroids + treat underlying Hodgkin lymphoma",
+          "Excellent renal prognosis"
+        ]
+      }
+    },
+    {
+      "id": "RP02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: MPGN, Diabetic & Amyloid Nephropathy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Diabetic_Nephropathy",
+        "Kimmelstiel_Wilson",
+        "ACEi_Efferent"
+      ],
+      "shortAnswer": "Diabetic nephropathy (Kimmelstiel-Wilson nodules)",
+      "stem": "A 62-year-old man with a 20-year history of poorly controlled type 2 diabetes mellitus has serum creatinine 2.4 mg/dL and 4.5 g/day proteinuria. Renal biopsy demonstrates PAS-positive, acellular eosinophilic nodules within the glomerular mesangium alongside hyaline thickening of both afferent and efferent arterioles. Which diagnosis is present?",
+      "clue": "Pathognomonic acellular mesangial nodules (Kimmelstiel-Wilson) plus hyaline arteriolosclerosis of BOTH afferent and efferent arterioles define diabetic glomerulosclerosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Diabetic nephropathy (nodular glomerulosclerosis)",
+        "Membranous nephropathy",
+        "Alport syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Long-standing diabetes causes non-enzymatic glycation of the GBM and arterioles, producing Kimmelstiel-Wilson nodular glomerulosclerosis and hyaline arteriolosclerosis of both afferent and efferent arterioles.<br>Distractor exclusion: Membranous shows subepithelial spikes without mesangial nodules; Alport shows split 'basket-weave' GBM with SNHL.",
+      "secondOrderClue": "Long-standing DM + proteinuria + Kimmelstiel-Wilson nodules + afferent/efferent hyaline = Diabetic nephropathy.",
+      "phase1Pearl": "Non-enzymatic glycation of efferent arterioles raises intraglomerular pressure -> hyperfiltration -> mesangial matrix expansion.",
+      "phase2Hallmark": "PAS-positive Kimmelstiel-Wilson nodules; thickened GBM; hyaline in BOTH afferent and efferent arterioles.",
+      "phase3Secret": "Intensive glycemic/BP control + ACEi/ARB (dilates efferent arteriole) + SGLT2 inhibitor.",
+      "dossierBullets": {
+        "p1": [
+          "Non-enzymatic glycation of efferent > afferent arteriole",
+          "Hyperfiltration -> mesangial matrix expansion"
+        ],
+        "p2": [
+          "Kimmelstiel-Wilson PAS+ mesangial nodules",
+          "Hyaline arteriolosclerosis of BOTH afferent & efferent arterioles"
+        ],
+        "p3": [
+          "Screen annually with urine albumin:creatinine ratio",
+          "ACEi/ARB + SGLT2i slow progression"
+        ]
+      }
+    },
+    {
+      "id": "RP02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: MPGN, Diabetic & Amyloid Nephropathy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "MPGN_Type_II",
+        "C3_Nephritic_Factor",
+        "Tram_Track"
+      ],
+      "shortAnswer": "C3 nephritic factor stabilizes C3 convertase",
+      "stem": "A 16-year-old girl presents with mixed hematuria, nephrotic-range proteinuria, and markedly depressed serum C3 with normal C4. Electron microscopy shows ribbon-like, electron-dense deposits within the glomerular basement membrane (Dense Deposit Disease), and silver stain shows 'tram-track' GBM splitting. What is the pathogenesis?",
+      "clue": "MPGN Type II (Dense Deposit Disease) is driven by an IgG autoantibody that locks the alternative complement pathway ON, consuming C3 while sparing C4.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Complement",
+          "name": "Serum C3",
+          "value": "24 mg/dL",
+          "ref": "80–160 mg/dL",
+          "status": "low"
+        },
+        {
+          "category": "Complement",
+          "name": "Serum C4",
+          "value": "28 mg/dL",
+          "ref": "15–45 mg/dL",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "An IgG autoantibody (C3 nephritic factor) stabilizes C3bBb convertase, causing persistent alternative pathway C3 consumption",
+        "Anti-GBM IgG antibodies bind type IV collagen α3 chains linearly",
+        "IgA immune complexes deposit in the mesangium after mucosal infection"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: MPGN Type II (Dense Deposit Disease) is caused by C3 nephritic factor—an autoantibody that stabilizes C3 convertase (C3bBb), driving relentless alternative pathway complement activation (↓↓ C3, normal C4).<br>Distractor exclusion: Linear anti-GBM IgG is Goodpasture syndrome; mesangial IgA is Berger disease (normal C3).",
+      "secondOrderClue": "MPGN Type II (Dense Deposit Disease) = C3 nephritic factor -> ↓ C3, normal C4 + intramembranous ribbon + 'tram-track'.",
+      "phase1Pearl": "C3 nephritic factor prevents Factor H/I inactivation of C3bBb, causing continuous C3 cleavage.",
+      "phase2Hallmark": "EM: dense intramembranous ribbon; LM: 'tram-track' double-contour GBM; ↓ C3, normal C4.",
+      "phase3Secret": "Poor prognosis (frequently recurs after kidney transplant); supportive BP/proteinuria control +/- eculizumab.",
+      "dossierBullets": {
+        "p1": [
+          "C3 nephritic factor (IgG) stabilizes alternative C3 convertase",
+          "Consumes C3 while sparing C1/C4"
+        ],
+        "p2": [
+          "Dense intramembranous ribbon on EM",
+          "'Tram-track' double-contour GBM on silver/PAS"
+        ],
+        "p3": [
+          "Mixed nephritic-nephrotic presentation",
+          "High recurrence rate in renal allografts"
+        ]
+      }
+    },
+    {
+      "id": "RP02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: MPGN, Diabetic & Amyloid Nephropathy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "MPGN_Type_I_HCV",
+        "Subendothelial_Deposits",
+        "Tram_Track"
+      ],
+      "shortAnswer": "Subendothelial deposits with 'tram-track' GBM splitting",
+      "stem": "A 50-year-old man with chronic hepatitis C and mixed cryoglobulinemia presents with palpable purpura, hematuria, and 4.2 g/day proteinuria. Serum C3 and C4 are both low. Which renal biopsy pattern is expected?",
+      "clue": "HCV-associated cryoglobulinemia classically causes MPGN Type I—distinguished from membranous nephropathy by subendothelial deposits and mesangial interposition.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Subendothelial electron-dense deposits with mesangial interposition producing 'tram-track' GBM splitting",
+        "Subepithelial 'spike-and-dome' deposits with normal mesangium",
+        "Mesangial-only IgA deposits with normal complement levels"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: MPGN Type I (HCV, cryoglobulinemia, HBV, SLE) shows subendothelial immune-complex deposits and mesangial cell interposition into the capillary wall, creating a 'tram-track' double-contour GBM on PAS/silver stain.<br>Distractor exclusion: Subepithelial spikes describe membranous nephropathy; mesangial IgA with normal complement is IgA nephropathy.",
+      "secondOrderClue": "HCV + cryoglobulinemia + ↓ C3/C4 = MPGN Type I -> subendothelial deposits + 'tram-track'.",
+      "phase1Pearl": "Circulating immune complexes deposit subendothelially, activating classical complement (↓ C3 and ↓ C4).",
+      "phase2Hallmark": "Subendothelial deposits on EM + 'tram-track' double-contour GBM on PAS/silver.",
+      "phase3Secret": "Treat underlying HCV with curative direct-acting antivirals (DAAs) +/- rituximab/steroids for severe cryoglobulinemia.",
+      "dossierBullets": {
+        "p1": [
+          "Classical pathway activation (↓ C3 & ↓ C4)",
+          "Linked to HCV/cryoglobulinemia, HBV, SLE"
+        ],
+        "p2": [
+          "Subendothelial deposits on EM",
+          "'Tram-track' double-contour GBM"
+        ],
+        "p3": [
+          "Mixed nephritic-nephrotic syndrome",
+          "Cure HCV with DAAs to resolve cryoglobulinemia"
+        ]
+      }
+    },
+    {
+      "id": "RP02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: MPGN, Diabetic & Amyloid Nephropathy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Renal_Amyloidosis",
+        "Congo_Red",
+        "Enlarged_Kidneys"
+      ],
+      "shortAnswer": "Renal amyloidosis (Congo red apple-green)",
+      "stem": "A 64-year-old man with rheumatoid arthritis for 20 years develops nephrotic-range proteinuria (6.0 g/day), hepatomegaly, and enlarged kidneys on ultrasound. Renal biopsy shows amorphous eosinophilic mesangial deposits that stain with Congo red and exhibit apple-green birefringence under polarized light. Which type of amyloid protein is most likely?",
+      "clue": "Distinguish primary AL amyloid (multiple myeloma light chains) from secondary AA amyloid (chronic inflammation like RA, IBD, osteomyelitis).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "AA amyloidosis derived from serum amyloid A (SAA) acute-phase protein",
+        "AL amyloidosis derived from immunoglobulin light chains",
+        "ATTR amyloidosis derived from wild-type transthyretin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic inflammatory diseases (RA, IBD, bronchiectasis, osteomyelitis) elevate hepatic acute-phase SAA -> cleaved into AA amyloid fibrils -> secondary AA renal amyloidosis.<br>Distractor exclusion: AL amyloidosis arises from plasma cell dyscrasias/multiple myeloma; ATTR targets the heart/carpal tunnel in elderly men.",
+      "secondOrderClue": "Chronic RA/IBD + nephrotic + Congo red apple-green = Secondary AA amyloidosis (from SAA).",
+      "phase1Pearl": "Persistent IL-1/IL-6 drives hepatic SAA overproduction; incomplete macrophage proteolysis forms β-pleated AA fibrils.",
+      "phase2Hallmark": "Acellular eosinophilic mesangial deposits; Congo red apple-green birefringence; non-branching fibrils on EM.",
+      "phase3Secret": "Control underlying inflammation (e.g., anti-TNF/DMARDs in RA) + ACEi/ARB.",
+      "dossierBullets": {
+        "p1": [
+          "Chronic inflammation -> ↑ IL-6 -> ↑ hepatic SAA -> AA fibrils",
+          "β-pleated sheet resists proteolysis"
+        ],
+        "p2": [
+          "Congo red apple-green birefringence",
+          "Enlarged kidneys (unlike most CKD)"
+        ],
+        "p3": [
+          "Treat underlying RA/IBD to halt SAA",
+          "Contrast with AL amyloid (myeloma light chains)"
+        ]
+      }
+    },
+    {
+      "id": "RP02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: MPGN, Diabetic & Amyloid Nephropathy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "DM_Hyperfiltration",
+        "Efferent_Arteriole",
+        "ACEi_Mechanism"
+      ],
+      "shortAnswer": "Efferent dilation lowers intraglomerular pressure",
+      "stem": "A 55-year-old man with type 2 diabetes has persistent microalbuminuria (140 mg/day) and BP 136/84 mmHg. His physician starts lisinopril. How does ACE inhibition slow the progression of diabetic nephropathy?",
+      "clue": "Angiotensin II preferentially constricts the efferent arteriole. Blocking Ang II reverses this, directly unloading the hyperfiltering glomerulus.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Inhibiting angiotensin II preferentially dilates the efferent arteriole, reducing intraglomerular hydrostatic pressure and hyperfiltration",
+        "Constricting the afferent arteriole via prostaglandin blockade lowers GFR",
+        "Inhibiting SGLT2 in the proximal tubule directly blocks mesangial collagen synthesis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ACE inhibitors/ARBs block Ang II-mediated efferent arteriolar constriction -> dilate the efferent arteriole -> decrease intraglomerular capillary pressure -> reduce hyperfiltration and proteinuria.<br>Distractor exclusion: NSAIDs constrict the afferent arteriole via PG blockade (causing AKI); SGLT2i reduce hyperfiltration via tubuloglomerular feedback (afferent constriction), not direct collagen blockade.",
+      "secondOrderClue": "ACEi/ARB in DM = ↓ Ang II -> efferent arteriole dilation -> ↓ intraglomerular pressure -> ↓ proteinuria.",
+      "phase1Pearl": "Early DM causes efferent arteriolar constriction/hyaline + afferent dilation -> glomerular hyperfiltration.",
+      "phase2Hallmark": "Microalbuminuria (30–300 mg/day) is the earliest detectable clinical sign of diabetic nephropathy.",
+      "phase3Secret": "Start ACEi or ARB (and SGLT2i); expect a modest <=30% Cr rise initially—only stop if Cr rises >30% or refractory ↑ K+.",
+      "dossierBullets": {
+        "p1": [
+          "Ang II constricts efferent arteriole",
+          "ACEi/ARB dilates efferent -> ↓ glomerular pressure"
+        ],
+        "p2": [
+          "Earliest sign: microalbuminuria (30–300 mg/day)",
+          "Progresses to macroalbuminuria & Kimmelstiel-Wilson"
+        ],
+        "p3": [
+          "ACEi/ARB + SGLT2i slow progression",
+          "Mild Cr rise (<30%) is expected and protective"
+        ]
+      }
+    },
+    {
+      "id": "RP02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: MPGN, Diabetic & Amyloid Nephropathy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Diabetic_Screening",
+        "SGLT2_Nephroprotection",
+        "Microalbuminuria"
+      ],
+      "shortAnswer": "Annual urine albumin-to-creatinine ratio (UACR)",
+      "stem": "A 48-year-old woman was diagnosed with type 2 diabetes mellitus 1 month ago. Her serum creatinine is 0.8 mg/dL and dipstick urinalysis is negative for protein. Which screening test and timing are recommended to detect early diabetic nephropathy?",
+      "clue": "Standard urine dipstick misses microalbuminuria (30–300 mg/day)—and T2DM often has years of subclinical hyperglycemia prior to diagnosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Check spot urine albumin-to-creatinine ratio (UACR) now at diagnosis and annually thereafter",
+        "Wait 5 years after diagnosis before checking a 24-hour urine protein",
+        "Perform an annual renal biopsy to screen for Kimmelstiel-Wilson nodules"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In T2DM, screen for microalbuminuria (UACR 30–300 mg/g) starting AT DIAGNOSIS and annually thereafter (in T1DM, begin 5 years after diagnosis); standard dipstick misses microalbuminuria.<br>Distractor exclusion: Waiting 5 years applies to T1DM, not T2DM; routine screening biopsy is never indicated.",
+      "secondOrderClue": "T2DM -> screen UACR at diagnosis + annually (T1DM -> 5y post-diagnosis); dipstick misses microalbuminuria.",
+      "phase1Pearl": "Hyperfiltration injury leaks 30–300 mg/day albumin long before dipstick turns positive (>300 mg/day).",
+      "phase2Hallmark": "UACR 30–300 mg/g on 2 of 3 specimens confirms microalbuminuria.",
+      "phase3Secret": "Start ACEi/ARB + SGLT2i if UACR >=30 mg/g or HTN.",
+      "dossierBullets": {
+        "p1": [
+          "Dipstick detects >300 mg/day (misses microalbuminuria)",
+          "T2DM may exist years before clinical diagnosis"
+        ],
+        "p2": [
+          "UACR 30–300 mg/g defines microalbuminuria",
+          "Confirm on 2 of 3 samples"
+        ],
+        "p3": [
+          "Screen T2DM at diagnosis; T1DM at 5 years",
+          "Treat with ACEi/ARB + SGLT2i"
+        ]
+      }
+    },
+    {
+      "id": "RP03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Nephritic Syndrome & RPGN",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Goodpasture_Syndrome",
+        "Linear_IgG",
+        "Plasmapheresis"
+      ],
+      "shortAnswer": "Goodpasture syndrome (emergent plasmapheresis + steroids + cyclophosphamide)",
+      "stem": "A 26-year-old male smoker presents with hemoptysis, dyspnea, and cola-colored urine. Creatinine has risen from 0.9 to 4.1 mg/dL over 5 days, UA shows RBC casts, and renal biopsy shows crescents in >60% of glomeruli with linear IgG immunofluorescence along the GBM. Which diagnosis and treatment are indicated?",
+      "clue": "Young male smoker + pulmonary hemorrhage + RPGN + linear IgG IF = Type I RPGN targeting the α3 chain of type IV collagen.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Renal",
+          "name": "Serum Creatinine",
+          "value": "4.1 mg/dL",
+          "ref": "0.7–1.3 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Serology",
+          "name": "Anti-GBM Ab",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Goodpasture syndrome; start plasmapheresis, high-dose IV corticosteroids, and cyclophosphamide",
+        "GPA (Wegener); start IV antibiotics and ACE inhibitor alone",
+        "IgA nephropathy; start oral prednisone monotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Goodpasture syndrome (anti-GBM antibodies against α3 chain of type IV collagen in lung alveoli and GBM) causes hemoptysis + RPGN with linear IgG IF; treat urgently with plasmapheresis (removes circulating anti-GBM) + steroids + cyclophosphamide.<br>Distractor exclusion: GPA shows c-ANCA+ and pauci-immune IF (no linear IgG); IgA nephropathy shows mesangial IgA.",
+      "secondOrderClue": "Smoker + hemoptysis + RPGN + linear IgG IF = Goodpasture -> plasmapheresis + steroids + cyclophosphamide.",
+      "phase1Pearl": "Type II hypersensitivity antibodies bind the NC1 domain of α3 type IV collagen in GBM and alveolar basement membrane.",
+      "phase2Hallmark": "Crescentic GN (>50% crescents) + linear IgG staining along GBM; serum anti-GBM positive.",
+      "phase3Secret": "Emergent plasmapheresis + pulse IV methylprednisolone + cyclophosphamide + smoking cessation.",
+      "dossierBullets": {
+        "p1": [
+          "Anti-GBM IgG against α3 chain of type IV collagen",
+          "Type II hypersensitivity (linear IF)"
+        ],
+        "p2": [
+          "Crescents in Bowman space (fibrin + macrophages)",
+          "Linear IgG along GBM + alveolar septa"
+        ],
+        "p3": [
+          "Hemoptysis + RPGN in young male smoker",
+          "Plasmapheresis + IV steroids + cyclophosphamide"
+        ]
+      }
+    },
+    {
+      "id": "RP03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Nephritic Syndrome & RPGN",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "PSGN_Pathogenesis",
+        "Subepithelial_Humps",
+        "Low_C3"
+      ],
+      "shortAnswer": "Type III immune-complex deposition with C5a neutrophil recruitment",
+      "stem": "A 9-year-old boy develops periorbital edema, hypertension, and cola-colored urine 2 weeks after impetigo. Serum C3 is low, ASO/anti-DNase B titers are positive, and renal biopsy shows hypercellular glomeruli with subepithelial electron-dense 'humps'. What is the immunologic mechanism?",
+      "clue": "PSGN is a classic Type III hypersensitivity reaction triggered 2–3 weeks after nephritogenic GABHS skin or throat infection.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Type III immune-complex deposition activating complement and recruiting C5a-driven neutrophils",
+        "Type II linear antibody binding to type IV collagen α3 chains",
+        "Type IV T-cell-mediated destruction of proximal tubular cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: PSGN is a Type III immune-complex glomerulonephritis where circulating/in-situ streptococcal antigen-antibody complexes deposit subepithelially, consume complement (↓ C3), and recruit neutrophils via C5a.<br>Distractor exclusion: Type II linear anti-GBM is Goodpasture; Type IV T-cell tubulitis is acute interstitial nephritis.",
+      "secondOrderClue": "2–3w post-impetigo/pharyngitis + cola urine + ↓ C3 + subepithelial humps = PSGN (Type III).",
+      "phase1Pearl": "Nephritogenic GABHS (M-protein) immune complexes deposit in glomeruli -> complement activation -> ↓ C3.",
+      "phase2Hallmark": "Hypercellular inflamed glomeruli (PMNs) on H&E; granular IgG/C3 IF; subepithelial 'humps' on EM.",
+      "phase3Secret": "Supportive care (salt/fluid restriction, loop diuretics, antihypertensives); >95% of children recover completely.",
+      "dossierBullets": {
+        "p1": [
+          "Type III immune-complex deposition -> ↓ C3",
+          "C5a recruits neutrophils causing endocapillary proliferation"
+        ],
+        "p2": [
+          "Granular IgG/C3 IF + subepithelial 'humps' on EM",
+          "RBC casts & dysmorphic RBCs"
+        ],
+        "p3": [
+          "Anti-DNase B best after impetigo; ASO after pharyngitis",
+          "Supportive care (children recover; 25% adults -> RPGN)"
+        ]
+      }
+    },
+    {
+      "id": "RP03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Nephritic Syndrome & RPGN",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Alport_Syndrome",
+        "Basket_Weave_GBM",
+        "COL4A5"
+      ],
+      "shortAnswer": "Split 'basket-weave' GBM on electron microscopy",
+      "stem": "A 14-year-old boy with progressive sensorineural hearing loss and anterior lenticonus presents with persistent microscopic hematuria and mild proteinuria. His maternal uncle developed ESRD at age 30. Which renal biopsy finding is characteristic of this X-linked disorder?",
+      "clue": "Remember the classic triad of Alport syndrome ('can't see, can't pee, can't hear a bee') caused by mutated α5 type IV collagen.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Irregular thinning and splitting of the GBM creating a 'basket-weave' appearance on EM",
+        "Subepithelial 'spike-and-dome' deposits with granular IgG IF",
+        "Mesangial IgA deposition with normal GBM thickness"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Alport syndrome (X-linked COL4A5 mutation in α5 chain of type IV collagen) produces a characteristic irregular splitting/lamellation ('basket-weave' pattern) of the GBM on electron microscopy.<br>Distractor exclusion: Subepithelial spikes are membranous nephropathy; mesangial IgA is IgA nephropathy.",
+      "secondOrderClue": "Hematuria + SNHL + anterior lenticonus + X-linked = Alport -> 'basket-weave' split GBM.",
+      "phase1Pearl": "Mutated α5 type IV collagen destabilizes basement membranes in glomerulus, cochlea, and ocular lens.",
+      "phase2Hallmark": "EM: irregular thinning/splitting ('basket-weave') of lamina densa; negative IF.",
+      "phase3Secret": "ACEi/ARB to slow progression to ESRD; does NOT recur in kidney transplants (rarely anti-GBM post-transplant).",
+      "dossierBullets": {
+        "p1": [
+          "X-linked COL4A5 (α5 type IV collagen) mutation",
+          "Affects kidney, cochlea, and lens"
+        ],
+        "p2": [
+          "EM: split 'basket-weave' GBM",
+          "Anterior lenticonus + SNHL + hematuria"
+        ],
+        "p3": [
+          "ACEi/ARB slows progression",
+          "Screen family members"
+        ]
+      }
+    },
+    {
+      "id": "RP03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Nephritic Syndrome & RPGN",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "IgA_Nephropathy",
+        "Synpharyngitic_Hematuria",
+        "Normal_C3"
+      ],
+      "shortAnswer": "IgA nephropathy (Berger disease)",
+      "stem": "A 21-year-old college student notices gross painless cola-colored urine 24 hours after developing a sore throat and cough. Serum C3 and C4 are normal, UA shows dysmorphic RBCs and RBC casts, and renal biopsy shows mesangial proliferation with dominant IgA immunofluorescence. Which diagnosis is present?",
+      "clue": "Contrast timing and complement levels: 1–3 days ('synpharyngitic') with normal C3 vs. 2–3 weeks with low C3.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IgA nephropathy (Berger disease)",
+        "Post-streptococcal glomerulonephritis (PSGN)",
+        "MPGN Type II (Dense Deposit Disease)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: IgA nephropathy is the #1 glomerulonephritis worldwide, presenting 1–3 days after a mucosal URI/GI infection with episodic gross hematuria, normal C3/C4, and mesangial IgA deposits.<br>Distractor exclusion: PSGN occurs 2–3 weeks post-infection with ↓ C3; MPGN II has markedly ↓ C3 and intramembranous dense deposits.",
+      "secondOrderClue": "1–3 days post-URI + hematuria + NORMAL C3 = IgA nephropathy (Berger).",
+      "phase1Pearl": "Abnormal O-galactosylation of mucosal IgA1 triggers autoantibodies and mesangial IgA immune-complex deposition.",
+      "phase2Hallmark": "Mesangial expansion + bright mesangial IgA on IF; normal C3/C4; shares pathology with Henoch-Schönlein purpura (IgA vasculitis).",
+      "phase3Secret": "ACEi/ARB for BP/proteinuria control; steroids if persistent >1 g/day proteinuria or declining GFR.",
+      "dossierBullets": {
+        "p1": [
+          "Galactose-deficient IgA1 deposits in mesangium",
+          "Same spectrum as IgA vasculitis (HSP)"
+        ],
+        "p2": [
+          "Mesangial IgA immunofluorescence; normal C3/C4",
+          "RBC casts & dysmorphic RBCs"
+        ],
+        "p3": [
+          "1–3 days ('synpharyngitic') post-URI/GI infection",
+          "ACEi/ARB + BP control"
+        ]
+      }
+    },
+    {
+      "id": "RP03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Nephritic Syndrome & RPGN",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "RPGN_Crescents",
+        "Fibrin_Macrophages",
+        "Pauci_Immune_ANCA"
+      ],
+      "shortAnswer": "GBM rupture leaks fibrin into Bowman space",
+      "stem": "A 62-year-old man with chronic sinusitis and hemoptysis develops rapidly progressive renal failure over 2 weeks. c-ANCA (PR3) is positive, and renal biopsy shows crescents compressing the glomerular tuft with scant immunofluorescence ('pauci-immune'). What forms the crescentic lesions?",
+      "clue": "Crescents are a shared structural hallmark of severe glomerular injury (RPGN) regardless of whether the trigger is anti-GBM, immune complex, or ANCA.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Severe GBM rupture allowing plasma fibrin and macrophages to leak into Bowman space and stimulate parietal epithelial proliferation",
+        "Podocyte foot process fusion and hyaline droplet accumulation inside proximal tubules",
+        "Mesangial deposition of galactose-deficient IgA1 polymers"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In RPGN (here GPA/Wegener, pauci-immune c-ANCA+), necrotizing GBM breaks spill fibrin into Bowman space, recruiting macrophages and driving parietal epithelial cell proliferation into cellular crescents.<br>Distractor exclusion: Podocyte fusion is MCD; mesangial IgA1 is Berger disease.",
+      "secondOrderClue": "RPGN crescents = fibrin + macrophages + parietal epithelial cells in Bowman space.",
+      "phase1Pearl": "c-ANCA activates primed neutrophils -> endothelial/GBM necrosis -> fibrin leakage -> crescent formation.",
+      "phase2Hallmark": "Crescents compressing glomerular tufts; pauci-immune (scant/negative IF) in GPA/MPA/EGPA.",
+      "phase3Secret": "Emergent pulse IV methylprednisolone + cyclophosphamide or rituximab.",
+      "dossierBullets": {
+        "p1": [
+          "ANCA primes PMNs -> necrotizing GBM breaks",
+          "Fibrin + macrophages + parietal cells form crescents"
+        ],
+        "p2": [
+          "Crescents in >50% of glomeruli; pauci-immune IF",
+          "c-ANCA (PR3) positive in GPA"
+        ],
+        "p3": [
+          "Sinusitis + cavitary lung nodules + RPGN = GPA",
+          "Pulse IV steroids + cyclophosphamide/rituximab"
+        ]
+      }
+    },
+    {
+      "id": "RP03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Nephritic Syndrome & RPGN",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Lupus_Nephritis",
+        "Diffuse_Proliferative",
+        "Wire_Loop"
+      ],
+      "shortAnswer": "Class IV lupus nephritis (steroids + MMF)",
+      "stem": "A 27-year-old woman with SLE presents with malar rash, new hypertension, creatinine 2.6 mg/dL, RBC casts, 3.8 g/day proteinuria, low C3/C4, and high anti-dsDNA titers. Biopsy shows 'wire-loop' capillary thickening and 'full-house' immunofluorescence (IgG, IgA, IgM, C3, C1q). Which lupus nephritis class and therapy apply?",
+      "clue": "Remember the most common and most severe class of lupus nephritis, characterized by subendothelial 'wire-loop' deposits.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Class IV diffuse proliferative lupus nephritis; treat with high-dose corticosteroids plus mycophenolate mofetil (or cyclophosphamide)",
+        "Class V membranous lupus nephritis; treat with supportive NSAIDs alone",
+        "Minimal change lupus podocytopathy; defer all immunosuppression"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Class IV diffuse proliferative lupus nephritis is the most common and severe form (nephritic + nephrotic, ↓ C3/C4, ↑ anti-dsDNA, 'wire-loop' subendothelial deposits, 'full-house' IF); treat aggressively with steroids + MMF or cyclophosphamide.<br>Distractor exclusion: Class V causes pure nephrotic syndrome without 'wire-loop' subendothelial proliferation; NSAIDs worsen renal perfusion.",
+      "secondOrderClue": "SLE + ↑ anti-dsDNA + ↓ C3/C4 + 'wire-loop' + 'full-house' IF = Class IV -> steroids + MMF/cyclophosphamide.",
+      "phase1Pearl": "Subendothelial dsDNA–anti-dsDNA immune complexes activate classical complement (↓ C3/C4, ↓ C1q).",
+      "phase2Hallmark": "'Wire-loop' thickened capillaries + 'full-house' IF (IgG, IgA, IgM, C3, C1q).",
+      "phase3Secret": "Induction with pulse/oral steroids + mycophenolate mofetil (or cyclophosphamide) + hydroxychloroquine + ACEi.",
+      "dossierBullets": {
+        "p1": [
+          "Subendothelial immune complexes -> classical complement",
+          "Most common & severe SLE nephritis (Class IV)"
+        ],
+        "p2": [
+          "'Wire-loop' capillaries + 'full-house' IF",
+          "↓ C3/C4 + ↑ anti-dsDNA"
+        ],
+        "p3": [
+          "Steroids + MMF (or cyclophosphamide)",
+          "Avoid NSAIDs"
+        ]
+      }
+    },
+    {
+      "id": "RP04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Kidney Injury (Prerenal, ATN, AIN)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Rhabdomyolysis_ATN",
+        "Muddy_Brown_Casts",
+        "No_RBCs_Microscopy"
+      ],
+      "shortAnswer": "Rhabdomyolysis-induced ATN (aggressive IV NS)",
+      "stem": "A 32-year-old man trapped under rubble for 8 hours arrives with dark tea-colored urine, serum creatinine 3.4 mg/dL, potassium 6.3 mEq/L, and CK 48,000 U/L. Urine dipstick is 3+ positive for blood, yet microscopy reveals 0 RBCs and pigmented granular ('muddy brown') casts. What is the diagnosis and priority renal therapy?",
+      "clue": "Dipstick 'blood' detects heme—so positive dipstick blood with ZERO RBCs on microscopy plus sky-high CK equals myoglobinuric ATN.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Muscle",
+          "name": "Serum CK",
+          "value": "48,000 U/L",
+          "ref": "30–200 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Electrolytes",
+          "name": "Serum K+",
+          "value": "6.3 mEq/L",
+          "ref": "3.5–5.0 mEq/L",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Rhabdomyolysis-induced ATN; give aggressive IV normal saline resuscitation",
+        "Acute glomerulonephritis; give IV methylprednisolone immediately",
+        "Prerenal azotemia; restrict all IV fluids and start furosemide"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Crush injury releases myoglobin (filtered freely -> dipstick blood+ with 0 RBCs on microscopy) -> direct heme-iron tubular toxicity and Tamm-Horsfall cast obstruction -> ATN; treat immediately with aggressive IV normal saline.<br>Distractor exclusion: GN shows dysmorphic RBCs and RBC casts; restricting fluids/giving loop diuretics worsens tubular cast precipitation.",
+      "secondOrderClue": "Crush/statin + ↑↑ CK + dipstick blood+ with 0 RBCs = Rhabdo ATN -> aggressive IV NS.",
+      "phase1Pearl": "Myoglobin precipitates with Tamm-Horsfall protein and generates Fe-mediated ROS in proximal/distal tubules.",
+      "phase2Hallmark": "Dipstick blood+ with 0 RBCs; muddy brown casts; ↑ K+, ↑ PO4, ↑ uric acid, ↓ Ca2+.",
+      "phase3Secret": "Aggressive IV isotonic saline (target UOP 200–300 mL/hr); treat hyperkalemia emergently if ECG changes.",
+      "dossierBullets": {
+        "p1": [
+          "Myoglobin heme iron -> ROS tubular necrosis + cast obstruction",
+          "Intracellular K+/PO4/purine release -> ↑ K+, ↑ PO4, ↓ Ca2+"
+        ],
+        "p2": [
+          "Dipstick blood+ with 0 RBCs on microscopy",
+          "Pigmented muddy brown granular casts"
+        ],
+        "p3": [
+          "Aggressive IV normal saline resuscitation",
+          "Monitor ECG & treat hyperkalemia"
+        ]
+      }
+    },
+    {
+      "id": "RP04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Kidney Injury (Prerenal, ATN, AIN)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Prerenal_Azotemia",
+        "FENa_Under_1",
+        "BUN_Cr_Ratio"
+      ],
+      "shortAnswer": "Intact tubules avidly reabsorb Na+, water, and urea",
+      "stem": "A 73-year-old woman with severe diarrhea has BUN 48 mg/dL, creatinine 1.6 mg/dL (BUN:Cr 30:1), urine osmolality 640 mOsm/kg, and FENa 0.4%. Why does prerenal azotemia produce a disproportionately elevated BUN:Cr ratio compared with intrinsic ATN?",
+      "clue": "When renal perfusion drops, intact tubular cells respond to RAAS and ADH by conserving both sodium and water—and urea follows water passively.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "ADH and aldosterone stimulate proximal/collecting duct water and Na+ reabsorption, driving passive urea reabsorption while creatinine is not reabsorbed",
+        "Damaged proximal tubular cells actively secrete excess BUN into the peritubular capillaries",
+        "Low GFR selectively blocks creatinine filtration while freely filtering urea"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In prerenal azotemia, hypoperfusion activates RAAS (↑ Na+/water reabsorption) and ADH (↑ medullary collecting duct urea transporters UT-A1), raising passive urea reabsorption -> BUN:Cr >20:1 and FENa <1%.<br>Distractor exclusion: Tubules are intact (not damaged) in prerenal AKI; both urea and creatinine are freely filtered.",
+      "secondOrderClue": "Prerenal (intact tubules): BUN:Cr >20:1, FENa <1%, Uosm >500, hyaline casts.",
+      "phase1Pearl": "RAAS + ADH preserve intravascular volume by reabsorbing Na+, water, and ~50–70% of filtered urea.",
+      "phase2Hallmark": "FENa <1%, UNa <20 mEq/L, Uosm >500 mOsm/kg, bland/hyaline casts.",
+      "phase3Secret": "Restore intravascular volume with isotonic IV fluids (or treat CHF/decompensated cirrhosis).",
+      "dossierBullets": {
+        "p1": [
+          "Intact tubules respond to Ang II/aldosterone & ADH",
+          "Passive urea reabsorption follows water -> BUN:Cr >20:1"
+        ],
+        "p2": [
+          "FENa <1%, UNa <20, Uosm >500",
+          "Hyaline casts only"
+        ],
+        "p3": [
+          "Fluid resuscitation reverses azotemia within 24–48h",
+          "Note: diuretics raise FENa even in prerenal (use FEUrea <35%)"
+        ]
+      }
+    },
+    {
+      "id": "RP04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Kidney Injury (Prerenal, ATN, AIN)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Ischemic_ATN",
+        "Muddy_Brown_Casts",
+        "PCT_TAL_Vulnerability"
+      ],
+      "shortAnswer": "Muddy brown granular casts and FENa >2%",
+      "stem": "A 68-year-old man develops prolonged intraoperative hypotension during AAA repair and becomes oliguric 24 hours post-op. Which urinalysis and fractional excretion findings confirm ischemic acute tubular necrosis (ATN), and which nephron segments are most vulnerable?",
+      "clue": "Contrast prerenal (FENa <1%, hyaline casts) with ischemic ATN (damaged outer-medullary segments with high ATP demand).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Muddy brown granular casts and FENa >2%; proximal straight tubule and medullary thick ascending limb",
+        "Hyaline casts and FENa <1%; distal convoluted tubule only",
+        "WBC casts and eosinophiluria; glomerular podocytes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ischemic ATN injures the high-ATP-demand, low-O2 outer-medullary S3 proximal straight tubule and thick ascending limb, sloughing necrotic cells into 'muddy brown' granular casts with FENa >2%.<br>Distractor exclusion: Hyaline casts + FENa <1% indicate prerenal AKI; WBC casts + eosinophiluria indicate AIN.",
+      "secondOrderClue": "Ischemic ATN = PCT (S3) + medullary TAL -> muddy brown casts + FENa >2%.",
+      "phase1Pearl": "Outer medulla has low baseline PO2 combined with intense Na+/K+-ATPase demand in PCT and TAL.",
+      "phase2Hallmark": "Pigmented 'muddy brown' granular casts, renal tubular epithelial cells, FENa >2%, BUN:Cr <15:1.",
+      "phase3Secret": "Supportive fluid/electrolyte balance; watch for polyuric recovery phase (hypokalemia/hypomagnesemia).",
+      "dossierBullets": {
+        "p1": [
+          "S3 PCT & medullary TAL most vulnerable to ischemia",
+          "Sloughed necrotic epithelium plugs tubules"
+        ],
+        "p2": [
+          "Muddy brown granular casts + FENa >2%",
+          "BUN:Cr <15:1, Uosm <350"
+        ],
+        "p3": [
+          "Supportive care; avoid nephrotoxins",
+          "Polyuric recovery phase risks ↓ K+ & ↓ Mg2+"
+        ]
+      }
+    },
+    {
+      "id": "RP04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Kidney Injury (Prerenal, ATN, AIN)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Acute_Interstitial_Nephritis",
+        "Drug_Hypersensitivity",
+        "Eosinophiluria_WBC_Casts"
+      ],
+      "shortAnswer": "Acute interstitial nephritis (AIN)",
+      "stem": "Ten days after starting nafcillin for MSSA bacteremia, a 52-year-old man develops fever (38.6°C), a maculopapular rash, serum creatinine 2.9 mg/dL, peripheral eosinophilia, and sterile pyuria with WBC casts and eosinophiluria. Which diagnosis is most likely?",
+      "clue": "The classic triad of fever, rash, and eosinophilia/eosinophiluria ~1–2 weeks after a β-lactam, NSAID, PPI, or sulfa drug points to tubulointerstitial hypersensitivity.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Acute interstitial nephritis (AIN)",
+        "Aminoglycoside-induced ATN",
+        "Post-streptococcal glomerulonephritis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Drug-induced AIN (β-lactams, NSAIDs, PPIs, TMP-SMX, rifampin, diuretics) is a Type IV/I hypersensitivity causing interstitial edema, eosinophils, WBC casts, and sterile pyuria.<br>Distractor exclusion: Aminoglycoside ATN presents with muddy brown casts without fever/rash/eosinophilia; PSGN presents with RBC casts and ↓ C3.",
+      "secondOrderClue": "β-lactam/PPI/NSAID/sulfa + fever + rash + eosinophiluria + WBC casts = AIN -> stop drug.",
+      "phase1Pearl": "Drug-hapten triggers T-cell/eosinophil-mediated tubulointerstitial inflammation.",
+      "phase2Hallmark": "WBC casts, sterile pyuria, eosinophiluria (Hansel/Wright stain), peripheral eosinophilia.",
+      "phase3Secret": "Discontinue the offending medication immediately; add corticosteroids if creatinine fails to improve.",
+      "dossierBullets": {
+        "p1": [
+          "Drug-hapten hypersensitivity (Type IV/I)",
+          "Triggers: β-lactams, NSAIDs, PPIs, TMP-SMX, rifampin"
+        ],
+        "p2": [
+          "WBC casts, eosinophiluria, peripheral eosinophilia",
+          "Fever + rash + ↑ Cr (triad in ~10–30%)"
+        ],
+        "p3": [
+          "Withdraw offending drug immediately",
+          "Corticosteroids if refractory recovery"
+        ]
+      }
+    },
+    {
+      "id": "RP04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Kidney Injury (Prerenal, ATN, AIN)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Contrast_Nephropathy",
+        "Aminoglycoside_ATN",
+        "NSAID_ACEi_Triple_Whammy"
+      ],
+      "shortAnswer": "Afferent constriction + efferent dilation collapses GFR",
+      "stem": "A 74-year-old woman with mild volume depletion taking lisinopril and furosemide starts high-dose ibuprofen for knee pain and presents 3 days later with creatinine 2.7 mg/dL and FENa 0.6%. How do ibuprofen and lisinopril synergistically precipitate prerenal AKI?",
+      "clue": "Think of the 'triple whammy' (diuretic + NSAID + ACEi/ARB) acting on opposite sides of the glomerulus.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Ibuprofen blocks vasodilatory prostaglandins (constricting the afferent arteriole) while lisinopril blocks Ang II (dilating the efferent arteriole), collapsing glomerular filtration pressure",
+        "Ibuprofen dilates the afferent arteriole while lisinopril constricts the efferent arteriole",
+        "Both drugs directly crystallize inside the distal collecting duct"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: NSAIDs inhibit PGE2/PGI2 (constricting the afferent arteriole), while ACEi/ARBs block Ang II (dilating the efferent arteriole)—together collapsing intraglomerular hydrostatic pressure and GFR.<br>Distractor exclusion: Dilating afferent + constricting efferent would raise GFR; crystal nephropathy is caused by acyclovir, indinavir, or methotrexate.",
+      "secondOrderClue": "NSAID (constricts afferent) + ACEi (dilates efferent) + diuretic = 'Triple Whammy' prerenal AKI.",
+      "phase1Pearl": "Autoregulation requires PGE2 afferent dilation and Ang II efferent constriction during hypovolemia; blocking both collapses GFR.",
+      "phase2Hallmark": "Rising Cr with bland sediment and low FENa (<1%).",
+      "phase3Secret": "Stop NSAID, hold diuretic/ACEi acutely, and give cautious IV isotonic saline.",
+      "dossierBullets": {
+        "p1": [
+          "NSAIDs block PGE2 -> afferent constriction",
+          "ACEi/ARBs block Ang II -> efferent dilation"
+        ],
+        "p2": [
+          "Bland UA + FENa <1%",
+          "Acute rise in BUN/Cr"
+        ],
+        "p3": [
+          "Hold NSAID, diuretic, and ACEi/ARB",
+          "Rehydrate and avoid NSAIDs in CKD/CHF"
+        ]
+      }
+    },
+    {
+      "id": "RP04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Kidney Injury (Prerenal, ATN, AIN)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Contrast_Prophylaxis",
+        "Isotonic_Saline",
+        "Stop_Metformin"
+      ],
+      "shortAnswer": "Pre-procedure IV isotonic saline and hold metformin",
+      "stem": "A 69-year-old man with diabetes and baseline CKD (creatinine 1.9 mg/dL, eGFR 36 mL/min) requires an urgent coronary angiogram with iodinated contrast. Which measure best prevents contrast-induced nephropathy, and what medication adjustment is needed?",
+      "clue": "Contrast causes medullary vasoconstriction and direct tubular ROS toxicity—only one volume-expansion measure consistently prevents it.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Administer pre- and post-procedure IV isotonic saline and temporarily hold metformin",
+        "Administer pre-procedure IV furosemide and continue high-dose metformin",
+        "Administer high-dose oral ibuprofen 1 hour before contrast"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: IV isotonic normal saline (or sodium bicarbonate) pre/post-contrast expands volume and dilutes tubular contrast; temporarily hold metformin in CKD/AKI to prevent metformin-associated lactic acidosis.<br>Distractor exclusion: Furosemide and NSAIDs worsen renal vasoconstriction and dramatically increase contrast AKI risk.",
+      "secondOrderClue": "Contrast nephropathy prevention = IV isotonic saline (+ hold metformin in CKD).",
+      "phase1Pearl": "Iodinated contrast triggers medullary vasoconstriction (↓ NO/PG) and direct ROS tubular injury; Cr peaks at 3–5 days.",
+      "phase2Hallmark": "Transient Cr rise 24–72h post-contrast, peaking at 3–5 days; muddy brown casts.",
+      "phase3Secret": "IV isotonic saline pre/post-procedure, minimize contrast volume, and hold metformin for 48h until Cr is stable.",
+      "dossierBullets": {
+        "p1": [
+          "Medullary vasoconstriction + direct tubular ROS",
+          "Cr peaks 3–5 days post-contrast"
+        ],
+        "p2": [
+          "↑ Cr >=0.3 mg/dL or >=50% within 48–72h",
+          "Hold metformin to prevent lactic acidosis"
+        ],
+        "p3": [
+          "IV isotonic saline pre/post-procedure",
+          "Avoid diuretics and NSAIDs peri-contrast"
+        ]
+      }
+    },
+    {
+      "id": "RP05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic Kidney Disease & Osteodystrophy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Uremic_Bleeding",
+        "DDAVP_Desmopressin",
+        "Normal_PT_aPTT"
+      ],
+      "shortAnswer": "Uremic platelet dysfunction (administer DDAVP)",
+      "stem": "A 64-year-old man with ESRD (BUN 128 mg/dL, creatinine 10.2 mg/dL) has persistent oozing from his AV fistula puncture site and epistaxis. Labs show platelets 210,000/mm3, PT 11.8 s, INR 1.0, and aPTT 29 s, but bleeding time is markedly prolonged. Which mechanism and acute treatment apply?",
+      "clue": "Uremic toxins impair platelet adhesion and aggregation despite normal platelet counts and normal PT/aPTT.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Coag",
+          "name": "PT / aPTT",
+          "value": "11.8s / 29s",
+          "ref": "11–13.5s / 25–35s",
+          "status": "normal"
+        },
+        {
+          "category": "Coag",
+          "name": "Platelets",
+          "value": "210 x10^9/L",
+          "ref": "150–400 x10^9/L",
+          "status": "normal"
+        },
+        {
+          "category": "Renal",
+          "name": "BUN",
+          "value": "128 mg/dL",
+          "ref": "7–20 mg/dL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Uremic platelet dysfunction; administer desmopressin (DDAVP) and intensify dialysis",
+        "Vitamin K deficiency; administer IV vitamin K and 4F-PCC",
+        "Hemophilia A; administer recombinant factor VIII"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uremia impairs platelet vWF-GpIb adhesion and aggregation (↑ bleeding time with normal platelets, PT, and aPTT); treat acutely with desmopressin (DDAVP, releases endothelial vWF) and dialysis.<br>Distractor exclusion: Vitamin K deficiency prolongs PT/INR; hemophilia A prolongs aPTT.",
+      "secondOrderClue": "ESRD/BUN >100 + oozing + normal platelets/PT/aPTT + ↑ bleeding time = Uremic bleeding -> DDAVP.",
+      "phase1Pearl": "Guanidinosuccinic acid and uremic toxins ↑ NO/cGMP in platelets, blocking GpIb/GpIIb-IIIa function.",
+      "phase2Hallmark": "Prolonged bleeding time/PFA-100 with normal platelet count, PT, and aPTT; echinocytes ('burr cells') on smear.",
+      "phase3Secret": "DDAVP (desmopressin) acutely, cryoprecipitate if severe, and urgent hemodialysis.",
+      "dossierBullets": {
+        "p1": [
+          "Uremic toxins impair platelet adhesion/aggregation",
+          "Platelet count, PT, and aPTT remain normal"
+        ],
+        "p2": [
+          "Prolonged bleeding time; burr cells (echinocytes)",
+          "BUN >100 mg/dL"
+        ],
+        "p3": [
+          "DDAVP (releases vWF) + hemodialysis",
+          "Avoid NSAIDs and aspirin"
+        ]
+      }
+    },
+    {
+      "id": "RP05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic Kidney Disease & Osteodystrophy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Renal_Osteodystrophy",
+        "Secondary_HPT",
+        "Brown_Tumors"
+      ],
+      "shortAnswer": "Phosphate retention + ↓ 1α-hydroxylase drive ↑↑ PTH",
+      "stem": "A 58-year-old woman with stage 5 CKD has serum Ca2+ 7.9 mg/dL, PO4 6.8 mg/dL, PTH 540 pg/mL, and alkaline phosphatase 320 U/L. Radiographs show 'rugger-jersey' spine and subperiosteal resorption of the radial phalanges. What drives her secondary hyperparathyroidism?",
+      "clue": "Two synergistic defects in failing kidneys—impaired phosphate excretion and loss of proximal tubular vitamin D activation—drop ionized calcium and stimulate parathyroid hyperplasia.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Phosphate retention (binding serum Ca2+) and loss of renal 1α-hydroxylase (↓ calcitriol) cause chronic hypocalcemia and ↑↑ PTH",
+        "Excessive renal 1α-hydroxylase production causes hypercalcemia and suppressed PTH",
+        "Autonomous parathyroid adenoma secretes PTH independently of serum calcium"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: CKD impairs PO4 excretion (↑ PO4 binds Ca2+ and stimulates FGF-23, which further suppresses 1α-hydroxylase) and reduces renal 1α-hydroxylase (↓ calcitriol -> ↓ gut Ca2+ absorption) -> hypocalcemia -> secondary hyperparathyroidism (osteitis fibrosa cystica).<br>Distractor exclusion: Renal failure decreases (not increases) 1α-hydroxylase; autonomous adenoma is primary (or tertiary) hyperparathyroidism with ↑ Ca2+.",
+      "secondOrderClue": "CKD -> ↑ PO4 + ↓ 1α-hydroxylase (↓ calcitriol) -> ↓ Ca2+ -> ↑↑ PTH (secondary HPT).",
+      "phase1Pearl": "FGF-23 rises early in CKD to waste PO4, suppressing 1α-hydroxylase even before GFR collapses.",
+      "phase2Hallmark": "'Rugger-jersey' spine, 'salt-and-pepper' skull, subperiosteal radial phalangeal resorption, and brown tumors.",
+      "phase3Secret": "Low-phosphate diet, non-calcium phosphate binders (sevelamer), calcitriol, and cinacalcet if refractory.",
+      "dossierBullets": {
+        "p1": [
+          "↓ GFR -> ↑ PO4 + ↑ FGF-23 -> ↓ 1α-hydroxylase -> ↓ calcitriol",
+          "Chronic ↓ Ca2+ drives chief-cell hyperplasia (↑↑ PTH)"
+        ],
+        "p2": [
+          "↓ Ca2+, ↑ PO4, ↑↑ PTH, ↑ Alk Phos",
+          "'Rugger-jersey' spine & subperiosteal resorption"
+        ],
+        "p3": [
+          "Sevelamer (PO4 binder) + calcitriol + cinacalcet",
+          "Prolonged secondary HPT can become autonomous tertiary HPT"
+        ]
+      }
+    },
+    {
+      "id": "RP05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic Kidney Disease & Osteodystrophy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "ESRD_Waxy_Casts",
+        "Broad_Casts",
+        "CKD_Anemia"
+      ],
+      "shortAnswer": "Broad, waxy casts and normocytic anemia",
+      "stem": "A 66-year-old man with end-stage renal disease (eGFR 9 mL/min) has a routine urinalysis and CBC prior to dialysis access placement. Which urinary cast type and hematologic profile are characteristic of advanced CKD?",
+      "clue": "In severely dilated, hypertrophied surviving nephrons with very slow urine flow, cellular/granular casts degenerate into homogeneous, high-refractive-index structures.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Broad, waxy casts with normocytic normochromic anemia (↓ EPO)",
+        "RBC casts with microcytic polycythemia",
+        "Muddy brown granular casts with macrocytic anemia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Broad, waxy casts form in dilated, failing tubules with minimal urine flow (ESRD); loss of peritubular interstitial EPO production causes normocytic normochromic anemia.<br>Distractor exclusion: RBC casts indicate active glomerulonephritis; muddy brown casts indicate acute tubular necrosis.",
+      "secondOrderClue": "ESRD/CKD = Broad, waxy casts + normocytic anemia (↓ EPO).",
+      "phase1Pearl": "Peritubular interstitial fibroblasts fail to produce EPO, causing hypoproliferative normocytic anemia.",
+      "phase2Hallmark": "Broad waxy casts (high refractive index, notched edges), burr cells, normocytic anemia.",
+      "phase3Secret": "Treat CKD anemia with iron repletion first, then erythropoiesis-stimulating agents (target Hb 10–11.5 g/dL; avoid >13 due to thrombosis).",
+      "dossierBullets": {
+        "p1": [
+          "Loss of peritubular interstitial cells -> ↓ EPO",
+          "Dilated hypertrophied remnant tubules -> broad casts"
+        ],
+        "p2": [
+          "Broad waxy casts on UA",
+          "Normocytic normochromic anemia + burr cells"
+        ],
+        "p3": [
+          "Replete iron first, then ESA (target Hb 10–11.5 g/dL)",
+          "Avoid Hb >12–13 g/dL (↑ stroke/AVF thrombosis)"
+        ]
+      }
+    },
+    {
+      "id": "RP05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic Kidney Disease & Osteodystrophy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Calciphylaxis",
+        "ESRD_Skin_Necrosis",
+        "Medial_Calcification"
+      ],
+      "shortAnswer": "Calciphylaxis (calcific uremic arteriolopathy)",
+      "stem": "A 61-year-old woman on hemodialysis for 6 years with poorly controlled secondary hyperparathyroidism and warfarin use presents with exquisitely painful, violaceous livedo-like plaques on her thighs that rapidly ulcerate into black eschars. Biopsy reveals medial calcification and intimal fibrosis of dermal arterioles. Which diagnosis is present?",
+      "clue": "Painful necrotic skin eschars in an ESRD patient (especially with ↑ PO4, ↑ PTH, or warfarin inhibiting matrix Gla protein) signal a high-mortality vascular emergency.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Calciphylaxis (calcific uremic arteriolopathy)",
+        "Cholesterol atheroemboli syndrome",
+        "Warfarin-induced protein C skin necrosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Calciphylaxis occurs in ESRD with high Ca×PO4 product/PTH (and warfarin blocking vitamin K-dependent matrix Gla calcification inhibitor), causing arteriolar medial calcification, thrombosis, and painful necrotic eschars.<br>Distractor exclusion: Cholesterol emboli follow angiography with blue toes and eosinophilia; classic warfarin necrosis occurs days 3–5 of starting warfarin without arteriolar medial calcification.",
+      "secondOrderClue": "ESRD + ↑ PTH/PO4 + warfarin + painful thigh eschars = Calciphylaxis.",
+      "phase1Pearl": "Vascular smooth muscle osteogenic transformation + loss of matrix Gla protein calcifies small dermal/subcutaneous arterioles.",
+      "phase2Hallmark": "Arteriolar medial calcification (von Kossa stain) + intimal hyperplasia + microthrombi.",
+      "phase3Secret": "Stop calcium/calcitriol/warfarin, give IV sodium thiosulfate, intensify dialysis, and optimize wound care.",
+      "dossierBullets": {
+        "p1": [
+          "High Ca×PO4 + PTH + warfarin (↓ matrix Gla protein)",
+          "Dermal arteriolar medial calcification -> ischemic skin necrosis"
+        ],
+        "p2": [
+          "Painful violaceous plaques -> black eschars (thighs/abdomen)",
+          "Biopsy: arteriolar medial calcification"
+        ],
+        "p3": [
+          "IV sodium thiosulfate + stop Ca/warfarin + intensify HD",
+          "High mortality (sepsis from infected eschars)"
+        ]
+      }
+    },
+    {
+      "id": "RP05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic Kidney Disease & Osteodystrophy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "CKD_Dialysis_AEIOU",
+        "Hyperkalemia_ECG",
+        "Calcium_Gluconate"
+      ],
+      "shortAnswer": "IV calcium gluconate to stabilize cardiac membranes",
+      "stem": "A 59-year-old man with ESRD who missed two hemodialysis sessions presents with weakness, serum potassium 7.1 mEq/L, and peaked T waves with QRS widening on ECG. What is the immediate first pharmacologic step?",
+      "clue": "In life-threatening hyperkalemia with ECG changes, lowering total body K+ takes too long—stabilize the myocardial resting membrane threshold first.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IV calcium gluconate to stabilize the myocardial cell membrane",
+        "Oral patiromer to bind potassium in the colon",
+        "Subcutaneous erythropoietin to stimulate marrow potassium uptake"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: When hyperkalemia causes ECG changes (peaked T waves, widened QRS, sine wave), immediately give IV calcium gluconate to restore the resting-to-threshold potential gradient, followed by insulin+dextrose/albuterol (shift) and dialysis/diuretics (eliminate).<br>Distractor exclusion: Oral binders act too slowly for unstable ECG changes; EPO does not acutely lower potassium.",
+      "secondOrderClue": "Hyperkalemia + ECG changes = IV Calcium gluconate FIRST -> insulin/D50 + albuterol -> dialysis.",
+      "phase1Pearl": "Extracellular ↑ K+ depolarizes resting membrane potential, inactivating fast Na+ channels and risking VF/asystole; Ca2+ raises threshold potential.",
+      "phase2Hallmark": "Peaked T waves -> flattened P waves -> prolonged PR -> widened QRS -> sine wave.",
+      "phase3Secret": "Stabilize (IV Ca gluconate) -> Shift (insulin+D50, nebulized albuterol, NaHCO3 if acidotic) -> Eliminate (emergent dialysis).",
+      "dossierBullets": {
+        "p1": [
+          "↑ Extracellular K+ depolarizes RMP -> inactivates Na+ channels",
+          "Ca2+ raises threshold potential to restore excitability gradient"
+        ],
+        "p2": [
+          "Peaked T waves -> wide QRS -> sine wave",
+          "Serum K+ 7.1 mEq/L"
+        ],
+        "p3": [
+          "IV calcium gluconate FIRST (does NOT lower K+)",
+          "Follow with insulin+D50 & urgent hemodialysis"
+        ]
+      }
+    },
+    {
+      "id": "RP05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic Kidney Disease & Osteodystrophy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "CKD_Progression",
+        "Target_BP_Proteinuria",
+        "AEIOU_Dialysis"
+      ],
+      "shortAnswer": "Emergent hemodialysis for refractory uremia and acidosis",
+      "stem": "A 56-year-old woman with stage 5 CKD presents with asterixis, intractable nausea/vomiting, a pericardial friction rub, and pH 7.16 (HCO3- 10 mEq/L) refractory to medical therapy. Which mnemonic criterion mandates immediate hemodialysis?",
+      "clue": "Remember the AEIOU indications for emergent dialysis: Acidosis, Electrolytes (hyperkalemia), Intoxications, Overload (volume), Uremia (pericarditis, encephalopathy).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Refractory metabolic acidosis and uremic pericarditis/encephalopathy (AEIOU)",
+        "Isolated normocytic anemia with hemoglobin 9.5 g/dL",
+        "Asymptomatic hyperuricemia of 8.2 mg/dL"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uremic pericarditis, uremic encephalopathy (asterixis), and refractory severe metabolic acidosis (pH 7.16) are absolute AEIOU indications for emergent hemodialysis.<br>Distractor exclusion: Chronic CKD anemia is managed with iron/ESA, not dialysis; asymptomatic hyperuricemia is not an indication for dialysis.",
+      "secondOrderClue": "AEIOU = Acidosis, Electrolytes (K+), Intoxications, Overload, Uremia (pericarditis/encephalopathy).",
+      "phase1Pearl": "Retained organic acids and uremic toxins cause pericardial inflammation and CNS asterixis.",
+      "phase2Hallmark": "Elevated BUN/Cr, high-anion-gap metabolic acidosis, pericardial friction rub.",
+      "phase3Secret": "Emergent hemodialysis (use heparin-free dialysis if pericardial effusion/bleeding risk).",
+      "dossierBullets": {
+        "p1": [
+          "Loss of ammoniagenesis/H+ excretion -> acidosis",
+          "Uremic toxins trigger pericarditis & encephalopathy"
+        ],
+        "p2": [
+          "pH 7.16, HCO3- 10, asterixis, friction rub",
+          "AEIOU emergent criteria"
+        ],
+        "p3": [
+          "Emergent hemodialysis immediately",
+          "Avoid NSAIDs for uremic pericarditis"
+        ]
+      }
+    },
+    {
+      "id": "RP06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Cystic & Congenital Renal Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "ADPKD_SAH",
+        "PKD1_Chr16",
+        "Tolvaptan"
+      ],
+      "shortAnswer": "Subarachnoid hemorrhage from ruptured berry aneurysm",
+      "stem": "A 43-year-old man with flank fullness, hypertension, and a family history of end-stage renal disease at age 50 suddenly develops 'the worst headache of his life' with nuchal rigidity. Abdominal ultrasound shows massively enlarged kidneys replaced by bilateral cysts, plus several hepatic cysts. What caused his acute headache?",
+      "clue": "ADPKD (PKD1 chr 16 / PKD2 chr 4) has classic extrarenal associations—including hepatic cysts, MVP, colonic diverticula, and circle of Willis saccular aneurysms.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Renal",
+          "name": "Serum Creatinine",
+          "value": "1.8 mg/dL",
+          "ref": "0.7–1.3 mg/dL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Ruptured saccular ('berry') aneurysm causing subarachnoid hemorrhage",
+        "Spontaneous renal cell carcinoma metastasis to the cerebellum",
+        "Uremic encephalopathy from autosomal recessive PKD"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ADPKD is strongly associated with circle of Willis berry aneurysms (~5–10%), which rupture to cause sudden thunderclap headache and subarachnoid hemorrhage.<br>Distractor exclusion: ADPKD does not markedly increase cerebellar RCC mets; ARPKD presents in infancy with congenital hepatic fibrosis rather than adult SAH.",
+      "secondOrderClue": "ADPKD (bilateral cysts + HTN + liver cysts) + thunderclap headache = Berry aneurysm SAH.",
+      "phase1Pearl": "Defective polycystin-1/2 weakens arterial media elastica and impairs tubular ciliary mechanosensing.",
+      "phase2Hallmark": "Bilateral enlarged cystic kidneys + liver cysts; non-contrast head CT shows hyperdense SAH (or LP xanthochromia).",
+      "phase3Secret": "Strict BP control (ACEi/ARB), MRA screening if family history of SAH, and tolvaptan (V2 antagonist) to slow cyst growth.",
+      "dossierBullets": {
+        "p1": [
+          "AD PKD1 (chr 16, 85%) or PKD2 (chr 4, 15%)",
+          "Polycystin defect weakens circle of Willis arterial wall"
+        ],
+        "p2": [
+          "Massively enlarged bilateral cystic kidneys + liver cysts",
+          "Head CT: subarachnoid hemorrhage"
+        ],
+        "p3": [
+          "Control HTN with ACEi/ARB; tolvaptan slows cyst growth",
+          "Screen with MRA if family history of aneurysm/SAH"
+        ]
+      }
+    },
+    {
+      "id": "RP06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Cystic & Congenital Renal Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Horseshoe_Kidney",
+        "IMA_Ascent_Block",
+        "Turner_Syndrome"
+      ],
+      "shortAnswer": "Inferior mesenteric artery (IMA) blocks ascent",
+      "stem": "During a routine abdominal CT for trauma, a 28-year-old woman with Turner syndrome (45,XO) is found to have fused lower renal poles forming a U-shaped parenchymal bridge across the midline at L3. Which anatomic structure halted the normal embryonic ascent of this fused kidney?",
+      "clue": "As the metanephric kidneys ascend from the pelvis to the lumbar fossa, a fused lower-pole isthmus hooks underneath the root of a major midline abdominal artery.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Inferior mesenteric artery (IMA)",
+        "Superior mesenteric artery (SMA)",
+        "Celiac trunk"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Horseshoe kidney occurs when the lower poles fuse during development; as the kidneys ascend, the parenchymal isthmus gets trapped beneath the inferior mesenteric artery (IMA) at L3.<br>Distractor exclusion: The SMA lies higher (L1) and compresses the left renal vein (nutcracker) or 3rd part of duodenum; the celiac trunk is at T12.",
+      "secondOrderClue": "Horseshoe kidney (Turner syndrome) = fused lower poles trapped under the IMA.",
+      "phase1Pearl": "Fusion of inferior metanephric poles creates a midline isthmus that catches on the IMA root during ascent.",
+      "phase2Hallmark": "U-shaped midline fused kidneys at L3–L4; associated with Turner syndrome, hydronephrosis, and ↑ Wilms risk.",
+      "phase3Secret": "Usually asymptomatic; monitor for UPJ obstruction, stones, and UTIs.",
+      "dossierBullets": {
+        "p1": [
+          "Lower poles fuse -> isthmus catches on IMA during ascent",
+          "Strong association with Turner syndrome (45,XO)"
+        ],
+        "p2": [
+          "Midline renal bridge at L3–L4 on CT/US",
+          "Predisposes to stasis/stones/UPJ obstruction"
+        ],
+        "p3": [
+          "Usually incidental; treat stones/UPJ obstruction if symptomatic",
+          "Slightly increased risk of Wilms tumor"
+        ]
+      }
+    },
+    {
+      "id": "RP06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Cystic & Congenital Renal Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "ARPKD_Fibrocystin",
+        "Potter_Sequence",
+        "Hepatic_Fibrosis"
+      ],
+      "shortAnswer": "Radial cortical cysts with congenital hepatic fibrosis",
+      "stem": "A newborn with prenatal oligohydramnios dies shortly after birth from severe pulmonary hypoplasia. Exam notes flattened facies, low-set ears, and clubbed feet (Potter sequence), and autopsy shows massively enlarged, smooth kidneys. Which renal and hepatic histology confirms autosomal recessive PKD?",
+      "clue": "Contrast ADPKD (adult, variable-size cysts + hepatic cysts) with ARPKD (infant, PKHD1 fibrocystin, radial sponge-like cysts + portal fibrosis).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Elongated, radially arranged cortical/medullary collecting duct cysts with congenital hepatic fibrosis",
+        "Variable-sized spherical cysts distorting the cortex with normal hepatic portal tracts",
+        "Unilateral multicystic dysplastic kidney with cartilage islands"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ARPKD (PKHD1 fibrocystin mutation on chr 6) produces elongated, radially oriented collecting duct cysts ('sponge kidney') and congenital hepatic fibrosis -> portal hypertension in survivors.<br>Distractor exclusion: Variable cortical cysts describe ADPKD; cartilage islands describe multicystic dysplastic kidney.",
+      "secondOrderClue": "Infant + Potter sequence + smooth enlarged kidneys = ARPKD (radial cysts + hepatic fibrosis).",
+      "phase1Pearl": "Defective fibrocystin on primary cilia causes collecting duct ectasia and biliary ductal plate malformation.",
+      "phase2Hallmark": "Radial medullary/cortical cysts + congenital hepatic fibrosis (portal hypertension).",
+      "phase3Secret": "Ventilatory support for pulmonary hypoplasia; survivors require management of HTN, CKD, and portal HTN.",
+      "dossierBullets": {
+        "p1": [
+          "AR PKHD1 (chr 6, fibrocystin) -> ciliary defect",
+          "Oligohydramnios -> Potter sequence -> pulmonary hypoplasia"
+        ],
+        "p2": [
+          "Elongated radial cysts + congenital hepatic fibrosis",
+          "Smooth, symmetrically enlarged fetal kidneys"
+        ],
+        "p3": [
+          "Neonatal respiratory support + BP control",
+          "Monitor survivors for portal HTN & ESRD"
+        ]
+      }
+    },
+    {
+      "id": "RP06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Cystic & Congenital Renal Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Posterior_Urethral_Valves",
+        "Male_Infant_Hydronephrosis",
+        "Keyhole_Sign"
+      ],
+      "shortAnswer": "Posterior urethral valves (PUV)",
+      "stem": "A newborn boy fails to pass urine for 24 hours after birth and has a palpable suprapubic mass and weak urinary stream. Prenatal ultrasound showed oligohydramnios, bilateral hydronephrosis, and a thickened bladder with a dilated posterior urethra ('keyhole' sign). Which diagnosis is most likely?",
+      "clue": "The #1 cause of bilateral hydronephrosis and bladder outlet obstruction in newborn boys is a congenital obstructing membrane in the prostatic urethra.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Posterior urethral valves (PUV)",
+        "Ureteropelvic junction (UPJ) obstruction",
+        "Horseshoe kidney"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Posterior urethral valves are congenital obstructing mucosal folds in the male posterior urethra, producing bilateral hydronephrosis, trabeculated thickened bladder, 'keyhole' sign on US, and risk of Potter sequence.<br>Distractor exclusion: UPJ obstruction causes unilateral hydronephrosis without bladder distension or keyhole urethra; horseshoe kidney does not cause urethral dilation.",
+      "secondOrderClue": "Newborn boy + oligohydramnios + bilateral hydronephrosis + 'keyhole' sign = Posterior urethral valves.",
+      "phase1Pearl": "Incomplete regression of Wolffian/mesonephric duct folds obstructs the prostatic urethra in utero.",
+      "phase2Hallmark": "VCUG (voiding cystourethrogram) is gold standard; US shows 'keyhole' dilated posterior urethra + thick bladder.",
+      "phase3Secret": "Immediate bladder catheter decompression (Foley) followed by endoscopic valve ablation.",
+      "dossierBullets": {
+        "p1": [
+          "Persistent urethral mucosal folds obstruct male bladder outlet",
+          "Severe oligohydramnios -> Potter sequence"
+        ],
+        "p2": [
+          "US 'keyhole' sign + bilateral hydronephrosis",
+          "VCUG confirms posterior urethral obstruction"
+        ],
+        "p3": [
+          "Immediate urinary catheterization",
+          "Definitive endoscopic valve ablation"
+        ]
+      }
+    },
+    {
+      "id": "RP06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Cystic & Congenital Renal Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Potter_Sequence",
+        "Pulmonary_Hypoplasia",
+        "Oligohydramnios"
+      ],
+      "shortAnswer": "Fetal urine maintains amniotic fluid for lung development",
+      "stem": "A 26-week-gestation fetus with bilateral renal agenesis has severe oligohydramnios, limb contractures, and flattened facial features on ultrasound. Why is pulmonary hypoplasia the primary cause of neonatal death in Potter sequence?",
+      "clue": "In the second half of pregnancy, fetal urine makes up the majority of amniotic fluid—which is mechanically essential for fetal chest expansion and lung branching.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Fetal urine forms most of amniotic fluid; oligohydramnios compresses the fetal thorax and prevents alveolar/bronchial development",
+        "The kidneys synthesize fetal pulmonary surfactant directly into the umbilical vein",
+        "Absence of renal erythropoietin causes fatal fetal hydrops"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fetal urine maintains amniotic fluid volume; bilateral renal agenesis/ARPKD/PUV causes oligohydramnios, mechanically compressing the fetus (flat facies, clubbed feet) and arresting lung branching -> lethal pulmonary hypoplasia.<br>Distractor exclusion: Type II pneumocytes (not kidneys) synthesize surfactant; lack of EPO does not cause lethal Potter lung hypoplasia.",
+      "secondOrderClue": "Bilateral renal agenesis/ARPKD/PUV -> ↓ fetal urine -> oligohydramnios -> lethal pulmonary hypoplasia.",
+      "phase1Pearl": "Fetal breathing movements against amniotic fluid are required for normal alveolar proliferation.",
+      "phase2Hallmark": "Flat Potter facies, limb deformities, and small hypoplastic lungs on ultrasound/autopsy.",
+      "phase3Secret": "Prenatal counseling; PUV can sometimes be treated with in-utero vesicoamniotic shunting.",
+      "dossierBullets": {
+        "p1": [
+          "Fetal urine = main source of amniotic fluid after 16w",
+          "Oligohydramnios -> extrinsic thoracic compression"
+        ],
+        "p2": [
+          "Potter facies, clubfeet, bilateral renal agenesis/cysts",
+          "Severe pulmonary hypoplasia"
+        ],
+        "p3": [
+          "#1 cause of death = respiratory failure",
+          "POTTER: Pulmonary hypoplasia, Oligohydramnios, Twisted face/limbs"
+        ]
+      }
+    },
+    {
+      "id": "RP06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Cystic & Congenital Renal Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Ackd_Dialysis_RCC",
+        "VUR_Voiding_Urogram",
+        "Pediatric_UTI"
+      ],
+      "shortAnswer": "Voiding cystourethrogram (VCUG) after renal ultrasound",
+      "stem": "A 2-year-old girl has her second episode of febrile E. coli pyelonephritis. Renal ultrasound shows mild right-sided hydronephrosis and cortical scarring at the upper pole. Which diagnostic test confirms the suspected underlying congenital anomaly, and why does scarring occur?",
+      "clue": "Recurrent febrile UTIs in a toddler point to backward urine flow from bladder to kidneys—confirmable by imaging during micturition.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Voiding cystourethrogram (VCUG) to detect vesicoureteral reflux (VUR)",
+        "CT angiography to detect renal artery stenosis",
+        "Technetium-99m pertechnetate scan for Meckel diverticulum"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Recurrent febrile UTIs in young children require renal/bladder US followed by VCUG to diagnose vesicoureteral reflux (shortened intramural ureteral tunnel), which transmits infected bladder urine into renal papillae -> cortical scarring.<br>Distractor exclusion: CTA evaluates renovascular HTN; Tc-99m pertechnetate detects ectopic gastric mucosa.",
+      "secondOrderClue": "Toddler + recurrent febrile UTI = VUR -> confirm with VCUG.",
+      "phase1Pearl": "Shortened oblique intramural ureter fails to compress during detrusor contraction, refluxing infected urine to renal poles.",
+      "phase2Hallmark": "VCUG shows retrograde contrast into ureters/pelvis; DMSA scan detects cortical scarring.",
+      "phase3Secret": "Low-grade VUR often resolves spontaneously (prophylactic TMP-SMX or observation); high-grade/refractory -> ureteral reimplantation.",
+      "dossierBullets": {
+        "p1": [
+          "Shortened intramural ureteral tunnel -> reflux during voiding",
+          "Compound papillae at poles allow intrarenal reflux"
+        ],
+        "p2": [
+          "VCUG confirms & grades VUR (Grades I–V)",
+          "Polar cortical scars -> chronic pyelonephritis"
+        ],
+        "p3": [
+          "Low-grade: observation/prophylaxis; high-grade: reimplantation",
+          "Prevents reflux nephropathy & pediatric HTN"
+        ]
+      }
+    },
+    {
+      "id": "RP07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Nephrolithiasis & Obstructive Uropathy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Obstructive_Pyelonephritis",
+        "Emergent_Stent_PCN",
+        "Infected_Stone"
+      ],
+      "shortAnswer": "Emergent ureteral stent or nephrostomy + IV antibiotics",
+      "stem": "A 49-year-old woman presents with severe right flank pain, fever (39.4°C), rigors, hypotension (BP 86/52 mmHg), and WBC 19,200/mm3. Non-contrast CT shows a 9-mm obstructing stone in the proximal right ureter with moderate hydronephrosis. After blood/urine cultures and broad-spectrum IV antibiotics, what is the immediate next step?",
+      "clue": "An obstructing ureteral stone PLUS fever/infection is a true urologic emergency ('pus under pressure')—antibiotics alone cannot penetrate an obstructed collecting system.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "WBC",
+          "value": "19.2 x10^9/L",
+          "ref": "4.5–11.0 x10^9/L",
+          "status": "high"
+        },
+        {
+          "category": "Renal",
+          "name": "Serum Creatinine",
+          "value": "1.9 mg/dL",
+          "ref": "0.7–1.3 mg/dL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Emergent urinary decompression via ureteral stent or percutaneous nephrostomy",
+        "Oral tamsulosin and outpatient urology follow-up in 2 weeks",
+        "Immediate extracorporeal shock wave lithotripsy (ESWL) in the ED"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Obstructive pyelonephritis (stone + hydronephrosis + fever/sepsis) requires emergent decompression (retrograde ureteral stent or percutaneous nephrostomy) plus IV antibiotics; definitive stone removal waits until sepsis resolves.<br>Distractor exclusion: Outpatient tamsulosin risks fatal urosepsis; ESWL is contraindicated in acute untreated infection/sepsis.",
+      "secondOrderClue": "Obstructing stone + fever/sepsis = Urologic emergency -> IV abx + emergent stent/nephrostomy.",
+      "phase1Pearl": "Ureteral obstruction traps bacteria in the renal pelvis, driving rapid pyelovenous backflow and Gram-negative urosepsis.",
+      "phase2Hallmark": "Non-contrast CT: obstructing calculus + hydronephrosis + perinephric stranding; leukocytosis + pyuria.",
+      "phase3Secret": "Resuscitate + IV broad-spectrum abx + emergent ureteral stent or PCN; defer definitive lithotripsy.",
+      "dossierBullets": {
+        "p1": [
+          "Obstruction + infection -> pyelovenous backflow & sepsis",
+          "Antibiotics alone fail without drainage"
+        ],
+        "p2": [
+          "CT: stone + hydronephrosis; ↑ WBC & pyuria",
+          "CVA tenderness + fever/rigors"
+        ],
+        "p3": [
+          "Emergent stent or percutaneous nephrostomy + IV abx",
+          "Never perform ESWL during active urosepsis"
+        ]
+      }
+    },
+    {
+      "id": "RP07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Nephrolithiasis & Obstructive Uropathy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Struvite_Staghorn",
+        "Proteus_Urease",
+        "Alkaline_Urine"
+      ],
+      "shortAnswer": "Bacterial urease alkalinizes urine and generates NH4+",
+      "stem": "A 55-year-old woman with recurrent Proteus mirabilis UTIs has a large branching 'staghorn' calculus filling the left renal pelvis on X-ray, and urinalysis shows coffin-lid crystals at urine pH 8.5. How does Proteus mirabilis drive formation of this stone?",
+      "clue": "Only urease-positive organisms (Proteus, Klebsiella, S. saprophyticus, Ureaplasma) split urea into ammonia, raising urine pH >7.5.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Bacterial urease hydrolyzes urea into NH3 and CO2, raising urine pH and precipitating magnesium ammonium phosphate (struvite)",
+        "Bacterial β-glucuronidase deconjugates bilirubin, precipitating calcium bilirubinate",
+        "Bacteria consume urinary citrate exclusively, precipitating uric acid crystals at pH 5.0"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Urease-positive bacteria (Proteus, Klebsiella, S. saprophyticus) hydrolyze urea -> NH3 -> NH4+ + OH- -> alkaline urine (pH >7.5) precipitates magnesium ammonium phosphate (struvite) 'coffin-lid' staghorn stones.<br>Distractor exclusion: β-Glucuronidase causes brown pigment gallstones; uric acid precipitates in ACIDIC urine (pH <5.5).",
+      "secondOrderClue": "Proteus/Klebsiella urease -> ↑ NH4+ & alkaline urine (pH >7.5) -> 'coffin-lid' struvite staghorn.",
+      "phase1Pearl": "Urease creates both high ammonium concentration and alkaline pH required for struvite crystal precipitation.",
+      "phase2Hallmark": "Radiopaque branching staghorn calculus; 'coffin-lid' rectangular prisms on UA; urine pH >7.5.",
+      "phase3Secret": "Complete surgical removal (percutaneous nephrolithotomy, PCNL) + antibiotics (stone harbors bacteria).",
+      "dossierBullets": {
+        "p1": [
+          "Urease splits urea -> NH3 + CO2 -> pH >7.5",
+          "Precipitates Mg-NH4-PO4 (struvite)"
+        ],
+        "p2": [
+          "Radiopaque staghorn calculus",
+          "'Coffin-lid' crystals on UA"
+        ],
+        "p3": [
+          "PCNL surgical removal + antibiotics",
+          "Medical dissolution alone fails"
+        ]
+      }
+    },
+    {
+      "id": "RP07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Nephrolithiasis & Obstructive Uropathy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Uric_Acid_Stone",
+        "Radiolucent_Xray",
+        "Gout_TLS"
+      ],
+      "shortAnswer": "Radiolucent uric acid stones (potassium citrate)",
+      "stem": "A 60-year-old man with gout and recent chemotherapy for lymphoma presents with acute right flank pain. Abdominal X-ray (KUB) is unremarkable, but non-contrast CT shows a 6-mm obstructing stone in the distal ureter. Urine pH is 5.0 with rhomboid/rosette crystals. What is the stone type and preventive alkalinizing therapy?",
+      "clue": "Only one common kidney stone is radiolucent on plain X-ray (yet clearly visible on non-contrast CT!) and forms in acidic urine (pH <5.5).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Uric acid stone; prevent with hydration, allopurinol, and oral potassium citrate to alkalinize urine",
+        "Calcium oxalate stone; prevent with thiazides and acidifying urine",
+        "Cystine stone; prevent with ascorbic acid"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uric acid stones (gout, TLS, myeloproliferative disorders, acidic urine pH <5.5) are radiolucent on plain KUB X-ray but visible on CT, show rhomboid crystals, and dissolve/prevent with potassium citrate urine alkalinization + allopurinol.<br>Distractor exclusion: Calcium oxalate stones are radiopaque; acidifying urine worsens uric acid precipitation.",
+      "secondOrderClue": "Gout/TLS + radiolucent on KUB + CT positive + pH 5.0 = Uric acid stone -> potassium citrate.",
+      "phase1Pearl": "Acidic urine (pH <5.5) shifts urate to insoluble uric acid; high purine turnover floods urine.",
+      "phase2Hallmark": "Radiolucent on KUB X-ray, visible on non-contrast CT; rhomboid crystals at low pH.",
+      "phase3Secret": "Hydration + oral potassium citrate (alkalinize urine to pH 6.5–7.0) + allopurinol.",
+      "dossierBullets": {
+        "p1": [
+          "Low urine pH (<5.5) + hyperuricosuria (gout, TLS)",
+          "Only major stone radiolucent on plain KUB"
+        ],
+        "p2": [
+          "KUB negative, non-contrast CT positive",
+          "Rhomboid/rosette crystals at pH <5.5"
+        ],
+        "p3": [
+          "Oral potassium citrate (alkalinizes & dissolves!)",
+          "Add allopurinol if hyperuricosuric"
+        ]
+      }
+    },
+    {
+      "id": "RP07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Nephrolithiasis & Obstructive Uropathy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Cystine_Stone",
+        "Hexagonal_Crystals",
+        "COLAs_Transporter"
+      ],
+      "shortAnswer": "Cystinuria (hexagonal cystine stones)",
+      "stem": "A 19-year-old man presents with his third episode of bilateral staghorn-like kidney stones. Urinalysis reveals flat, hexagonal crystals, and a urinary cyanide-nitroprusside test is positive. Which inherited transport defect caused his stones?",
+      "clue": "Hexagonal crystals in a young patient with recurrent stones + positive cyanide-nitroprusside test = defective dibasic amino acid reabsorption (COLA).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Autosomal recessive defect in PCT reabsorption of Cystine, Ornithine, Lysine, and Arginine",
+        "Autosomal dominant defect in distal H+-ATPase causing alkaline urine",
+        "Acquired terminal ileal bile-salt malabsorption"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cystinuria is an autosomal recessive defect in the proximal tubular dibasic amino acid transporter (SLC3A1/SLC7A9) for Cystine, Ornithine, Lysine, and Arginine (COLA), forming poorly soluble hexagonal cystine stones.<br>Distractor exclusion: Distal H+-ATPase defect is RTA type 1 (calcium phosphate stones); ileal malabsorption causes calcium oxalate stones.",
+      "secondOrderClue": "Young adult + hexagonal crystals + (+) cyanide-nitroprusside = Cystinuria (COLA).",
+      "phase1Pearl": "Defective PCT cystine reabsorption causes cystine supersaturation; cystine is the least soluble COLA amino acid.",
+      "phase2Hallmark": "Hexagonal crystals on UA; faintly radiopaque staghorn stones; positive cyanide-nitroprusside test.",
+      "phase3Secret": "Aggressive hydration (>3–4 L/day), urinary alkalinization (potassium citrate), low-sodium/methionine diet, and tiopronin/penicillamine.",
+      "dossierBullets": {
+        "p1": [
+          "AR defect in PCT COLA transporter",
+          "Cystine precipitates in acidic urine"
+        ],
+        "p2": [
+          "Hexagonal crystals on UA",
+          "Positive urinary cyanide-nitroprusside test"
+        ],
+        "p3": [
+          "High fluid intake + potassium citrate",
+          "Tiopronin or D-penicillamine if refractory"
+        ]
+      }
+    },
+    {
+      "id": "RP07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Nephrolithiasis & Obstructive Uropathy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Calcium_Oxalate_Thiazide",
+        "Hypocitraturia",
+        "Idiopathic_Hypercalciuria"
+      ],
+      "shortAnswer": "Thiazides increase distal convoluted tubule Ca2+ reabsorption",
+      "stem": "A 46-year-old man with recurrent radiopaque calcium oxalate stones has 24-hour urine showing hypercalciuria with normal serum calcium. His physician prescribes hydrochlorothiazide. How do thiazide diuretics prevent recurrent calcium stones?",
+      "clue": "Unlike loop diuretics (which waste calcium and worsen stones), thiazides enhance calcium uptake in the distal convoluted tubule.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Inhibiting NCC in the DCT lowers intracellular Na+, stimulating basolateral Na+/Ca2+ exchange and increasing Ca2+ reabsorption",
+        "Inhibiting NKCC2 in the TAL eliminates the lumen-positive potential, increasing paracellular Ca2+ reabsorption",
+        "Directly chelating urinary oxalate inside the collecting duct"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Thiazides inhibit the DCT Na+/Cl- cotransporter (NCC), lowering intracellular Na+ and driving basolateral Na+/Ca2+ exchange -> ↑ Ca2+ reabsorption -> ↓ calciuria.<br>Distractor exclusion: Loop diuretics inhibit NKCC2 and abolish the lumen-positive potential, WASTING Ca2+ ('Loops Lose Ca2+'); thiazides do not chelate oxalate.",
+      "secondOrderClue": "Idiopathic hypercalciuria + Ca-oxalate stones -> Thiazides (↑ DCT Ca2+ reabsorption) + K-citrate.",
+      "phase1Pearl": "Thiazide-induced mild volume contraction also boosts proximal Na+/Ca2+ reabsorption alongside DCT basolateral exchange.",
+      "phase2Hallmark": "Envelope/dumbbell Ca-oxalate crystals; hypercalciuria with normocalcemia on 24h urine.",
+      "phase3Secret": "Hydration, normal (NOT restricted!) dietary calcium, low sodium, thiazide diuretic, and potassium citrate.",
+      "dossierBullets": {
+        "p1": [
+          "Thiazides inhibit NCC -> ↑ basolateral Na+/Ca2+ exchange",
+          "Loops Lose Ca2+; Thiazides Retain Ca2+"
+        ],
+        "p2": [
+          "Envelope Ca-oxalate crystals; radiopaque",
+          "Normal serum Ca2+ + ↑ 24h urine Ca2+"
+        ],
+        "p3": [
+          "Thiazide + potassium citrate + normal dietary Ca2+",
+          "Never severely restrict dietary Ca2+ (↑ gut oxalate absorption)"
+        ]
+      }
+    },
+    {
+      "id": "RP07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Nephrolithiasis & Obstructive Uropathy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Medical_Expulsive",
+        "Tamsulosin_Stone",
+        "Small_Stone_Management"
+      ],
+      "shortAnswer": "Hydration, analgesia, and tamsulosin (α1A-blocker)",
+      "stem": "A 35-year-old healthy man presents with acute left flank pain radiating to the groin. He is afebrile with normal creatinine, and non-contrast CT shows a 4-mm stone in the distal left ureter without significant hydronephrosis or infection. What is the best initial management?",
+      "clue": "Most uncomplicated ureteral stones <5 mm pass spontaneously without surgery.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Oral hydration, NSAID/analgesic pain control, and tamsulosin (α1A-blocker) with strain-urine follow-up",
+        "Emergent percutaneous nephrostomy and IV vancomycin",
+        "Immediate laparoscopic ureterolithotomy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uncomplicated distal ureteral stones <=5 mm (afebrile, normal Cr, controlled pain) have a high spontaneous passage rate and are managed conservatively with hydration, analgesia (NSAIDs), and tamsulosin (relaxes ureteral smooth muscle).<br>Distractor exclusion: Nephrostomy/IV abx is for infected/obstructed stones; surgery is reserved for >=10 mm, refractory pain, or failed passage.",
+      "secondOrderClue": "Uncomplicated stone <5 mm + afebrile = hydration + NSAID + tamsulosin.",
+      "phase1Pearl": "α1A-adrenergic receptors mediate distal ureteral smooth muscle contraction; tamsulosin relaxes the ureter to speed passage.",
+      "phase2Hallmark": "Non-contrast CT: 4-mm distal ureteral stone; microscopic hematuria.",
+      "phase3Secret": "Strain urine to capture stone for analysis; return immediately if fever, intractable pain, or anuria develops.",
+      "dossierBullets": {
+        "p1": [
+          "<5 mm stones pass spontaneously (~80–90%)",
+          "α1A blockade relaxes distal ureteral smooth muscle"
+        ],
+        "p2": [
+          "Non-contrast helical CT = gold standard",
+          "Microscopic hematuria (absent in ~15%)"
+        ],
+        "p3": [
+          "Hydration + NSAIDs + tamsulosin + urine strainer",
+          "Stent/PCN immediately if fever/infection develops"
+        ]
+      }
+    },
+    {
+      "id": "RP08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: RTAs, Tubular Syndromes & Renal OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "RTA_Type_1",
+        "Distal_H_ATPase",
+        "Ca_Phosphate_Stones"
+      ],
+      "shortAnswer": "Distal (Type 1) renal tubular acidosis",
+      "stem": "A 34-year-old woman with Sjögren syndrome presents with muscle weakness, bilateral nephrocalcinosis, and recurrent calcium phosphate stones. Labs show Na+ 138, K+ 2.8, Cl- 114, HCO3- 14 mEq/L, arterial pH 7.26, and urine pH 6.8 with a positive urine anion gap. Which diagnosis is present?",
+      "clue": "Non-anion gap metabolic acidosis + hypokalemia + urine pH >5.5 + nephrocalcinosis/Ca-phosphate stones in Sjögren/SLE = distal tubular acid-excretion failure.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Metabolic",
+          "name": "Serum K+ / HCO3-",
+          "value": "2.8 / 14 mEq/L",
+          "ref": "3.5–5.0 / 22–28",
+          "status": "low"
+        },
+        {
+          "category": "Urinalysis",
+          "name": "Urine pH",
+          "value": "6.8",
+          "ref": "<5.5 in acidemia",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Distal (Type 1) renal tubular acidosis",
+        "Proximal (Type 2) renal tubular acidosis",
+        "Type 4 (hypoaldosteronism) renal tubular acidosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Type 1 (distal) RTA impairs α-intercalated cell H+ secretion -> urine pH remains >5.5 despite systemic acidemia, causing NAGMA, hypokalemia, hypocitraturia, and calcium phosphate stones/nephrocalcinosis (linked to Sjögren/SLE/amphotericin B).<br>Distractor exclusion: Type 2 RTA shows urine pH <5.5 once serum HCO3- falls below threshold and lacks nephrocalcinosis; Type 4 RTA presents with HYPERkalemia.",
+      "secondOrderClue": "Sjögren + NAGMA + ↓ K+ + urine pH >5.5 + Ca-phosphate stones = Type 1 (distal) RTA.",
+      "phase1Pearl": "Defective α-intercalated cell H+-ATPase prevents acidifying urine and drives K+ wasting and bone Ca2+ buffering.",
+      "phase2Hallmark": "NAGMA (AG = 10), ↓ K+, urine pH >5.5, positive urine anion gap, nephrocalcinosis.",
+      "phase3Secret": "Oral potassium citrate/sodium bicarbonate to correct acidemia and raise urinary citrate (prevents stones).",
+      "dossierBullets": {
+        "p1": [
+          "α-Intercalated cell H+ secretion defect (Sjögren, ampho B)",
+          "Bone buffering + hypocitraturia + alkaline urine -> CaPO4 stones"
+        ],
+        "p2": [
+          "NAGMA + ↓ K+ + urine pH >5.5 + (+) UAG",
+          "Bilateral nephrocalcinosis"
+        ],
+        "p3": [
+          "Oral potassium citrate or sodium bicarbonate",
+          "Contrast with Type 4 RTA (↑ K+)"
+        ]
+      }
+    },
+    {
+      "id": "RP08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: RTAs, Tubular Syndromes & Renal OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "RTA_Type_4",
+        "Hyperkalemia_NH4",
+        "Diabetic_Hyporenin"
+      ],
+      "shortAnswer": "Hyperkalemia inhibits proximal tubular ammoniagenesis",
+      "stem": "A 66-year-old man with long-standing type 2 diabetes and diabetic nephropathy presents with Na+ 137, K+ 5.9, Cl- 112, HCO3- 16 mEq/L, and urine pH 5.1. Why does aldosterone deficiency or resistance in Type 4 RTA impair urinary acid excretion?",
+      "clue": "Type 4 RTA is the ONLY RTA with hyperkalemia—and hyperkalemia itself sabotages renal ammonia buffering.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hyperkalemia suppresses proximal tubular ammoniagenesis (NH3/NH4+ buffer) while hypoaldosteronism reduces distal H+ and K+ secretion",
+        "Aldosterone excess stimulates proximal bicarbonate wasting into the urine",
+        "Loss of loop NKCC2 cotransport causes metabolic alkalosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In Type 4 RTA (hyporeninemic hypoaldosteronism in DM, ACEi, spironolactone, TMP-SMX), low aldosterone impairs principal cell K+ and α-intercalated H+ secretion; resulting hyperkalemia directly inhibits PCT ammoniagenesis (↓ NH4+ excretion).<br>Distractor exclusion: Proximal HCO3- wasting is Type 2 RTA (↓ K+); NKCC2 loss is Bartter syndrome (metabolic alkalosis).",
+      "secondOrderClue": "Diabetic CKD + NAGMA + HYPERkalemia + urine pH <5.5 = Type 4 RTA.",
+      "phase1Pearl": "Hyperkalemia enters PCT cells and suppresses glutaminase/ammoniagenesis -> ↓ urinary NH4+ buffer.",
+      "phase2Hallmark": "NAGMA + ↑ K+ + positive UAG + urine pH usually <5.5.",
+      "phase3Secret": "Low-potassium diet, loop diuretic or fludrocortisone (if adrenal insufficiency), and potassium binders (patiromer).",
+      "dossierBullets": {
+        "p1": [
+          "↓ Aldosterone -> ↓ ENaC/ROMK K+ & ↓ H+-ATPase",
+          "↑ K+ suppresses PCT ammoniagenesis (↓ NH4+)"
+        ],
+        "p2": [
+          "NAGMA + HYPERkalemia + urine pH <5.5",
+          "Linked to DM, ACEi/ARB, spironolactone, TMP-SMX"
+        ],
+        "p3": [
+          "Loop diuretic/K+ binder + low-K+ diet",
+          "Fludrocortisone if primary adrenal insufficiency"
+        ]
+      }
+    },
+    {
+      "id": "RP08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: RTAs, Tubular Syndromes & Renal OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Gitelman_vs_Bartter",
+        "Urine_Calcium_Split",
+        "Hypokalemic_Alkalosis"
+      ],
+      "shortAnswer": "Gitelman syndrome (low urinary Ca2+, NCC defect)",
+      "stem": "A 24-year-old normotensive woman presents with muscle cramps and fatigue. Labs show K+ 2.7 mEq/L, Mg2+ 1.1 mg/dL, HCO3- 32 mEq/L, arterial pH 7.49, high renin/aldosterone, and markedly LOW 24-hour urinary calcium. Which tubular disorder mimics a thiazide diuretic and explains her low urine calcium?",
+      "clue": "Contrast Bartter (loop mimic -> ↑ urine Ca2+, childhood) vs. Gitelman (thiazide mimic -> ↓ urine Ca2+, adult) vs. Liddle (hypertensive, ↓ renin/aldo).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Gitelman syndrome (loss-of-function of DCT Na+/Cl- cotransporter NCC)",
+        "Bartter syndrome (loss-of-function of TAL Na+/K+/2Cl- cotransporter NKCC2)",
+        "Liddle syndrome (gain-of-function of collecting duct ENaC)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gitelman syndrome mutates the DCT NCC cotransporter (thiazide mimic), causing normotension, hypokalemia, metabolic alkalosis, hypomagnesemia, ↑ renin/aldo, and HYPOCALCIURIA.<br>Distractor exclusion: Bartter (loop mimic) causes HYPERcalciuria; Liddle causes hypertension with SUPPRESSED renin and aldosterone.",
+      "secondOrderClue": "Normotensive + ↓ K+ + alkalosis + ↓ Mg2+ + LOW urine Ca2+ = Gitelman (thiazide mimic).",
+      "phase1Pearl": "Inactivating NCC mimics chronic thiazide use -> ↑ basolateral Na+/Ca2+ exchange -> hypocalciuria and renal Mg2+ wasting.",
+      "phase2Hallmark": "↓ K+, ↓ Mg2+, metabolic alkalosis, ↑ renin/aldosterone, hypocalciuria.",
+      "phase3Secret": "Oral potassium/magnesium supplementation + potassium-sparing diuretic (amiloride/spironolactone).",
+      "dossierBullets": {
+        "p1": [
+          "AR NCC defect in DCT (thiazide diuretic mimic)",
+          "↑ DCT Ca2+ reabsorption -> hypocalciuria"
+        ],
+        "p2": [
+          "↓ K+, ↓ Mg2+, metabolic alkalosis, ↓ urine Ca2+",
+          "Normal BP + ↑ renin/aldosterone"
+        ],
+        "p3": [
+          "K+/Mg2+ repletion + amiloride/spironolactone",
+          "Contrast with Bartter (↑ urine Ca2+) & Liddle (HTN, ↓ aldo)"
+        ]
+      }
+    },
+    {
+      "id": "RP08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: RTAs, Tubular Syndromes & Renal OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Fanconi_Syndrome",
+        "RTA_Type_2",
+        "PCT_Global_Defect"
+      ],
+      "shortAnswer": "Fanconi syndrome (proximal tubular dysfunction)",
+      "stem": "A 10-year-old boy with cystinosis presents with polyuria, rickets, and growth failure. Labs show Na+ 137, K+ 3.0, Cl- 112, HCO3- 15 mEq/L, serum phosphate 2.1 mg/dL, serum glucose 88 mg/dL, and urinalysis showing 3+ glycosuria and aminoaciduria. Which diagnosis explains this profile?",
+      "clue": "Normoglycemic glycosuria + phosphaturia + aminoaciduria + Type 2 proximal RTA = global dysfunction of the proximal convoluted tubule.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Fanconi syndrome (generalized proximal convoluted tubule reabsorption defect)",
+        "Type 1 distal renal tubular acidosis",
+        "Diabetes insipidus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fanconi syndrome is a generalized PCT transport defect (cystinosis, Wilson, multiple myeloma, expired tetracycline, tenofovir, ifosfamide), wasting glucose (despite normal serum glucose), phosphate (rickets), amino acids, uric acid, and HCO3- (Type 2 RTA).<br>Distractor exclusion: Type 1 RTA spares glucose/amino acids/phosphate; DI causes hypernatremia with dilute urine without glycosuria/NAGMA.",
+      "secondOrderClue": "Normoglycemic glycosuria + ↓ PO4 (rickets) + aminoaciduria + NAGMA = Fanconi (PCT).",
+      "phase1Pearl": "Mitochondrial/ATPase injury in PCT cells halts all Na+-coupled cotransport (glucose, amino acids, PO4, HCO3-).",
+      "phase2Hallmark": "Glycosuria with normal serum glucose, hypophosphatemia, aminoaciduria, NAGMA (Type 2 RTA).",
+      "phase3Secret": "Treat underlying cause (withdraw tenofovir/ifosfamide), replete phosphate/calcitriol, and give oral alkali.",
+      "dossierBullets": {
+        "p1": [
+          "Global PCT ATP/Na+-gradient failure",
+          "Causes: cystinosis, myeloma, tenofovir, expired tetracycline, lead"
+        ],
+        "p2": [
+          "Normoglycemic glycosuria + ↓ PO4 + aminoaciduria",
+          "NAGMA (Type 2 RTA)"
+        ],
+        "p3": [
+          "Stop offending toxin + replete PO4/Vit D + HCO3-",
+          "Monitor for osteomalacia/rickets"
+        ]
+      }
+    },
+    {
+      "id": "RP08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: RTAs, Tubular Syndromes & Renal OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Liddle_Syndrome",
+        "ENaC_Gain_Of_Function",
+        "Amiloride_Tx"
+      ],
+      "shortAnswer": "Constitutive ENaC activation suppresses renin and aldosterone",
+      "stem": "A 19-year-old man presents with severe hypertension (BP 174/104 mmHg), K+ 2.8 mEq/L, HCO3- 31 mEq/L, and suppressed plasma renin AND suppressed aldosterone. His hypertension fails to respond to spironolactone. What is the molecular defect?",
+      "clue": "Hypertension + hypokalemia + metabolic alkalosis looks like Conn syndrome—until you see that BOTH renin and aldosterone are suppressed ('pseudohyperaldosteronism').",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Gain-of-function mutation in collecting duct ENaC preventing Nedd4-2 ubiquitination (Liddle syndrome)",
+        "Autonomous adrenal zona glomerulosa adenoma secreting aldosterone",
+        "11β-hydroxylase deficiency causing excess deoxycorticosterone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Liddle syndrome is an autosomal dominant gain-of-function mutation in ENaC (impaired Nedd4-2 degradation) -> constitutive Na+ reabsorption and K+/H+ wasting -> HTN, ↓ K+, alkalosis, and suppressed renin + aldosterone.<br>Distractor exclusion: Conn adenoma has HIGH aldosterone; 11β-hydroxylase deficiency causes ambiguous genitalia/virilization in childhood.",
+      "secondOrderClue": "HTN + ↓ K+ + alkalosis + ↓ renin + ↓ aldosterone + spironolactone-resistant = Liddle (ENaC).",
+      "phase1Pearl": "Mutated ENaC β/γ subunits cannot be ubiquitinated by Nedd4-2, remaining permanently open in principal cells.",
+      "phase2Hallmark": "↑ BP, ↓ K+, metabolic alkalosis, ↓ renin, ↓ aldosterone.",
+      "phase3Secret": "Treat with direct ENaC blockers (amiloride or triamterene)—spironolactone is ineffective because aldosterone is already low.",
+      "dossierBullets": {
+        "p1": [
+          "AD ENaC gain-of-function (impaired Nedd4-2 degradation)",
+          "Constitutive Na+ uptake & K+/H+ loss"
+        ],
+        "p2": [
+          "HTN + ↓ K+ + alkalosis + ↓ renin + ↓ aldosterone",
+          "Spironolactone-resistant"
+        ],
+        "p3": [
+          "Amiloride or triamterene (direct ENaC blockers)",
+          "Contrast with Conn (↑ aldo) & licorice (11β-HSD2 block)"
+        ]
+      }
+    },
+    {
+      "id": "RP08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: RTAs, Tubular Syndromes & Renal OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Renal_OMT",
+        "T10_L2_Viscerosomatics",
+        "Urosepsis_Contraindication"
+      ],
+      "shortAnswer": "Thoracic inlet first, gentle T10–L2 rib raising/MFR",
+      "stem": "A 52-year-old man recovering from uncomplicated left ureteroscopic stone removal (now afebrile, cultures negative, mild residual flank soreness) has left T10–L1 paraspinal hypertonicity and an anterior Chapman point 1 inch superior and lateral to the umbilicus. Which OMT approach is safest and anatomically targeted?",
+      "clue": "Match renal/ureteral viscerosomatic levels (T10–T11 kidney, T10–L1 upper ureter, T12–L2 lower ureter/bladder) and remember to defer OMT during acute urosepsis or renal malignancy.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Open the thoracic inlet first, then apply gentle T10–L2 rib raising/MFR and sacral rocking for pelvic parasympathetics",
+        "Perform high-velocity lumbar HVLA directly over the tender left flank before opening the thoracic inlet",
+        "Apply forceful abdominal visceral compression directly over an acutely infected obstructed kidney"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Once afebrile and unobstructed, open the thoracic inlet first, then use gentle T10–L2 rib raising/myofascial release (normalizing renal/ureteral sympathetics) and sacral rocking (S2–S4 bladder parasympathetics); never perform OMT over acute urosepsis or Wilms/RCC.<br>Distractor exclusion: Lumbar HVLA over acute flank tenderness without opening the inlet violates lymphatic sequencing; forceful pressure over infected/obstructed kidneys risks bacteremia/rupture.",
+      "secondOrderClue": "Renal OMT = T10–T11 kidney, T10–L1 upper ureter, T12–L2 lower ureter/bladder; defer in urosepsis/Wilms.",
+      "phase1Pearl": "Renal/ureteral sympathetic afferents synapse at T10–L2; bladder parasympathetics arise from S2–S4.",
+      "phase2Hallmark": "T10–L2 paraspinal tissue texture changes; kidney Chapman point 1 inch superior & lateral to umbilicus.",
+      "phase3Secret": "Open thoracic inlet first -> gentle T10–L2 rib raising/MFR; defer OMT in acute obstructive pyelonephritis or Wilms/RCC.",
+      "dossierBullets": {
+        "p1": [
+          "Kidney: T10–T11; Upper ureter: T10–L1; Lower ureter/bladder: T12–L2",
+          "Bladder parasympathetic: S2–S4 pelvic splanchnics"
+        ],
+        "p2": [
+          "Kidney Chapman: 1 in superior & lateral to umbilicus",
+          "Paraspinal T10–L2 hypertonicity"
+        ],
+        "p3": [
+          "Thoracic inlet first -> gentle T10–L2 MFR/rib raising",
+          "Contraindicated in acute urosepsis, Wilms, or RCC"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

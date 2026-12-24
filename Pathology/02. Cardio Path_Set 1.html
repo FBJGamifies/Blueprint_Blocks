@@ -1,0 +1,2506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>02. Cardio Pathology — Diagnostic Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (94vw x 92dvh via external CSS) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed &amp; Re-Queued</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "02. Cardio Pathology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-8 // Cardio Pathology XR Raid",
+    "lectureTag": "Block_02_Cardio_Pathology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Ischemia, HF & Cardiomyopathy"
+    },
+    {
+      "id": "cat_2",
+      "label": "Valvular, Pericardial & Congenital"
+    },
+    {
+      "id": "cat_3",
+      "label": "Vascular, Vasculitis & OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "ATHEROSCLEROSIS & ACS",
+      "particleColor": "#ff6b6b",
+      "gridRgb": "150, 65, 65",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "MI TIMELINE & RUPTURE",
+      "particleColor": "#f5dc62",
+      "gridRgb": "140, 120, 50",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "HEART FAILURE & SHOCK",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "CARDIOMYOPATHIES",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "VALVULAR & RHEUMATIC",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "PERICARDIAL & ARTERIOLES",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "CONGENITAL SHUNTS",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "AORTA, VASCULITIS & OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Atherosclerosis, Vulnerable Plaque & Coronary Territories",
+      "badgeMeta": "CP 8.1 • Ischemic Heart",
+      "etiology": "Endothelial injury (HTN, smoking, LDL, DM) affecting abdominal aorta > coronary > popliteal > internal carotid.",
+      "pathogenesis": "Oxidized LDL taken up by macrophage scavenger receptors -> foam cells -> fatty streak -> PDGF smooth muscle migration -> fibrous cap atheroma; plaque rupture exposes thrombogenic lipid core.",
+      "hallmarks": "Thin fibrous cap + large necrotic lipid core + abundant macrophages = vulnerable plaque. Subendocardial NSTEMI = ST depression; transmural STEMI = ST elevation.",
+      "clinical": "LAD (anterior LV, apex, anterior 2/3 IVS); RCA (inferior/posterior LV, posterior 1/3 IVS, RV free wall); LCx (lateral LV). RV MI = hypotension + clear lungs + ↑ JVP.",
+      "management": "ACS: aspirin, P2Y12 inhibitor, heparin, β-blocker, statin, urgent PCI for STEMI. RV MI: IV fluids (avoid nitrates/morphine). Guild Master's Secret: Vulnerable plaque = thin cap + large lipid core + macrophages."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "MI Histologic Timeline & Mechanical Complications",
+      "badgeMeta": "CP 8.1 / 8.8 • Post-MI",
+      "etiology": "Coronary thrombosis -> coagulative necrosis (<4h normal H&E; 12–24h wavy fibers/hypereosinophilia; 1–3d neutrophils; 3–14d macrophages; >2w scar).",
+      "pathogenesis": "Reperfusion injury (Ca2+ influx + ROS) causes contraction band necrosis. Macrophage collagenases weaken necrotic wall during days 3–14, causing mechanical ruptures.",
+      "hallmarks": "Day 2–7: posteromedial papillary muscle rupture (PDA single supply -> acute MR). Day 3–5: IVS rupture (↑ RV O2 saturation). Day 5–14: free wall rupture (tamponade). Weeks–months: Dressler syndrome.",
+      "clinical": "Day 0–24h death = ventricular arrhythmia. Day 5–14 sudden PEA arrest/tamponade = free wall rupture. Weeks later pleuritic pain + friction rub = Dressler.",
+      "management": "Emergent surgery for papillary/IVS/free wall rupture; NSAIDs/colchicine for Dressler (avoid steroids/NSAIDs early post-MI if possible). Guild Master's Secret: Posteromedial papillary muscle = single PDA supply -> ruptures more often."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Heart Failure (HFrEF vs. HFpEF) & Shock Profiles",
+      "badgeMeta": "CP 8.6 • Pump & Perfusion",
+      "etiology": "HFrEF (ischemic, DCM, HTN) vs. HFpEF (HTN LVH, aging, RCM). Shock: hypovolemic, cardiogenic, obstructive, distributive (septic/anaphylactic/neurogenic).",
+      "pathogenesis": "↓ CO activates RAAS + SNS -> preload/afterload retention -> eccentric (volume) vs. concentric (pressure) remodeling. Warm septic shock = ↓ SVR + ↑ CO.",
+      "hallmarks": "Chronic LHF: hemosiderin-laden 'heart failure cells' in alveoli. Chronic RHF: 'nutmeg liver' centrilobular congestion. Cardiogenic/hypovolemic shock: ↑ SVR, ↓ CO, ↑ PCWP (cardiogenic) vs. ↓ PCWP (hypovolemic).",
+      "clinical": "LHF: orthopnea, PND, bibasilar crackles, S3. RHF: JVD, hepatomegaly, peripheral edema. Neurogenic shock: hypotension + bradycardia (loss of T1–T4 SNS).",
+      "management": "HFrEF mortality-reducing GDMT: ACEi/ARNI, β-blocker (carvedilol/metoprolol succinate/bisoprolol), MRA, SGLT2i. Guild Master's Secret: 'Heart failure cells' = alveolar hemosiderin macrophages; 'nutmeg liver' = RHF/Budd-Chiari."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_1",
+      "entity": "Cardiomyopathies (DCM, HCM, RCM & Takotsubo)",
+      "badgeMeta": "CP 8.8 • Myocardial",
+      "etiology": "DCM (idiopathic, TTN, Coxsackie B myocarditis, EtOH, doxorubicin, peripartum, hemochromatosis); HCM (AD β-myosin heavy chain/MYBPC3); RCM (amyloid, sarcoid, hemochromatosis, endocardial fibroelastosis).",
+      "pathogenesis": "DCM: sarcomeres added in series -> eccentric dilation -> systolic dysfunction. HCM: sarcomeres in parallel -> asymmetric septal hypertrophy -> SAM of mitral valve -> LVOT obstruction.",
+      "hallmarks": "DCM: 4-chamber dilation, balloon heart, S3. HCM: myofiber disarray ('herringbone'), ↓ murmur with squatting/handgrip, ↑ with Valsalva/standing. RCM: low-voltage QRS + thickened stiff walls; Congo red apple-green.",
+      "clinical": "HCM: young athlete exertional syncope/sudden death (VF). Takotsubo: postmenopausal emotional stress -> apical ballooning with clean coronaries.",
+      "management": "DCM: HFrEF GDMT +/- transplant. HCM: β-blockers or non-DHP CCB (verapamil), ICD if high risk, avoid dehydration/digoxin/nitrates. Guild Master's Secret: Valsalva/standing ↑ HCM & MVP; handgrip ↓ HCM & AS."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Valvular Heart Disease & Rheumatic Fever",
+      "badgeMeta": "CP 8.12 • Murmurs & Valves",
+      "etiology": "AS (senile calcification >60y, bicuspid <60y, RHD); AR (BEAR: Bicuspid, Endocarditis, Aortic root, RF); MS (almost always RHD); ARF (GABHS M-protein Type II mimicry).",
+      "pathogenesis": "GABHS pharyngitis -> Type II hypersensitivity cross-reactive antibodies -> Aschoff bodies & Anitschkow caterpillar cells in myocardium, vegetations along closure lines.",
+      "hallmarks": "AS: crescendo-decrescendo -> carotids, pulsus parvus et tardus, Heyde syndrome (angiodysplasia GI bleed). MS: opening snap + mid-diastolic rumble, 'fish-mouth' valve, Ortner hoarseness (LA -> RLN). AR: wide pulse pressure, water-hammer.",
+      "clinical": "ARF Jones criteria: J♥NES (Joints, Pancarditis, Nodules, Erythema marginatum, Sydenham chorea). MS: dyspnea/hemoptysis/AFib.",
+      "management": "ARF: penicillin + aspirin/steroids + secondary benzathine penicillin G prophylaxis. Severe symptomatic AS: TAVR/SAVR. Guild Master's Secret: Interval between S2 and opening snap narrows as MS worsens."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Pericardial Disease & Arteriolosclerosis",
+      "badgeMeta": "CP 8.6 / 8.8 • Pericardium",
+      "etiology": "Acute pericarditis (viral/idiopathic, uremia, post-MI, SLE), tamponade (malignancy, trauma, aortic dissection), constrictive pericarditis (TB, radiation, surgery), hyaline vs. hyperplastic arteriolosclerosis.",
+      "pathogenesis": "Tamponade: rapid pericardial fluid compresses chambers -> equalized diastolic pressures -> impaired filling. Hyaline arteriolosclerosis: protein leak in benign HTN/DM. Hyperplastic: 'onion-skin' SMC proliferation in malignant HTN.",
+      "hallmarks": "Pericarditis: diffuse concave ST elevation + PR depression. Tamponade: Beck triad, pulsus paradoxus (>10 mmHg inspiratory SBP drop), electrical alternans. Constrictive: Kussmaul sign + pericardial knock + calcification.",
+      "clinical": "Pericarditis: pleuritic pain better leaning forward. Tamponade: hypotension + JVD + clear lungs. Malignant HTN: BP >180/120 + papilledema + fibrinoid necrosis ('flea-bitten' kidney).",
+      "management": "Pericarditis: NSAIDs + colchicine (uremic: dialysis). Tamponade: emergent pericardiocentesis (avoid diuretics/preload drop). Guild Master's Secret: Pulsus paradoxus = >10 mmHg SBP drop on inspiration (tamponade, severe asthma/COPD)."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_2",
+      "entity": "Congenital Heart Disease (L->R, R->L & Coarctation)",
+      "badgeMeta": "CP 8.12 • Embryology",
+      "etiology": "L->R shunts (VSD, ASD, PDA); R->L cyanotic 5 Ts (Truncus, TGA, Tricuspid atresia, ToF, TAPVR); Coarctation (Turner preductal vs. adult bicuspid postductal).",
+      "pathogenesis": "ToF: anterosuperior displacement of infundibular septum -> RVOTO + VSD + overriding aorta + RVH. Eisenmenger: chronic L->R shunt -> pulmonary vascular remodeling -> RVH -> shunt reversal to R->L.",
+      "hallmarks": "ASD: wide, fixed split S2. PDA: continuous machinery murmur (PGE2 maintains; indomethacin closes). ToF: boot-shaped heart. TGA: 'egg on a string', requires PDA/ASD survival. Adult coarctation: rib notching.",
+      "clinical": "ToF 'Tet spells' relieved by squatting (↑ SVR -> ↓ R->L shunt). Adult coarctation: upper-extremity HTN + weak/delayed femoral pulses.",
+      "management": "TGA/hypoplastic left heart: PGE1 (alprostadil) keeps PDA open until surgery. Coarctation: balloon/surgical repair. Guild Master's Secret: Squatting during a Tet spell ↑ SVR, pushing blood from RV into pulmonary artery."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Aortic Dissection, Vasculitides & Cardiac OMT",
+      "badgeMeta": "CP 8.3–8.13 • Vascular & OMT",
+      "etiology": "Aortic dissection (HTN, Marfan, bicuspid valve, 3° syphilis); GCA (>50y temporal), Takayasu (<40y pulseless), PAN (HBsAg+ spares lungs), Kawasaki (<4y), Buerger (smokers), ANCA (GPA/MPA/EGPA).",
+      "pathogenesis": "Intimal tear + cystic medial degeneration -> blood tracks into media -> false lumen. Syphilitic aortitis: obliterative endarteritis of vasa vasorum -> 'tree-bark' ascending aorta.",
+      "hallmarks": "Dissection: widened mediastinum, tearing chest pain to scapula, unequal arm BPs. GCA: jaw claudication, ↑ ESR, skip lesions. PAN: 'string-of-pearls' microaneurysms. GPA: c-ANCA+ saddle nose + lung + kidney.",
+      "clinical": "Cardiac sympathetics: T1–T5 (T1–T4); parasympathetics: CN X (OA/AA/C2). Cardiac Chapman points: 2nd ICS parasternal / T2–T4.",
+      "management": "Dissection: IV esmolol/labetalol FIRST (↓ HR/dP/dt), then nicardipine; Type A -> emergent surgery. GCA: immediate high-dose steroids BEFORE biopsy. Cardiac OMT: thoracic inlet first, T1–T5 rib raising, OA/AA/C2; defer OMT in unstable ACS/tamponade. Guild Master's Secret: Dissection = β-blocker BEFORE vasodilator to prevent reflex shear."
+    }
+  ],
+  "questions": [
+    {
+      "id": "CP01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Atherosclerosis & Ischemic Heart Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "RV_Infarct",
+        "RCA_Occlusion",
+        "Avoid_Nitrates"
+      ],
+      "shortAnswer": "Right ventricular MI (give IV fluids)",
+      "stem": "A 64-year-old man presents with crushing substernal chest pain, ST elevations in leads II, III, and aVF, hypotension (BP 80/50 mmHg), jugular venous distension, and clear lung fields on auscultation. Which territory is infarcted, and what is the critical initial hemodynamic management?",
+      "clue": "Inferior STEMI (II, III, aVF) + hypotension + JVD + clear lungs points to right ventricular involvement from proximal RCA occlusion.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Right ventricular MI (RCA); give IV normal saline and avoid nitroglycerin",
+        "Anterior LV MI (LAD); give IV furosemide and nitroglycerin",
+        "Lateral LV MI (LCx); give high-dose IV metoprolol immediately"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Proximal RCA occlusion causes inferior + RV infarction, creating a preload-dependent RV (hypotension, JVD, clear lungs); treat with IV fluids and strictly avoid preload-reducing nitrates/morphine.<br>Distractor exclusion: LAD anterior MI causes pulmonary edema (crackles); nitroglycerin or β-blockers in hypotensive RV MI worsen shock.",
+      "secondOrderClue": "Inferior STEMI + ↑ JVD + clear lungs + hypotension = RV MI -> IV fluids, NO nitrates.",
+      "phase1Pearl": "RV free wall ischemia impairs RV stroke volume, making LV preload entirely dependent on passive venous pressure.",
+      "phase2Hallmark": "ST elevations in II, III, aVF plus right-sided lead V4R ST elevation.",
+      "phase3Secret": "IV normal saline bolus + emergent PCI; avoid nitroglycerin, diuretics, and morphine.",
+      "dossierBullets": {
+        "p1": [
+          "Proximal RCA supplies inferior LV + RV free wall",
+          "Preload-dependent RV fails if venodilators given"
+        ],
+        "p2": [
+          "ST elevation II, III, aVF + V4R",
+          "JVD with clear lung fields"
+        ],
+        "p3": [
+          "IV normal saline + urgent PCI",
+          "Avoid nitrates and diuretics"
+        ]
+      }
+    },
+    {
+      "id": "CP01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Atherosclerosis & Ischemic Heart Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Vulnerable_Plaque",
+        "Foam_Cells",
+        "Matrix_Metalloproteinases"
+      ],
+      "shortAnswer": "Thin fibrous cap with macrophage MMPs",
+      "stem": "A 58-year-old man dies suddenly from acute coronary thrombosis. Autopsy shows a lipid-rich coronary plaque with a ruptured fibrous cap and occlusive thrombus. Which histologic plaque architecture confers the highest risk of acute rupture?",
+      "clue": "Plaque vulnerability depends on cap thickness, necrotic lipid core size, and inflammatory macrophage metalloproteinase activity—not just degree of luminal stenosis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Thin fibrous cap overlying a large necrotic lipid core with abundant macrophages",
+        "Thick, densely calcified collagenous cap with a minimal lipid core",
+        "Concentric medial calcification (Mönckeberg) sparing the intima"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vulnerable plaques have a thin fibromuscular cap, large necrotic cholesterol core, and macrophage-secreted MMPs that degrade collagen, predisposing to fissuring and acute thrombosis.<br>Distractor exclusion: Thick calcified caps stabilize plaques (stable angina); Mönckeberg medial sclerosis does not narrow the lumen or rupture.",
+      "secondOrderClue": "Vulnerable plaque = thin fibrous cap + large lipid core + macrophage MMPs.",
+      "phase1Pearl": "Endothelial injury -> oxidized LDL uptake by macrophage scavenger receptors -> foam cells -> PDGF smooth muscle migration.",
+      "phase2Hallmark": "Necrotic cholesterol clefts, foam cells, and thinned fibrous cap with thrombus.",
+      "phase3Secret": "High-intensity statins stabilize plaques by reducing lipid core and macrophage inflammation.",
+      "dossierBullets": {
+        "p1": [
+          "Macrophage MMPs digest fibrous cap collagen",
+          "Tissue factor exposure triggers platelet-fibrin clot"
+        ],
+        "p2": [
+          "Thin fibrous cap + large necrotic lipid core",
+          "Cholesterol clefts on H&E"
+        ],
+        "p3": [
+          "High-intensity statin + aspirin stabilize plaque",
+          "Degree of stenosis does NOT predict rupture risk"
+        ]
+      }
+    },
+    {
+      "id": "CP01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Atherosclerosis & Ischemic Heart Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Subendocardial_NSTEMI",
+        "Transmural_STEMI",
+        "ECG_Localization"
+      ],
+      "shortAnswer": "Subendocardial ischemia (NSTEMI)",
+      "stem": "A 67-year-old diabetic woman presents with substernal chest pressure and diaphoresis. ECG shows 2-mm horizontal ST-segment depressions in leads V4–V6, and serum troponin I rises from 0.02 to 3.8 ng/mL over 4 hours. Which anatomic depth of myocardial injury corresponds to this ECG pattern?",
+      "clue": "Distinguish subendocardial injury (innermost layer, poorest collateral perfusion) from transmural epicardial injury on the surface ECG.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Cardiac",
+          "name": "Troponin I (4h)",
+          "value": "3.8 ng/mL",
+          "ref": "<0.04 ng/mL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Subendocardial infarction (inner 1/3 of myocardium, NSTEMI)",
+        "Transmural infarction extending to the epicardium (STEMI)",
+        "Acute diffuse pericarditis involving the epicardial surface"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Elevated troponin with ST-segment depressions (without ST elevation) indicates subendocardial infarction (NSTEMI), affecting the poorly perfused inner third of the LV wall.<br>Distractor exclusion: Transmural ischemia deviates ST vectors outward, causing ST elevations; pericarditis causes diffuse concave ST elevations and PR depressions.",
+      "secondOrderClue": "↑ Troponin + ST depression = Subendocardial MI (NSTEMI); ST elevation = Transmural MI (STEMI).",
+      "phase1Pearl": "The subendocardium is farthest from epicardial coronary branches and experiences the highest wall tension during systole.",
+      "phase2Hallmark": "ST-segment depression in V4–V6 with elevated cardiac troponin I.",
+      "phase3Secret": "Treat NSTEMI with dual antiplatelet therapy, heparin, β-blocker, statin, and early invasive angiography (not fibrinolytics).",
+      "dossierBullets": {
+        "p1": [
+          "Subendocardium = watershed zone farthest from epicardial arteries",
+          "Partial/transient occlusion or demand mismatch"
+        ],
+        "p2": [
+          "ST depressions + elevated troponin I",
+          "No pathologic Q waves initially"
+        ],
+        "p3": [
+          "DAPT + anticoagulation + early PCI",
+          "Fibrinolysis is contraindicated in NSTEMI"
+        ]
+      }
+    },
+    {
+      "id": "CP01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Atherosclerosis & Ischemic Heart Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Prinzmetal_Angina",
+        "Coronary_Vasospasm",
+        "Transient_STE"
+      ],
+      "shortAnswer": "Prinzmetal (vasospastic) angina",
+      "stem": "A 41-year-old female smoker presents to the ED at 4:00 AM with severe resting chest pain. ECG during pain shows transient ST-segment elevations in leads II, III, and aVF that resolve completely within 10 minutes of sublingual nitroglycerin, and subsequent coronary angiography shows no obstructive atherosclerosis. Which diagnosis is most likely?",
+      "clue": "Young female smoker with rest pain at night/early morning, transient ST elevations, and clean coronaries points to epicardial coronary vasospasm.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Prinzmetal (vasospastic) angina",
+        "Stable exertional angina",
+        "Takotsubo stress cardiomyopathy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Prinzmetal angina is caused by transient epicardial coronary vasospasm (smoking/triptans/cocaine), producing resting angina with transient ST elevations that respond to nitrates/CCBs.<br>Distractor exclusion: Stable angina causes exertional pain with ST depressions and fixed >=70% stenosis; Takotsubo follows emotional stress with persistent apical ballooning.",
+      "secondOrderClue": "Young female smoker + rest pain at night + transient STE + clean coronaries = Prinzmetal angina.",
+      "phase1Pearl": "Endothelial dysfunction and smooth muscle hyperreactivity cause reversible focal epicardial vasospasm.",
+      "phase2Hallmark": "Transient ST elevations during episodes without fixed coronary stenosis or troponin rise.",
+      "phase3Secret": "Treat with smoking cessation, calcium channel blockers (amlodipine/diltiazem), and nitrates; avoid nonselective β-blockers.",
+      "dossierBullets": {
+        "p1": [
+          "Focal epicardial coronary vasospasm",
+          "Triggered by smoking, cocaine, sumatriptan"
+        ],
+        "p2": [
+          "Transient ST elevations resolving with nitroglycerin",
+          "Normal coronary angiography"
+        ],
+        "p3": [
+          "CCBs + nitrates + smoking cessation",
+          "Avoid nonselective β-blockers (unopposed α1 spasm)"
+        ]
+      }
+    },
+    {
+      "id": "CP01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Atherosclerosis & Ischemic Heart Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cholesterol_Emboli",
+        "Livedo_Reticularis",
+        "Eosinophilia"
+      ],
+      "shortAnswer": "Atheroembolic cholesterol crystal embolization",
+      "stem": "A 71-year-old man undergoes coronary angiography for unstable angina and 5 days later develops painful cyanotic toes ('blue toe syndrome'), net-like purplish skin mottling on his thighs, acute kidney injury, and peripheral eosinophilia—while his dorsalis pedis pulses remain strong. What is the mechanism of this complication?",
+      "clue": "Catheter manipulation can dislodge debris from an atherosclerotic aorta into distal arterioles while sparing larger palpable vessels.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Microembolization of cholesterol crystals from aortic plaques occluding small arterioles",
+        "Large-vessel thromboembolism occluding the common femoral artery",
+        "Contrast-induced osmotic vacuolization of proximal tubular cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cholesterol emboli syndrome follows arterial catheterization, showering cholesterol crystals into small arterioles (livedo reticularis, blue toe syndrome, AKI, eosinophilia, ↓ complement) while larger pedal pulses remain palpable.<br>Distractor exclusion: Femoral thromboembolism abolishes pedal pulses; contrast nephropathy causes AKI within 48h without livedo reticularis or blue toes.",
+      "secondOrderClue": "Post-angiography + blue toes + livedo + AKI + eosinophilia + palpable pulses = Cholesterol emboli.",
+      "phase1Pearl": "Catheter disruption of aortic atheromas releases needle-like cholesterol crystals that trigger foreign-body arteriolitis.",
+      "phase2Hallmark": "Biconvex, needle-shaped cholesterol clefts inside small arterioles; eosinophilia and ↓ C3/C4.",
+      "phase3Secret": "Supportive care and statin therapy; avoid further unnecessary instrumentation or anticoagulation unless indicated.",
+      "dossierBullets": {
+        "p1": [
+          "Catheter dislodges aortic plaque cholesterol crystals",
+          "Occludes small arterioles -> ischemia + eosinophilic inflammation"
+        ],
+        "p2": [
+          "Needle-shaped cholesterol clefts in arterioles",
+          "Eosinophilia + hypocomplementemia"
+        ],
+        "p3": [
+          "Blue toes + livedo reticularis + palpable pedal pulses",
+          "Supportive care + statins"
+        ]
+      }
+    },
+    {
+      "id": "CP01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Atherosclerosis & Ischemic Heart Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Posterior_MI_ECG",
+        "V1_V3_Mirror",
+        "LCx_RCA"
+      ],
+      "shortAnswer": "Posterior wall STEMI (obtain V7–V9)",
+      "stem": "A 62-year-old man presents with acute chest pain. Standard 12-lead ECG shows tall R waves, horizontal ST-segment depressions, and upright T waves in leads V1–V3. What is the most appropriate diagnostic interpretation and immediate next step?",
+      "clue": "Leads V1–V3 view the posterior left ventricle from the front—making a posterior STEMI look like an upside-down mirror image.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Acute posterior wall STEMI; obtain posterior leads V7–V9 and activate emergent PCI",
+        "Isolated anterior NSTEMI; defer angiography for 48 hours",
+        "Right bundle branch block; discharge with outpatient Holter monitor"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tall R waves + ST depressions + upright T waves in V1–V3 represent the reciprocal mirror image of a posterior STEMI; confirm with posterior leads V7–V9 (ST elevation) and proceed with emergent PCI.<br>Distractor exclusion: Misreading posterior STEMI as anterior NSTEMI dangerously delays reperfusion; RBBB shows rsR' in V1–V3 without acute ischemic ST/T shifts.",
+      "secondOrderClue": "Tall R + ST depression + upright T in V1–V3 = Posterior STEMI -> check V7–V9.",
+      "phase1Pearl": "Posterior LV transmural injury (LCx or dominant RCA) projects reciprocal ST depression onto anterior precordial leads.",
+      "phase2Hallmark": "ST elevation in posterior leads V7–V9.",
+      "phase3Secret": "Treat identically to STEMI with emergent primary PCI.",
+      "dossierBullets": {
+        "p1": [
+          "LCx or dominant RCA supplies posterior LV",
+          "V1–V3 view posterior wall from opposite side"
+        ],
+        "p2": [
+          "Reciprocal tall R, ST depression, upright T in V1–V3",
+          "ST elevation in V7–V9"
+        ],
+        "p3": [
+          "Activate emergent primary PCI",
+          "Do not delay as routine NSTEMI"
+        ]
+      }
+    },
+    {
+      "id": "CP02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: MI Histologic Timeline & Complications",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Free_Wall_Rupture",
+        "Tamponade_Day_5_14",
+        "Macrophage_Collagenase"
+      ],
+      "shortAnswer": "Ventricular free wall rupture with tamponade",
+      "stem": "A 69-year-old man recovering from an untreated anterior STEMI suddenly collapses on hospital day 7 with pulseless electrical activity, jugular venous distension, and muffled heart sounds. Emergent bedside ultrasound reveals a large pericardial effusion with right ventricular diastolic collapse. Which complication occurred?",
+      "clue": "Days 5–14 post-MI mark peak macrophage phagocytosis and softening of the necrotic myocardial wall, creating maximum risk for catastrophic rupture.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Cardiac",
+          "name": "Troponin I",
+          "value": "24.0 ng/mL",
+          "ref": "<0.04 ng/mL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Left ventricular free wall rupture causing cardiac tamponade",
+        "Dressler autoimmune pericarditis",
+        "True ventricular aneurysm formation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: LV free wall rupture typically occurs 5–14 days post-MI when macrophages weaken the necrotic wall, spilling blood into the pericardial sac -> acute cardiac tamponade and PEA arrest.<br>Distractor exclusion: Dressler syndrome occurs weeks to months later as inflammatory pericarditis; true aneurysms form >2 weeks later as fibrotic bulges that rarely rupture.",
+      "secondOrderClue": "Day 5–14 post-MI + sudden PEA + JVD + pericardial tamponade = Free wall rupture.",
+      "phase1Pearl": "Macrophage-mediated enzymatic degradation of necrotic myocardium peaks around days 5–14 before scar collagen forms.",
+      "phase2Hallmark": "Hemopericardium with tamponade; LVH and prior MI scars are relatively protective.",
+      "phase3Secret": "Emergent pericardiocentesis and immediate surgical repair (high mortality).",
+      "dossierBullets": {
+        "p1": [
+          "Macrophages degrade necrotic myocardium (days 5–14)",
+          "Weakened wall ruptures into pericardial space"
+        ],
+        "p2": [
+          "Hemopericardium + RV diastolic collapse on echo",
+          "Sudden PEA arrest"
+        ],
+        "p3": [
+          "Emergent pericardiocentesis + surgical repair",
+          "LVH & prior scarring reduce rupture risk"
+        ]
+      }
+    },
+    {
+      "id": "CP02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: MI Histologic Timeline & Complications",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Reperfusion_Injury",
+        "Contraction_Band_Necrosis",
+        "ROS_Calcium"
+      ],
+      "shortAnswer": "Ca2+ overload and ROS contraction band necrosis",
+      "stem": "A 59-year-old man undergoes successful primary PCI 90 minutes after onset of an anterior STEMI, restoring TIMI-3 flow. Despite early reperfusion, a subset of border-zone myocytes dies with hypercontracted, eosinophilic sarcomeres. What is the mechanism of this reperfusion injury?",
+      "clue": "Restoring oxygen and blood flow to damaged, energy-depleted myocytes triggers a sudden burst of free radicals and massive intracellular calcium entry.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Generation of reactive oxygen species and massive Ca2+ influx causing contraction band necrosis",
+        "Delayed neutrophil infiltration causing liquefactive abscess formation",
+        "Autoimmune antibody deposition against cardiac myosin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Reperfusion restores O2 and Ca2+ to ischemic cells with damaged sarcolemmal membranes, producing a burst of ROS and mitochondrial permeability transition -> hypercontraction of myofibrils (contraction band necrosis).<br>Distractor exclusion: Coagulative necrosis (not liquefactive abscess) occurs in MI; autoimmune anti-myosin antibodies drive Dressler syndrome weeks later.",
+      "secondOrderClue": "Post-PCI reperfusion injury = ROS + Ca2+ influx -> contraction band necrosis.",
+      "phase1Pearl": "Ischemic ATP depletion impairs Ca2+ pumps; sudden O2 return generates superoxide/hydroxyl radicals and hypercontraction.",
+      "phase2Hallmark": "Intense eosinophilic transverse contraction bands within necrotic myocytes.",
+      "phase3Secret": "Early PCI still salvages far more myocardium than it harms; control reperfusion arrhythmias.",
+      "dossierBullets": {
+        "p1": [
+          "Sudden O2 + Ca2+ return -> ROS + mitochondrial pore opening",
+          "Hypercontraction of sarcomeres"
+        ],
+        "p2": [
+          "Eosinophilic contraction band necrosis on H&E",
+          "Arrhythmias upon reperfusion"
+        ],
+        "p3": [
+          "Early PCI remains standard of care",
+          "Monitor for reperfusion VT/VF"
+        ]
+      }
+    },
+    {
+      "id": "CP02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: MI Histologic Timeline & Complications",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "MI_Histology_Timeline",
+        "Day_1_3_Neutrophils",
+        "Coagulative_Necrosis"
+      ],
+      "shortAnswer": "1–3 days post-MI (neutrophilic infiltrate)",
+      "stem": "Autopsy of a patient who died after an acute myocardial infarction reveals extensive coagulative necrosis with loss of nuclei and striations, accompanied by a dense interstitial infiltrate of neutrophils without macrophages or granulation tissue. Approximately how long after the infarction did death occur?",
+      "clue": "Match the classic Pathoma MI histologic timeline: <4h none, 4–12h early coagulative, 12–24h wavy fibers/PMNs begin, 1–3d dense neutrophils, 3–14d macrophages, >2w collagen scar.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "1 to 3 days after the infarction",
+        "Less than 4 hours after the infarction",
+        "10 to 14 days after the infarction"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Dense neutrophilic infiltration with coagulative necrosis and loss of nuclei/striations is characteristic of 1–3 days post-MI.<br>Distractor exclusion: <4 hours shows normal H&E light microscopy (TTC stain shows pale area); 10–14 days shows macrophages and vascularized granulation tissue.",
+      "secondOrderClue": "<4h normal H&E | 12–24h wavy fibers | 1–3d PMNs | 3–14d macrophages | >2w white scar.",
+      "phase1Pearl": "Necrotic myocytes release DAMPs/IL-8 that recruit neutrophils peaking at days 1–3 (causing fibrinous peri-infarction pericarditis).",
+      "phase2Hallmark": "Coagulative necrosis (anucleate hypereosinophilic myocytes) + dense PMN infiltrate.",
+      "phase3Secret": "Monitor for early arrhythmias and peri-infarction pericarditis during days 1–3.",
+      "dossierBullets": {
+        "p1": [
+          "DAMPs recruit PMNs peaking days 1–3",
+          "Macrophages replace PMNs days 3–14"
+        ],
+        "p2": [
+          "Anucleate myocytes + dense PMNs = 1–3 days",
+          "TTC stain detects MI as early as 3–4h"
+        ],
+        "p3": [
+          "Day 1–3 complication: peri-infarction pericarditis",
+          "Day 0–24h #1 death: ventricular arrhythmia"
+        ]
+      }
+    },
+    {
+      "id": "CP02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: MI Histologic Timeline & Complications",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Papillary_Muscle_Rupture",
+        "Posteromedial_PDA",
+        "Acute_MR"
+      ],
+      "shortAnswer": "Posteromedial papillary muscle rupture (acute MR)",
+      "stem": "Four days after an inferior STEMI, a 66-year-old woman develops sudden dyspnea, pink frothy sputum, hypotension (BP 76/48 mmHg), and a new holosystolic murmur at the apex radiating to the axilla. Chest X-ray shows severe bilateral pulmonary edema. Which structure most likely ruptured?",
+      "clue": "Contrast the dual blood supply of the anterolateral papillary muscle (LAD + LCx) with the single blood supply of the posteromedial papillary muscle.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Posteromedial papillary muscle (supplied solely by the PDA)",
+        "Anterolateral papillary muscle (supplied by LAD and LCx)",
+        "Interventricular septum (causing a left-to-right VSD)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The posteromedial papillary muscle has a single blood supply (posterior descending artery, usually RCA), making it far more vulnerable to rupture 2–7 days post-inferior MI -> acute severe MR and flash pulmonary edema.<br>Distractor exclusion: The anterolateral papillary muscle has dual LAD + LCx supply; IVS rupture causes a holosystolic murmur at the LLSB with a step-up in RV O2 saturation.",
+      "secondOrderClue": "Day 2–7 post-inferior MI + flash pulmonary edema + apical holosystolic murmur = Posteromedial papillary rupture.",
+      "phase1Pearl": "Single-vessel PDA perfusion predisposes the posteromedial papillary muscle to necrosis and rupture.",
+      "phase2Hallmark": "Echo shows flail mitral leaflet and severe eccentric MR; normal RV O2 saturation (unlike VSD).",
+      "phase3Secret": "Afterload reduction (nitroprusside/IABP) for stabilization and emergent mitral valve surgery.",
+      "dossierBullets": {
+        "p1": [
+          "Posteromedial = single PDA supply (vulnerable)",
+          "Anterolateral = dual LAD + LCx supply"
+        ],
+        "p2": [
+          "Apical holosystolic murmur + flash pulmonary edema",
+          "Echo: flail mitral leaflet"
+        ],
+        "p3": [
+          "Afterload reduction (IABP/nitroprusside) + emergent surgery",
+          "Occurs 2–7 days post-MI"
+        ]
+      }
+    },
+    {
+      "id": "CP02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: MI Histologic Timeline & Complications",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "IVS_Rupture",
+        "Step_Up_RV_O2",
+        "Macrophage_Day_3_5"
+      ],
+      "shortAnswer": "Acquired VSD with left-to-right O2 step-up",
+      "stem": "Five days after an anterior STEMI, a 70-year-old man develops a harsh new holosystolic murmur at the left lower sternal border and cardiogenic shock. Pulmonary artery catheterization reveals an O2 saturation of 62% in the right atrium and 84% in the right ventricle. What caused this oxygen step-up?",
+      "clue": "A jump in oxygen saturation between the right atrium and right ventricle indicates oxygenated left-heart blood shunting across a ruptured septum.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Hemodynamics",
+          "name": "RA O2 Sat",
+          "value": "62%",
+          "ref": "65–75%",
+          "status": "low"
+        },
+        {
+          "category": "Hemodynamics",
+          "name": "RV O2 Sat",
+          "value": "84%",
+          "ref": "65–75%",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Macrophage-mediated degradation of the interventricular septum creating an acquired VSD",
+        "Acute rupture of the posteromedial papillary muscle into the left atrium",
+        "Right ventricular free wall rupture into the pericardial space"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Macrophage-mediated degradation at days 3–5 can rupture the interventricular septum, creating an acquired VSD that shunts oxygenated LV blood into the RV (↑ RV O2 saturation) and causes a harsh LLSB holosystolic murmur.<br>Distractor exclusion: Papillary muscle rupture increases left atrial V-waves without changing RV O2 saturation; free wall rupture causes tamponade.",
+      "secondOrderClue": "Day 3–5 post-MI + LLSB holosystolic murmur + RV O2 step-up = IVS rupture (acquired VSD).",
+      "phase1Pearl": "Macrophage collagenases weaken the infarcted septum during days 3–5, allowing LV-to-RV shunting.",
+      "phase2Hallmark": "O2 saturation step-up from RA (~62%) to RV (~84%); echo confirms septal defect.",
+      "phase3Secret": "Emergent surgical VSD repair with temporary mechanical circulatory support (IABP).",
+      "dossierBullets": {
+        "p1": [
+          "Macrophage degradation of infarcted septum (days 3–5)",
+          "Left-to-right shunt across acquired VSD"
+        ],
+        "p2": [
+          "RA -> RV O2 saturation step-up",
+          "Harsh holosystolic murmur at LLSB"
+        ],
+        "p3": [
+          "IABP afterload reduction + emergent surgical repair",
+          "Distinguish from papillary rupture by echo & O2 step-up"
+        ]
+      }
+    },
+    {
+      "id": "CP02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: MI Histologic Timeline & Complications",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Dressler_Syndrome",
+        "Autoimmune_Pericarditis",
+        "Pseudoaneurysm"
+      ],
+      "shortAnswer": "Dressler syndrome (NSAIDs + colchicine)",
+      "stem": "Five weeks after an anterior MI, a 61-year-old man presents with low-grade fever, pleuritic chest pain relieved by leaning forward, a pericardial friction rub, and diffuse concave ST-segment elevations. Which diagnosis and treatment are most appropriate?",
+      "clue": "Weeks to months after MI or cardiac surgery, immune-complex sensitization to exposed cardiac antigens produces autoimmune pericarditis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Dressler (postcardiac injury) syndrome; treat with high-dose NSAIDs plus colchicine",
+        "Recurrent acute STEMI; administer systemic alteplase immediately",
+        "Ventricular pseudoaneurysm; treat with high-dose warfarin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Dressler syndrome occurs weeks to months post-MI via autoimmune antibody/immune-complex reaction against exposed myocardial antigens; treat with NSAIDs (e.g., aspirin/ibuprofen) plus colchicine.<br>Distractor exclusion: Fibrinolysis in pericarditis risks fatal hemorrhagic tamponade; pseudoaneurysm is a contained free-wall rupture requiring urgent surgery, not warfarin.",
+      "secondOrderClue": "Weeks post-MI + pleuritic pain better leaning forward + friction rub = Dressler -> NSAIDs + colchicine.",
+      "phase1Pearl": "Necrotic myocardial antigens trigger Type III immune-complex pericardial inflammation weeks after MI.",
+      "phase2Hallmark": "Diffuse concave ST elevations, PR depression, elevated ESR/CRP, and small pericardial effusion.",
+      "phase3Secret": "Treat with aspirin/NSAIDs + colchicine; avoid thrombolytics/anticoagulation (hemopericardium risk).",
+      "dossierBullets": {
+        "p1": [
+          "Delayed autoimmune (Type III) reaction to cardiac antigens",
+          "Occurs weeks to months post-MI or cardiotomy"
+        ],
+        "p2": [
+          "Diffuse ST elevations + PR depressions + ↑ ESR",
+          "Pericardial friction rub"
+        ],
+        "p3": [
+          "NSAIDs (aspirin) + colchicine",
+          "Avoid anticoagulation/fibrinolysis"
+        ]
+      }
+    },
+    {
+      "id": "CP03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Heart Failure & Shock States",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Heart_Failure_Cells",
+        "Nutmeg_Liver",
+        "Biventricular_CHF"
+      ],
+      "shortAnswer": "Chronic left heart failure (alveolar hemosiderin)",
+      "stem": "A 74-year-old man with severe ischemic cardiomyopathy dies of decompensated heart failure. Lung histology reveals thickened alveolar septa and intra-alveolar macrophages packed with golden-brown, Prussian blue-positive pigment. What do these cells represent?",
+      "clue": "Left ventricular failure elevates pulmonary venous pressure, causing capillary microhemorrhages into alveoli that are phagocytosed by resident macrophages.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hemosiderin-laden alveolar macrophages ('heart failure cells') from chronic pulmonary venous congestion",
+        "Lipid-laden macrophages from lipoid aspiration pneumonia",
+        "Carbon-laden macrophages from coal workers' pneumoconiosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic left heart failure raises pulmonary capillary hydrostatic pressure -> RBC extravasation into alveoli -> macrophages phagocytose RBCs and store iron as hemosiderin ('heart failure cells').<br>Distractor exclusion: Lipoid pneumonia shows oil-red-O lipid vacuoles; anthracosis shows black carbon pigment rather than Prussian blue iron.",
+      "secondOrderClue": "LHF -> ↑ pulmonary venous pressure -> RBCs in alveoli -> Prussian blue+ 'heart failure cells'.",
+      "phase1Pearl": "Left atrial/pulmonary venous hypertension forces transudate and RBCs across alveolar capillaries.",
+      "phase2Hallmark": "Prussian blue-positive golden-brown hemosiderin-laden macrophages in alveolar spaces.",
+      "phase3Secret": "Optimize HFrEF GDMT (ARNI/ACEi, β-blocker, MRA, SGLT2i) and loop diuretics for volume overload.",
+      "dossierBullets": {
+        "p1": [
+          "LHF -> ↑ LA & pulmonary capillary hydrostatic pressure",
+          "Microhemorrhage -> macrophage Hb breakdown to hemosiderin"
+        ],
+        "p2": [
+          "Prussian blue+ 'heart failure cells' in alveoli",
+          "Kerley B lines & cardiomegaly on CXR"
+        ],
+        "p3": [
+          "Loop diuretics for acute congestion",
+          "GDMT: ARNI/ACEi + β-blocker + MRA + SGLT2i"
+        ]
+      }
+    },
+    {
+      "id": "CP03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Heart Failure & Shock States",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Eccentric_vs_Concentric",
+        "Laplace_Law",
+        "Volume_vs_Pressure"
+      ],
+      "shortAnswer": "Sarcomeres added in series (eccentric hypertrophy)",
+      "stem": "A 55-year-old man with severe chronic aortic regurgitation develops marked left ventricular chamber dilation with only mildly increased wall thickness. How does the myocardium remodel at the sarcomeric level in response to chronic volume overload?",
+      "clue": "Contrast pressure overload (concentric hypertrophy, sarcomeres in parallel) with volume overload (eccentric hypertrophy, sarcomeres in series).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Sarcomeres are added in series, elongating myocytes and enlarging chamber volume (eccentric hypertrophy)",
+        "Sarcomeres are added in parallel, thickening the wall and shrinking cavity size (concentric hypertrophy)",
+        "Endomyocardial collagen replaces myocytes, stiffening diastolic compliance"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic volume overload (AR, MR) stretches myocytes in diastole, adding sarcomeres in series -> eccentric hypertrophy with chamber dilation.<br>Distractor exclusion: Pressure overload (AS, HTN) adds sarcomeres in parallel -> concentric hypertrophy; endomyocardial fibrosis causes restrictive cardiomyopathy.",
+      "secondOrderClue": "Volume overload (AR/MR) -> sarcomeres in SERIES (eccentric); Pressure overload (AS/HTN) -> PARALLEL (concentric).",
+      "phase1Pearl": "Chronic preload stretch stimulates longitudinal sarcomere replication (series) to accommodate larger stroke volume.",
+      "phase2Hallmark": "Displaced, thrusting PMI with enlarged LV end-diastolic diameter on echocardiography.",
+      "phase3Secret": "Treat underlying regurgitation (valve repair/replacement before EF drops or LV dilates irreversibly).",
+      "dossierBullets": {
+        "p1": [
+          "Volume overload -> sarcomeres in series (eccentric)",
+          "Pressure overload -> sarcomeres in parallel (concentric)"
+        ],
+        "p2": [
+          "Enlarged LV cavity + displaced thrusting apex",
+          "Normal/thin relative wall thickness"
+        ],
+        "p3": [
+          "Afterload reduction + timely valve replacement",
+          "Follow serial EF and LV end-systolic dimension"
+        ]
+      }
+    },
+    {
+      "id": "CP03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Heart Failure & Shock States",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Nutmeg_Liver",
+        "Right_Heart_Failure",
+        "Centrilobular_Congestion"
+      ],
+      "shortAnswer": "Zone 3 centrilobular congestion ('nutmeg liver')",
+      "stem": "A 68-year-old man with severe COPD and cor pulmonale has hepatomegaly, elevated JVP, and peripheral edema. Gross autopsy of the liver shows a mottled red-and-yellow appearance resembling a cut nutmeg. Which hepatic zone is most severely congested and necrotic?",
+      "clue": "Right heart failure backs blood up through the IVC and hepatic veins directly into the central veins of each hepatic lobule.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Centrilobular Zone 3 hepatocytes surrounding the central vein",
+        "Periportal Zone 1 hepatocytes surrounding the portal triad",
+        "Midzonal Zone 2 hepatocytes exclusively"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Passive hepatic congestion (right heart failure, constrictive pericarditis, Budd-Chiari) backs blood into central veins, causing Zone 3 centrilobular hemorrhage/necrosis surrounded by pale fatty Zone 1/2 ('nutmeg liver').<br>Distractor exclusion: Zone 1 is closest to oxygenated hepatic arterial blood and is affected first by viral hepatitis/phosphorus, not passive congestion.",
+      "secondOrderClue": "RHF / Budd-Chiari -> hepatic vein congestion -> Zone 3 centrilobular necrosis = 'nutmeg liver'.",
+      "phase1Pearl": "Elevated right atrial pressure transmits directly into hepatic veins and central venules (Zone 3 = lowest O2).",
+      "phase2Hallmark": "Mottled 'nutmeg' gross liver; centrilobular sinusoidal dilation and Zone 3 necrosis on H&E.",
+      "phase3Secret": "Treat underlying right heart failure/cor pulmonale (O2 for COPD, diuretics); prolonged congestion leads to cardiac cirrhosis.",
+      "dossierBullets": {
+        "p1": [
+          "↑ RA pressure -> IVC -> hepatic veins -> Zone 3 central vein",
+          "Zone 3 has lowest O2 tension -> hypoxic necrosis"
+        ],
+        "p2": [
+          "Mottled 'nutmeg' gross liver",
+          "Centrilobular congestion + periportal steatosis"
+        ],
+        "p3": [
+          "Treat RHF/cor pulmonale + diuresis",
+          "Can progress to cardiac cirrhosis"
+        ]
+      }
+    },
+    {
+      "id": "CP03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Heart Failure & Shock States",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Neurogenic_Shock",
+        "Spinal_Cord_Sympathetic",
+        "Bradycardia_Hypotension"
+      ],
+      "shortAnswer": "Neurogenic distributive shock",
+      "stem": "A 29-year-old man suffers an acute C6 cervical spine fracture-dislocation in a diving accident. He arrives with BP 74/42 mmHg, heart rate 46/min, warm dry extremities, and flaccid paraplegia. Pulmonary capillary wedge pressure is 6 mmHg and SVR is markedly reduced. Which shock state is present?",
+      "clue": "Most shock states cause compensatory tachycardia—only one distributive shock presents with hypotension AND bradycardia with warm skin.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Hemodynamics",
+          "name": "SVR",
+          "value": "420 dyn·s/cm5",
+          "ref": "800–1200 dyn·s/cm5",
+          "status": "low"
+        },
+        {
+          "category": "Hemodynamics",
+          "name": "PCWP",
+          "value": "6 mmHg",
+          "ref": "6–12 mmHg",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Neurogenic shock from loss of sympathetic tone",
+        "Hypovolemic shock from occult retroperitoneal hemorrhage",
+        "Cardiogenic shock from myocardial contusion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: High cervical/thoracic spinal cord injury disrupts descending sympathetic tracts (T1–L2), causing unopposed vagal tone -> hypotension, bradycardia, warm dry skin, and ↓ SVR (neurogenic shock).<br>Distractor exclusion: Hypovolemic and cardiogenic shock present with cold clammy skin, ↑ SVR, and compensatory tachycardia.",
+      "secondOrderClue": "Spinal cord injury + hypotension + BRADYCARDIA + warm skin = Neurogenic shock.",
+      "phase1Pearl": "Loss of thoracolumbar sympathetic outflow drops SVR (vasodilation) and leaves SA/AV nodes under unopposed vagal (CN X) bradycardia.",
+      "phase2Hallmark": "↓ SVR, ↓ PCWP, ↓ CO/variable, and bradycardia.",
+      "phase3Secret": "IV fluids, vasopressors with α+β activity (norepinephrine) +/- atropine for symptomatic bradycardia, and spine stabilization.",
+      "dossierBullets": {
+        "p1": [
+          "Cervical/upper thoracic cord injury blocks T1–L2 SNS",
+          "Unopposed CN X vagal tone -> bradycardia"
+        ],
+        "p2": [
+          "↓ SVR + ↓ PCWP + bradycardia + warm dry skin",
+          "Contrast with hypovolemic/cardiogenic (↑ SVR, cold skin)"
+        ],
+        "p3": [
+          "IV fluids + norepinephrine (α1 + β1)",
+          "Atropine for severe bradycardia; spine immobilization"
+        ]
+      }
+    },
+    {
+      "id": "CP03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Heart Failure & Shock States",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Septic_Shock",
+        "Warm_Distributive",
+        "Nitric_Oxide"
+      ],
+      "shortAnswer": "Endotoxin-induced iNOS nitric oxide vasodilation",
+      "stem": "A 72-year-old woman with pyelonephritis develops fever, BP 78/44 mmHg, HR 122/min, warm flushed skin, cardiac output 8.4 L/min, and SVR 480 dyn·s/cm5. Which cellular mechanism drives her low systemic vascular resistance?",
+      "clue": "Gram-negative endotoxin (Lipid A) binds TLR4/CD14 on macrophages, triggering a cytokine cascade that massively dilates systemic arterioles.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "TLR4-mediated cytokine induction of inducible nitric oxide synthase (iNOS) causing profound arteriolar vasodilation",
+        "Excessive α1-adrenergic receptor upregulation causing arteriolar constriction",
+        "Acute pericardial fluid accumulation restricting right ventricular filling"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In early ('warm') septic shock, LPS/DAMPs activate TLR4 -> TNF-α/IL-1 -> iNOS upregulation -> massive NO-mediated vasodilation -> ↓ SVR and compensatory ↑ CO.<br>Distractor exclusion: α1 constriction raises SVR (cardiogenic/hypovolemic); pericardial fluid causes obstructive shock with ↓ CO and ↑ SVR.",
+      "secondOrderClue": "Warm septic shock = ↑ CO + ↓ SVR + ↑ mixed venous O2 (iNOS NO vasodilation).",
+      "phase1Pearl": "LPS/TLR4 -> TNF-α/IL-1/IL-6 -> iNOS -> excess cGMP-mediated vascular smooth muscle relaxation.",
+      "phase2Hallmark": "↓ SVR, ↑ CO (early warm phase), ↑ mixed venous O2 saturation, ↑ serum lactate.",
+      "phase3Secret": "30 mL/kg crystalloid resuscitation, broad-spectrum IV antibiotics within 1 hour, and norepinephrine first-line vasopressor.",
+      "dossierBullets": {
+        "p1": [
+          "LPS -> TLR4 -> TNF-α/IL-1 -> iNOS -> NO vasodilation",
+          "Microvascular shunting impairs O2 extraction"
+        ],
+        "p2": [
+          "↓ SVR + ↑ CO (early) + ↑ lactate",
+          "Warm extremities early"
+        ],
+        "p3": [
+          "30 mL/kg crystalloids + early IV antibiotics",
+          "Norepinephrine first-line vasopressor"
+        ]
+      }
+    },
+    {
+      "id": "CP03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Heart Failure & Shock States",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HFrEF_GDMT",
+        "Mortality_Benefit",
+        "SGLT2_ARNI_BB"
+      ],
+      "shortAnswer": "Add sacubitril-valsartan, carvedilol, spironolactone, and empagliflozin",
+      "stem": "A 61-year-old man has NYHA class II chronic systolic heart failure with an LVEF of 30% following an anterior MI. He is currently euvolemic on furosemide alone. Which medication combination provides proven mortality reduction?",
+      "clue": "Loop diuretics relieve congestion but do NOT reduce mortality. Remember the 4 pillars of HFrEF GDMT.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "ARNI (sacubitril-valsartan) or ACEi, evidence-based β-blocker (carvedilol), spironolactone, and SGLT2 inhibitor",
+        "Digoxin, oral furosemide, and verapamil",
+        "Hydralazine monotherapy with chronic ibuprofen"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The four mortality-reducing GDMT pillars in HFrEF (EF <=40%) are (1) ARNI/ACEi/ARB, (2) β-blocker (carvedilol, metoprolol succinate, or bisoprolol), (3) MRA (spironolactone/eplerenone), and (4) SGLT2 inhibitor.<br>Distractor exclusion: Furosemide and digoxin improve symptoms/hospitalizations without lowering mortality; verapamil and NSAIDs worsen HFrEF.",
+      "secondOrderClue": "HFrEF mortality reduction = ARNI/ACEi + β-blocker + MRA + SGLT2i (NOT furosemide/digoxin).",
+      "phase1Pearl": "Neurohormonal blockade prevents maladaptive RAAS/SNS remodeling and sudden cardiac death.",
+      "phase2Hallmark": "LVEF <=40%, elevated BNP/NT-proBNP, S3 gallop.",
+      "phase3Secret": "Titrate all 4 GDMT pillars; add ICD if EF <=35% after 3 months of GDMT.",
+      "dossierBullets": {
+        "p1": [
+          "RAAS + SNS blockade reverses eccentric remodeling",
+          "Neprilysin inhibition boosts natriuretic peptides"
+        ],
+        "p2": [
+          "LVEF <=40% on echo; ↑ BNP",
+          "S3 ventricular gallop"
+        ],
+        "p3": [
+          "4 pillars: ARNI/ACEi + β-blocker + MRA + SGLT2i",
+          "Avoid non-DHP CCBs (verapamil/diltiazem) & NSAIDs"
+        ]
+      }
+    },
+    {
+      "id": "CP04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Cardiomyopathies (DCM, HCM, RCM)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HCM_Athlete",
+        "Valsalva_Louder",
+        "Beta_Blocker"
+      ],
+      "shortAnswer": "Hypertrophic cardiomyopathy (HCM)",
+      "stem": "A 19-year-old collegiate basketball player experiences exertional syncope during practice. Cardiac exam reveals a harsh systolic crescendo-decrescendo murmur at the left lower sternal border that becomes louder when standing from a squat and softer with sustained handgrip. Which diagnosis is most likely?",
+      "clue": "Murmur behavior separates HCM from aortic stenosis: anything that decreases LV preload (standing, Valsalva) worsens dynamic LVOT obstruction and makes HCM louder.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hypertrophic cardiomyopathy (HCM)",
+        "Calcific aortic stenosis",
+        "Mitral regurgitation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HCM causes asymmetric septal hypertrophy and dynamic LVOT obstruction; standing/Valsalva ↓ LV volume -> brings the mitral leaflet closer to the septum -> louder murmur, whereas squatting/handgrip ↑ LV volume -> softer murmur.<br>Distractor exclusion: Aortic stenosis and mitral regurgitation decrease with standing/Valsalva; handgrip increases MR.",
+      "secondOrderClue": "Young athlete + syncope + murmur ↑ with standing/Valsalva & ↓ with handgrip/squat = HCM.",
+      "phase1Pearl": "Autosomal dominant sarcomere mutation (β-myosin heavy chain or MYBPC3) -> asymmetric septal hypertrophy + SAM of mitral valve.",
+      "phase2Hallmark": "Myofiber hypertrophy with disarray ('herringbone' pattern) on biopsy; asymmetric septal thickening on echo.",
+      "phase3Secret": "Treat with β-blockers (or verapamil) to prolong diastole; restrict competitive sports; ICD if high sudden-death risk.",
+      "dossierBullets": {
+        "p1": [
+          "AD sarcomere mutation (β-myosin heavy chain, MYBPC3)",
+          "Systolic anterior motion (SAM) of mitral valve obstructs LVOT"
+        ],
+        "p2": [
+          "Myofiber disarray on histology",
+          "Murmur ↑ with Valsalva/standing; ↓ with squat/handgrip"
+        ],
+        "p3": [
+          "#1 cause of sudden cardiac death in young athletes",
+          "Treat with β-blockers; avoid digoxin/diuretics/nitrates"
+        ]
+      }
+    },
+    {
+      "id": "CP04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Cardiomyopathies (DCM, HCM, RCM)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Doxorubicin_DCM",
+        "Iron_Free_Radicals",
+        "Dexrazoxane"
+      ],
+      "shortAnswer": "Iron-dependent free radical lipid peroxidation",
+      "stem": "A 48-year-old woman treated with doxorubicin for breast cancer develops progressive dyspnea, S3 gallop, and an LVEF of 28% with four-chamber dilation. What is the primary mechanism of anthracycline-induced dilated cardiomyopathy?",
+      "clue": "Doxorubicin chelates intracellular iron to generate reactive oxygen species that myocytes—poor in catalase—cannot detoxify.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Iron-dependent reactive oxygen species generation causing myocyte lipid peroxidation and apoptosis",
+        "Autoimmune lymphocytic myocarditis triggered by molecular mimicry",
+        "Sarcomeric gene amplification causing asymmetric septal thickening"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Doxorubicin forms complexes with intracellular iron and inhibits Topoisomerase IIβ, generating ROS that damage myocyte mitochondria and membranes, leading to irreversible dilated cardiomyopathy.<br>Distractor exclusion: Molecular mimicry describes rheumatic fever/viral myocarditis; sarcomeric parallel hypertrophy causes HCM.",
+      "secondOrderClue": "Doxorubicin DCM = Fe-dependent ROS myocyte damage -> prevent with dexrazoxane.",
+      "phase1Pearl": "Myocytes have low antioxidant defenses (catalase/SOD), making them uniquely vulnerable to anthracycline ROS.",
+      "phase2Hallmark": "Four-chamber cardiac dilation, myocyte vacuolization/loss, and ↓ LVEF on echocardiography.",
+      "phase3Secret": "Monitor baseline/serial echo, limit cumulative dose (<450–550 mg/m2), and use dexrazoxane (iron chelator) for cardioprotection.",
+      "dossierBullets": {
+        "p1": [
+          "Doxorubicin + Fe2+ -> ROS + Topo IIβ inhibition",
+          "Irreversible myocyte apoptosis & eccentric dilation"
+        ],
+        "p2": [
+          "Four-chamber dilation + ↓ LVEF on echo",
+          "S3 gallop & pulmonary congestion"
+        ],
+        "p3": [
+          "Prevent with dexrazoxane (iron chelator)",
+          "Contrast with reversible trastuzumab cardiotoxicity"
+        ]
+      }
+    },
+    {
+      "id": "CP04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Cardiomyopathies (DCM, HCM, RCM)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Restrictive_Amyloid",
+        "Low_Voltage_QRS",
+        "Congo_Red"
+      ],
+      "shortAnswer": "Low-voltage QRS complexes and apple-green birefringence",
+      "stem": "A 66-year-old man with multiple myeloma presents with dyspnea, peripheral edema, and Kussmaul sign. Echocardiogram shows thickened, sparkling ventricular walls with preserved ejection fraction and biatrial enlargement (restrictive cardiomyopathy). Which ECG and biopsy findings confirm the diagnosis?",
+      "clue": "Infiltrative amyloidosis thickens the ventricular walls with non-conductive extracellular protein—creating a classic discrepancy between thick walls on echo and voltage on ECG.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Low-voltage QRS complexes on ECG and Congo red apple-green birefringence under polarized light",
+        "Markedly tall QRS voltages (LVH) and myofiber disarray on H&E",
+        "Diffuse ST elevations and Aschoff bodies on endomyocardial biopsy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cardiac amyloidosis (restrictive cardiomyopathy) shows thickened walls on echo paired with paradoxically low-voltage QRS on ECG, and Congo red staining yields apple-green birefringence under polarized light.<br>Distractor exclusion: Tall QRS + myofiber disarray is HCM; diffuse ST elevations + Aschoff bodies is acute rheumatic pancarditis.",
+      "secondOrderClue": "Thickened sparkling myocardium + LOW-voltage QRS + apple-green birefringence = Cardiac amyloidosis.",
+      "phase1Pearl": "Extracellular β-pleated amyloid fibrils stiffen the endomyocardium, impairing diastolic filling.",
+      "phase2Hallmark": "Low-voltage QRS despite thick walls on echo; Congo red apple-green birefringence.",
+      "phase3Secret": "Treat underlying plasma cell dyscrasia (AL) or tafamidis (ATTR); gentle diuresis (avoid digoxin, which binds amyloid).",
+      "dossierBullets": {
+        "p1": [
+          "Extracellular β-pleated amyloid fibril deposition",
+          "Impaired diastolic compliance -> restrictive filling"
+        ],
+        "p2": [
+          "Low-voltage QRS + thickened echo walls ('speckled')",
+          "Congo red apple-green birefringence"
+        ],
+        "p3": [
+          "Avoid digoxin (accumulates in amyloid fibrils)",
+          "Tafamidis for ATTR; treat clone for AL"
+        ]
+      }
+    },
+    {
+      "id": "CP04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Cardiomyopathies (DCM, HCM, RCM)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Takotsubo_Cardiomyopathy",
+        "Apical_Ballooning",
+        "Clean_Coronaries"
+      ],
+      "shortAnswer": "Takotsubo (stress) cardiomyopathy",
+      "stem": "A 63-year-old woman arrives with acute crushing chest pain and anterior ST elevations immediately after learning of her husband's sudden death. Troponin I is mildly elevated, coronary angiography reveals normal epicardial arteries, and left ventriculography shows akinesis/ballooning of the LV apex with hypercontractile basal segments. Which diagnosis is most likely?",
+      "clue": "Postmenopausal woman + intense emotional/physical stress + ACS mimic + clean coronaries + apical ballooning = 'broken heart syndrome'.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Cardiac",
+          "name": "Troponin I",
+          "value": "1.1 ng/mL",
+          "ref": "<0.04 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Angiography",
+          "name": "Coronary Stenosis",
+          "value": "0% (Normal)",
+          "ref": "<50%",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Takotsubo (stress-induced) cardiomyopathy",
+        "Viral Coxsackie B myocarditis",
+        "Loeffler eosinophilic endomyocarditis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Takotsubo cardiomyopathy is triggered by a massive catecholamine surge after acute emotional/physical stress, causing reversible apical LV ballooning with normal coronary arteries.<br>Distractor exclusion: Viral myocarditis follows a URI with lymphocytic infiltrate; Loeffler syndrome causes restrictive cardiomyopathy with eosinophilia.",
+      "secondOrderClue": "Postmenopausal woman + severe emotional stress + clean coronaries + apical ballooning = Takotsubo.",
+      "phase1Pearl": "Catecholamine surge causes microvascular spasm and direct β-adrenergic myocardial stunning at the LV apex.",
+      "phase2Hallmark": "Apical ballooning + hyperdynamic base on echo/ventriculogram with clean coronaries.",
+      "phase3Secret": "Supportive HFrEF therapy (ACEi, β-blocker); EF typically recovers completely within weeks.",
+      "dossierBullets": {
+        "p1": [
+          "Acute catecholamine surge -> microvascular spasm & stunning",
+          "Apical β-receptor density predisposes apex"
+        ],
+        "p2": [
+          "Apical ballooning + clean coronary angiography",
+          "Mild troponin elevation"
+        ],
+        "p3": [
+          "Supportive β-blocker/ACEi",
+          "Usually fully reversible within 4–8 weeks"
+        ]
+      }
+    },
+    {
+      "id": "CP04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Cardiomyopathies (DCM, HCM, RCM)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Alcoholic_DCM",
+        "Coxsackie_Myocarditis",
+        "Hemochromatosis_RCM"
+      ],
+      "shortAnswer": "Direct acetaldehyde and ROS myocyte toxicity",
+      "stem": "A 52-year-old man with a 25-year history of heavy daily alcohol intake presents with dyspnea, peripheral edema, S3 gallop, and LVEF 25% with four-chamber dilation. Coronary angiography is normal. What is the pathogenesis of his cardiomyopathy?",
+      "clue": "Chronic heavy ethanol consumption directly injures cardiomyocytes (distinct from thiamine-deficiency wet beriberi high-output failure).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Direct ethanol/acetaldehyde toxicity and oxidative stress impairing sarcomeric protein synthesis and Ca2+ handling",
+        "Thiamine-deficiency-induced systemic arteriolar vasodilation causing high-output failure",
+        "Anti-myosin autoantibodies triggered by pharyngeal group A Streptococcus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Alcoholic dilated cardiomyopathy results from direct toxicity of ethanol and its metabolite acetaldehyde, impairing mitochondrial function, protein synthesis, and excitation-contraction coupling (low-output HFrEF).<br>Distractor exclusion: Wet beriberi causes high-output heart failure with warm extremities and ↓ SVR; GABHS causes rheumatic valvulitis/myocarditis.",
+      "secondOrderClue": "Chronic EtOH + low-output 4-chamber dilation = Alcoholic DCM (reversible with early abstinence).",
+      "phase1Pearl": "Acetaldehyde and fatty acid ethyl esters damage myocyte mitochondria and sarcoplasmic reticulum Ca2+ release.",
+      "phase2Hallmark": "Four-chamber dilation, myocyte hypertrophy/atrophy, interstitial fibrosis.",
+      "phase3Secret": "Complete alcohol abstinence (can partially or fully reverse LVEF!) plus standard HFrEF GDMT.",
+      "dossierBullets": {
+        "p1": [
+          "EtOH & acetaldehyde impair mitochondria & Ca2+ handling",
+          "Low-output systolic dysfunction (unlike wet beriberi)"
+        ],
+        "p2": [
+          "4-chamber dilation + ↓ LVEF + S3",
+          "Normal coronaries"
+        ],
+        "p3": [
+          "Alcohol abstinence can reverse systolic dysfunction",
+          "Standard HFrEF GDMT"
+        ]
+      }
+    },
+    {
+      "id": "CP04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Cardiomyopathies (DCM, HCM, RCM)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HCM_Avoid_Digoxin",
+        "Sudden_Death_ICD",
+        "Verapamil_BB"
+      ],
+      "shortAnswer": "Avoid digoxin, nitrates, and aggressive diuretics",
+      "stem": "A 24-year-old man with newly diagnosed hypertrophic obstructive cardiomyopathy and mild exertional dyspnea is being started on medical therapy. Which class of medications should be initiated first-line, and which agents must be avoided?",
+      "clue": "In HCM, you want to slow HR, prolong diastolic filling, and keep the LV cavity full—never increase contractility or drop preload.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Start a β-blocker (or verapamil); avoid digoxin, nitrates, and aggressive diuretics",
+        "Start digoxin and furosemide; avoid β-blockers",
+        "Start high-dose hydralazine and isosorbide dinitrate"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: β-blockers (or non-DHP CCB verapamil) slow heart rate and reduce contractility, increasing LV diastolic filling and reducing LVOT obstruction; digoxin (↑ contractility) and nitrates/diuretics (↓ preload) worsen obstruction.<br>Distractor exclusion: Digoxin, furosemide, and hydralazine/nitrates all shrink LV cavity size or increase systolic anterior motion, worsening obstruction and syncope.",
+      "secondOrderClue": "HCM Tx = β-blocker (or verapamil); NEVER digoxin, nitrates, or aggressive diuretics.",
+      "phase1Pearl": "Larger LV end-diastolic volume separates the anterior mitral leaflet from the hypertrophied septum.",
+      "phase2Hallmark": "Echo shows asymmetric septal hypertrophy, SAM, and dynamic LVOT gradient.",
+      "phase3Secret": "β-blocker first-line; septal myectomy/alcohol ablation if refractory; ICD for sudden-death risk factors.",
+      "dossierBullets": {
+        "p1": [
+          "↓ HR & ↓ contractility widen LVOT",
+          "Preload drop or ↑ inotropy worsens SAM"
+        ],
+        "p2": [
+          "Asymmetric septal hypertrophy + SAM on echo",
+          "Dynamic LVOT gradient"
+        ],
+        "p3": [
+          "β-blocker (or verapamil) first-line",
+          "Avoid digoxin, nitrates, dihydropyridines, diuretics"
+        ]
+      }
+    },
+    {
+      "id": "CP05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Valvular Heart Disease & Rheumatic Fever",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Aortic_Stenosis",
+        "SAD_Triad",
+        "Pulsus_Parvus_Tardus"
+      ],
+      "shortAnswer": "Calcific aortic stenosis",
+      "stem": "A 76-year-old man presents with exertional angina, exertional dyspnea, and a recent episode of syncope while climbing stairs. Exam reveals a weak, delayed carotid upstroke (pulsus parvus et tardus), a soft single S2, and a harsh systolic crescendo-decrescendo murmur at the right 2nd intercostal space radiating to the carotids. Which diagnosis is most likely?",
+      "clue": "Remember the classic SAD triad (Syncope, Angina, Dyspnea) with a weak, delayed carotid pulse in an older adult.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Calcific aortic stenosis",
+        "Aortic regurgitation",
+        "Hypertrophic cardiomyopathy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Calcific aortic stenosis (>60y; earlier if bicuspid valve) presents with the SAD triad, pulsus parvus et tardus, soft/paradoxically split S2, and a systolic ejection murmur at the right upper sternal border radiating to the carotids.<br>Distractor exclusion: Aortic regurgitation causes a wide pulse pressure, water-hammer pulse, and early diastolic decrescendo murmur; HCM does not radiate to the carotids and decreases with handgrip.",
+      "secondOrderClue": "SAD triad + pulsus parvus et tardus + RUSB murmur -> carotids = Aortic stenosis.",
+      "phase1Pearl": "Wear-and-tear dystrophic calcification of tricuspid (or congenital bicuspid) aortic cusps narrows the orifice -> concentric LVH.",
+      "phase2Hallmark": "Calcified immobile aortic cusps on echo; MAHA schistocytes (Heyde syndrome if GI angiodysplasia).",
+      "phase3Secret": "Once symptoms (SAD) appear, survival drops sharply—treat with aortic valve replacement (TAVR or SAVR).",
+      "dossierBullets": {
+        "p1": [
+          "Dystrophic calcification of aortic valve cusps",
+          "Bicuspid valve accelerates onset (<60y)"
+        ],
+        "p2": [
+          "Pulsus parvus et tardus + soft S2",
+          "RUSB crescendo-decrescendo murmur -> carotids"
+        ],
+        "p3": [
+          "SAD triad (Syncope, Angina, Dyspnea)",
+          "Prompt TAVR/SAVR once symptomatic"
+        ]
+      }
+    },
+    {
+      "id": "CP05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Valvular Heart Disease & Rheumatic Fever",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Acute_Rheumatic_Fever",
+        "M_Protein_Mimicry",
+        "Type_II_Hypersensitivity"
+      ],
+      "shortAnswer": "Type II hypersensitivity molecular mimicry to M protein",
+      "stem": "Three weeks after untreated group A β-hemolytic streptococcal pharyngitis, a 10-year-old boy develops migratory polyarthritis of his knees and wrists, erythema marginatum, and a new mitral regurgitation murmur. What is the immunologic mechanism of his cardiac injury?",
+      "clue": "Acute rheumatic fever is a classic post-infectious autoimmune sequela (NOT direct bacterial valve invasion) occurring 2–3 weeks after GABHS pharyngitis.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Serology",
+          "name": "ASO Titer",
+          "value": "POSITIVE (640 IU/mL)",
+          "ref": "<200 IU/mL",
+          "status": "high"
+        },
+        {
+          "category": "Inflammation",
+          "name": "ESR",
+          "value": "72 mm/hr",
+          "ref": "0–15 mm/hr",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Type II hypersensitivity where antibodies to bacterial M protein cross-react with cardiac myosin and valve antigens",
+        "Type III immune-complex deposition in glomerular subepithelial humps",
+        "Direct bacterial colonization of the mitral valve leaflet by S. pyogenes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute rheumatic fever is a Type II hypersensitivity reaction driven by molecular mimicry between streptococcal M protein and human cardiac myosin/sarcolemmal proteins.<br>Distractor exclusion: Type III subepithelial humps describe post-streptococcal glomerulonephritis (PSGN); ARF valves are sterile (no bacteria on the valve).",
+      "secondOrderClue": "GABHS pharyngitis + 2–3w -> ARF = Type II molecular mimicry (anti-M protein antibodies).",
+      "phase1Pearl": "Cross-reactive antibodies and CD4+ T cells attack endocardium, myocardium (Aschoff bodies), and pericardium.",
+      "phase2Hallmark": "Aschoff bodies (fibrinoid necrosis + giant cells + Anitschkow caterpillar histiocytes) and verrucae along closure lines.",
+      "phase3Secret": "Treat acute attack with aspirin/steroids + penicillin; prevent recurrences with long-term benzathine penicillin G.",
+      "dossierBullets": {
+        "p1": [
+          "Anti-M protein antibodies cross-react with cardiac tissue",
+          "Type II hypersensitivity (sterile valves)"
+        ],
+        "p2": [
+          "Aschoff bodies & Anitschkow caterpillar cells",
+          "Elevated ASO or anti-DNase B titers"
+        ],
+        "p3": [
+          "Jones criteria (J♥NES); myocarditis = #1 acute death",
+          "Secondary benzathine penicillin G prophylaxis"
+        ]
+      }
+    },
+    {
+      "id": "CP05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Valvular Heart Disease & Rheumatic Fever",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Mitral_Stenosis",
+        "Opening_Snap",
+        "Fish_Mouth_Valve"
+      ],
+      "shortAnswer": "Chronic rheumatic mitral stenosis",
+      "stem": "A 44-year-old woman who immigrated from a region with limited childhood healthcare presents with progressive exertional dyspnea, hemoptysis, and new-onset atrial fibrillation. Exam reveals an opening snap followed by a low-pitched mid-diastolic rumbling murmur at the apex, and echocardiography shows thickened mitral leaflets with commissural fusion ('fish-mouth' orifice). Which diagnosis is present?",
+      "clue": "Almost all mitral stenosis stems from childhood rheumatic fever, producing commissural fusion and left atrial dilation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Chronic rheumatic mitral stenosis",
+        "Mitral valve prolapse",
+        "Calcific aortic stenosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic rheumatic heart disease almost always targets the mitral valve, causing leaflet thickening, chordal shortening, and commissural fusion ('fish-mouth' stenosis), with an opening snap + diastolic rumble and LA dilation -> AFib.<br>Distractor exclusion: MVP causes a midsystolic click and late systolic murmur; aortic stenosis causes a systolic ejection murmur.",
+      "secondOrderClue": "Opening snap + diastolic rumble + 'fish-mouth' valve + AFib + hemoptysis = Mitral stenosis.",
+      "phase1Pearl": "Recurrent rheumatic inflammation scars and fuses mitral commissures, creating a fixed LA-to-LV diastolic gradient.",
+      "phase2Hallmark": "'Fish-mouth' stenotic orifice; LA enlargement (Ortner hoarseness via left RLN compression); shorter S2–OS interval = worse MS.",
+      "phase3Secret": "Rate control + anticoagulation (warfarin preferred in rheumatic MS!) and percutaneous balloon mitral valvotomy.",
+      "dossierBullets": {
+        "p1": [
+          "Post-rheumatic commissural fusion & chordal thickening",
+          "LA pressure >> LV diastolic pressure -> pulmonary congestion"
+        ],
+        "p2": [
+          "Opening snap + mid-diastolic rumble at apex",
+          "'Fish-mouth' mitral valve; ↑ LA -> Ortner hoarseness"
+        ],
+        "p3": [
+          "Shorter S2–OS interval = more severe stenosis",
+          "Balloon valvotomy; warfarin for AFib in rheumatic MS"
+        ]
+      }
+    },
+    {
+      "id": "CP05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Valvular Heart Disease & Rheumatic Fever",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Aortic_Regurgitation",
+        "Wide_Pulse_Pressure",
+        "Water_Hammer"
+      ],
+      "shortAnswer": "Chronic aortic regurgitation",
+      "stem": "A 52-year-old man with Marfan syndrome presents with exertional dyspnea and bounding peripheral pulses. Blood pressure is 162/44 mmHg, physical exam shows head-bobbing (de Musset sign) and nail-bed pulsations (Quincke sign), and auscultation reveals an early diastolic decrescendo blowing murmur loudest at the left sternal border while leaning forward. Which valvular lesion is present?",
+      "clue": "Diastolic backflow into the LV raises stroke volume (high SBP) while rapidly draining aortic diastolic pressure (low DBP), creating a massive pulse pressure.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Aortic regurgitation",
+        "Mitral stenosis",
+        "Tricuspid regurgitation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aortic regurgitation (Marfan aortic root dilation, bicuspid valve, endocarditis, RF) causes an early diastolic decrescendo murmur, wide pulse pressure (162/44), water-hammer pulse, de Musset head-bobbing, and Quincke pulsations.<br>Distractor exclusion: Mitral stenosis causes a mid-diastolic rumble with an opening snap and narrow/normal pulse pressure; TR causes a holosystolic LLSB murmur increasing with inspiration.",
+      "secondOrderClue": "Wide pulse pressure + early diastolic decrescendo murmur + Quincke/de Musset = Aortic regurgitation.",
+      "phase1Pearl": "Incompetent aortic cusps allow diastolic regurgitant flow -> LV volume overload -> eccentric hypertrophy.",
+      "phase2Hallmark": "Early diastolic decrescendo murmur at LSB (valvular) or RUSB (aortic root); wide pulse pressure.",
+      "phase3Secret": "Afterload reduction (nifedipine/ACEi) and surgical aortic valve replacement before LV systolic dysfunction develops.",
+      "dossierBullets": {
+        "p1": [
+          "Diastolic regurgitant flow -> ↑ LV preload -> eccentric LVH",
+          "BEAR causes: Bicuspid, Endocarditis, Aortic root, RF"
+        ],
+        "p2": [
+          "Early diastolic decrescendo murmur; wide pulse pressure",
+          "Quincke, de Musset, Corrigan water-hammer pulse"
+        ],
+        "p3": [
+          "Afterload reduction + timely AVR",
+          "Handgrip ↑ AR murmur (↑ afterload)"
+        ]
+      }
+    },
+    {
+      "id": "CP05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Valvular Heart Disease & Rheumatic Fever",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Mitral_Valve_Prolapse",
+        "Myxomatous_Degeneration",
+        "Midsystolic_Click"
+      ],
+      "shortAnswer": "Myxomatous degeneration of mitral leaflets",
+      "stem": "A 28-year-old tall, thin woman presents with palpitations. Auscultation reveals a mid-systolic click followed by a late systolic crescendo murmur at the apex; the click occurs earlier when she performs a Valsalva maneuver. What is the underlying structural pathology of her mitral valve?",
+      "clue": "Think of the most common cause of mitral valve prolapse (primary or associated with Marfan/Ehlers-Danlos), involving excess glycosaminoglycans in the valve spongiosa.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Myxomatous degeneration weakening the mitral leaflets and chordae tendineae",
+        "Dystrophic calcification of the mitral annulus in advanced age",
+        "Commissural fusion and Aschoff bodies from prior rheumatic fever"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: MVP is caused by myxomatous degeneration (proteoglycan/derm-sulfate accumulation in the spongiosa layer), causing redundant leaflets that prolapse into the LA in mid-systole (midsystolic click from sudden chordal tensing).<br>Distractor exclusion: Calcification causes AS; commissural fusion causes rheumatic MS.",
+      "secondOrderClue": "Midsystolic click + late systolic murmur (earlier with Valsalva) = MVP (myxomatous degeneration).",
+      "phase1Pearl": "Excess glycosaminoglycans weaken the fibrosa and elongate chordae tendineae.",
+      "phase2Hallmark": "Midsystolic click + late systolic murmur; billowing >2 mm above mitral annulus on echo.",
+      "phase3Secret": "Usually benign requiring reassurance; monitor for severe MR or infective endocarditis risk.",
+      "dossierBullets": {
+        "p1": [
+          "Myxomatous proteoglycan deposition weakens valve",
+          "Associated with Marfan & Ehlers-Danlos"
+        ],
+        "p2": [
+          "Midsystolic click (chordal tensing) + late systolic murmur",
+          "Click moves earlier with Valsalva/standing"
+        ],
+        "p3": [
+          "Reassurance if mild; repair if severe MR",
+          "No routine dental endocarditis prophylaxis for MVP alone"
+        ]
+      }
+    },
+    {
+      "id": "CP05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Valvular Heart Disease & Rheumatic Fever",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "ARF_Prophylaxis",
+        "Benzathine_Penicillin",
+        "Jones_Criteria"
+      ],
+      "shortAnswer": "Long-term IM benzathine penicillin G prophylaxis",
+      "stem": "A 12-year-old girl recovers from an episode of acute rheumatic fever with mild carditis (trace mitral regurgitation). Her arthritis and fever have resolved on naproxen. Which long-term intervention is essential to prevent progression to chronic 'fish-mouth' rheumatic mitral stenosis?",
+      "clue": "Repeat GABHS infections trigger recurrent autoimmune flares that cumulatively scar the mitral valve.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Continuous secondary antibiotic prophylaxis with monthly IM benzathine penicillin G",
+        "Lifelong daily high-dose prednisone",
+        "Immediate mechanical mitral valve replacement"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Preventing recurrent GABHS pharyngitis via long-term secondary prophylaxis (IM benzathine penicillin G every 4 weeks) is essential to halt progression to chronic rheumatic heart disease.<br>Distractor exclusion: Chronic steroids do not prevent GABHS reinfection; trace MR does not warrant valve replacement.",
+      "secondOrderClue": "Prior ARF -> continuous secondary IM benzathine penicillin G prophylaxis to prevent chronic RHD.",
+      "phase1Pearl": "Each GABHS re-exposure restimulates anti-M protein cross-reactive memory B/T cells, compounding valve fibrosis.",
+      "phase2Hallmark": "ASO/anti-DNase B titers normalize; serial echo monitors valve progression.",
+      "phase3Secret": "Continue secondary prophylaxis for >=10 years or until age 21 (longer—until age 40 or lifelong—if persistent carditis).",
+      "dossierBullets": {
+        "p1": [
+          "Repeat GABHS infections drive cumulative valve scarring",
+          "Prevents progression to 'fish-mouth' MS"
+        ],
+        "p2": [
+          "Echo monitors mild MR",
+          "Follow inflammatory markers (ESR/CRP) acutely"
+        ],
+        "p3": [
+          "Monthly IM benzathine penicillin G prophylaxis",
+          "Duration >=10 years or age 21 (40+ if valvular disease)"
+        ]
+      }
+    },
+    {
+      "id": "CP06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Pericardial Disease & Arteriolosclerosis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cardiac_Tamponade",
+        "Pulsus_Paradoxus",
+        "Pericardiocentesis"
+      ],
+      "shortAnswer": "Cardiac tamponade (emergent pericardiocentesis)",
+      "stem": "A 54-year-old man with metastatic lung adenocarcinoma presents with acute dyspnea, BP 76/50 mmHg, HR 128/min, distended neck veins, and muffled heart sounds. Inspiration causes his systolic BP to drop by 18 mmHg, and ECG shows beat-to-beat alternation in QRS amplitude. What is the diagnosis and immediate life-saving intervention?",
+      "clue": "Beck triad (hypotension, JVD, muffled heart sounds) + pulsus paradoxus (>10 mmHg) + electrical alternans = obstructive shock from pericardial fluid.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Cardiac tamponade; perform emergent pericardiocentesis",
+        "Constrictive pericarditis; start high-dose IV furosemide",
+        "Acute anterior STEMI; administer IV nitroglycerin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cardiac tamponade presents with Beck triad, pulsus paradoxus (>10 mmHg inspiratory SBP drop), and electrical alternans; immediate pericardiocentesis is required (never give diuretics/nitrates, which drop preload).<br>Distractor exclusion: Constrictive pericarditis is chronic with Kussmaul sign and pericardial knock; nitroglycerin/diuretics worsen tamponade shock.",
+      "secondOrderClue": "Beck triad + pulsus paradoxus + electrical alternans = Tamponade -> emergent pericardiocentesis.",
+      "phase1Pearl": "Rapid pericardial fluid accumulation compresses all chambers, equalizing diastolic pressures and causing ventricular interdependence on inspiration.",
+      "phase2Hallmark": "Electrical alternans on ECG (swinging heart); RV diastolic collapse on echo.",
+      "phase3Secret": "Emergent ultrasound-guided pericardiocentesis + IV fluids temporarily; avoid preload-reducing drugs.",
+      "dossierBullets": {
+        "p1": [
+          "Pericardial pressure exceeds diastolic filling pressure",
+          "Inspiration -> RV fills -> septum bows into LV -> ↓ SBP (>10 mmHg)"
+        ],
+        "p2": [
+          "Beck triad + pulsus paradoxus + electrical alternans",
+          "Equalization of RA/RV/PCWP diastolic pressures"
+        ],
+        "p3": [
+          "Emergent pericardiocentesis (+ IV fluids)",
+          "Avoid diuretics and nitrates"
+        ]
+      }
+    },
+    {
+      "id": "CP06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Pericardial Disease & Arteriolosclerosis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Hyperplastic_Arteriolosclerosis",
+        "Malignant_HTN",
+        "Onion_Skinning"
+      ],
+      "shortAnswer": "Concentric smooth muscle hyperplasia ('onion-skinning')",
+      "stem": "A 47-year-old man with untreated hypertension presents with BP 226/134 mmHg, blurred vision, papilledema, and acute oliguric renal failure. Renal biopsy shows concentric laminated smooth muscle proliferation ('onion-skinning') and fibrinoid necrosis of afferent arterioles. Which vascular mechanism caused this biopsy pattern?",
+      "clue": "Contrast benign HTN/DM (hyaline arteriolosclerosis from plasma protein leak) with malignant HTN (hyperplastic arteriolosclerosis).",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Renal",
+          "name": "Serum Creatinine",
+          "value": "4.2 mg/dL",
+          "ref": "0.7–1.3 mg/dL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Severe malignant hypertension driving concentric smooth muscle proliferation and fibrinoid necrosis",
+        "Chronic mild diabetes causing non-enzymatic glycation and subendothelial protein leak",
+        "Type III immune-complex deposition in medium-sized muscular arteries"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Malignant hypertension (BP >180/120 with end-organ damage) triggers hyperplastic arteriolosclerosis—concentric smooth muscle hyperplasia ('onion-skinning') and fibrinoid necrosis that narrows arteriolar lumens and causes 'flea-bitten' kidneys.<br>Distractor exclusion: Mild DM/HTN causes homogeneous pink hyaline arteriolosclerosis; medium-vessel immune complexes describe polyarteritis nodosa.",
+      "secondOrderClue": "Malignant HTN + papilledema + AKI = Hyperplastic arteriolosclerosis ('onion-skinning' + fibrinoid necrosis).",
+      "phase1Pearl": "Extreme transmural barotrauma damages endothelium, stimulates smooth muscle proliferation, and leaks fibrin into the media.",
+      "phase2Hallmark": "Concentric 'onion-skin' arterioles + fibrinoid necrosis + petechial 'flea-bitten' renal cortex.",
+      "phase3Secret": "Lower MAP gradually (<=25% in first hour) with IV nicardipine, labetalol, or clevidipine to avoid watershed stroke.",
+      "dossierBullets": {
+        "p1": [
+          "Malignant HTN -> barotrauma -> SMC 'onion-skin' hyperplasia",
+          "Fibrinoid necrosis of arteriolar wall"
+        ],
+        "p2": [
+          "'Onion-skin' arterioles & 'flea-bitten' kidney",
+          "Papilledema + retinal hemorrhages"
+        ],
+        "p3": [
+          "IV nicardipine/labetalol: ↓ MAP <=25% in 1st hour",
+          "Avoid rapid overcorrection (watershed ischemia)"
+        ]
+      }
+    },
+    {
+      "id": "CP06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Pericardial Disease & Arteriolosclerosis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Acute_Pericarditis",
+        "Diffuse_STE_PR_Dep",
+        "Colchicine_NSAID"
+      ],
+      "shortAnswer": "Diffuse concave ST elevations with PR-segment depressions",
+      "stem": "A 31-year-old man presents 1 week after a viral URI with sharp substernal chest pain that worsens on deep inspiration and improves when sitting upright and leaning forward. A scratchy, triphasic sound is heard at the left sternal border. Which ECG pattern confirms the diagnosis?",
+      "clue": "Distinguish acute pericarditis from focal STEMI on the 12-lead ECG: look at the distribution, ST morphology, and PR segment.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Diffuse concave-upward ST-segment elevations with PR-segment depressions (and PR elevation in aVR)",
+        "Localized convex ST-segment elevations in V1–V4 with reciprocal ST depressions in II, III, aVF",
+        "Sawtooth flutter waves at 300/min in leads II, III, and aVF"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute pericarditis produces diffuse concave-up ('saddle-shaped') ST elevations across multiple vascular territories plus PR-segment depressions (reciprocal PR elevation/ST depression in aVR).<br>Distractor exclusion: Localized convex ST elevations with reciprocal depressions indicate STEMI; sawtooth waves indicate atrial flutter.",
+      "secondOrderClue": "Pleuritic pain better leaning forward + friction rub = Pericarditis -> diffuse concave STE + PR depression.",
+      "phase1Pearl": "Epicardial inflammation alters subepicardial repolarization diffusely without respecting a single coronary territory.",
+      "phase2Hallmark": "Diffuse concave STE + PR depression; pericardial friction rub best heard leaning forward at end-expiration.",
+      "phase3Secret": "Treat viral/idiopathic pericarditis with high-dose NSAIDs + colchicine x 3 months (avoid steroids early to prevent recurrence).",
+      "dossierBullets": {
+        "p1": [
+          "Viral (Coxsackie)/idiopathic epicardial inflammation",
+          "Uremia, post-MI, SLE, TB also cause"
+        ],
+        "p2": [
+          "Diffuse concave STE + PR depression (except aVR)",
+          "Triphasic pericardial friction rub"
+        ],
+        "p3": [
+          "NSAIDs + colchicine (dialysis if uremic)",
+          "Avoid early steroids (↑ relapse risk)"
+        ]
+      }
+    },
+    {
+      "id": "CP06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Pericardial Disease & Arteriolosclerosis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Constrictive_Pericarditis",
+        "Kussmaul_Sign",
+        "Pericardial_Knock"
+      ],
+      "shortAnswer": "Constrictive pericarditis",
+      "stem": "A 59-year-old man with a history of mantle chest radiation 15 years ago presents with progressive ascites, peripheral edema, and dyspnea. Exam shows a paradoxical rise in JVP on inspiration (Kussmaul sign) and an early diastolic 'pericardial knock.' Chest CT demonstrates a heavily calcified, thickened pericardium. Which diagnosis is present?",
+      "clue": "Prior radiation, TB, or cardiac surgery can encase the heart in a rigid fibrotic/calcified shell, halting mid-diastolic filling.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Constrictive pericarditis",
+        "Acute viral pericarditis",
+        "Dilated cardiomyopathy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Constrictive pericarditis creates a rigid, calcified pericardial shell causing Kussmaul sign (JVP rises on inspiration), an early diastolic pericardial knock, and 'square-root' dip-and-plateau ventricular pressure tracing.<br>Distractor exclusion: Acute pericarditis causes pleuritic pain and friction rub without chronic ascites/calcification; DCM causes S3 and chamber dilation.",
+      "secondOrderClue": "Prior chest XRT/TB + Kussmaul sign + pericardial knock + calcified pericardium = Constrictive pericarditis.",
+      "phase1Pearl": "Fibrotic/calcified pericardium prevents outward expansion during diastole, halting filling abruptly in early diastole.",
+      "phase2Hallmark": "Pericardial calcification on CXR/CT; ventricular interdependence; 'dip-and-plateau' (square-root) sign.",
+      "phase3Secret": "Loop diuretics for symptom relief; definitive treatment is surgical pericardiectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Rigid fibrotic/calcified shell (TB, XRT, prior surgery)",
+          "Abrupt halt to diastolic filling"
+        ],
+        "p2": [
+          "Kussmaul sign + early diastolic pericardial knock",
+          "Pericardial calcification on CT/CXR"
+        ],
+        "p3": [
+          "Diuretics for congestion",
+          "Surgical pericardiectomy is definitive"
+        ]
+      }
+    },
+    {
+      "id": "CP06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Pericardial Disease & Arteriolosclerosis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Hyaline_Arteriolosclerosis",
+        "Benign_Nephrosclerosis",
+        "Diabetes_HTN"
+      ],
+      "shortAnswer": "Plasma protein leakage and ECM deposition",
+      "stem": "Kidney biopsy of a 65-year-old man with long-standing benign hypertension and type 2 diabetes reveals homogeneous, pink, glassy thickening of the afferent and efferent arteriolar walls with luminal narrowing. Which mechanism produces this lesion?",
+      "clue": "Remember the key difference between hyaline arteriolosclerosis (DM + benign HTN) and hyperplastic arteriolosclerosis (malignant HTN).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Chronic endothelial stress and non-enzymatic glycation allowing plasma protein leakage into the subendothelium",
+        "Acute IgA immune-complex deposition in the glomerular mesangium",
+        "Neutrophilic transmural necrosis driven by c-ANCA autoantibodies"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hyaline arteriolosclerosis results from chronic benign HTN or DM (non-enzymatic glycation of basement membranes), causing plasma proteins to leak into the arteriolar wall and deposit as pink hyaline material.<br>Distractor exclusion: Mesangial IgA is IgA nephropathy; c-ANCA necrotizing vasculitis is GPA.",
+      "secondOrderClue": "Benign HTN/DM -> plasma protein leak -> pink glassy Hyaline arteriolosclerosis.",
+      "phase1Pearl": "DM uniquely affects BOTH afferent and efferent arterioles (causing hyperfiltration), whereas HTN mainly affects afferent arterioles.",
+      "phase2Hallmark": "Homogeneous pink glassy arteriolar wall thickening -> benign nephrosclerosis (granular 'leather-grain' kidneys).",
+      "phase3Secret": "Strict BP (<130/80) and glycemic control with ACEi/ARBs to protect glomeruli.",
+      "dossierBullets": {
+        "p1": [
+          "Plasma protein insudation + SMC ECM synthesis",
+          "DM affects BOTH afferent & efferent arterioles"
+        ],
+        "p2": [
+          "Pink glassy arteriolar thickening",
+          "Chronic renal ischemia -> benign nephrosclerosis"
+        ],
+        "p3": [
+          "ACEi/ARB + BP & glycemic control",
+          "Contrast with hyperplastic 'onion-skin' (malignant HTN)"
+        ]
+      }
+    },
+    {
+      "id": "CP06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Pericardial Disease & Arteriolosclerosis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Uremic_Pericarditis",
+        "Dialysis_Indication",
+        "No_ECG_Changes"
+      ],
+      "shortAnswer": "Initiate or intensify hemodialysis",
+      "stem": "A 58-year-old man with stage 5 CKD (BUN 118 mg/dL, creatinine 9.4 mg/dL) develops pleuritic chest pain and a loud pericardial friction rub. His ECG shows no ST-segment elevations. What is the definitive first-line treatment?",
+      "clue": "Uremic pericarditis is an absolute indication to start (or intensify) renal replacement therapy—and classically lacks epicardial inflammation on ECG.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Initiate or intensify hemodialysis",
+        "Start high-dose oral ibuprofen monotherapy",
+        "Administer IV thrombolytic therapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uremic pericarditis (often lacking diffuse ST elevations because the epicardium is spared) is an urgent indication to initiate or intensify hemodialysis.<br>Distractor exclusion: NSAIDs worsen renal function and carry bleeding risk in uremia; thrombolytics risk fatal hemopericardium.",
+      "secondOrderClue": "ESRD/BUN >100 + friction rub (often NO ST elevation) = Uremic pericarditis -> urgent dialysis.",
+      "phase1Pearl": "Retained uremic toxins induce fibrinous ('bread-and-butter') pericardial exudate.",
+      "phase2Hallmark": "Fibrinous pericarditis; ECG often lacks diffuse ST elevation.",
+      "phase3Secret": "Urgent hemodialysis (avoid NSAIDs in CKD; pericardiocentesis if tamponade).",
+      "dossierBullets": {
+        "p1": [
+          "Uremic toxins trigger fibrinous pericardial exudate",
+          "Typically spares epicardial myocytes -> normal ST segments"
+        ],
+        "p2": [
+          "BUN/Cr markedly elevated; friction rub",
+          "Classic 'bread-and-butter' fibrinous pericardium"
+        ],
+        "p3": [
+          "Urgent hemodialysis is first-line",
+          "Avoid NSAIDs in advanced CKD"
+        ]
+      }
+    },
+    {
+      "id": "CP07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Congenital Heart Disease (Shunts & Cyanosis)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Tetralogy_Of_Fallot",
+        "Tet_Spells_Squatting",
+        "Boot_Shaped_Heart"
+      ],
+      "shortAnswer": "Tetralogy of Fallot ('Tet spell')",
+      "stem": "A 9-month-old boy with episodic cyanosis becomes severely cyanotic and tachypneic while crying, then instinctively squats down, after which his color rapidly improves. Chest radiograph shows a 'boot-shaped' heart with an upturned apex and decreased pulmonary vascular markings. Which diagnosis is most likely?",
+      "clue": "Squatting increases systemic vascular resistance (afterload), forcing blood away from the aorta and across the pulmonary outflow tract to the lungs.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Tetralogy of Fallot",
+        "Transposition of the great arteries",
+        "Atrial septal defect"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tetralogy of Fallot (pulmonary stenosis, RVH, overriding aorta, VSD) causes 'Tet spells' relieved by squatting (↑ SVR -> ↓ right-to-left VSD shunt) and a 'boot-shaped' heart (coeur en sabot) from RVH.<br>Distractor exclusion: TGA causes 'egg-on-a-string' silhouette with neonatal cyanosis requiring PGE1; ASD causes a left-to-right shunt with wide fixed split S2.",
+      "secondOrderClue": "Squatting relieves cyanosis + boot-shaped heart = Tetralogy of Fallot.",
+      "phase1Pearl": "Anterosuperior displacement of the infundibular (conotruncal) septum creates RVOT obstruction and a malalignment VSD.",
+      "phase2Hallmark": "'Boot-shaped' heart on CXR; degree of RVOT/pulmonary stenosis dictates cyanosis severity.",
+      "phase3Secret": "Knee-to-chest position, 100% O2, morphine, IV fluids, phenylephrine (↑ SVR), and surgical repair.",
+      "dossierBullets": {
+        "p1": [
+          "Anterosuperior displacement of infundibular septum",
+          "4 features: RVOTO, VSD, overriding aorta, RVH"
+        ],
+        "p2": [
+          "'Boot-shaped' heart on CXR",
+          "Crescendo-decrescendo pulmonic stenosis murmur"
+        ],
+        "p3": [
+          "Squatting/knee-to-chest ↑ SVR -> ↓ R->L shunt",
+          "Associated with 22q11 DiGeorge syndrome"
+        ]
+      }
+    },
+    {
+      "id": "CP07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Congenital Heart Disease (Shunts & Cyanosis)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Eisenmenger_Syndrome",
+        "Shunt_Reversal",
+        "Unrepaired_VSD"
+      ],
+      "shortAnswer": "Pulmonary vascular remodeling reverses shunt to right-to-left",
+      "stem": "A 26-year-old man with an unrepaired large ventricular septal defect presents with new-onset cyanosis, digital clubbing, and polycythemia; his previously loud holosystolic murmur has disappeared. What hemodynamic shift explains his late cyanosis?",
+      "clue": "Chronic high-volume left-to-right shunting damages the pulmonary arterioles until pulmonary pressure exceeds systemic pressure.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Pulmonary arterial hypertrophy raises pulmonary vascular resistance above SVR, reversing the shunt to right-to-left",
+        "Spontaneous closure of the VSD causes acute left ventricular failure",
+        "Aorticopulmonary septum failure to spiral switches the aorta and pulmonary artery"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In Eisenmenger syndrome, prolonged left-to-right shunting (VSD, ASD, PDA) induces medial hypertrophy and intimal fibrosis of pulmonary arterioles -> pulmonary HTN -> RVH -> shunt reversal (right-to-left) and late cyanosis.<br>Distractor exclusion: Spontaneous VSD closure resolves the shunt without cyanosis; failure of aorticopulmonary septum to spiral causes D-TGA at birth.",
+      "secondOrderClue": "Unrepaired VSD/ASD/PDA + late cyanosis + clubbing = Eisenmenger syndrome (R->L shunt reversal).",
+      "phase1Pearl": "Chronic pulmonary overcirculation causes irreversible pulmonary arteriolar remodeling (plexiform lesions) -> PVR > SVR.",
+      "phase2Hallmark": "Clubbing, cyanosis, loud P2, polycythemia (↑ EPO), and RVH.",
+      "phase3Secret": "Surgical VSD closure is now CONTRAINDICATED (RV will fail); treat with pulmonary vasodilators or heart-lung transplant.",
+      "dossierBullets": {
+        "p1": [
+          "Chronic L->R shunt -> pulmonary arteriolar remodeling",
+          "PVR > SVR -> shunt reverses to R->L"
+        ],
+        "p2": [
+          "Late cyanosis, clubbing, polycythemia, loud P2",
+          "Disappearance of prior L->R VSD murmur"
+        ],
+        "p3": [
+          "Closing defect is CONTRAINDICATED once Eisenmenger develops",
+          "Heart-lung transplant or pulmonary vasodilators"
+        ]
+      }
+    },
+    {
+      "id": "CP07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Congenital Heart Disease (Shunts & Cyanosis)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Coarctation_Of_Aorta",
+        "Rib_Notching",
+        "Bicuspid_Aortic_Valve"
+      ],
+      "shortAnswer": "Postductal aortic coarctation (intercostal rib notching)",
+      "stem": "A 29-year-old man evaluated for refractory hypertension has BP 178/98 mmHg in both arms, BP 104/62 mmHg in his legs, weak delayed femoral pulses (brachial-femoral delay), and an early systolic ejection click. Chest X-ray reveals inferior notching of ribs 3–8. What causes the rib notching?",
+      "clue": "In adult (postductal) coarctation, blood bypasses the thoracic aortic narrowing via dilated collateral arteries running under each rib.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Vitals",
+          "name": "Right Arm BP",
+          "value": "178/98 mmHg",
+          "ref": "<120/80 mmHg",
+          "status": "high"
+        },
+        {
+          "category": "Vitals",
+          "name": "Right Leg BP",
+          "value": "104/62 mmHg",
+          "ref": ">= Arm BP",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Engorged intercostal collateral arteries eroding the inferior rib margins",
+        "Osteolytic bone metastases from secondary polycythemia",
+        "Chronic hyperparathyroidism causing subperiosteal bone resorption"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In adult postductal coarctation of the aorta, high-pressure proximal blood bypasses the narrowing through internal thoracic -> anterior/posterior intercostal collaterals, eroding the inferior surfaces of ribs 3–8 ('rib notching').<br>Distractor exclusion: Metastases and hyperparathyroidism do not produce bilateral symmetric inferior rib notching with brachial-femoral delay.",
+      "secondOrderClue": "Upper-limb HTN + weak femoral pulses + inferior rib notching = Adult coarctation (+ bicuspid aortic valve).",
+      "phase1Pearl": "Adult coarctation is distal to the left subclavian and ligamentum arteriosum; frequently associated with bicuspid aortic valve.",
+      "phase2Hallmark": "Inferior notching of ribs 3–8 and '3-sign' on CXR; CTA confirms.",
+      "phase3Secret": "Balloon angioplasty/stenting or surgical resection; screen for bicuspid aortic valve and berry aneurysms.",
+      "dossierBullets": {
+        "p1": [
+          "Postductal narrowing distal to left subclavian",
+          "Collaterals bypass via internal thoracic -> intercostals"
+        ],
+        "p2": [
+          "Inferior rib notching (ribs 3–8) & '3-sign'",
+          "Brachial-femoral delay + upper-body HTN"
+        ],
+        "p3": [
+          "Associated with bicuspid aortic valve & Turner (infantile)",
+          "Balloon angioplasty/stent or surgical repair"
+        ]
+      }
+    },
+    {
+      "id": "CP07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Congenital Heart Disease (Shunts & Cyanosis)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "PDA_Machinery",
+        "Congenital_Rubella",
+        "Indomethacin_PGE1"
+      ],
+      "shortAnswer": "Patent ductus arteriosus (PDA)",
+      "stem": "A 3-week-old premature infant has a bounding pulse, wide pulse pressure, and a continuous 'machinery-like' murmur loudest in the left infraclavicular area (peaking at S2). Which congenital defect is present, and which drug promotes closure?",
+      "clue": "A continuous machinery murmur loudest at the left infraclavicular region indicates persistent flow from aorta to pulmonary artery throughout systole and diastole.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Patent ductus arteriosus (PDA); close with indomethacin or ibuprofen",
+        "Atrial septal defect (ASD); close with alprostadil (PGE1)",
+        "Tetralogy of Fallot; close with indomethacin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: PDA (linked to prematurity and congenital rubella) produces a continuous machinery murmur at the left infraclavicular area and wide pulse pressure; NSAIDs (indomethacin/ibuprofen) block PGE2 to close it.<br>Distractor exclusion: Alprostadil (PGE1) keeps a PDA OPEN (needed in TGA/hypoplastic left heart), not closed; ASD has a wide fixed split S2.",
+      "secondOrderClue": "Premature/rubella + continuous machinery murmur = PDA -> close with indomethacin (keep open with PGE1).",
+      "phase1Pearl": "Persistently high PGE2 and hypoxia prevent ductal smooth muscle constriction after birth.",
+      "phase2Hallmark": "Continuous machinery murmur loudest at S2 in left infraclavicular area; wide pulse pressure.",
+      "phase3Secret": "Indomethacin/ibuprofen (or transcatheter/surgical ligation if refractory); late Eisenmenger causes differential cyanosis (blue toes, pink fingers).",
+      "dossierBullets": {
+        "p1": [
+          "PGE2 maintains ductal patency; ↓ PGE2 + ↑ O2 closes it",
+          "Associated with prematurity & congenital rubella"
+        ],
+        "p2": [
+          "Continuous 'machinery' murmur at left infraclavicular area",
+          "Differential cyanosis if Eisenmenger develops"
+        ],
+        "p3": [
+          "Close with indomethacin/ibuprofen",
+          "Keep open with PGE1 (alprostadil) in ductal-dependent lesions"
+        ]
+      }
+    },
+    {
+      "id": "CP07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Congenital Heart Disease (Shunts & Cyanosis)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "D_TGA_Spiral",
+        "Egg_On_String",
+        "PGE1_Survival"
+      ],
+      "shortAnswer": "Failure of the aorticopulmonary septum to spiral",
+      "stem": "A full-term newborn of a diabetic mother develops severe cyanosis within hours of birth. Chest X-ray shows a narrow mediastinum and an 'egg-on-a-string' cardiac silhouette, and echocardiography confirms D-transposition of the great arteries (aorta arising from RV, pulmonary artery from LV). Which embryologic defect caused this anomaly?",
+      "clue": "Distinguish D-TGA (aorta from RV, PA from LV = parallel circuits) from persistent truncus arteriosus (single great vessel).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Failure of the aorticopulmonary septum to spiral during neural crest migration",
+        "Complete failure of the aorticopulmonary septum to form",
+        "Failure of the endocardial cushions to fuse into the AV septum"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: D-TGA results from failure of the aorticopulmonary septum to spiral 180°, creating two parallel circulations incompatible with life unless a shunt (PDA, VSD, or ASD/PFO) is present.<br>Distractor exclusion: Complete failure of AP septum formation causes persistent truncus arteriosus; endocardial cushion failure causes AVSD (Down syndrome).",
+      "secondOrderClue": "Infant of diabetic mother + day-1 cyanosis + 'egg-on-a-string' = D-TGA (AP septum failed to spiral).",
+      "phase1Pearl": "Neural crest cells normally drive spiral septation of the truncus arteriosus; failure leaves aorta anterior/RV and PA posterior/LV.",
+      "phase2Hallmark": "'Egg-on-a-string' CXR; parallel circulations on echo.",
+      "phase3Secret": "Immediate IV PGE1 (alprostadil) to keep PDA open + balloon atrial septostomy -> arterial switch procedure.",
+      "dossierBullets": {
+        "p1": [
+          "AP septum fails to spiral -> parallel circulations",
+          "Associated with maternal diabetes"
+        ],
+        "p2": [
+          "'Egg-on-a-string' cardiac silhouette on CXR",
+          "Severe neonatal cyanosis"
+        ],
+        "p3": [
+          "Immediate IV PGE1 (alprostadil) + Rashkind septostomy",
+          "Definitive arterial switch operation"
+        ]
+      }
+    },
+    {
+      "id": "CP07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Congenital Heart Disease (Shunts & Cyanosis)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "ASD_Fixed_Split",
+        "Ostium_Secundum",
+        "Paradoxical_Embolus"
+      ],
+      "shortAnswer": "Ostium secundum ASD (wide, fixed split S2)",
+      "stem": "A 32-year-old woman with a history of migraine and an unprovoked cryptogenic stroke is found on exam to have a systolic ejection murmur at the left upper sternal border and a wide, fixed split S2 that remains constant throughout respiration. Which congenital defect explains both her exam and stroke?",
+      "clue": "A defect in the interatrial septum equalizes atrial pressures throughout the respiratory cycle, abolishing normal inspiratory S2 splitting variation and allowing venous clots to cross into the systemic circulation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Ostium secundum atrial septal defect (ASD) permitting a paradoxical embolus",
+        "Ventricular septal defect (VSD) causing a harsh holosystolic LLSB murmur",
+        "Coarctation of the aorta causing rib notching"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ASD (most commonly ostium secundum) causes continuous L->R atrial shunting -> persistent RV volume overload -> delayed pulmonic closure -> wide, fixed split S2, and predisposes to paradoxical emboli (DVT -> RA -> LA -> stroke).<br>Distractor exclusion: VSD causes a harsh holosystolic LLSB murmur without fixed split S2; coarctation causes upper-limb HTN and weak femoral pulses.",
+      "secondOrderClue": "Wide, FIXED split S2 + cryptogenic stroke = ASD (paradoxical embolus).",
+      "phase1Pearl": "Equalized RA/LA pressures eliminate normal respiratory variation in RV filling and pulmonic valve closure.",
+      "phase2Hallmark": "Wide, fixed split S2; pulmonic flow murmur; bubble study echo shows interatrial shunt.",
+      "phase3Secret": "Percutaneous device closure if significant L->R shunt or paradoxical embolism (before Eisenmenger).",
+      "dossierBullets": {
+        "p1": [
+          "Most common ASD = ostium secundum (vs. primum in Down)",
+          "Allows venous DVT to bypass lungs -> paradoxical stroke"
+        ],
+        "p2": [
+          "Wide, fixed split S2 (no respiratory variation)",
+          "Pulmonic systolic ejection flow murmur"
+        ],
+        "p3": [
+          "Transcatheter closure before Eisenmenger",
+          "Check lower-extremity Doppler for DVT"
+        ]
+      }
+    },
+    {
+      "id": "CP08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Aortic Dissection, Vasculitis & Cardiac OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Aortic_Dissection",
+        "Esmolol_First",
+        "Widened_Mediastinum"
+      ],
+      "shortAnswer": "Type A aortic dissection (IV esmolol first)",
+      "stem": "A 62-year-old man with poorly controlled hypertension presents with sudden, maximal-onset 'tearing' chest pain radiating between his scapulae. BP is 196/106 mmHg in the right arm and 154/82 mmHg in the left arm, and CXR shows a widened mediastinum. Which diagnosis and immediate pharmacologic sequence are required?",
+      "clue": "In aortic dissection, lowering blood pressure with a pure vasodilator alone triggers reflex sympathetic tachycardia that increases aortic shear stress (dP/dt). Always block heart rate FIRST.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Acute aortic dissection; give IV β-blocker (esmolol/labetalol) FIRST, then IV nicardipine if needed",
+        "Acute aortic dissection; give IV nitroprusside FIRST before any β-blocker",
+        "Acute anterior STEMI; give IV heparin and alteplase immediately"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sudden tearing chest-to-back pain, pulse/BP differential, and widened mediastinum indicate aortic dissection; start IV β-blocker (esmolol or labetalol) FIRST to reduce HR (<60) and shear stress (dP/dt) before adding nicardipine, and consult surgery emergently for Type A.<br>Distractor exclusion: Vasodilators alone cause reflex tachycardia and worsen dissection propagation; heparin/thrombolytics are lethal in aortic dissection.",
+      "secondOrderClue": "Tearing pain to back + unequal arm BPs + wide mediastinum = Dissection -> IV β-blocker FIRST.",
+      "phase1Pearl": "Hypertension/cystic medial degeneration causes an intimal tear; blood dissects into the media creating a false lumen.",
+      "phase2Hallmark": "CXR widened mediastinum; CTA (or TEE if unstable) shows intimal flap and true/false lumens.",
+      "phase3Secret": "Target HR <60 bpm and SBP 100–120 mmHg with IV esmolol/labetalol first; emergent surgery for Type A (ascending).",
+      "dossierBullets": {
+        "p1": [
+          "Intimal tear + cystic medial degeneration (HTN, Marfan)",
+          "High dP/dt propagates false lumen"
+        ],
+        "p2": [
+          "Widened mediastinum on CXR; CTA intimal flap",
+          "Arm BP/pulse differential + AR murmur if root involved"
+        ],
+        "p3": [
+          "IV β-blocker (esmolol/labetalol) FIRST, then nicardipine",
+          "Type A -> emergent surgery; Type B -> medical unless complicated"
+        ]
+      }
+    },
+    {
+      "id": "CP08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Aortic Dissection, Vasculitis & Cardiac OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Temporal_Arteritis",
+        "PMR_Blindness",
+        "Steroids_Before_Biopsy"
+      ],
+      "shortAnswer": "Granulomatous giant-cell arteritis threatening ophthalmic artery",
+      "stem": "A 72-year-old woman with morning shoulder and hip girdle stiffness (polymyalgia rheumatica) presents with new right-sided temporal headache, scalp tenderness, and jaw claudication. ESR is 98 mm/hr. Why must high-dose corticosteroids be started immediately without waiting for temporal artery biopsy?",
+      "clue": "Ophthalmic artery ischemia from granulomatous occlusion causes irreversible monocular blindness within hours—and biopsy remains positive for days to weeks after steroids begin.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Granulomatous inflammation can abruptly occlude the ophthalmic artery causing irreversible blindness, and biopsy stays positive for 1–2 weeks after steroids",
+        "Corticosteroids dissolve granulomas within 1 hour, rendering biopsy unnecessary",
+        "Low-dose aspirin alone reverses granulomatous intimal fibrosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Temporal (giant cell) arteritis (>50y females, linked to PMR) threatens irreversible ischemic optic neuropathy (ophthalmic artery); start high-dose steroids immediately—skip lesions mean a long-segment biopsy is still accurate for 1–2 weeks.<br>Distractor exclusion: Granulomas do not vanish in 1 hour; aspirin alone cannot halt granulomatous arteritis.",
+      "secondOrderClue": "Female >50y + temporal headache + jaw claudication + ↑ ESR = GCA -> IMMEDIATE steroids BEFORE biopsy.",
+      "phase1Pearl": "CD4+ Th1/Th17 granulomatous inflammation destroys the internal elastic lamina with multinucleated giant cells.",
+      "phase2Hallmark": "Elevated ESR/CRP; long-segment temporal artery biopsy shows giant cells, fragmented internal elastic lamina, and skip lesions.",
+      "phase3Secret": "Immediate high-dose prednisone (or IV methylprednisolone if visual symptoms) -> schedule long-segment biopsy within 1–2 weeks.",
+      "dossierBullets": {
+        "p1": [
+          "Large-vessel granulomatous vasculitis (carotid branches)",
+          "Skip lesions require long-segment biopsy"
+        ],
+        "p2": [
+          "Multinucleated giant cells + intimal fibrosis",
+          "Markedly elevated ESR/CRP"
+        ],
+        "p3": [
+          "Immediate steroids BEFORE biopsy to prevent blindness",
+          "50% have polymyalgia rheumatica"
+        ]
+      }
+    },
+    {
+      "id": "CP08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Aortic Dissection, Vasculitis & Cardiac OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Polyarteritis_Nodosa",
+        "HBsAg_String_Of_Pearls",
+        "Spares_Lungs"
+      ],
+      "shortAnswer": "Polyarteritis nodosa (spares the lungs)",
+      "stem": "A 38-year-old man with chronic hepatitis B presents with fever, weight loss, severe hypertension, abdominal pain after meals, palpable purpura, and foot drop (mononeuritis multiplex). Mesenteric and renal angiography demonstrates segmental microaneurysms ('string-of-pearls' sign). Which organ is classically spared, and what is the primary treatment?",
+      "clue": "Remember the classic medium-vessel vasculitis strongly linked to HBsAg+ that hits kidneys, gut, nerves, and skin while sparing one major thoracic organ.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Serology",
+          "name": "HBsAg",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Renal",
+          "name": "Serum Creatinine",
+          "value": "2.4 mg/dL",
+          "ref": "0.7–1.3 mg/dL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Lungs are spared; treat with high-dose corticosteroids plus cyclophosphamide (and HBV antivirals)",
+        "Kidneys are spared; treat with IVIG and high-dose aspirin",
+        "Coronary arteries are spared; treat with smoking cessation alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Polyarteritis nodosa (PAN) is a necrotizing medium-vessel vasculitis (30% HBsAg+) with transmural fibrinoid necrosis and 'string-of-pearls' microaneurysms that classically spares the lungs; treat with steroids + cyclophosphamide (+ HBV therapy).<br>Distractor exclusion: IVIG + aspirin treats Kawasaki disease (coronary aneurysms in children <4y); smoking cessation treats Buerger disease (thromboangiitis obliterans).",
+      "secondOrderClue": "HBsAg+ + HTN + gut pain + mononeuritis multiplex + 'string-of-pearls' = PAN (spares lungs).",
+      "phase1Pearl": "Type III HBV immune-complex deposition causes patchy transmural fibrinoid necrosis of muscular arteries.",
+      "phase2Hallmark": "Lesions of varying ages with fibrinoid necrosis; 'string-of-pearls' microaneurysms on angiography; ANCA-negative.",
+      "phase3Secret": "Corticosteroids + cyclophosphamide (plus tenofovir/entecavir if HBsAg+); avoid ACEi/angiography surprises.",
+      "dossierBullets": {
+        "p1": [
+          "Medium-vessel necrotizing vasculitis (30% HBsAg+)",
+          "Classically spares pulmonary capillaries/lungs"
+        ],
+        "p2": [
+          "Transmural fibrinoid necrosis (lesions of varying ages)",
+          "Angiography: 'string-of-pearls' microaneurysms"
+        ],
+        "p3": [
+          "Steroids + cyclophosphamide + HBV antiviral",
+          "Fatal if untreated"
+        ]
+      }
+    },
+    {
+      "id": "CP08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Aortic Dissection, Vasculitis & Cardiac OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Kawasaki_Disease",
+        "Coronary_Aneurysm",
+        "IVIG_Aspirin"
+      ],
+      "shortAnswer": "Kawasaki disease (IVIG + high-dose aspirin)",
+      "stem": "A 3-year-old boy has had a high fever (39.5°C) for 6 days despite amoxicillin, bilateral non-purulent conjunctivitis, strawberry tongue, cracked lips, cervical lymphadenopathy, and erythema/edema of the palms and soles. Which life-threatening complication must be prevented, and what is first-line therapy?",
+      "clue": "Use the CRASH & Burn mnemonic (Conjunctivitis, Rash, Adenopathy, Strawberry tongue, Hands/feet + >=5 days fever) in a child <5 years old.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Coronary artery aneurysms/thrombosis; treat with IVIG plus aspirin",
+        "Intracerebral berry aneurysm; treat with IV nimodipine",
+        "Aortic root dissection; treat with IV esmolol"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Kawasaki disease is a medium-vessel vasculitis in children <4–5 years old that preferentially damages coronary arteries (aneurysms, thrombosis, MI); treat within 10 days with IVIG + aspirin.<br>Distractor exclusion: Berry aneurysms are linked to ADPKD/Ehlers-Danlos; aortic dissection is an adult HTN/Marfan emergency.",
+      "secondOrderClue": "Child <5y + >=5d fever + CRASH = Kawasaki -> IVIG + aspirin to prevent coronary aneurysms.",
+      "phase1Pearl": "Immune-mediated necrotizing arteritis weakens the coronary media, risking ectasia, aneurysms, and thrombosis.",
+      "phase2Hallmark": "Elevated ESR/CRP, thrombocytosis (late), sterile pyuria; baseline + follow-up echocardiogram.",
+      "phase3Secret": "IVIG (single 2 g/kg dose) + high-dose aspirin acutely (only pediatric indication for aspirin despite Reye risk).",
+      "dossierBullets": {
+        "p1": [
+          "Medium-vessel arteritis targeting coronary arteries",
+          "Risk of coronary aneurysm rupture or MI"
+        ],
+        "p2": [
+          "Fever >=5d + 4/5 CRASH criteria + late desquamation",
+          "Echo monitors coronary artery Z-scores"
+        ],
+        "p3": [
+          "IVIG + aspirin (exception to pediatric aspirin rule)",
+          "Avoid live vaccines for 11 months post-IVIG"
+        ]
+      }
+    },
+    {
+      "id": "CP08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Aortic Dissection, Vasculitis & Cardiac OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Syphilitic_Aortitis",
+        "Vasa_Vasorum",
+        "Tree_Bark_Aorta"
+      ],
+      "shortAnswer": "Obliterative endarteritis of the vasa vasorum",
+      "stem": "A 66-year-old man with untreated latent syphilis dies of ascending aortic aneurysm rupture. Autopsy reveals a wrinkled, 'tree-bark' intimal appearance of the ascending thoracic aorta and aortic root dilation. Which vascular mechanism caused this thoracic aortic aneurysm?",
+      "clue": "Remember how Treponema pallidum weakens the thick ascending aortic media by starving its nutrient blood supply.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Obliterative endarteritis of the vasa vasorum causing ischemic medial necrosis and scarring",
+        "Cystic medial degeneration from fibrillin-1 (FBN1) mutation",
+        "Atherosclerotic plaque ulceration in the infrarenal abdominal aorta"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tertiary syphilis causes obliterative endarteritis of the vasa vasorum supplying the ascending thoracic aorta -> medial ischemia, elastic fiber loss, and fibrous contraction producing a 'tree-bark' intima and aortic regurgitation.<br>Distractor exclusion: FBN1 causes Marfan syndrome; atherosclerotic aneurysms classically occur in the infrarenal abdominal aorta (fewer vasa vasorum).",
+      "secondOrderClue": "3° syphilis + ascending aorta + 'tree-bark' intima = Obliterative endarteritis of vasa vasorum.",
+      "phase1Pearl": "Perivascular plasma cell/lymphocytic infiltrate narrows vasa vasorum lumens -> medial smooth muscle ischemia.",
+      "phase2Hallmark": "'Tree-bark' wrinkled intima of ascending aorta; positive FTA-ABS; aortic root dilation -> AR.",
+      "phase3Secret": "IV penicillin G for tertiary/cardiovascular syphilis and surgical repair of large ascending aneurysms.",
+      "dossierBullets": {
+        "p1": [
+          "3° syphilis: endarteritis of vasa vasorum",
+          "Ascending thoracic aorta (rich vasa vasorum)"
+        ],
+        "p2": [
+          "'Tree-bark' wrinkled intimal appearance",
+          "Aortic root dilation -> aortic regurgitation"
+        ],
+        "p3": [
+          "Positive FTA-ABS (treponemal test)",
+          "IV penicillin G + surgical aneurysm repair"
+        ]
+      }
+    },
+    {
+      "id": "CP08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Aortic Dissection, Vasculitis & Cardiac OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cardiac_OMT",
+        "T1_T5_Sympathetics",
+        "Contraindications"
+      ],
+      "shortAnswer": "Thoracic inlet, T1–T5 rib raising, OA/AA/C2",
+      "stem": "A 60-year-old man with stable, compensated NYHA class II chronic heart failure (no acute ACS, no tamponade, no fever) has left-sided T1–T5 paraspinal hypertonicity and suboccipital restriction. Which OMT approach safely balances cardiac autonomic tone and lymphatic return?",
+      "clue": "Apply cardiac viscerosomatic/parasympathetic landmarks (T1–T5 SNS, OA/AA/C2 CN X) and always open the thoracic inlet first; avoid OMT only in unstable emergencies.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Open the thoracic inlet first, then perform gentle T1–T5 rib raising and OA/AA/C2 suboccipital MFR",
+        "Perform aggressive prone thoracic HVLA before assessing stability",
+        "Avoid all OMT permanently in every patient with chronic stable heart failure"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In stable compensated CHF, opening the thoracic inlet first, followed by gentle T1–T5 rib raising (reduces cardiac sympathetic hyperactivity) and OA/AA/C2 MFR (balances CN X vagal tone), safely improves autonomic and lymphatic function.<br>Distractor exclusion: Prone thoracic HVLA is poorly tolerated/unnecessary; OMT is contraindicated in unstable ACS, tamponade, or acute decompensated shock—not stable compensated CHF.",
+      "secondOrderClue": "Stable cardiac OMT = Thoracic inlet FIRST -> T1–T5 rib raising + OA/AA/C2; defer in unstable ACS/tamponade.",
+      "phase1Pearl": "Left T1–T5 paraspinal facilitation reflects cardiac sympathetic hyperactivity; OA/AA/C2 modulates CN X vagal tone.",
+      "phase2Hallmark": "Left-sided T1–T5 boggy tissue texture changes and 2nd ICS parasternal cardiac Chapman point.",
+      "phase3Secret": "Defer OMT during acute MI, unstable arrhythmia, aortic dissection, or cardiac tamponade; use gentle indirect/MFR/rib raising when stable.",
+      "dossierBullets": {
+        "p1": [
+          "Cardiac sympathetics: T1–T5 (predominantly left)",
+          "Cardiac parasympathetics: CN X (OA/AA/C2)"
+        ],
+        "p2": [
+          "Left T1–T5 paraspinal hypertonicity",
+          "Chapman point: 2nd ICS parasternal / T2–T4"
+        ],
+        "p3": [
+          "Thoracic inlet first -> gentle rib raising -> OA/AA/C2",
+          "Contraindicated in acute MI, tamponade, dissection"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

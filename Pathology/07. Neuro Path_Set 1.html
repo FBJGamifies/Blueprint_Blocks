@@ -1,0 +1,2472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>07. Neuro Pathology — Diagnostic Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (94vw x 92dvh via external CSS) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed &amp; Re-Queued</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "07. Neuro Pathology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-9 // Neuro Pathology XR Raid",
+    "lectureTag": "Block_07_Neuro_Pathology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Vascular & CSF Pathology"
+    },
+    {
+      "id": "cat_2",
+      "label": "Neurodegenerative & White Matter"
+    },
+    {
+      "id": "cat_3",
+      "label": "Cord, Cranial & Neuro OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "STROKE & HEMORRHAGE",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 65, 105",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "HERNIATION & CSF",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "DEMENTIAS",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 55",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "MOVEMENT DISORDERS",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "DEMYELINATING & ODS",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "SPINAL CORD SYNDROMES",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "CRANIAL NERVES & VISUAL",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "SEIZURES & NEURO OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Stroke & Intracranial Hemorrhage",
+      "badgeMeta": "CP 9.1 • EDH, SDH, SAH & Stroke",
+      "etiology": "Middle meningeal artery tear (EDH), bridging vein rupture (SDH), saccular/berry aneurysm rupture (SAH), and thromboembolic/lacunar infarction.",
+      "pathogenesis": "EDH expands rapidly under arterial pressure; SDH venous shearing occurs in elderly atrophy; lacunar lipohyalinosis infarcts internal capsule/thalamus.",
+      "hallmarks": "EDH: biconvex lens-shaped hematoma respecting sutures; SDH: crescent crossing sutures; SAH: blood in basal cisterns + xanthochromia.",
+      "clinical": "EDH: lucid interval then decline; SAH: thunderclap 'worst headache of life'; MCA: contralateral face/arm > leg + aphasia/neglect.",
+      "management": "Non-contrast head CT FIRST to exclude hemorrhage before IV alteplase (<4.5h); nimodipine for SAH vasospasm. Guild Master's Secret: Non-contrast CT before tPA; nimodipine prevents SAH vasospasm."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Brainstem Strokes, Herniation & Hydrocephalus",
+      "badgeMeta": "CP 9.2 • Wallenberg, Herniation & CSF",
+      "etiology": "PICA/vertebral occlusion (Wallenberg), ASA occlusion (medial medullary), uncal/tonsillar herniation, NPH, aqueductal stenosis, and IIH.",
+      "pathogenesis": "Uncal herniation compresses ipsilateral CN III and PCA; brainstem descent tears paramedian basilar perforators (Duret hemorrhage).",
+      "hallmarks": "Wallenberg: dysphagia/hoarseness (nucleus ambiguus) + Horner + crossed pain/temp; NPH: ventriculomegaly out of proportion to sulcal atrophy.",
+      "clinical": "NPH: 'wet, wobbly, wacky' (urinary incontinence, magnetic gait, dementia); IIH: obese young woman with papilledema, ↑ LP opening pressure, normal MRI.",
+      "management": "NPH: large-volume LP tap test -> VP shunt; IIH: acetazolamide + weight loss; mannitol/hyperventilation for acute herniation. Guild Master's Secret: Nucleus ambiguus dysphagia/hoarseness distinguishes Wallenberg (PICA) from AICA."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_2",
+      "entity": "Neurodegenerative Dementias",
+      "badgeMeta": "CP 9.3 • Alzheimer, Lewy, Pick & Vascular",
+      "etiology": "Alzheimer (APP/PSEN1/APOE ε4 Aβ plaques + hyperphosphorylated tau), Lewy body (α-synuclein), Pick FTD (tau), and multi-infarct vascular dementia.",
+      "pathogenesis": "Aβ42 extracellular plaques and intracellular NFTs (tau) cause hippocampal/cortical cholinergic loss; α-synuclein aggregates in cortex + substantia nigra.",
+      "hallmarks": "Alzheimer: senile neuritic plaques + flame-shaped NFTs + cerebral amyloid angiopathy; Lewy body: eosinophilic α-synuclein inclusions; FTD: Pick bodies + knife-blade frontal/temporal atrophy.",
+      "clinical": "Alzheimer: insidious memory loss; Lewy body: visual hallucinations + fluctuating cognition + parkinsonism; FTD: early behavioral disinhibition/aphasia; Vascular: stepwise decline.",
+      "management": "Donepezil/memantine for Alzheimer; AVOID typical/high-potency antipsychotics in Lewy body dementia (severe neuroleptic sensitivity). Guild Master's Secret: Visual hallucinations + parkinsonism + severe neuroleptic sensitivity = Lewy body dementia."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Movement Disorders",
+      "badgeMeta": "CP 9.4 • Basal Ganglia & Cerebellum",
+      "etiology": "Parkinson (substantia nigra dopaminergic loss), Huntington (chr 4 CAG repeat), subthalamic hemiballismus, essential tremor, PSP, and tardive dyskinesia.",
+      "pathogenesis": "Loss of nigrostriatal dopamine ↑ indirect and ↓ direct pathway -> bradykinesia; Huntington striatal GABA/ACh atrophy causes chorea; D2 blockade upregulates striatal receptors.",
+      "hallmarks": "Parkinson: depigmented substantia nigra + Lewy bodies; Huntington: caudate atrophy ('boxcar' ventricles); Wilson: Kayser-Fleischer rings + ↓ ceruloplasmin.",
+      "clinical": "Parkinson: pill-rolling resting tremor, cogwheel rigidity, shuffling gait; Huntington: chorea + dementia + depression; Essential tremor: bilateral action tremor relieved by alcohol.",
+      "management": "Carbidopa-levodopa/pramipexole for Parkinson; propranolol/primidone for essential tremor; valbenazine/deutetrabenazine for TD. Guild Master's Secret: Action tremor improved by ethanol = essential tremor (propranolol)."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Demyelinating Disorders & ODS",
+      "badgeMeta": "CP 9.5 • MS, Leukodystrophies & PML",
+      "etiology": "Multiple sclerosis (CD4+ Th1/Th17 against myelin), Krabbe (galactocerebrosidase), MLD (arylsulfatase A), osmotic demyelination syndrome (ODS), and PML (JC virus).",
+      "pathogenesis": "Autoimmune BBB breakdown forms perivenular plaques; rapid Na+ correction (>8–10 mEq/L/24h) shrinks pontine oligodendrocytes; JC virus lyses oligodendrocytes.",
+      "hallmarks": "MS: periventricular Dawson fingers + CSF oligoclonal IgG bands; Krabbe: globoid cells; ODS: central pontine myelinolysis.",
+      "clinical": "MS: optic neuritis, INO, Uhthoff phenomenon (heat worsening); ODS: locked-in syndrome days after rapid hyponatremia correction.",
+      "management": "MS acute flare: IV methylprednisolone; DMT: ocrelizumab/natalizumab/fingolimod (screen JCV before natalizumab). Guild Master's Secret: Heat-worsened neurologic symptoms (Uhthoff) + INO = Multiple Sclerosis."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_3",
+      "entity": "Spinal Cord Syndromes",
+      "badgeMeta": "CP 9.6 • Cord Tracts & Compression",
+      "etiology": "Anterior spinal artery infarct, Brown-Séquard hemisection, B12 subacute combined degeneration, syringomyelia, ALS, and spinal epidural abscess.",
+      "pathogenesis": "ASA spares dorsal columns; syringomyelia decussating spinothalamic fibers at anterior white commissure; B12 impairs methionine synthase/methylmalonyl-CoA mutase.",
+      "hallmarks": "Syrinx: cape-like bilateral pain/temp loss + hand LMN atrophy; ALS: UMN + LMN signs with spared sensory/bowel/bladder; B12: dorsal column + lateral CST.",
+      "clinical": "Brown-Séquard: ipsilateral UMN/vibration/proprioception + contralateral pain/temp loss 1–2 levels below; Epidural abscess: fever + back pain + progressive paraparesis.",
+      "management": "Epidural abscess/cord compression: emergent MRI whole spine + IV dexamethasone/antibiotics + decompression. Guild Master's Secret: Fever + focal back pain + progressive leg weakness = spinal epidural abscess (emergent MRI)."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Cranial Nerves, Visual Fields & Horner",
+      "badgeMeta": "CP 9.7 • Bell, Horner, INO & Visual Pathways",
+      "etiology": "Bell palsy (CN VII), optic/chiasm/Meyer loop lesions, Pancoast/carotid dissection Horner syndrome, MLF INO, and PComm aneurysm CN III palsy.",
+      "pathogenesis": "CN VII peripheral lesion affects upper + lower face; MLF lesion blocks ipsilateral adduction and triggers contralateral abducting nystagmus; PComm compresses outer parasympathetic fibers.",
+      "hallmarks": "Meyer loop (temporal): contralateral superior quadrantanopia ('pie in the sky'); Carotid dissection: painful Horner + stroke risk.",
+      "clinical": "CN III PComm: 'down and out' + blown fixed pupil; Diabetic CN III ischemia: pupil-sparing ptosis/down-and-out.",
+      "management": "Bell palsy: oral prednisone within 72h + eye lubrication; PComm blown-pupil CN III: emergent CTA/MRA. Guild Master's Secret: Pupil-involving CN III palsy = PComm aneurysm until proven otherwise."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Seizures, VBI & Neuro OMT Safety",
+      "badgeMeta": "CP 9.8 • Epilepsy, Headaches & VBI",
+      "etiology": "Status epilepticus, childhood absence (3-Hz spike-wave), infantile spasms (West), temporal lobe epilepsy, and vertebrobasilar insufficiency (VBI).",
+      "pathogenesis": "T-type Ca2+ thalamic oscillations drive absence seizures; focal temporal mesial sclerosis triggers déjà vu/olfactory aura; vertebral artery compression causes Wallenberg-like VBI.",
+      "hallmarks": "Absence: 3-Hz spike-and-wave EEG; West syndrome: hypsarrhythmia; Wallenberg-extension test/cervical rotation screens VBI.",
+      "clinical": "Status epilepticus (>5 min): IV lorazepam -> fosphenytoin/levetiracetam/valproate; VBI: dizziness, diplopia, dysarthria, dysphagia, drop attacks.",
+      "management": "Positive VBI / Wallenberg test, acute stroke, or ↑ ICP = ABSOLUTE contraindication to cervical HVLA; use gentle OA/AA/C2 MFR/BLT. Guild Master's Secret: Never perform cervical HVLA in a patient with VBI symptoms or acute stroke."
+    }
+  ],
+  "questions": [
+    {
+      "id": "NP01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Stroke & Hemorrhage",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Epidural_Hematoma",
+        "Middle_Meningeal",
+        "Biconvex_CT"
+      ],
+      "shortAnswer": "Epidural hematoma (middle meningeal artery)",
+      "stem": "A 23-year-old man is struck in the right temple by a baseball, briefly loses consciousness, regains full alertness for 90 minutes, and then becomes comatose with a dilated right pupil. Head CT shows a biconvex hyperdense collection limited by cranial sutures. Which vessel ruptured?",
+      "clue": "Temporal bone trauma, lucid interval, and a lens-shaped collection respecting suture lines localize to the pterion.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Epidural hematoma (middle meningeal artery)",
+        "Subdural hematoma (bridging cortical veins)",
+        "Subarachnoid hemorrhage (berry aneurysm)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pterion fracture tears the middle meningeal artery, producing a high-pressure biconvex epidural hematoma that cannot cross suture lines and causes a classic lucid interval before uncal herniation.<br>Distractor exclusion: Bridging veins produce a crescentic subdural hematoma crossing sutures; berry aneurysms cause basal cistern SAH.",
+      "secondOrderClue": "Temple trauma + lucid interval + biconvex CT = epidural hematoma (MMA).",
+      "phase1Pearl": "Arterial bleeding strips dura from inner table of skull at the pterion.",
+      "phase2Hallmark": "Biconvex (lentiform) hyperdensity bounded by coronal/lambdoid sutures.",
+      "phase3Secret": "Emergent neurosurgical craniotomy/evacuation.",
+      "dossierBullets": {
+        "p1": [
+          "Temporal pterion fracture tears middle meningeal artery",
+          "High-pressure arterial bleed -> rapid uncal herniation"
+        ],
+        "p2": [
+          "Biconvex lens-shaped hematoma on CT",
+          "Respects cranial suture lines"
+        ],
+        "p3": [
+          "Brief LOC -> lucid interval -> rapid coma + blown pupil",
+          "Emergent craniotomy"
+        ]
+      }
+    },
+    {
+      "id": "NP01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Stroke & Hemorrhage",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Subarachnoid_Hemorrhage",
+        "Berry_Aneurysm",
+        "Xanthochromia"
+      ],
+      "shortAnswer": "Subarachnoid hemorrhage from a saccular aneurysm",
+      "stem": "A 48-year-old woman with ADPKD develops a sudden 'worst headache of my life' with nuchal rigidity and photophobia. Non-contrast CT is equivocal, so LP is performed and shows persistently elevated RBCs in tubes 1 and 4 plus yellow supernatant. What is the diagnosis?",
+      "clue": "Sudden thunderclap headache in ADPKD with xanthochromia on LP after an equivocal CT.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "CSF Xanthochromia / RBCs",
+          "value": "Positive / 45,000",
+          "ref": "Clear / <5",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Subarachnoid hemorrhage from a saccular aneurysm",
+        "Bacterial meningitis",
+        "Cavernous sinus thrombosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ruptured saccular (berry) aneurysm (associated with ADPKD, Marfan, Ehlers-Danlos, smoking, HTN) causes SAH; when early CT is negative, LP reveals non-clearing RBCs and xanthochromia (bilirubin breakdown).<br>Distractor exclusion: Meningitis shows WBC predominance and low glucose; cavernous sinus thrombosis causes cranial nerve palsies and fever.",
+      "secondOrderClue": "ADPKD + thunderclap headache + xanthochromia = SAH (berry aneurysm).",
+      "phase1Pearl": "Missing tunica media at Circle of Willis bifurcations (most commonly AComm).",
+      "phase2Hallmark": "Yellow CSF supernatant (xanthochromia) from RBC hemoglobin -> bilirubin breakdown.",
+      "phase3Secret": "CTA/angiography for coiling/clipping + oral nimodipine to prevent delayed vasospasm.",
+      "dossierBullets": {
+        "p1": [
+          "Saccular aneurysm lacks tunica media",
+          "Associated with ADPKD, HTN, smoking"
+        ],
+        "p2": [
+          "Blood in basal cisterns on CT",
+          "LP: equal RBCs tubes 1 & 4 + xanthochromia"
+        ],
+        "p3": [
+          "Give nimodipine (DHP CCB) for vasospasm",
+          "Endovascular coiling or surgical clipping"
+        ]
+      }
+    },
+    {
+      "id": "NP01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Stroke & Hemorrhage",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Subdural_Hematoma",
+        "Bridging_Veins",
+        "Cerebral_Atrophy"
+      ],
+      "shortAnswer": "Brain atrophy stretching parasagittal bridging veins",
+      "stem": "An 81-year-old man with alcohol use disorder and mild dementia develops progressive confusion and left hemiparesis 3 weeks after a minor fall. CT shows a crescentic hypodense collection crossing the right frontoparietal suture line. Why is he predisposed to this bleed?",
+      "clue": "Elderly and alcoholic patients have cortical shrinkage that places tension on veins draining into the dural sinuses.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Brain atrophy stretching parasagittal bridging veins",
+        "Hypertensive lipohyalinosis of lenticulostriate arteries",
+        "Amyloid angiopathy of cortical arterioles"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cerebral atrophy widens the subdural space and stretches bridging veins running from cortex to dural venous sinuses, so minor trauma shears them and causes a slow crescentic subdural hematoma.<br>Distractor exclusion: Lenticulostriate lipohyalinosis causes basal ganglia ICH/lacunar strokes; amyloid angiopathy causes lobar ICH.",
+      "secondOrderClue": "Elderly/alcoholic + minor fall + crescent crossing sutures = bridging vein SDH.",
+      "phase1Pearl": "Brain atrophy stretches bridging veins -> low-pressure venous bleed.",
+      "phase2Hallmark": "Crescent-shaped (concave) collection crossing suture lines.",
+      "phase3Secret": "Burr-hole evacuation if symptomatic or midline shift.",
+      "dossierBullets": {
+        "p1": [
+          "Brain atrophy (elderly/alcohol) tensions bridging veins",
+          "Minor trauma shears veins -> slow venous accumulation"
+        ],
+        "p2": [
+          "Crescentic collection crossing suture lines",
+          "Acute = hyperdense; chronic (>2–3w) = hypodense"
+        ],
+        "p3": [
+          "Gradual headache, confusion, fluctuating deficits",
+          "Burr-hole drainage if symptomatic"
+        ]
+      }
+    },
+    {
+      "id": "NP01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Stroke & Hemorrhage",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Lacunar_Stroke",
+        "Lipohyalinosis",
+        "Pure_Motor_Stroke"
+      ],
+      "shortAnswer": "Hypertensive lipohyalinosis of deep penetrating lenticulostriate arteries",
+      "stem": "A 67-year-old man with poorly controlled hypertension develops acute pure motor hemiparesis of the right face, arm, and leg without aphasia, visual field loss, or sensory deficit. What is the underlying vascular pathology?",
+      "clue": "Equal face/arm/leg motor weakness with intact cortex (no aphasia/neglect) localizes to the posterior limb of the internal capsule.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hypertensive lipohyalinosis of deep penetrating lenticulostriate arteries",
+        "Cardioembolic occlusion of the left MCA stem",
+        "Amyloid deposition in cortical leptomeningeal vessels"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic hypertension causes hyaline arteriolosclerosis/lipohyalinosis and Charcot-Bouchard microaneurysms in deep penetrating lenticulostriate arteries, producing a lacunar infarct in the posterior limb of the internal capsule.<br>Distractor exclusion: MCA stem occlusion causes aphasia and face/arm > leg weakness; amyloid angiopathy causes lobar hemorrhage.",
+      "secondOrderClue": "Chronic HTN + pure motor face/arm/leg = posterior limb internal capsule lacune (lipohyalinosis).",
+      "phase1Pearl": "Chronic HTN -> lipohyalinosis of small penetrating arteries -> lacunar cyst (<15 mm).",
+      "phase2Hallmark": "Cystic <15 mm cavity in internal capsule, thalamus, or pons.",
+      "phase3Secret": "CT to rule out ICH, acute tPA if eligible, and long-term antiplatelet + BP/statin control.",
+      "dossierBullets": {
+        "p1": [
+          "Chronic HTN causes lipohyalinosis of lenticulostriate arteries",
+          "Thalamic VPL lacune -> pure sensory stroke"
+        ],
+        "p2": [
+          "Small (<15 mm) cystic cavity on MRI/autopsy",
+          "Posterior limb internal capsule -> pure motor"
+        ],
+        "p3": [
+          "No cortical signs (no aphasia/neglect/hemianopsia)",
+          "Antiplatelet + statin + gradual BP control"
+        ]
+      }
+    },
+    {
+      "id": "NP01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Stroke & Hemorrhage",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "tPA_Window",
+        "Noncontrast_CT_First",
+        "Ischemic_Stroke"
+      ],
+      "shortAnswer": "Immediate non-contrast head CT to exclude hemorrhage",
+      "stem": "A 65-year-old woman arrives 75 minutes after acute onset of right facial droop, right arm weakness, and expressive aphasia. BP is 174/94 mmHg and glucose is 105 mg/dL. What is the immediate diagnostic step before administering alteplase?",
+      "clue": "Thrombolytics are lethal in hemorrhagic stroke; rapid imaging must exclude blood before needle-to-vein.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Immediate non-contrast head CT to exclude hemorrhage",
+        "Brain MRI with gadolinium and MRA",
+        "Lumbar puncture for xanthochromia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Immediate non-contrast head CT is mandatory before IV alteplase (<4.5 hours from last known well) to rule out intracranial hemorrhage (early ischemic stroke is often normal on CT).<br>Distractor exclusion: MRI delays thrombolysis unnecessarily; LP is contraindicated/unnecessary before CT.",
+      "secondOrderClue": "Acute stroke <4.5h -> immediate non-contrast head CT -> IV alteplase if BP <185/110.",
+      "phase1Pearl": "Ischemic penumbra remains salvageable for 4.5h (thrombectomy up to 24h in large-vessel occlusion).",
+      "phase2Hallmark": "Early CT is normal (rules out blood); liquefactive necrosis develops over days.",
+      "phase3Secret": "IV alteplase (<4.5h, BP <185/110); avoid aggressive BP lowering unless >220/120 if no tPA.",
+      "dossierBullets": {
+        "p1": [
+          "Salvageable ischemic penumbra surrounds core infarct",
+          "Rule out hypoglycemia and hemorrhage first"
+        ],
+        "p2": [
+          "Non-contrast CT excludes ICH (ischemia takes 6–24h to show)",
+          "Liquefactive necrosis + reactive gliosis later"
+        ],
+        "p3": [
+          "IV alteplase <=4.5h (keep BP <185/110)",
+          "Mechanical thrombectomy for LVO up to 24h"
+        ]
+      }
+    },
+    {
+      "id": "NP01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Stroke & Hemorrhage",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "MCA_vs_ACA",
+        "Stroke_Localization",
+        "Cortical_Territory"
+      ],
+      "shortAnswer": "Left anterior cerebral artery (ACA) occlusion",
+      "stem": "A 70-year-old man develops acute weakness and sensory loss isolated to his right lower extremity, accompanied by urinary incontinence and abulia. Face and arm strength are normal. Which vessel is occluded?",
+      "clue": "Contralateral leg > arm deficit with frontal abulia and incontinence maps to the medial cerebral hemisphere.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Left anterior cerebral artery (ACA) occlusion",
+        "Left middle cerebral artery (MCA) occlusion",
+        "Left posterior cerebral artery (PCA) occlusion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The ACA supplies the medial frontal/parietal cortex (leg homunculus, paracentral lobule for micturition, prefrontal abulia), causing contralateral leg > arm weakness and incontinence.<br>Distractor exclusion: MCA affects face/arm > leg plus aphasia/neglect; PCA causes contralateral homonymous hemianopsia with macular sparing.",
+      "secondOrderClue": "Contralateral leg > arm + urinary incontinence + abulia = ACA stroke.",
+      "phase1Pearl": "Thromboembolism occludes ACA supplying medial frontal/parietal homunculus.",
+      "phase2Hallmark": "Medial cortical liquefactive necrosis.",
+      "phase3Secret": "CT to exclude hemorrhage, acute reperfusion if eligible, and secondary stroke prevention.",
+      "dossierBullets": {
+        "p1": [
+          "ACA supplies medial frontal/parietal cortex",
+          "Paracentral lobule controls contralateral leg + bladder"
+        ],
+        "p2": [
+          "Contralateral leg > arm motor/sensory loss",
+          "Frontal abulia and urinary incontinence"
+        ],
+        "p3": [
+          "MCA = face/arm > leg + aphasia/neglect",
+          "PCA = homonymous hemianopsia (macular sparing)"
+        ]
+      }
+    },
+    {
+      "id": "NP02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Herniation & CSF",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Wallenberg_PICA",
+        "Nucleus_Ambiguus",
+        "Crossed_Sensory"
+      ],
+      "shortAnswer": "Lateral medullary (Wallenberg) syndrome from PICA occlusion",
+      "stem": "A 59-year-old man has acute vertigo, vomiting, hoarseness, dysphagia, left ptosis/miosis, loss of pain/temperature on the left face, and loss of pain/temperature on the right body. Which syndrome and artery are involved?",
+      "clue": "Crossed pain/temperature loss, ipsilateral Horner, and dysphagia/hoarseness (nucleus ambiguus) localize to the lateral medulla.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Lateral medullary (Wallenberg) syndrome from PICA occlusion",
+        "Medial medullary syndrome from ASA occlusion",
+        "Lateral pontine syndrome from AICA occlusion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: PICA (or vertebral artery) occlusion causes Wallenberg syndrome: nucleus ambiguus (dysphagia/hoarseness/↓ gag), descending sympathetics (Horner), spinal trigeminal (ipsilateral face pain/temp), spinothalamic (contralateral body pain/temp), and vestibular/inferior cerebellar peduncle (ataxia/vertigo).<br>Distractor exclusion: ASA causes contralateral hemiparesis/proprioception + ipsilateral tongue deviation; AICA causes facial paralysis (CN VII) and deafness (CN VIII).",
+      "secondOrderClue": "Dysphagia/hoarseness + Horner + crossed pain/temp = Wallenberg (PICA).",
+      "phase1Pearl": "Occlusion of vertebral artery or PICA infarcts the dorsolateral medulla.",
+      "phase2Hallmark": "Nucleus ambiguus involvement uniquely causes dysphagia/hoarseness.",
+      "phase3Secret": "Stroke workup (CTA/MRA for vertebral dissection) and aspiration precautions.",
+      "dossierBullets": {
+        "p1": [
+          "PICA/vertebral occlusion infarcts lateral medulla",
+          "Spares corticospinal tract and medial lemniscus"
+        ],
+        "p2": [
+          "Nucleus ambiguus -> dysphagia + hoarseness",
+          "Ipsilateral Horner + crossed pain/temp loss"
+        ],
+        "p3": [
+          "Assess for vertebral artery dissection after neck trauma",
+          "AICA = CN VII/VIII; ASA = CN XII + CST + ML"
+        ]
+      }
+    },
+    {
+      "id": "NP02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Herniation & CSF",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Normal_Pressure_Hydrocephalus",
+        "Wet_Wobbly_Wacky",
+        "VP_Shunt"
+      ],
+      "shortAnswer": "Normal pressure hydrocephalus (NPH)",
+      "stem": "A 73-year-old man presents with a 6-month history of broad-based magnetic gait ('feet glued to the floor'), urinary urgency/incontinence, and progressive forgetfulness. MRI shows ventriculomegaly without sulcal enlargement, and LP shows normal opening pressure. What is the diagnosis?",
+      "clue": "The triad of gait apraxia, urinary incontinence, and dementia ('wet, wobbly, wacky') with normal opening pressure.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "LP Opening Pressure",
+          "value": "14 cm H2O",
+          "ref": "10-20",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Normal pressure hydrocephalus (NPH)",
+        "Alzheimer disease",
+        "Aqueductal stenosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: NPH is a communicating hydrocephalus caused by impaired arachnoid granulation CSF reabsorption; ventriculomegaly stretches periventricular corona radiata fibers (gait/bladder/cognition) without elevated LP opening pressure.<br>Distractor exclusion: Alzheimer causes cortical/hippocampal atrophy (ex vacuo ventriculomegaly) with early memory loss before gait/incontinence; aqueductal stenosis is non-communicating with ↑ ICP.",
+      "secondOrderClue": "Magnetic gait + urinary incontinence + dementia + normal opening pressure = NPH.",
+      "phase1Pearl": "Impaired arachnoid granulation reabsorption -> enlarged ventricles stretch leg/bladder corona radiata fibers.",
+      "phase2Hallmark": "Ventriculomegaly disproportionate to sulcal widening (Evans index >0.3).",
+      "phase3Secret": "Confirm improvement after high-volume LP tap test -> ventriculoperitoneal (VP) shunt.",
+      "dossierBullets": {
+        "p1": [
+          "Communicating hydrocephalus with normal mean ICP",
+          "Stretches periventricular corticospinal/bladder fibers"
+        ],
+        "p2": [
+          "Ventriculomegaly without cortical sulcal atrophy",
+          "Normal CSF opening pressure"
+        ],
+        "p3": [
+          "High-volume LP tap test improves gait",
+          "Definitive Tx = VP shunt (gait improves most)"
+        ]
+      }
+    },
+    {
+      "id": "NP02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Herniation & CSF",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Uncal_Herniation",
+        "Duret_Hemorrhage",
+        "CN_III_PCA"
+      ],
+      "shortAnswer": "CN III, cerebral peduncle, and basilar perforator compression",
+      "stem": "A patient with a large right temporal hematoma develops a fixed dilated right pupil, right-sided hemiparesis (Kernohan notch), and bilateral extensor posturing before dying. Autopsy shows linear midbrain-pontine hemorrhages. What caused these brainstem hemorrhages?",
+      "clue": "Downward transtentorial displacement stretches and tears paramedian basilar perforating arteries.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Compression of ipsilateral CN III, contralateral cerebral peduncle, and basilar perforators",
+        "Rupture of a cerebellar AVM into the 4th ventricle",
+        "Venous thrombosis of the superior sagittal sinus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uncal herniation compresses ipsilateral CN III (blown pupil), pushes the opposite cerebral peduncle against the tentorium (Kernohan false-localizing ipsilateral hemiparesis), and tears paramedian basilar perforators -> fatal Duret hemorrhages.<br>Distractor exclusion: Cerebellar AVM and sagittal sinus thrombosis do not produce classic paramedian Duret hemorrhages.",
+      "secondOrderClue": "Uncal herniation -> blown ipsilateral pupil + Kernohan notch + Duret brainstem hemorrhages.",
+      "phase1Pearl": "Medial temporal uncus herniates over tentorial notch -> downward brainstem stretch tears basilar branches.",
+      "phase2Hallmark": "Linear/flame-shaped paramedian midbrain/pontine Duret hemorrhages.",
+      "phase3Secret": "Prevent with head elevation, mannitol/hypertonic saline, brief hyperventilation, and surgical decompression.",
+      "dossierBullets": {
+        "p1": [
+          "Uncus compresses CN III (outer parasympathetic fibers first)",
+          "Kernohan notch compresses contralateral crus cerebri"
+        ],
+        "p2": [
+          "Duret hemorrhages in midbrain/pons from torn basilar perforators",
+          "PCA compression -> occipital infarct"
+        ],
+        "p3": [
+          "Mannitol / 3% NaCl + HOB 30° + decompression",
+          "Avoid hypotonic fluids"
+        ]
+      }
+    },
+    {
+      "id": "NP02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Herniation & CSF",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Aqueductal_Stenosis",
+        "Noncommunicating_Hydrocephalus",
+        "Sunsetting_Eyes"
+      ],
+      "shortAnswer": "Aqueductal CSF obstruction (3rd to 4th ventricle)",
+      "stem": "A 3-month-old infant has rapidly increasing head circumference, bulging anterior fontanelle, and downward gaze deviation ('sunsetting eyes'). MRI reveals markedly enlarged lateral and 3rd ventricles with a normal-sized 4th ventricle. What is the mechanism?",
+      "clue": "Enlarged lateral and third ventricles sparing the fourth ventricle pinpoint a narrow congenital channel.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Obstruction of CSF flow between the 3rd and 4th ventricles",
+        "Overproduction of CSF by a 4th-ventricle choroid plexus papilloma",
+        "Failure of arachnoid granulations to absorb CSF"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Congenital aqueductal stenosis (X-linked L1CAM or post-hemorrhagic/infectious) blocks the cerebral aqueduct of Sylvius between the 3rd and 4th ventricles, causing non-communicating hydrocephalus.<br>Distractor exclusion: Choroid plexus papilloma and arachnoid granulation failure enlarge ALL four ventricles (communicating).",
+      "secondOrderClue": "Dilated lateral + 3rd ventricles with normal 4th ventricle = aqueductal stenosis.",
+      "phase1Pearl": "Obstruction of cerebral aqueduct of Sylvius -> non-communicating hydrocephalus.",
+      "phase2Hallmark": "Dilated lateral and 3rd ventricles; normal 4th ventricle.",
+      "phase3Secret": "Endoscopic third ventriculostomy (ETV) or VP shunt.",
+      "dossierBullets": {
+        "p1": [
+          "Congenital (X-linked) or acquired aqueduct obstruction",
+          "Blocks CSF exit from 3rd to 4th ventricle"
+        ],
+        "p2": [
+          "Enlarged lateral + 3rd ventricles; normal 4th",
+          "Upward gaze palsy ('sunsetting eyes') from tectal pressure"
+        ],
+        "p3": [
+          "Endoscopic third ventriculostomy (ETV) or VP shunt",
+          "Emergency LP is contraindicated in obstructive hydrocephalus"
+        ]
+      }
+    },
+    {
+      "id": "NP02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Herniation & CSF",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "IIH_Pseudotumor",
+        "Acetazolamide",
+        "Papilledema_Vision"
+      ],
+      "shortAnswer": "IIH treated with weight loss and acetazolamide",
+      "stem": "A 26-year-old woman with BMI 36 kg/m2 presents with daily pulsatile headaches, transient visual obscurations, and bilateral papilledema. Brain MRI/MRV is normal. LP shows opening pressure 34 cm H2O with normal CSF protein/cells. What is the diagnosis and first-line treatment?",
+      "clue": "Obese woman of childbearing age with papilledema, normal MRI/MRV, and high opening pressure.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "LP Opening Pressure",
+          "value": "34 cm H2O",
+          "ref": "10-20",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Idiopathic intracranial hypertension treated with weight loss and acetazolamide",
+        "Normal pressure hydrocephalus treated with VP shunt",
+        "Cavernous sinus thrombosis treated with heparin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Idiopathic intracranial hypertension (pseudotumor cerebri) presents in young obese women (associated with vitamin A/isotretinoin, tetracyclines) with papilledema, CN VI palsy, normal MRI/MRV, and opening pressure >25 cm H2O; treat with weight loss and acetazolamide.<br>Distractor exclusion: NPH has normal opening pressure; CST has abnormal MRV and fever.",
+      "secondOrderClue": "Young obese woman + papilledema + normal MRI + OP >25 cm H2O = IIH -> weight loss + acetazolamide.",
+      "phase1Pearl": "Impaired CSF outflow or venous sinus compliance increases ICP without a mass lesion.",
+      "phase2Hallmark": "Normal ventricles/MRI; flattened posterior globes/empty sella; bilateral papilledema.",
+      "phase3Secret": "Weight loss + acetazolamide (CA inhibitor ↓ CSF production); optic nerve sheath fenestration if vision threatened.",
+      "dossierBullets": {
+        "p1": [
+          "Associated with obesity, isotretinoin/vit A, tetracyclines",
+          "Always obtain MRV to exclude venous sinus thrombosis"
+        ],
+        "p2": [
+          "Normal MRI/ventricles + papilledema + CN VI palsy",
+          "LP opening pressure >25 cm H2O with normal CSF"
+        ],
+        "p3": [
+          "Weight loss + acetazolamide first-line",
+          "Optic nerve sheath fenestration or shunt if vision fails"
+        ]
+      }
+    },
+    {
+      "id": "NP02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Herniation & CSF",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Tonsillar_Herniation",
+        "Cushing_Triad",
+        "LP_Contraindication"
+      ],
+      "shortAnswer": "Mannitol/3% saline, HOB 30°, decompression (no LP)",
+      "stem": "A patient with a posterior fossa mass develops bradycardia (44/min), BP 198/108 mmHg, irregular Cheyne-Stokes respirations, and impending respiratory arrest. What is the immediate management?",
+      "clue": "Hypertension, bradycardia, and irregular breathing (Cushing triad) signal critical ↑ ICP and impending tonsillar herniation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IV mannitol/3% saline, head-of-bed elevation, and neurosurgical decompression (avoid LP)",
+        "Immediate diagnostic lumbar puncture to measure opening pressure",
+        "Rapid IV nitroprusside to drop BP to 110/70 mmHg"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cushing triad indicates brainstem compression and impending cerebellar tonsillar herniation into the foramen magnum; immediately elevate HOB 30°, give hyperosmolar therapy (mannitol/3% NaCl), briefly hyperventilate, and call neurosurgery—NEVER perform LP.<br>Distractor exclusion: LP precipitates fatal tonsillar herniation; aggressive BP lowering drops cerebral perfusion pressure (CPP = MAP - ICP).",
+      "secondOrderClue": "Cushing triad (HTN + bradycardia + irregular RR) -> mannitol/3% NaCl + HOB 30°; NEVER LP.",
+      "phase1Pearl": "High ICP compresses medullary vasomotor center -> sympathetic HTN -> baroreceptor bradycardia.",
+      "phase2Hallmark": "Cerebellar tonsils herniate through foramen magnum, compressing medulla.",
+      "phase3Secret": "Hyperosmolar therapy + HOB 30° + decompression; preserve CPP.",
+      "dossierBullets": {
+        "p1": [
+          "Cushing reflex: ↑ ICP -> ↓ CPP -> SNS surge -> reflex bradycardia",
+          "Tonsillar herniation compresses medullary respiratory centers"
+        ],
+        "p2": [
+          "Cerebellar tonsillar coning at foramen magnum",
+          "HTN + bradycardia + irregular respirations"
+        ],
+        "p3": [
+          "HOB 30° + mannitol/3% NaCl + neurosurgery",
+          "LP is strictly contraindicated"
+        ]
+      }
+    },
+    {
+      "id": "NP03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Dementias",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Alzheimer_Disease",
+        "Beta_Amyloid_Tau",
+        "Nucleus_Basalis"
+      ],
+      "shortAnswer": "Alzheimer disease",
+      "stem": "A 78-year-old woman has a 4-year history of progressive short-term memory loss, getting lost in her neighborhood, and inability to manage finances. Brain autopsy shows diffuse cortical atrophy, extracellular amyloid plaques, and intracellular flame-shaped neurofibrillary tangles. What is the diagnosis?",
+      "clue": "Insidious memory loss with extracellular Aβ plaques and intracellular hyperphosphorylated tau tangles.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Alzheimer disease",
+        "Frontotemporal dementia (Pick disease)",
+        "Lewy body dementia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Alzheimer disease (#1 cause of dementia) features extracellular β-amyloid (Aβ42) neuritic plaques, intracellular hyperphosphorylated tau neurofibrillary tangles, and degeneration of ACh neurons in the nucleus basalis of Meynert.<br>Distractor exclusion: FTD shows Pick bodies and early behavioral/language changes; Lewy body shows α-synuclein and early visual hallucinations.",
+      "secondOrderClue": "Insidious memory loss + Aβ plaques + tau NFTs = Alzheimer disease.",
+      "phase1Pearl": "APP cleavage by β/γ-secretase -> Aβ42 plaques; APOE ε4 ↑ risk (APOE ε2 protective); trisomy 21 APP.",
+      "phase2Hallmark": "Cortical atrophy (narrow gyri, wide sulci), Aβ neuritic plaques, tau NFTs, amyloid angiopathy.",
+      "phase3Secret": "AChE inhibitors (donepezil, rivastigmine, galantamine) and NMDA antagonist (memantine).",
+      "dossierBullets": {
+        "p1": [
+          "Aβ42 plaques + hyperphosphorylated tau NFTs",
+          "Loss of ACh in nucleus basalis of Meynert"
+        ],
+        "p2": [
+          "Hippocampal/cortical atrophy + amyloid angiopathy",
+          "Trisomy 21 (APP on chr 21) causes early-onset AD"
+        ],
+        "p3": [
+          "Donepezil/rivastigmine/galantamine + memantine",
+          "Donepezil does not halt progression"
+        ]
+      }
+    },
+    {
+      "id": "NP03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Dementias",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Lewy_Body_Dementia",
+        "Alpha_Synuclein",
+        "Neuroleptic_Sensitivity"
+      ],
+      "shortAnswer": "Dementia with Lewy bodies (avoid haloperidol)",
+      "stem": "A 72-year-old man has fluctuating attention, well-formed visual hallucinations of small animals, and mild symmetric bradykinesia and rigidity that started concurrently with his cognitive decline. What is the diagnosis and key medication warning?",
+      "clue": "Fluctuating cognition, early visual hallucinations, and parkinsonism within 1 year of dementia onset.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Dementia with Lewy bodies (avoid haloperidol)",
+        "Alzheimer disease (start haloperidol)",
+        "Vascular dementia (start aspirin)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Dementia with Lewy bodies is an α-synucleinopathy featuring fluctuating cognition, vivid visual hallucinations, REM sleep behavior disorder, and parkinsonism; patients have severe neuroleptic sensitivity, so avoid typical antipsychotics.<br>Distractor exclusion: Alzheimer lacks early visual hallucinations/parkinsonism; vascular dementia progresses stepwise.",
+      "secondOrderClue": "Visual hallucinations + fluctuating cognition + parkinsonism = Lewy body dementia -> AVOID antipsychotics.",
+      "phase1Pearl": "Cortical and nigral intracellular α-synuclein (Lewy) inclusions.",
+      "phase2Hallmark": "Eosinophilic round cytoplasmic α-synuclein inclusions in cortex and substantia nigra.",
+      "phase3Secret": "Rivastigmine/donepezil for cognition; quetiapine or pimavanserin only if psychosis is refractory.",
+      "dossierBullets": {
+        "p1": [
+          "Cortical + nigrostriatal α-synuclein Lewy bodies",
+          "Dementia precedes or coincides with parkinsonism (<1y)"
+        ],
+        "p2": [
+          "Eosinophilic cytoplasmic α-synuclein inclusions",
+          "Severe sensitivity to D2-blocking antipsychotics"
+        ],
+        "p3": [
+          "AChE inhibitors improve hallucinations/cognition",
+          "Strictly avoid haloperidol/risperidone"
+        ]
+      }
+    },
+    {
+      "id": "NP03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Dementias",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Pick_Disease_FTD",
+        "Knife_Blade_Atrophy",
+        "Tau_Pick_Bodies"
+      ],
+      "shortAnswer": "Frontotemporal lobar degeneration with round tau-positive Pick bodies",
+      "stem": "A 58-year-old man develops progressive personality changes, hyperorality, inappropriate jokes, and loss of empathy while memory remains intact. MRI shows severe focal 'knife-blade' atrophy of the frontal and anterior temporal lobes. What is the histology?",
+      "clue": "Early behavioral disinhibition and aphasia before age 65 with spared parietal/occipital cortex.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Frontotemporal lobar degeneration with round tau-positive Pick bodies",
+        "Extracellular Aβ42 plaques and hippocampal NFTs",
+        "Spongiform vacuolation without inflammation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Frontotemporal dementia (Pick disease) causes focal frontal/anterior temporal 'knife-blade' atrophy with round intraneuronal tau-positive Pick bodies and ballooned Pick cells.<br>Distractor exclusion: Aβ plaques characterize Alzheimer; spongiform change characterizes CJD.",
+      "secondOrderClue": "Early disinhibition/aphasia (<65y) + knife-blade frontal/temporal atrophy = Pick disease (tau).",
+      "phase1Pearl": "Tau or TDP-43 aggregation selectively degenerates frontal and anterior temporal lobes.",
+      "phase2Hallmark": "Round argyrophilic tau+ Pick bodies; severe frontal/temporal 'knife-blade' atrophy sparing posterior cortex.",
+      "phase3Secret": "Supportive care and SSRIs for behavioral symptoms (AChE inhibitors are ineffective and may worsen agitation).",
+      "dossierBullets": {
+        "p1": [
+          "Focal frontal and anterior temporal degeneration",
+          "Tau (Pick bodies) or TDP-43 inclusions"
+        ],
+        "p2": [
+          "'Knife-blade' gyral atrophy",
+          "Round intraneuronal argyrophilic Pick bodies"
+        ],
+        "p3": [
+          "Early personality/language change with intact memory",
+          "SSRIs for disinhibition; avoid AChE inhibitors"
+        ]
+      }
+    },
+    {
+      "id": "NP03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Dementias",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Vascular_Dementia",
+        "Stepwise_Decline",
+        "Multi_Infarct"
+      ],
+      "shortAnswer": "Cumulative multifocal ischemic infarcts from hypertension and atherosclerosis",
+      "stem": "A 76-year-old man with hypertension, diabetes, and prior strokes experiences abrupt drops in executive function and gait every few months, followed by plateaus ('stepwise' decline). What is the mechanism of his dementia?",
+      "clue": "Abrupt worsening followed by plateaus in a patient with vascular risk factors reflects discrete ischemic events.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Cumulative multifocal ischemic infarcts from hypertension and atherosclerosis",
+        "Cortical amyloid plaque deposition from APOE ε4",
+        "Prion conversion of α-helices to β-pleated sheets"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vascular (multi-infarct) dementia is the #2 cause of dementia and results from cumulative cortical/subcortical infarcts (atherosclerosis, lipohyalinosis, cardioembolism) causing stepwise cognitive decline.<br>Distractor exclusion: AD and prion diseases cause continuous progressive decline.",
+      "secondOrderClue": "Stepwise cognitive decline + vascular risk factors = multi-infarct vascular dementia.",
+      "phase1Pearl": "Recurrent ischemic strokes/lacunes damage executive frontostriatal circuits.",
+      "phase2Hallmark": "Multiple small/large infarcts and periventricular white matter leukoaraiosis.",
+      "phase3Secret": "Aggressive vascular risk control (BP, statin, antiplatelet/anticoagulant for AFib).",
+      "dossierBullets": {
+        "p1": [
+          "Multifocal cortical/lacunar infarcts",
+          "HTN, DM, smoking, AFib are primary drivers"
+        ],
+        "p2": [
+          "Stepwise decline with focal neurologic deficits",
+          "White matter hyperintensities + old lacunes on MRI"
+        ],
+        "p3": [
+          "#2 cause of dementia overall",
+          "Control BP, lipids, glucose, and antiplatelets"
+        ]
+      }
+    },
+    {
+      "id": "NP03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Dementias",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Amyloid_Angiopathy",
+        "Lobar_ICH",
+        "Congo_Red"
+      ],
+      "shortAnswer": "Cerebral amyloid angiopathy (β-amyloid in cortical vessels)",
+      "stem": "A 79-year-old normotensive man with mild Alzheimer dementia develops acute headache and left hemianopsia. CT shows a right occipital lobar hemorrhage. Biopsy of leptomeningeal vessels shows apple-green birefringence on Congo red stain. What is the diagnosis?",
+      "clue": "Recurrent lobar (cortical) hemorrhage in a normotensive elderly patient with Congo red vessel staining.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Cerebral amyloid angiopathy (β-amyloid in cortical vessels)",
+        "Hypertensive Charcot-Bouchard basal ganglia hemorrhage",
+        "Mycotic aneurysm from endocarditis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cerebral amyloid angiopathy (CAA) deposits β-amyloid in media/adventitia of cortical and leptomeningeal vessels, weakening them and causing recurrent lobar hemorrhages in normotensive elderly patients.<br>Distractor exclusion: Hypertensive ICH occurs in deep structures (basal ganglia, thalamus, pons, cerebellum); mycotic aneurysms are infectious.",
+      "secondOrderClue": "Normotensive elderly + lobar ICH + Congo red vessels = cerebral amyloid angiopathy.",
+      "phase1Pearl": "Aβ40/42 deposition weakens cortical/leptomeningeal small arteries.",
+      "phase2Hallmark": "Congo red apple-green birefringence in cortical vessel walls; cortical microbleeds on MRI.",
+      "phase3Secret": "Supportive BP control and AVOID anticoagulants/antiplatelets when possible.",
+      "dossierBullets": {
+        "p1": [
+          "β-amyloid deposits in cortical/leptomeningeal vessels",
+          "Distinct from hypertensive deep basal ganglia ICH"
+        ],
+        "p2": [
+          "Apple-green birefringence on Congo red",
+          "Lobar hemorrhage (occipital/parietal) + microbleeds"
+        ],
+        "p3": [
+          "Avoid anticoagulation if possible",
+          "Frequent cause of lobar ICH in elderly"
+        ]
+      }
+    },
+    {
+      "id": "NP03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Dementias",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Reversible_Dementia",
+        "B12_TSH_RPR",
+        "Dementia_Workup"
+      ],
+      "shortAnswer": "Serum TSH, vitamin B12, RPR/syphilis, and brain MRI",
+      "stem": "A 66-year-old woman presents with 8 months of progressive memory loss and apathy. Before diagnosing a primary neurodegenerative dementia, which routine reversible-cause workup is mandatory?",
+      "clue": "Always exclude metabolic, nutritional, infectious, and structural mimics before labeling irreversible dementia.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Screening",
+          "name": "TSH / Vitamin B12",
+          "value": "Check baseline",
+          "ref": "Exclude reversible",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Serum TSH, vitamin B12, RPR/syphilis, and brain MRI",
+        "Immediate brain biopsy and CSF 14-3-3 protein",
+        "Empiric IV methylprednisolone for 5 days"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Standard dementia evaluation screens for reversible causes with TSH (hypothyroidism), vitamin B12, depression screening (pseudodementia), RPR/HIV if indicated, and structural brain imaging (CT/MRI for SDH, NPH, tumor).<br>Distractor exclusion: Brain biopsy and 14-3-3 are for rapid CJD/vasculitis; steroids treat autoimmune encephalitis.",
+      "secondOrderClue": "New dementia workup -> TSH, B12, depression screen, brain MRI (and RPR/HIV if risk).",
+      "phase1Pearl": "Hypothyroidism, B12 deficiency, depression, NPH, and neurosyphilis mimic neurodegenerative dementia.",
+      "phase2Hallmark": "Exclude structural masses, SDH, and ventriculomegaly on MRI.",
+      "phase3Secret": "Treat underlying reversible cause; re-evaluate cognition after correction.",
+      "dossierBullets": {
+        "p1": [
+          "Rule out metabolic, infectious, and structural mimics",
+          "Depression ('pseudodementia') shows 'I don't know' answers"
+        ],
+        "p2": [
+          "MRI excludes SDH, tumor, NPH, infarcts",
+          "Check CBC, CMP, TSH, vitamin B12"
+        ],
+        "p3": [
+          "Screen for depression in all dementia evaluations",
+          "Correct reversible causes before starting AChE-i"
+        ]
+      }
+    },
+    {
+      "id": "NP04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Movement Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Parkinson_Disease",
+        "Substantia_Nigra",
+        "Lewy_Bodies"
+      ],
+      "shortAnswer": "Parkinson disease (nigrostriatal dopaminergic loss)",
+      "stem": "A 69-year-old man has a unilateral 4-Hz 'pill-rolling' resting tremor that improves when reaching for a cup, cogwheel rigidity, and a shuffling festinating gait with micrographia. Autopsy would show depigmentation of the substantia nigra and eosinophilic inclusions. What is the diagnosis?",
+      "clue": "TRAP (Tremor at rest, Rigidity, Akinesia/bradykinesia, Postural instability) with pigmented midbrain loss.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Parkinson disease (nigrostriatal dopaminergic loss)",
+        "Essential tremor",
+        "Huntington disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Parkinson disease destroys dopaminergic neurons in the substantia nigra pars compacta, causing TRAP motor signs and intraneuronal α-synuclein Lewy bodies.<br>Distractor exclusion: Essential tremor is an action/postural tremor; Huntington causes chorea and caudate atrophy.",
+      "secondOrderClue": "Resting pill-rolling tremor + cogwheel rigidity + bradykinesia = Parkinson (nigral Lewy bodies).",
+      "phase1Pearl": "Loss of nigrostriatal dopamine ↓ direct (D1) and ↑ indirect (D2) pathways -> ↑ thalamic inhibition.",
+      "phase2Hallmark": "Depigmentation of substantia nigra pars compacta + eosinophilic Lewy bodies (α-synuclein).",
+      "phase3Secret": "Carbidopa-levodopa (most effective) or dopamine agonists (pramipexole/ropinirole) in younger patients.",
+      "dossierBullets": {
+        "p1": [
+          "Nigrostriatal DA loss inhibits thalamocortical drive",
+          "Direct (D1) ↓ and indirect (D2) ↑"
+        ],
+        "p2": [
+          "Substantia nigra depigmentation",
+          "Intracytoplasmic α-synuclein Lewy bodies"
+        ],
+        "p3": [
+          "Carbidopa-levodopa is gold standard",
+          "Add benztropine for refractory resting tremor"
+        ]
+      }
+    },
+    {
+      "id": "NP04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Movement Disorders",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Huntington_Disease",
+        "Caudate_Atrophy",
+        "CAG_Anticipation"
+      ],
+      "shortAnswer": "Huntington disease (CAG trinucleotide repeat)",
+      "stem": "A 41-year-old man presents with involuntary writhing dance-like movements of his limbs, irritability, and progressive dementia. His father developed similar symptoms at age 52. Brain MRI shows marked atrophy of the caudate heads with 'boxcar' lateral ventricles. What is the diagnosis?",
+      "clue": "Autosomal dominant chorea, dementia, and earlier age of onset in offspring (anticipation) with caudate atrophy.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Huntington disease (CAG trinucleotide repeat)",
+        "Wilson disease",
+        "Sydenham chorea"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Huntington disease is an AD CAG repeat expansion (>36–40 repeats) in *HTT* on chromosome 4, showing paternal anticipation and striatal (caudate/putamen) GABAergic/cholinergic neuron loss.<br>Distractor exclusion: Wilson is AR *ATP7B* with liver disease and Kayser-Fleischer rings; Sydenham is post-GABHS in children.",
+      "secondOrderClue": "AD chorea + anticipation + caudate 'boxcar' ventricles = Huntington (chr 4 CAG).",
+      "phase1Pearl": "Paternal spermatogenesis expands CAG repeats -> earlier onset (anticipation); ↓ striatal GABA/ACh, ↑ DA.",
+      "phase2Hallmark": "Severe bilateral caudate/putamen atrophy creating 'boxcar' frontal horns.",
+      "phase3Secret": "Tetrabenazine/deutetrabenazine (VMAT2 inhibitors) for chorea + SSRIs; genetic counseling.",
+      "dossierBullets": {
+        "p1": [
+          "AD CAG repeat on chr 4 (HTT gene)",
+          "Paternal anticipation; ↓ GABA/ACh in striatum"
+        ],
+        "p2": [
+          "Caudate head atrophy -> 'boxcar' ventricles",
+          "Neuronal intranuclear huntingtin inclusions"
+        ],
+        "p3": [
+          "VMAT2 inhibitors (tetrabenazine) for chorea",
+          "High suicide risk -> screen depression"
+        ]
+      }
+    },
+    {
+      "id": "NP04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Movement Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Hemiballismus",
+        "Subthalamic_Nucleus",
+        "Lacunar_Stroke"
+      ],
+      "shortAnswer": "Contralateral subthalamic nucleus lacunar infarction",
+      "stem": "A 74-year-old hypertensive man suddenly develops wild, violent flinging movements of his left arm and left leg. Which brain structure was damaged?",
+      "clue": "Sudden unilateral wild flinging movements ('ballismus') map to a single deep basal ganglia nucleus.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Contralateral subthalamic nucleus lacunar infarction",
+        "Ipsilateral substantia nigra pars compacta",
+        "Contralateral globus pallidus externa"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Damage (usually lacunar stroke) to the contralateral subthalamic nucleus (STN) removes excitatory drive to GPi, disinhibiting the thalamus and causing sudden contralateral hemiballismus.<br>Distractor exclusion: Substantia nigra loss causes bradykinesia; GPe lesion alone does not produce classic hemiballismus.",
+      "secondOrderClue": "Sudden contralateral wild flinging movements = contralateral subthalamic nucleus lesion.",
+      "phase1Pearl": "STN normally excites GPi (indirect pathway); STN loss disinhibits VA/VL thalamus.",
+      "phase2Hallmark": "Small lacunar infarct in the contralateral subthalamic nucleus.",
+      "phase3Secret": "Supportive care, vascular risk control, and D2 blockers/VMAT2 inhibitors if disabling.",
+      "dossierBullets": {
+        "p1": [
+          "STN excites GPi -> inhibits thalamus",
+          "STN infarct removes indirect brake -> hyperkinesia"
+        ],
+        "p2": [
+          "Contralateral subthalamic nucleus lacune",
+          "Violent proximal flinging movements"
+        ],
+        "p3": [
+          "Often improves spontaneously over weeks",
+          "Treat disabling movements with D2 blocker / VMAT2i"
+        ]
+      }
+    },
+    {
+      "id": "NP04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Movement Disorders",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Wilson_Disease",
+        "ATP7B_Copper",
+        "Kayser_Fleischer"
+      ],
+      "shortAnswer": "Defective ATP7B biliary copper and ceruloplasmin transport",
+      "stem": "A 21-year-old man presents with dysarthria, wing-beating tremor, dystonia, and elevated AST/ALT. Slit-lamp exam reveals brownish-gold Kayser-Fleischer rings in Descemet membrane, and serum ceruloplasmin is 6 mg/dL. What is the molecular defect?",
+      "clue": "Young-onset movement disorder + liver disease + corneal copper rings + low ceruloplasmin.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Metabolic",
+          "name": "Ceruloplasmin / 24h Urine Cu",
+          "value": "6 mg/dL / 210 μg",
+          "ref": "20-40 / <40",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Defective ATP7B hepatocyte copper transport into bile and ceruloplasmin",
+        "HFE-mediated excess duodenal iron absorption",
+        "α1-antitrypsin misfolding in hepatocyte ER"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Wilson disease is an AR mutation in *ATP7B* (chr 13) impairing copper incorporation into apoceruloplasmin and biliary copper excretion, causing toxic copper accumulation in liver, lentiform nuclei, and cornea.<br>Distractor exclusion: *HFE* causes hemochromatosis; α1-AT causes cirrhosis + panacinar emphysema.",
+      "secondOrderClue": "Young liver + basal ganglia + Kayser-Fleischer rings + ↓ ceruloplasmin = Wilson (ATP7B).",
+      "phase1Pearl": "Mutant ATP7B -> ↓ biliary Cu excretion + ↓ ceruloplasmin -> ↑ free serum/urine Cu.",
+      "phase2Hallmark": "Copper in Descemet membrane (Kayser-Fleischer rings) + putamen/globus pallidus cavitation.",
+      "phase3Secret": "Copper chelation (penicillamine or trientine) + oral zinc (blocks gut copper absorption).",
+      "dossierBullets": {
+        "p1": [
+          "AR ATP7B mutation on chr 13",
+          "Failure to excrete Cu in bile or load ceruloplasmin"
+        ],
+        "p2": [
+          "Kayser-Fleischer rings on slit lamp",
+          "Lentiform nucleus degeneration + cirrhosis"
+        ],
+        "p3": [
+          "Penicillamine/trientine chelation + zinc",
+          "Measure 24h urine copper for diagnosis"
+        ]
+      }
+    },
+    {
+      "id": "NP04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Movement Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Essential_Tremor",
+        "Propranolol_Primidone",
+        "Action_Tremor"
+      ],
+      "shortAnswer": "Propranolol (or primidone)",
+      "stem": "A 46-year-old surgeon has a bilateral 8-Hz postural and kinetic tremor of his hands when holding instruments or writing. His father had the same tremor, and a glass of wine noticeably steadies his hands. What is the first-line pharmacotherapy?",
+      "clue": "Bilateral action/postural tremor with autosomal dominant family history and alcohol responsiveness.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Propranolol (or primidone)",
+        "Carbidopa-levodopa",
+        "Benztropine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Essential tremor is an AD bilateral action/postural tremor (hands, head, voice) that improves with small amounts of alcohol; first-line treatments are propranolol (nonselective β-blocker) or primidone.<br>Distractor exclusion: Carbidopa-levodopa and benztropine treat Parkinson resting tremor.",
+      "secondOrderClue": "Bilateral action tremor + family history + alcohol relief = essential tremor -> propranolol/primidone.",
+      "phase1Pearl": "Cerebellothalamocortical circuit oscillation (normal substantia nigra).",
+      "phase2Hallmark": "No Lewy bodies or basal ganglia degeneration.",
+      "phase3Secret": "Propranolol (avoid in asthma) or primidone; deep brain stimulation (VIM thalamus) if refractory.",
+      "dossierBullets": {
+        "p1": [
+          "AD cerebello-thalamo-cortical oscillation",
+          "Improves with ethanol"
+        ],
+        "p2": [
+          "Symmetric postural/kinetic tremor (6–12 Hz)",
+          "Absent resting tremor or rigidity"
+        ],
+        "p3": [
+          "Propranolol or primidone first-line",
+          "VIM thalamic DBS for refractory tremor"
+        ]
+      }
+    },
+    {
+      "id": "NP04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Movement Disorders",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Progressive_Supranuclear_Palsy",
+        "Vertical_Gaze_Palsy",
+        "Tauopathy"
+      ],
+      "shortAnswer": "Progressive supranuclear palsy (PSP)",
+      "stem": "A 68-year-old man has recurrent backward falls within the first year of symptom onset, axial rigidity, and inability to look down while descending stairs. MRI shows midbrain tegmental atrophy ('hummingbird sign'). Carbidopa-levodopa provides minimal benefit. What is the diagnosis?",
+      "clue": "Early backward falls, vertical gaze palsy (downgaze first), and poor levodopa response.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Progressive supranuclear palsy (PSP)",
+        "Idiopathic Parkinson disease",
+        "Normal pressure hydrocephalus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Progressive supranuclear palsy (PSP) is a 4R-tauopathy causing early postural instability (backward falls), vertical supranuclear gaze palsy (especially downward), axial rigidity, and midbrain atrophy ('hummingbird sign').<br>Distractor exclusion: Parkinson responds well to levodopa and falls occur late; NPH causes magnetic gait and ventriculomegaly.",
+      "secondOrderClue": "Early backward falls + vertical gaze palsy + midbrain hummingbird sign = PSP (tauopathy).",
+      "phase1Pearl": "Tau neurofibrillary tangles in midbrain, basal ganglia, and subthalamic nucleus.",
+      "phase2Hallmark": "Midbrain tegmentum atrophy ('hummingbird' / 'penguin' sign on sagittal MRI).",
+      "phase3Secret": "Poor response to levodopa; supportive physical therapy, weighted walkers, and fall prevention.",
+      "dossierBullets": {
+        "p1": [
+          "4R-tauopathy affecting midbrain and basal ganglia",
+          "Destroys vertical gaze center (riMLF)"
+        ],
+        "p2": [
+          "Midbrain 'hummingbird' atrophy on sagittal MRI",
+          "Globose tau neurofibrillary tangles"
+        ],
+        "p3": [
+          "Early backward falls + vertical gaze palsy",
+          "Poor/minimal response to levodopa"
+        ]
+      }
+    },
+    {
+      "id": "NP05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Demyelinating & ODS",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Multiple_Sclerosis",
+        "Oligoclonal_Bands",
+        "Dawson_Fingers"
+      ],
+      "shortAnswer": "Multiple sclerosis",
+      "stem": "A 28-year-old woman presents with painful monocular vision loss (Marcus Gunn pupil) 6 months after an episode of transient right-leg numbness. Brain MRI shows ovoid periventricular white matter plaques perpendicular to the ventricles ('Dawson fingers'), and CSF shows oligoclonal IgG bands. What is the diagnosis?",
+      "clue": "Lesions disseminated in time and space in a young woman with optic neuritis, Dawson fingers, and CSF oligoclonal bands.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "CSF Oligoclonal Bands",
+          "value": "Positive (6 bands)",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Multiple sclerosis",
+        "Neuromyelitis optica (AQP4+)",
+        "Central pontine myelinolysis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Multiple sclerosis is an autoimmune (CD4+ Th1/Th17) CNS demyelinating disease defined by lesions disseminated in time and space, periventricular Dawson fingers, and CSF oligoclonal IgG bands.<br>Distractor exclusion: NMO causes longitudinally extensive transverse myelitis + bilateral optic neuritis with anti-AQP4; ODS affects the pons after Na+ correction.",
+      "secondOrderClue": "Young woman + optic neuritis + Dawson fingers + oligoclonal bands = Multiple Sclerosis.",
+      "phase1Pearl": "CD4+ Th1/Th17 cells cross BBB -> macrophage/complement myelin stripping.",
+      "phase2Hallmark": "Periventricular plaques ('Dawson fingers') with reactive gliosis; CSF oligoclonal IgG.",
+      "phase3Secret": "Acute flare: high-dose IV methylprednisolone; chronic DMT: ocrelizumab/natalizumab/fingolimod.",
+      "dossierBullets": {
+        "p1": [
+          "Th1/Th17 autoimmune CNS oligodendrocyte/myelin attack",
+          "Associated with HLA-DR2, low vitamin D, EBV"
+        ],
+        "p2": [
+          "Periventricular Dawson fingers on FLAIR MRI",
+          "CSF oligoclonal IgG bands + ↑ IgG index"
+        ],
+        "p3": [
+          "IV methylprednisolone for acute relapses",
+          "Disease-modifying therapy (ocrelizumab, natalizumab, etc.)"
+        ]
+      }
+    },
+    {
+      "id": "NP05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Demyelinating & ODS",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osmotic_Demyelination",
+        "Locked_In_Syndrome",
+        "Rapid_Na_Correction"
+      ],
+      "shortAnswer": "Osmotic demyelination syndrome (central pontine myelinolysis)",
+      "stem": "A 54-year-old man with alcohol use disorder presents with serum Na+ 108 mEq/L. After rapid saline infusion raises his Na+ to 130 mEq/L in 24 hours, he develops dysarthria, dysphagia, quadriplegia, and intact vertical eye movements/blinking. What is the diagnosis?",
+      "clue": "Quadriplegia with preserved vertical eye movements ('locked-in') days after over-rapid correction of chronic hyponatremia.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Osmotic demyelination syndrome (central pontine myelinolysis)",
+        "Wernicke encephalopathy",
+        "Guillain-Barré syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Raising Na+ >8–10 mEq/L in 24h in chronic hyponatremia pulls water out of adapted brain cells, causing pontine oligodendrocyte death (ODS) and locked-in syndrome (sparing CN III vertical gaze).<br>Distractor exclusion: Wernicke causes ataxia, confusion, and ophthalmoplegia; GBS is ascending LMN areflexia.",
+      "secondOrderClue": "Rapid Na+ rise >10 mEq/L/24h -> quadriplegia + intact vertical gaze = ODS (pontine myelinolysis).",
+      "phase1Pearl": "Rapid extracellular hypertonicity shrinks pontine glia/oligodendrocytes -> non-inflammatory demyelination.",
+      "phase2Hallmark": "Symmetric demyelination in the basis pontis sparing axons and neurons.",
+      "phase3Secret": "Prevent by capping Na+ correction <=8 mEq/L per 24h (give desmopressin/D5W if overcorrected).",
+      "dossierBullets": {
+        "p1": [
+          "Brain adapts to chronic hyponatremia by dumping osmolytes",
+          "Rapid Na+ rise causes osmotic pontine demyelination"
+        ],
+        "p2": [
+          "Symmetric basis pontis demyelination without inflammation",
+          "Locked-in syndrome (vertical gaze spared)"
+        ],
+        "p3": [
+          "Cap Na+ correction <=8 mEq/L in 24h",
+          "Re-lower Na+ with DDAVP + D5W if overcorrected"
+        ]
+      }
+    },
+    {
+      "id": "NP05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Demyelinating & ODS",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Uhthoff_Phenomenon",
+        "Conduction_Block",
+        "Demyelination_Heat"
+      ],
+      "shortAnswer": "Temperature-sensitive conduction block in demyelinated CNS axons",
+      "stem": "A 32-year-old woman with multiple sclerosis notices blurred vision in her right eye and leg weakness every time she takes a hot shower or exercises, resolving once she cools down. What explains this transient worsening?",
+      "clue": "Heat prolongs action potential inactivation in bare axons lacking saltatory myelin insulation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Temperature-sensitive conduction block in demyelinated CNS axons",
+        "Acute autoimmune flare requiring IV methylprednisolone",
+        "Heat-induced peripheral neuromuscular junction blockade"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uhthoff phenomenon occurs because elevated body temperature speeds voltage-gated Na+ channel inactivation and decreases action potential duration, causing reversible conduction failure in already demyelinated CNS axons.<br>Distractor exclusion: Transient heat-induced symptoms are a pseudo-relapse (do NOT require steroids); NMJ blockade is myasthenia.",
+      "secondOrderClue": "Hot shower/fever -> transient MS worsening = Uhthoff phenomenon (pseudo-relapse, cool down).",
+      "phase1Pearl": "Heat accelerates Na+ channel inactivation in demyelinated axons -> conduction block.",
+      "phase2Hallmark": "Prior demyelinated optic/spinal plaques without new gadolinium enhancement.",
+      "phase3Secret": "Cooling measures and rule out occult infection/UTI (pseudo-relapse does not need IV steroids).",
+      "dossierBullets": {
+        "p1": [
+          "Demyelinated axons have low safety factor for conduction",
+          "Heat accelerates Na+ channel inactivation"
+        ],
+        "p2": [
+          "No new gadolinium-enhancing MRI lesions",
+          "Reversible upon cooling"
+        ],
+        "p3": [
+          "Pseudo-relapse: do NOT give IV steroids",
+          "Treat fever/UTI and cool the patient"
+        ]
+      }
+    },
+    {
+      "id": "NP05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Demyelinating & ODS",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Krabbe_Disease",
+        "Galactocerebrosidase",
+        "Globoid_Cells"
+      ],
+      "shortAnswer": "Galactocerebrosidase deficiency (psychosine and globoid cells)",
+      "stem": "A 5-month-old infant presents with developmental regression, opisthotonos, optic atrophy, and peripheral neuropathy. Brain histology shows multinucleated macrophages ('globoid cells') around white matter vessels. What is the enzyme defect?",
+      "clue": "Infantile leukodystrophy with multinucleated globoid cells on white matter biopsy.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Galactocerebrosidase deficiency causing toxic psychosine buildup and globoid cells",
+        "Arylsulfatase A deficiency causing metachromatic granules",
+        "Hexosaminidase A deficiency causing onion-skin lysosomes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Krabbe disease (globoid cell leukodystrophy) is an AR deficiency of galactocerebrosidase, accumulating psychosine (toxic to oligodendrocytes) and forming multinucleated PAS+ globoid macrophages.<br>Distractor exclusion: Arylsulfatase A causes MLD; Hexosaminidase A causes Tay-Sachs (cherry-red macula, no hepatosplenomegaly).",
+      "secondOrderClue": "Infant regression + optic atrophy + multinucleated globoid cells = Krabbe (galactocerebrosidase).",
+      "phase1Pearl": "AR galactocerebrosidase deficiency -> psychosine kills oligodendrocytes -> CNS + PNS demyelination.",
+      "phase2Hallmark": "Multinucleated PAS+ globoid macrophages in demyelinated white matter.",
+      "phase3Secret": "Supportive care (early hematopoietic stem cell transplant before symptoms).",
+      "dossierBullets": {
+        "p1": [
+          "AR galactocerebrosidase deficiency",
+          "Psychosine destroys oligodendrocytes and Schwann cells"
+        ],
+        "p2": [
+          "Multinucleated globoid cells in white matter",
+          "Symmetric CNS + PNS demyelination"
+        ],
+        "p3": [
+          "Developmental regression, hypertonia, optic atrophy",
+          "Pre-symptomatic HSCT is only disease-modifying option"
+        ]
+      }
+    },
+    {
+      "id": "NP05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Demyelinating & ODS",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "MS_INO_MLF",
+        "Bilateral_INO",
+        "Gaze_Palsy"
+      ],
+      "shortAnswer": "Medial longitudinal fasciculus (MLF) lesion causing internuclear ophthalmoplegia",
+      "stem": "A 29-year-old woman with multiple sclerosis is asked to look to her left. Her left eye abducts with horizontal nystagmus, while her right eye fails to adduct past the midline. Convergence remains intact. Where is the demyelinating plaque?",
+      "clue": "Impaired ipsilateral adduction with contralateral abducting nystagmus and intact convergence.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Medial longitudinal fasciculus (MLF) lesion causing internuclear ophthalmoplegia",
+        "Right abducens (CN VI) nucleus lesion",
+        "Left oculomotor (CN III) nerve lesion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A right MLF lesion disconnects the left CN VI nucleus (PPRF) from the right CN III medial rectus subnucleus, causing right INO (impaired right adduction on left gaze + left abducting nystagmus, with intact convergence).<br>Distractor exclusion: CN VI palsy impairs abduction; CN III palsy impairs convergence and causes ptosis/mydriasis.",
+      "secondOrderClue": "Failed right adduction + left abducting nystagmus + intact convergence = right MLF (INO).",
+      "phase1Pearl": "MLF coordinates conjugate horizontal gaze between CN VI and contralateral CN III.",
+      "phase2Hallmark": "Demyelinating plaque in the pontine/midbrain MLF (bilateral INO in young adults = MS).",
+      "phase3Secret": "Evaluate for acute MS relapse (IV methylprednisolone if new disabling deficit).",
+      "dossierBullets": {
+        "p1": [
+          "MLF links PPRF/CN VI to contralateral CN III medial rectus",
+          "Convergence uses separate midbrain pathway (intact)"
+        ],
+        "p2": [
+          "Demyelination in dorsal pons/midbrain MLF",
+          "Named for the side of the adducting eye"
+        ],
+        "p3": [
+          "Bilateral INO in young adult = pathognomonic for MS",
+          "Unilateral INO in elderly = lacunar stroke"
+        ]
+      }
+    },
+    {
+      "id": "NP05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Demyelinating & ODS",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Natalizumab_PML",
+        "JC_Polyomavirus",
+        "MS_DMT_Safety"
+      ],
+      "shortAnswer": "Baseline JC virus antibody screening (PML risk)",
+      "stem": "A 34-year-old woman with relapsing-remitting multiple sclerosis is being considered for natalizumab (anti-α4-integrin) therapy. Which pre-treatment screening and monitoring is mandatory to prevent a fatal opportunistic CNS infection?",
+      "clue": "Blocking α4-integrin prevents T-cell CNS surveillance, risking reactivation of a latent polyomavirus.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Screen for JC virus antibodies before starting natalizumab (PML risk)",
+        "Check serum ceruloplasmin for Wilson disease",
+        "Monitor weekly serum CK for rhabdomyolysis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Natalizumab blocks α4-integrin, impairing T-cell trafficking across the BBB and risking JC polyomavirus reactivation -> progressive multifocal leukoencephalopathy (PML); screen JCV IgG at baseline and serially.<br>Distractor exclusion: Ceruloplasmin and CK are unrelated to natalizumab.",
+      "secondOrderClue": "Natalizumab (α4-integrin) -> impaired CNS T-cell surveillance -> screen JCV IgG for PML.",
+      "phase1Pearl": "Blocked VLA-4/VCAM-1 adhesion prevents CNS immune surveillance -> JCV lyses oligodendrocytes.",
+      "phase2Hallmark": "Non-enhancing asymmetric white matter lesions without mass effect on MRI.",
+      "phase3Secret": "Screen JCV antibody index; stop natalizumab immediately + plasmapheresis if PML develops.",
+      "dossierBullets": {
+        "p1": [
+          "Natalizumab blocks α4-integrin (VLA-4) on lymphocytes",
+          "Reactivated JC virus lyses oligodendrocytes"
+        ],
+        "p2": [
+          "Multifocal non-enhancing white matter lesions",
+          "Enlarged oligodendrocyte nuclei with viral inclusions"
+        ],
+        "p3": [
+          "Check JCV Ab status before and during therapy",
+          "Also screen VZV/ECG (1st dose) for fingolimod"
+        ]
+      }
+    },
+    {
+      "id": "NP06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Spinal Cord Syndromes",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Syringomyelia",
+        "Anterior_White_Commissure",
+        "Cape_Distribution"
+      ],
+      "shortAnswer": "Syringomyelia (central cord syrinx)",
+      "stem": "A 35-year-old man with Chiari I malformation develops painless cigarette burns on both hands and intrinsic hand muscle atrophy. Vibration and proprioception in the feet are intact. MRI shows a fluid-filled cavity within the central cervical cord. What is the diagnosis?",
+      "clue": "Bilateral cape-like pain/temperature loss with hand LMN weakness and spared dorsal columns.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Syringomyelia (central cord syrinx)",
+        "Tabes dorsalis",
+        "Amyotrophic lateral sclerosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Syringomyelia expands the central canal (often at C8–T1 with Chiari I), damaging decussating spinothalamic fibers in the anterior white commissure (cape pain/temp loss) and anterior horns (hand atrophy).<br>Distractor exclusion: Tabes dorsalis affects dorsal columns/roots; ALS spares all sensory modalities.",
+      "secondOrderClue": "Chiari I + painless hand burns + hand atrophy + intact vibration = syringomyelia.",
+      "phase1Pearl": "Central syrinx compresses anterior white commissure (pain/temp) then anterior horns (LMN).",
+      "phase2Hallmark": "CSF-filled cystic cavity lined by gliotic tissue in central cervical cord.",
+      "phase3Secret": "Neurosurgical Chiari decompression / syrinx shunting.",
+      "dossierBullets": {
+        "p1": [
+          "Associated with Chiari I malformation or cord trauma",
+          "Destroys decussating spinothalamic fibers first"
+        ],
+        "p2": [
+          "Central cord cavity at C8–T1",
+          "Bilateral 'cape-like' pain/temp loss + hand LMN atrophy"
+        ],
+        "p3": [
+          "Spares dorsal columns (vibration/proprioception intact)",
+          "Treat underlying Chiari I decompression"
+        ]
+      }
+    },
+    {
+      "id": "NP06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Spinal Cord Syndromes",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Brown_Sequard",
+        "Cord_Hemisection",
+        "Crossed_Cord_Tracts"
+      ],
+      "shortAnswer": "Right-sided spinal cord hemisection (Brown-Séquard) at T10",
+      "stem": "After a stab wound to the back, a 26-year-old man has paralysis, hyperreflexia, and loss of vibration/proprioception in his right leg, alongside loss of pain and temperature sensation in his left leg starting 2 levels below the umbilicus. Where is the lesion?",
+      "clue": "Ipsilateral UMN + dorsal column loss paired with contralateral pain/temperature loss 1–2 levels below.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Right-sided spinal cord hemisection (Brown-Séquard) at T10",
+        "Anterior spinal artery infarction at T10",
+        "Left-sided spinal cord hemisection at T10"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Right T10 hemisection damages ipsilateral corticospinal tract (right UMN paralysis), ipsilateral dorsal columns (right vibration/proprioception loss), and already-decussated spinothalamic fibers (left pain/temp loss 1–2 levels below).<br>Distractor exclusion: ASA causes bilateral paralysis and pain/temp loss; left hemisection would paralyze the left leg.",
+      "secondOrderClue": "Right UMN + right vibration loss + left pain/temp loss = right Brown-Séquard.",
+      "phase1Pearl": "CST and dorsal columns decussate in medulla (ipsilateral loss); spinothalamic decussates in cord (contralateral loss).",
+      "phase2Hallmark": "Unilateral hemisection of cord; ipsilateral LMN + Horner if C8–T1.",
+      "phase3Secret": "Spine stabilization, neurosurgical evaluation, and rehabilitation.",
+      "dossierBullets": {
+        "p1": [
+          "CST + dorsal columns = ipsilateral loss below lesion",
+          "Spinothalamic = contralateral loss 1–2 levels below"
+        ],
+        "p2": [
+          "Ipsilateral LMN loss at the exact level of lesion",
+          "T10 dermatome = umbilicus"
+        ],
+        "p3": [
+          "Penetrating trauma or lateral tumor compression",
+          "Stabilize spine + urgent MRI"
+        ]
+      }
+    },
+    {
+      "id": "NP06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Spinal Cord Syndromes",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Subacute_Combined_Degeneration",
+        "B12_Deficiency",
+        "Methylmalonyl_CoA"
+      ],
+      "shortAnswer": "Impaired methylmalonyl-CoA mutase and methionine synthase",
+      "stem": "A 62-year-old vegan man has progressive gait ataxia, loss of vibration/proprioception in his feet, bilateral Babinski signs, macrocytic anemia (MCV 114 fL), and elevated methylmalonic acid. Which biochemical defect causes his spinal cord demyelination?",
+      "clue": "Combined dorsal column and lateral corticospinal tract degeneration with elevated methylmalonic acid.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC/Metabolic",
+          "name": "MCV / Methylmalonic Acid",
+          "value": "114 fL / 1,450 nmol/L",
+          "ref": "80-100 / <370",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Impaired methylmalonyl-CoA mutase and methionine synthase causing myelin instability",
+        "Thiamine pyrophosphate deficiency in mammillary bodies",
+        "Copper accumulation in lentiform nuclei"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vitamin B12 deficiency impairs methionine synthase (homocysteine -> methionine) and methylmalonyl-CoA mutase (accumulating methylmalonic acid), yielding abnormal odd-chain fatty acids that destabilize dorsal column and lateral CST myelin.<br>Distractor exclusion: Thiamine causes Wernicke; copper causes Wilson.",
+      "secondOrderClue": "Ataxia + ↑ Babinski + MCV >100 + ↑ MMA = B12 subacute combined degeneration.",
+      "phase1Pearl": "Accumulated methylmalonyl-CoA/propionyl-CoA disrupts myelin fatty acid synthesis.",
+      "phase2Hallmark": "Vacuolar demyelination of dorsal columns + lateral corticospinal tracts.",
+      "phase3Secret": "IM cyanocobalamin (never give folate alone—masks anemia while worsening cord damage).",
+      "dossierBullets": {
+        "p1": [
+          "B12 is cofactor for methionine synthase & MMA mutase",
+          "↑ MMA + ↑ homocysteine (folate only raises homocysteine)"
+        ],
+        "p2": [
+          "Symmetric dorsal column + lateral CST demyelination",
+          "Hypersegmented neutrophils + megaloblastic marrow"
+        ],
+        "p3": [
+          "Give IM B12 (screen pernicious anemia/anti-IF)",
+          "Never treat with folate alone"
+        ]
+      }
+    },
+    {
+      "id": "NP06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Spinal Cord Syndromes",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Anterior_Spinal_Artery",
+        "Spared_Dorsal_Columns",
+        "Aortic_Cross_Clamp"
+      ],
+      "shortAnswer": "Anterior 2/3 cord infarct (artery of Adamkiewicz)",
+      "stem": "Following thoracic aortic aneurysm repair, a 70-year-old man wakes up with flaccid paraplegia, urinary retention, and bilateral loss of pain/temperature below T10, while vibration and proprioception are intact. What caused this deficit?",
+      "clue": "Thoracic aortic cross-clamping compromises the great radicular artery, sparing the posterior third of the cord.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Infarction of the anterior two-thirds of the spinal cord via the artery of Adamkiewicz",
+        "Compression of the cauda equina by an L4–L5 disc",
+        "Autoimmune demyelination of the dorsal columns"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aortic surgery can compromise the artery of Adamkiewicz (feeding the anterior spinal artery at T8–L2), infarcts the anterior 2/3 of the cord (anterior horns, CST, spinothalamic) while sparing the posterior spinal arteries (dorsal columns).<br>Distractor exclusion: Cauda equina affects all sensory/LMN modalities asymmetrically; dorsal column demyelination impairs vibration.",
+      "secondOrderClue": "Post-aortic repair + paraplegia + ↓ pain/temp + intact vibration = ASA infarct (Adamkiewicz).",
+      "phase1Pearl": "Anterior spinal artery supplies anterior 2/3 of cord; two posterior spinal arteries supply dorsal columns.",
+      "phase2Hallmark": "Ischemic necrosis of anterior horns, lateral CST, and spinothalamic tracts.",
+      "phase3Secret": "Maintain high MAP/CSF drainage intraoperatively to protect spinal cord perfusion.",
+      "dossierBullets": {
+        "p1": [
+          "Artery of Adamkiewicz supplies lower thoracic/lumbar ASA",
+          "Spares posterior spinal arteries (dorsal columns)"
+        ],
+        "p2": [
+          "Bilateral motor paralysis + pain/temp loss",
+          "Intact vibration and proprioception"
+        ],
+        "p3": [
+          "Complication of thoracic/abdominal aortic surgery",
+          "Optimize MAP and lumbar CSF drain"
+        ]
+      }
+    },
+    {
+      "id": "NP06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Spinal Cord Syndromes",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "ALS_Motor_Neuron",
+        "SOD1_TDP43",
+        "Riluzole_Edaravone"
+      ],
+      "shortAnswer": "Amyotrophic lateral sclerosis (ALS)",
+      "stem": "A 56-year-old man has progressive asymmetric hand intrinsic atrophy, fasciculations in his tongue and calves, brisk patellar reflexes, and bilateral Babinski signs. Extraocular movements, sensation, and bowel/bladder control are intact. What is the diagnosis?",
+      "clue": "Combined upper and lower motor neuron signs across multiple segments with spared sensation, eyes, and sphincters.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Amyotrophic lateral sclerosis (ALS)",
+        "Spinal muscular atrophy",
+        "Guillain-Barré syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ALS (Lou Gehrig disease) degenerates both cortical upper motor neurons (lateral CST -> hyperreflexia, Babinski) and brainstem/spinal anterior horn lower motor neurons (atrophy, fasciculations), while sparing sensory, ocular, and autonomic tracts.<br>Distractor exclusion: SMA is purely LMN; GBS is acute ascending sensory/LMN demyelination.",
+      "secondOrderClue": "Mixed UMN + LMN signs + intact sensation/eyes/sphincters = ALS.",
+      "phase1Pearl": "SOD1/C9orf72/TDP-43 protein aggregation and glutamate excitotoxicity.",
+      "phase2Hallmark": "Anterior horn cell loss, lateral CST sclerosis, Bunina bodies.",
+      "phase3Secret": "Riluzole (blocks presynaptic glutamate release) and edaravone; noninvasive ventilation for respiratory failure.",
+      "dossierBullets": {
+        "p1": [
+          "Degeneration of both UMN (Betz) and LMN (anterior horn)",
+          "SOD1, C9orf72, TDP-43; glutamate excitotoxicity"
+        ],
+        "p2": [
+          "Lateral CST pallor + anterior horn atrophy",
+          "Spares sensory, extraocular, and sphincter neurons"
+        ],
+        "p3": [
+          "Riluzole modestly prolongs survival",
+          "Respiratory failure is #1 cause of death"
+        ]
+      }
+    },
+    {
+      "id": "NP06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Spinal Cord Syndromes",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Spinal_Epidural_Abscess",
+        "Emergent_MRI",
+        "Cord_Compression"
+      ],
+      "shortAnswer": "Emergent spine MRI, IV antibiotics, and decompression",
+      "stem": "A 45-year-old man with IV drug use presents with 4 days of fever (38.9°C), severe focal thoracic back pain, percussion tenderness, and new bilateral leg weakness with urinary retention. What is the immediate management?",
+      "clue": "Fever + focal spinal tenderness + new neurologic deficits is a neurosurgical emergency.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Inflammatory",
+          "name": "WBC / ESR",
+          "value": "19,200 / 92 mm/hr",
+          "ref": "4.5-11k / <20",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Emergent whole-spine MRI with contrast, IV antibiotics, and surgical decompression",
+        "Outpatient NSAIDs and lumbar X-ray in 2 weeks",
+        "Lumbar puncture at the site of maximal tenderness"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The classic triad of fever, focal back pain, and neurologic deficit signals spinal epidural abscess (usually *S. aureus*); obtain emergent MRI with gadolinium, start empiric IV vancomycin + ceftriaxone/cefepime, and consult neurosurgery.<br>Distractor exclusion: Delaying risks permanent paralysis; LP through an abscess seeds meningitis.",
+      "secondOrderClue": "IVDU + fever + focal back pain + leg weakness = spinal epidural abscess -> emergent MRI + abx + surgery.",
+      "phase1Pearl": "Hematogenous *S. aureus* seeding of epidural venous plexus compresses the thecal sac.",
+      "phase2Hallmark": "Contrast-enhancing epidural fluid collection compressing the spinal cord.",
+      "phase3Secret": "Emergent MRI + IV vancomycin + broad Gram-negative coverage + surgical decompression.",
+      "dossierBullets": {
+        "p1": [
+          "Hematogenous S. aureus (IVDU, bacteremia, DM)",
+          "Compresses cord/cauda equina and venous outflow"
+        ],
+        "p2": [
+          "Ring-enhancing epidural collection on gadolinium MRI",
+          "Leukocytosis + elevated ESR/CRP"
+        ],
+        "p3": [
+          "Emergent MRI + IV abx + surgical decompression",
+          "Do NOT perform LP through infected site"
+        ]
+      }
+    },
+    {
+      "id": "NP07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Cranial Nerves & Visual",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bell_Palsy",
+        "Forehead_Involvement",
+        "Prednisone_72h"
+      ],
+      "shortAnswer": "Bell palsy treated with oral prednisone",
+      "stem": "A 36-year-old man wakes up unable to wrinkle his right forehead, close his right eye, or smile on the right side. Sensation on the face is intact and hearing is normal (hyperacusis present). What is the diagnosis and first-line treatment?",
+      "clue": "Involvement of BOTH the upper (forehead) and lower face indicates a lower motor neuron facial nerve palsy.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Bell palsy (peripheral CN VII) treated with oral prednisone",
+        "Left MCA stroke treated with IV alteplase",
+        "Trigeminal neuralgia treated with carbamazepine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Peripheral CN VII palsy (Bell palsy, often HSV-1 reactivation) paralyzes the entire ipsilateral face (including forehead, due to loss of bilateral UMN redundancy); give oral prednisone within 72h + artificial tears/eye taping.<br>Distractor exclusion: UMN stroke spares the forehead (bilateral corticobulbar input); trigeminal neuralgia causes lancinating facial pain.",
+      "secondOrderClue": "Ipsilateral forehead + lower face paralysis = peripheral CN VII (Bell palsy) -> oral prednisone.",
+      "phase1Pearl": "HSV-1 inflammation/edema of CN VII within the facial canal.",
+      "phase2Hallmark": "Peripheral LMN CN VII paralysis; check ear canal for VZV vesicles (Ramsay Hunt).",
+      "phase3Secret": "Oral prednisone within 72h (+ valacyclovir if severe) and corneal protection.",
+      "dossierBullets": {
+        "p1": [
+          "Upper face receives bilateral UMN corticobulbar input",
+          "LMN CN VII lesion paralyzes upper + lower face"
+        ],
+        "p2": [
+          "Inspect external ear for VZV (Ramsay Hunt syndrome)",
+          "May have hyperacusis (stapedius) & ↓ anterior 2/3 taste"
+        ],
+        "p3": [
+          "Oral prednisone within 72 hours",
+          "Lubricate/tape eye to prevent exposure keratitis"
+        ]
+      }
+    },
+    {
+      "id": "NP07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Cranial Nerves & Visual",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Carotid_Dissection",
+        "Painful_Horner",
+        "CTA_Neck"
+      ],
+      "shortAnswer": "Internal carotid artery dissection",
+      "stem": "A 40-year-old man develops sudden severe left-sided neck pain, headache, and left ptosis with miosis (anhidrosis absent) 2 hours after a chiropractic neck manipulation, followed by transient right-hand weakness. What is the diagnosis?",
+      "clue": "Acute neck pain + partial Horner syndrome (ptosis/miosis without anhidrosis) after neck trauma/manipulation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Internal carotid artery dissection",
+        "Pancoast apical lung tumor",
+        "Cluster headache"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Internal carotid artery dissection stretches postganglionic sympathetic fibers along the ICA wall (causing painful ptosis + miosis, sparing facial sweating which travels along the ECA) and causes thromboembolic stroke/TIA.<br>Distractor exclusion: Pancoast tumor is chronic/painless with anhidrosis and C8–T1 pain; cluster headache lacks TIA deficits.",
+      "secondOrderClue": "Neck trauma/pain + ptosis/miosis (no anhidrosis) + TIA = ICA dissection -> emergent CTA.",
+      "phase1Pearl": "Intimal tear creates intramural hematoma compressing peri-ICA sympathetic plexus.",
+      "phase2Hallmark": "Intimal flap / crescentic intramural hematoma on CTA/MRA.",
+      "phase3Secret": "Emergent CTA head/neck -> antiplatelet or anticoagulation.",
+      "dossierBullets": {
+        "p1": [
+          "Postganglionic sympathetics ascend along ICA wall",
+          "Sweat fibers follow ECA -> facial anhidrosis is absent"
+        ],
+        "p2": [
+          "Crescentic wall hematoma / 'string sign' on CTA",
+          "Risk of distal MCA thromboembolism"
+        ],
+        "p3": [
+          "Emergent CTA/MRA of head and neck",
+          "Antiplatelet or anticoagulation therapy"
+        ]
+      }
+    },
+    {
+      "id": "NP07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Cranial Nerves & Visual",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Meyer_Loop",
+        "Superior_Quadrantanopia",
+        "Temporal_Lobe"
+      ],
+      "shortAnswer": "Left temporal Meyer loop optic radiation injury",
+      "stem": "Following left anterior temporal lobectomy for refractory epilepsy, a 30-year-old woman develops a right-sided 'pie-in-the-sky' visual field defect (right superior quadrantanopia). Which pathway was injured?",
+      "clue": "Inferior retinal fibers loop anteriorly around the temporal horn of the lateral ventricle before reaching the lingual gyrus.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Damage to the left Meyer loop (inferior optic radiations) in the temporal lobe",
+        "Damage to the left Baum loop in the parietal lobe",
+        "Compression of the optic chiasm by a pituitary adenoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Left Meyer loop carries inferior retinal fibers (representing the contralateral superior visual quadrant) through the temporal lobe; injury produces a right superior quadrantanopia.<br>Distractor exclusion: Parietal Baum loop causes inferior quadrantanopia ('pie on the floor'); optic chiasm causes bitemporal hemianopsia.",
+      "secondOrderClue": "Left temporal lobe -> Meyer loop -> right superior quadrantanopia ('pie in the sky').",
+      "phase1Pearl": "Inferior retinal fibers detour anteriorly into the temporal lobe (Meyer loop).",
+      "phase2Hallmark": "Contralateral superior homonymous quadrantanopia.",
+      "phase3Secret": "Visual field perimetry confirms localization.",
+      "dossierBullets": {
+        "p1": [
+          "Temporal Meyer loop = inferior retina = superior visual field",
+          "Parietal Baum loop = superior retina = inferior field"
+        ],
+        "p2": [
+          "Contralateral 'pie-in-the-sky' defect",
+          "Left lesion -> right superior quadrantanopia"
+        ],
+        "p3": [
+          "Optic chiasm = bitemporal hemianopsia",
+          "PCA occipital stroke = homonymous hemianopsia (macular sparing)"
+        ]
+      }
+    },
+    {
+      "id": "NP07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Cranial Nerves & Visual",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "PComm_Aneurysm",
+        "CN_III_Parasympathetics",
+        "Blown_Pupil"
+      ],
+      "shortAnswer": "Superficial outer CN III parasympathetic compression",
+      "stem": "A 53-year-old woman presents with acute severe headache, left ptosis, a left eye deviated 'down and out,' and a fixed 7 mm left pupil. Why is the pupil dilated here, unlike in diabetic CN III mononeuropathy?",
+      "clue": "Autonomic pupillomotor fibers run on the outside of the oculomotor nerve, whereas the vasa nervorum supply the core.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Compression of superficial outer parasympathetic fibers of CN III",
+        "Ischemic infarction of the central somatic core of CN III",
+        "Demyelination of the sympathetic superior cervical ganglion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A posterior communicating (PComm) artery aneurysm externally compresses the superficial parasympathetic fibers of CN III (causing mydriasis), whereas diabetic ischemia affects the central core and spares the pupil.<br>Distractor exclusion: Central core ischemia spares the pupil; sympathetic lesions cause miosis (Horner).",
+      "secondOrderClue": "Down-and-out + ptosis + blown pupil = external compression (PComm aneurysm) -> emergent CTA.",
+      "phase1Pearl": "Parasympathetic Edinger-Westphal fibers travel peripherally on CN III; somatic motor fibers travel centrally.",
+      "phase2Hallmark": "Saccular PComm aneurysm compressing CN III; diabetic microangiopathy infarcts central core.",
+      "phase3Secret": "Emergent CTA/MRA head and neurosurgical/endovascular clipping or coiling.",
+      "dossierBullets": {
+        "p1": [
+          "Outer CN III = parasympathetics (pupil)",
+          "Inner CN III = somatic motor (EOMs + levator)"
+        ],
+        "p2": [
+          "PComm aneurysm compresses outer fibers -> blown pupil",
+          "Diabetes infarcts core -> pupil-sparing CN III palsy"
+        ],
+        "p3": [
+          "Emergent CTA/MRA for any pupil-involving CN III palsy",
+          "Coiling or clipping to prevent fatal SAH"
+        ]
+      }
+    },
+    {
+      "id": "NP07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Cranial Nerves & Visual",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Giant_Cell_Arteritis",
+        "Temporal_Artery_Biopsy",
+        "Immediate_Prednisone"
+      ],
+      "shortAnswer": "Immediate high-dose glucocorticoids, then temporal artery biopsy",
+      "stem": "A 74-year-old woman has new-onset right temporal headache, jaw claudication, scalp tenderness, ESR 98 mm/hr, and transient right monocular vision loss. What is the immediate management?",
+      "clue": "Suspected giant cell (temporal) arteritis carries imminent risk of irreversible bilateral blindness via ophthalmic artery occlusion.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Inflammatory",
+          "name": "ESR / CRP",
+          "value": "98 mm/hr / 8.4",
+          "ref": "<30 / <0.5",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Start high-dose IV/oral glucocorticoids immediately, then schedule temporal artery biopsy",
+        "Wait for temporal artery biopsy results before starting steroids",
+        "Start low-dose aspirin alone and recheck ESR in 4 weeks"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In suspected GCA, start high-dose glucocorticoids IMMEDIATELY (IV methylprednisolone if visual symptoms are present) to prevent irreversible blindness, and perform temporal artery biopsy within 1–2 weeks (skip lesions).<br>Distractor exclusion: Waiting for biopsy risks permanent blindness; steroids do not erase histologic findings for ~2 weeks.",
+      "secondOrderClue": "Age >50 + jaw claudication + ↑ ESR + vision loss = GCA -> STEROIDS IMMEDIATELY, biopsy after.",
+      "phase1Pearl": "CD4+ T-cell granulomatous arteritis of external carotid/ophthalmic branches.",
+      "phase2Hallmark": "Intimal hyperplasia, fragmented internal elastic lamina, multinucleated giant cells (skip lesions).",
+      "phase3Secret": "Immediate high-dose glucocorticoids + long segment unilateral temporal artery biopsy.",
+      "dossierBullets": {
+        "p1": [
+          "Granulomatous large-vessel vasculitis (>50y)",
+          "Associated with polymyalgia rheumatica (PMR)"
+        ],
+        "p2": [
+          "Fragmented internal elastic lamina + giant cells",
+          "Skip lesions require long biopsy segment"
+        ],
+        "p3": [
+          "Give steroids BEFORE biopsy to save vision",
+          "Monitor for thoracic aortic aneurysm later"
+        ]
+      }
+    },
+    {
+      "id": "NP07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Cranial Nerves & Visual",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Trigeminal_Neuralgia",
+        "Carbamazepine",
+        "Vascular_Compression"
+      ],
+      "shortAnswer": "Carbamazepine (or oxcarbazepine)",
+      "stem": "A 60-year-old woman experiences brief, excruciating, electric-shock-like pains along her right cheek and jaw triggered by brushing her teeth or a light breeze. Neurologic exam is normal. What is the first-line treatment?",
+      "clue": "Lancinating V2/V3 facial pain lasting seconds with trigger zones and a normal sensory exam.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Carbamazepine (or oxcarbazepine)",
+        "Sumatriptan and high-flow oxygen",
+        "High-dose oral prednisone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Trigeminal neuralgia (tic douloureux), commonly from superior cerebellar artery compression of the CN V root entry zone, is treated first-line with carbamazepine or oxcarbazepine (microvascular decompression if refractory).<br>Distractor exclusion: Sumatriptan/O2 treats cluster headache; prednisone treats GCA/Bell palsy.",
+      "secondOrderClue": "Electric-shock V2/V3 pain + trigger zones = trigeminal neuralgia -> carbamazepine.",
+      "phase1Pearl": "Vascular loop compression causes focal CN V root demyelination and ephaptic cross-talk.",
+      "phase2Hallmark": "Normal sensory exam (if <40y or bilateral or sensory loss -> MRI to rule out MS plaque).",
+      "phase3Secret": "Carbamazepine first-line (monitor Na+/CBC/LFTs); microvascular decompression if refractory.",
+      "dossierBullets": {
+        "p1": [
+          "Superior cerebellar artery compresses CN V root",
+          "Focal demyelination -> ephaptic firing"
+        ],
+        "p2": [
+          "Brief electric-shock V2/V3 pain (<2 min)",
+          "Rule out MS with MRI if young or bilateral"
+        ],
+        "p3": [
+          "Carbamazepine or oxcarbazepine first-line",
+          "Microvascular decompression if medication fails"
+        ]
+      }
+    },
+    {
+      "id": "NP08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Seizures & Neuro OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Status_Epilepticus",
+        "IV_Lorazepam",
+        "Seizure_Algorithm"
+      ],
+      "shortAnswer": "IV lorazepam immediately (or IM midazolam), then fosphenytoin/levetiracetam/valproate",
+      "stem": "A 28-year-old man has been having continuous generalized tonic-clonic seizures for 8 minutes without regaining consciousness. Airway is protected, O2 is on, and fingerstick glucose is 96 mg/dL. What is the immediate first-line pharmacotherapy?",
+      "clue": "A seizure lasting >=5 minutes defines status epilepticus; terminate immediately with a rapid-acting GABA-A agonist.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IV lorazepam immediately (or IM midazolam), then fosphenytoin/levetiracetam/valproate",
+        "Oral carbamazepine via nasogastric tube",
+        "IV propofol as initial monotherapy before benzodiazepines"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Status epilepticus (>=5 min continuous seizure or >=2 without recovery) requires immediate IV lorazepam (or IM midazolam if no IV), followed by a second-line AED (fosphenytoin, valproate, or levetiracetam) if seizures persist.<br>Distractor exclusion: Oral AEDs are too slow; propofol/midazolam infusion is reserved for refractory status epilepticus.",
+      "secondOrderClue": "Seizure >=5 min = status epilepticus -> IV lorazepam first, then fosphenytoin/levetiracetam/valproate.",
+      "phase1Pearl": "Prolonged seizures internalize synaptic GABA-A receptors -> self-sustaining excitotoxicity.",
+      "phase2Hallmark": "Check fingerstick glucose, electrolytes (Na+, Ca2+, Mg2+), and toxicology immediately.",
+      "phase3Secret": "Airway/ABC + glucose check -> IV lorazepam -> IV fosphenytoin/valproate/levetiracetam -> intubation/propofol if refractory.",
+      "dossierBullets": {
+        "p1": [
+          "Internalization of GABA-A receptors causes pharmacoresistance",
+          "NMDA excitotoxicity drives neuronal injury"
+        ],
+        "p2": [
+          "Defined as >=5 min seizure or no recovery between events",
+          "Always check fingerstick glucose early"
+        ],
+        "p3": [
+          "1st: IV lorazepam (or IM midazolam)",
+          "2nd: IV fosphenytoin, valproate, or levetiracetam"
+        ]
+      }
+    },
+    {
+      "id": "NP08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Seizures & Neuro OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Absence_Seizure",
+        "3Hz_Spike_Wave",
+        "Ethosuximide"
+      ],
+      "shortAnswer": "Childhood absence epilepsy treated with ethosuximide",
+      "stem": "A 7-year-old girl has brief 10-second episodes of blank staring and eyelid fluttering multiple times daily without postictal confusion. Hyperventilation in the clinic reproduces an episode, and EEG shows generalized 3-Hz spike-and-wave discharges. What is the diagnosis and treatment?",
+      "clue": "Brief staring spells provoked by hyperventilation with zero postictal state and a classic 3-Hz EEG signature.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Neurodiagnostics",
+          "name": "EEG Pattern",
+          "value": "3-Hz spike-and-wave",
+          "ref": "Normal background",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Childhood absence epilepsy treated with ethosuximide",
+        "Temporal lobe focal impaired awareness seizure treated with carbamazepine",
+        "Juvenile myoclonic epilepsy treated with phenytoin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Childhood absence seizures feature brief staring spells provoked by hyperventilation, no postictal confusion, and 3-Hz spike-and-wave EEG; treat first-line with ethosuximide (blocks thalamic T-type Ca2+ channels).<br>Distractor exclusion: Focal impaired awareness seizures have an aura and postictal confusion; phenytoin worsens absence seizures.",
+      "secondOrderClue": "Staring spells + hyperventilation + 3-Hz spike-wave = absence -> ethosuximide.",
+      "phase1Pearl": "Thalamocortical T-type Ca2+ channels generate synchronous 3-Hz oscillations.",
+      "phase2Hallmark": "Generalized 3-Hz spike-and-wave complexes on EEG.",
+      "phase3Secret": "Ethosuximide first-line (valproate if generalized tonic-clonic seizures coexist).",
+      "dossierBullets": {
+        "p1": [
+          "Thalamic T-type Ca2+ channel oscillation",
+          "Provoked by hyperventilation (alkalosis)"
+        ],
+        "p2": [
+          "3-Hz spike-and-wave discharges on EEG",
+          "No aura and no postictal state"
+        ],
+        "p3": [
+          "Ethosuximide first-line",
+          "Carbamazepine/phenytoin worsen absence seizures"
+        ]
+      }
+    },
+    {
+      "id": "NP08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Seizures & Neuro OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Temporal_Lobe_Epilepsy",
+        "Mesial_Temporal_Sclerosis",
+        "Olfactory_Aura"
+      ],
+      "shortAnswer": "Mesial temporal sclerosis (olfactory/déjà vu aura)",
+      "stem": "A 25-year-old woman with a history of childhood febrile seizures experiences sudden déjà vu and a foul burnt-rubber smell, followed by 60 seconds of lip smacking, unresponsiveness, and postictal confusion. What is the localization and pathology?",
+      "clue": "Déjà vu, olfactory aura (uncus), automatisms, and postictal confusion after febrile seizures.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hippocampal sclerosis causing focal impaired-awareness seizure with olfactory/déjà vu aura",
+        "Thalamic T-type Ca2+ oscillation causing generalized absence",
+        "Occipital lobe AVM causing elementary visual flashes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Mesial temporal lobe epilepsy (often following prolonged febrile seizures) causes focal impaired-awareness seizures beginning with déjà vu or uncinate olfactory aura, oral automatisms, and postictal confusion.<br>Distractor exclusion: Absence has no aura or postictal state; occipital seizures cause flashing lights.",
+      "secondOrderClue": "Febrile seizures + déjà vu/burnt-rubber aura + lip smacking = mesial temporal lobe epilepsy.",
+      "phase1Pearl": "CA1 hippocampal pyramidal cell loss and gliosis (mesial temporal sclerosis).",
+      "phase2Hallmark": "Hippocampal atrophy and T2 hyperintensity on coronal MRI.",
+      "phase3Secret": "Levetiracetam, lamotrigine, or carbamazepine; anterior temporal lobectomy if drug-resistant.",
+      "dossierBullets": {
+        "p1": [
+          "Childhood febrile status -> CA1 hippocampal sclerosis",
+          "Uncus involvement produces olfactory hallucinations"
+        ],
+        "p2": [
+          "Hippocampal atrophy + FLAIR hyperintensity",
+          "Focal impaired awareness + automatisms + postictal confusion"
+        ],
+        "p3": [
+          "First-line: lamotrigine/levetiracetam/carbamazepine",
+          "Surgical resection curative in many refractory cases"
+        ]
+      }
+    },
+    {
+      "id": "NP08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Seizures & Neuro OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "West_Syndrome",
+        "Hypsarrhythmia",
+        "Infantile_Spasms"
+      ],
+      "shortAnswer": "West syndrome (infantile spasms) with hypsarrhythmia on EEG",
+      "stem": "A 6-month-old boy with tuberous sclerosis develops clusters of sudden symmetric trunk flexion ('jackknife' spasms) upon waking, accompanied by developmental regression. EEG shows chaotic high-voltage spikes and slow waves. What is the diagnosis and treatment?",
+      "clue": "Jackknife spasms + developmental regression + chaotic EEG in an infant with TSC.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "West syndrome (infantile spasms) with hypsarrhythmia on EEG",
+        "Lennox-Gastaut syndrome treated with ethosuximide",
+        "Febrile seizures treated with reassurance"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: West syndrome features the triad of infantile spasms, developmental regression, and hypsarrhythmia on EEG; treat first-line with vigabatrin (especially in TSC) or ACTH/prednisolone.<br>Distractor exclusion: Lennox-Gastaut presents later (ages 2–6) with slow <2.5-Hz spike-and-wave; febrile seizures lack regression/hypsarrhythmia.",
+      "secondOrderClue": "Infant jackknife spasms + regression + hypsarrhythmia = West syndrome -> vigabatrin (TSC) or ACTH.",
+      "phase1Pearl": "TSC cortical tubers disrupt GABAergic inhibition -> epileptic encephalopathy.",
+      "phase2Hallmark": "Hypsarrhythmia (chaotic high-amplitude slow waves + multifocal spikes).",
+      "phase3Secret": "Vigabatrin (GABA-transaminase inhibitor; monitor visual fields) for TSC, or ACTH.",
+      "dossierBullets": {
+        "p1": [
+          "Triad: infantile spasms + regression + hypsarrhythmia",
+          "Strongly associated with TSC (vigabatrin drug of choice)"
+        ],
+        "p2": [
+          "Chaotic high-voltage hypsarrhythmia on EEG",
+          "Clusters occur on awakening"
+        ],
+        "p3": [
+          "Vigabatrin (if TSC) or ACTH",
+          "Monitor for vigabatrin peripheral visual field loss"
+        ]
+      }
+    },
+    {
+      "id": "NP08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Seizures & Neuro OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "VBI_Screening",
+        "Wallenberg_Test",
+        "Cervical_HVLA_CI"
+      ],
+      "shortAnswer": "Stop immediately; avoid cervical HVLA (VBI)",
+      "stem": "Before performing cervical HVLA on a 58-year-old man with neck stiffness, the physician extends and rotates the patient's head to the right for 30 seconds. The patient develops vertigo, diplopia, and dysarthria. What is the appropriate action?",
+      "clue": "Dizziness, diplopia, dysarthria, dysphagia, or drop attacks during cervical extension/rotation signal posterior circulation ischemia.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Stop immediately and avoid cervical HVLA (evaluate for VBI)",
+        "Proceed rapidly with AA HVLA to restore blood flow",
+        "Perform a bilateral carotid sinus massage"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A positive Wallenberg/VBI screen (5 Ds: dizziness, diplopia, dysarthria, dysphagia, drop attacks; plus nystagmus/nausea) indicates vertebrobasilar insufficiency; return the head to neutral immediately, NEVER perform cervical HVLA, and evaluate vascular status.<br>Distractor exclusion: Cervical HVLA risks vertebral artery dissection and brainstem stroke; carotid massage risks syncope.",
+      "secondOrderClue": "Positive VBI/Wallenberg test -> return to neutral, NEVER cervical HVLA.",
+      "phase1Pearl": "Extension + rotation compresses the contralateral vertebral artery at the AA/OA membrane.",
+      "phase2Hallmark": "5 Ds + 3 Ns (dizziness, diplopia, dysarthria, dysphagia, drop attacks; nystagmus, nausea, numbness).",
+      "phase3Secret": "Absolute contraindication to cervical HVLA; use gentle soft tissue/MFR or avoid cervical OMT pending workup.",
+      "dossierBullets": {
+        "p1": [
+          "Vertebral artery courses through C6–C1 transverse foramina",
+          "Extension + rotation narrows lumen at AA/OA"
+        ],
+        "p2": [
+          "5 Ds + 3 Ns indicate brainstem/cerebellar ischemia",
+          "Positive Wallenberg test"
+        ],
+        "p3": [
+          "Absolute contraindication to cervical HVLA",
+          "Return to neutral and obtain CTA/MRA if persistent"
+        ]
+      }
+    },
+    {
+      "id": "NP08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Seizures & Neuro OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Neuro_OMT_Safety",
+        "OA_AA_C2_Vagal",
+        "Gentle_MFR"
+      ],
+      "shortAnswer": "OA/AA/C2 suboccipital release and thoracic inlet MFR",
+      "stem": "A 44-year-old woman with chronic tension/migraine headaches (normal neuro exam, normal MRI, no red flags) requests osteopathic treatment. Which OMT sequence safely addresses vagal tone, trigeminal convergence, and cranial venous drainage?",
+      "clue": "Suboccipital tension facilitates the trigeminocervical nucleus and compresses the vagus; always confirm normal ICP before cranial compression.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Gentle OA/AA/C2 suboccipital release and thoracic inlet MFR (defer CV4 if ↑ ICP)",
+        "Vigorous cervical HVLA despite unscreened headache red flags",
+        "Compression of the fourth ventricle (CV4) in acute hydrocephalus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Once red flags and ↑ ICP are excluded, OA/AA/C2 suboccipital release normalizes CN X (vagal) and trigeminocervical (C1–C3) tone, while thoracic inlet release optimizes cranial venous/lymphatic outflow; CV4 is contraindicated in ↑ ICP/acute stroke.<br>Distractor exclusion: Unscreened HVLA and CV4 in ↑ ICP are unsafe.",
+      "secondOrderClue": "Cleared headache -> thoracic inlet + OA/AA/C2 MFR; defer CV4/HVLA in ↑ ICP or acute stroke.",
+      "phase1Pearl": "Trigeminocervical nucleus caudalis (C1–C3) converges with CN V; OA/AA/C2 affects CN X.",
+      "phase2Hallmark": "Suboccipital hypertonicity and thoracic inlet restriction.",
+      "phase3Secret": "Thoracic inlet release first -> OA/AA/C2 suboccipital MFR -> gentle cranial BLT if ICP normal.",
+      "dossierBullets": {
+        "p1": [
+          "CN V + C1–C3 converge in trigeminocervical nucleus",
+          "OA/AA/C2 modulates vagal (CN X) parasympathetics"
+        ],
+        "p2": [
+          "Suboccipital tenderness + restricted OA motion",
+          "Always screen for red flags/↑ ICP first"
+        ],
+        "p3": [
+          "Thoracic inlet -> OA/AA/C2 suboccipital release",
+          "CV4 contraindicated in ↑ ICP, skull fx, acute ICH"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

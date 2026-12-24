@@ -1,0 +1,2512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>04. Respiratory Pathology — Diagnostic Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (94vw x 92dvh via external CSS) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed &amp; Re-Queued</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "04. Respiratory Pathology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-9 // Respiratory Pathology XR Raid",
+    "lectureTag": "Block_04_Respiratory_Pathology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Obstructive & Restrictive"
+    },
+    {
+      "id": "cat_2",
+      "label": "ARDS, Vascular & Pleural"
+    },
+    {
+      "id": "cat_3",
+      "label": "Vasculitis, PFTs & OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "OBSTRUCTIVE & BRONCHIECTASIS",
+      "particleColor": "#f5dc62",
+      "gridRgb": "140, 120, 50",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "ILD, SARCOID & DUSTS",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "ARDS, NRDS & ATELECTASIS",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "PE & PULMONARY HTN",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "PLEURA & PNEUMOTHORAX",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "HYPOXEMIA, V/Q & OSA",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "VASCULITIS, PAP & ABPA",
+      "particleColor": "#ff6b6b",
+      "gridRgb": "150, 65, 65",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "PFTs & RESPIRATORY OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Obstructive Lung Disease (COPD, Asthma, Bronchiectasis)",
+      "badgeMeta": "CP 9.1 • Airway Obstruction",
+      "etiology": "Chronic bronchitis (smoking -> Reid index >50%), Emphysema (centriacinar smoking vs. panacinar α1-AT), Asthma (atopy/aspirin triad), Bronchiectasis (CF, Kartagener dynein arm).",
+      "pathogenesis": "Protease-antiprotease imbalance destroys alveolar walls (↓ elastic recoil -> ↑ compliance -> air trapping). Asthma: Th2 IL-4/IL-5/IL-13 -> IgE + eosinophils -> smooth muscle hypertrophy.",
+      "hallmarks": "Asthma: Curschmann spirals + Charcot-Leyden crystals. Chronic bronchitis: ↑ Reid index. Kartagener: absent dynein arms, situs inversus, ↓ nasal NO.",
+      "clinical": "COPD: ↑ AP diameter, pursed-lip breathing, ↓ FEV1/FVC (<70%). Bronchiectasis: foul-smelling sputum + tram-track airways on HRCT.",
+      "management": "COPD: smoking cessation + home O2 (if PaO2 <=55, target SpO2 88–92%) reduce mortality. Asthma: ICS-formoterol. Guild Master's Secret: Only smoking cessation & home O2 (PaO2 <=55) improve COPD mortality."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Restrictive ILD, Sarcoidosis & Pneumoconioses",
+      "badgeMeta": "CP 9.1 / 9.3 • Parenchymal Fibrosis",
+      "etiology": "IPF (UIP honeycombing), Sarcoidosis (Black female, bilateral hilar LAD), Hypersensitivity pneumonitis, Asbestosis (lower lobes), Silicosis (upper lobes, TB risk), Berylliosis (aerospace).",
+      "pathogenesis": "Sarcoidosis: CD4+ Th1 noncaseating granulomas; macrophage 1α-hydroxylase -> ↑ calcitriol -> hypercalcemia. Silicosis: macrophage phagolysosome lysis -> ↑ TB risk.",
+      "hallmarks": "IPF: subpleural honeycombing + fibroblastic foci. Sarcoidosis: asteroid bodies + ↑ ACE + bilateral hilar LAD. Asbestosis: ferruginous/asbestos bodies + pleural plaques. Silicosis: eggshell hilar calcification.",
+      "clinical": "Restrictive pattern: ↓ TLC/FVC/FEV1, normal/↑ FEV1/FVC (>80%), ↓ DLCO, Velcro bibasilar crackles.",
+      "management": "Sarcoidosis: steroids if symptomatic/hypercalcemic/organ involvement. IPF: pirfenidone/nintedanib. Guild Master's Secret: Asbestos = lower lobes (bronchogenic CA > mesothelioma); Silica/Coal = upper lobes."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "ARDS, NRDS, TRALI & Atelectasis",
+      "badgeMeta": "CP 9.1 / 9.3 • Alveolar Collapse",
+      "etiology": "ARDS (sepsis, pancreatitis, trauma, aspiration), NRDS (prematurity/maternal DM -> ↓ surfactant), TRALI (donor anti-HLA/HNA <6h post-transfusion), Atelectasis (resorption/compression/contraction).",
+      "pathogenesis": "ARDS: neutrophil elastase/ROS destroy alveolar-capillary barrier -> proteinaceous exudate -> hyaline membranes -> refractory shunt hypoxemia. Maternal DM ↑ fetal insulin -> inhibits surfactant.",
+      "hallmarks": "ARDS: PaO2/FiO2 <=300, bilateral infiltrates, PCWP <=18, hyaline membranes. NRDS: 'ground-glass' air bronchograms, ↓ L:S ratio (<1.5).",
+      "clinical": "ARDS: refractory hypoxemia despite 100% O2. TRALI: fever + hypotension + noncardiogenic edema <6h post-transfusion (vs. TACO ↑ BNP/HTN).",
+      "management": "ARDS: low tidal volume (6 mL/kg IBW) + PEEP + prone positioning. NRDS: antenatal betamethasone + exogenous surfactant (keep SpO2 90–95% to avoid ROP). Guild Master's Secret: ARDS = low TV (6 mL/kg) + high PEEP."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Pulmonary Embolism & Pulmonary Hypertension",
+      "badgeMeta": "CP 9.3 / 9.9 • Pulmonary Vascular",
+      "etiology": "PE (Virchow triad: immobilization, cancer, FVL, OCPs); Fat embolism (long-bone fx); Pulmonary arterial HTN (BMPR2 mutation, young female, fen-phen, scleroderma).",
+      "pathogenesis": "PE: ↑ physiologic dead space -> V/Q mismatch + acute RV afterload -> RV strain/dilation. PAH: BMPR2 loss -> endothelial/SMC proliferation -> plexiform lesions.",
+      "hallmarks": "PE: sinus tachycardia (#1), S1Q3T3, Westermark/Hampton hump, ↑ A-a gradient + respiratory alkalosis. PAH: mPAP >20 mmHg, medial hypertrophy + plexiform lesions.",
+      "clinical": "PE: sudden dyspnea, pleuritic pain, hemoptysis. Fat embolism: triad (hypoxemia, neuro confusion, petechiae 24–72h post-fx). PAH: loud P2 + exertional dyspnea.",
+      "management": "PE: unstable -> thrombolysis (alteplase); stable high suspicion -> anticoagulate (LMWH/DOAC) -> CTA. PAH: bosentan, sildenafil, epoprostenol. Guild Master's Secret: Fat embolism = hypoxemia + neuro changes + axillary/conjunctival petechiae."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Pleural Effusions (Light Criteria) & Pneumothorax",
+      "badgeMeta": "CP 9.3 / 9.9 • Pleural Space",
+      "etiology": "Transudate (CHF, cirrhosis, nephrotic) vs. Exudate (pneumonia, cancer, PE, TB); Chylothorax (thoracic duct trauma/lymphoma); Tension vs. 1° spontaneous PTX.",
+      "pathogenesis": "Transudate: ↑ hydrostatic or ↓ oncotic pressure with intact capillaries. Exudate: capillary permeability from inflammation. Tension PTX: one-way flap valve -> mediastinal shift -> ↓ venous return.",
+      "hallmarks": "Light exudate (any 1): Pleural/Serum protein >0.5, Pleural/Serum LDH >0.6, or Pleural LDH >2/3 ULN serum. Chylothorax: milky triglycerides >110 mg/dL. Empyema: pH <7.20, glucose <60.",
+      "clinical": "Effusion: ↓ breath sounds, dullness, ↓ tactile fremitus. Tension PTX: hypotension, JVD, tracheal deviation away, hyperresonance.",
+      "management": "Tension PTX: immediate needle decompression (2nd ICS MCL / 4th–5th ICS AAL) -> chest tube. Empyema: chest tube + abx. Guild Master's Secret: NEVER wait for CXR in tension PTX—decompress immediately."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Hypoxemia, Shunt, V/Q & Sleep Apnea",
+      "badgeMeta": "CP 9.1 / 9.11 • Gas Exchange",
+      "etiology": "5 causes of hypoxemia (↓ FiO2, hypoventilation, diffusion block, V/Q mismatch, R->L shunt); OSA (obesity -> pharyngeal collapse); OHS (Pickwickian).",
+      "pathogenesis": "R->L shunt (V/Q=0): blood bypasses ventilated alveoli -> does NOT correct with 100% O2. Hypoventilation: normal A-a gradient. Haldane effect: O2 displaces CO2 from Hb (worsens hypercapnia in COPD).",
+      "hallmarks": "A-a gradient = PAO2 - PaO2 (normal 5–15 mmHg). OSA: ↑ EPO polycythemia, nocturnal desaturations, STOP-BANG. OHS: daytime PaCO2 >45 + BMI >30.",
+      "clinical": "High-altitude hypoxemia: normal A-a gradient + respiratory alkalosis. Opioid overdose: normal A-a gradient + respiratory acidosis.",
+      "management": "OSA: weight loss + CPAP (↓ HTN/arrhythmias/mortality). COPD exacerbation: target SpO2 88–92% to avoid losing hypoxic vasoconstriction & Haldane ↑ PaCO2. Guild Master's Secret: Only R->L shunt fails to correct PaO2 on 100% O2."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Pulmonary Vasculitides, DAH, PAP & ABPA",
+      "badgeMeta": "CP 9.1 / 9.3 • Immune Lung",
+      "etiology": "GPA (Wegener, c-ANCA), EGPA (Churg-Strauss, p-ANCA + eosinophils), MPA (p-ANCA), PAP (anti-GM-CSF), ABPA (Aspergillus IgE in asthma/CF).",
+      "pathogenesis": "GPA: PR3-ANCA necrotizing granulomatous vasculitis of upper/lower airways + kidneys. PAP: anti-GM-CSF blocks alveolar macrophage surfactant clearance.",
+      "hallmarks": "GPA: c-ANCA+, saddle-nose, cavitary nodules, RPGN. EGPA: p-ANCA+, eosinophilia, asthma, mononeuritis multiplex. PAP: PAS+ lipoproteinaceous alveolar exudate + 'crazy-paving' CT. ABPA: ↑↑ IgE >1000, central bronchiectasis.",
+      "clinical": "DAH: hemoptysis + falling Hb + ↑↑ DLCO (Hb in alveoli binds CO!). PAP: progressive dyspnea + milky BAL.",
+      "management": "GPA/EGPA: pulse steroids + cyclophosphamide/rituximab. PAP: whole-lung lavage + inhaled GM-CSF. ABPA: systemic steroids + itraconazole. Guild Master's Secret: DAH paradoxically INCREASES DLCO because intra-alveolar RBCs bind CO."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "PFTs, Flow-Volume Loops & Respiratory OMT",
+      "badgeMeta": "CP 9.11 / 9.12 • Diagnostics & OMT",
+      "etiology": "Obstructive vs. Restrictive (parenchymal vs. extraparenchymal); Upper airway loops (fixed vs. variable extrathoracic vs. intrathoracic); Resp OMT (T1–T6, OA/AA/C2, C3–C5, ribs).",
+      "pathogenesis": "Fixed obstruction (tracheal stenosis): flattens BOTH insp & exp loops. Variable extrathoracic (vocal cord): flattens INSPIRATION. Variable intrathoracic (tracheomalacia): flattens EXPIRATION.",
+      "hallmarks": "Obstructive: ↓ FEV1/FVC (<0.7), ↑ TLC/RV, scooped exp loop. Parenchymal restrictive: normal/↑ FEV1/FVC, ↓ TLC, ↓ DLCO. Extraparenchymal (MG/obesity): ↓ TLC, NORMAL DLCO.",
+      "clinical": "Lung/bronchi sympathetics: T1–T6 (T1–T4); parasympathetics: CN X (OA/AA/C2); diaphragm: C3–C5. Rib dysfunctions: pump-handle (upper 1–5) vs. bucket-handle (6–10).",
+      "management": "Exhalation rib dysfunction: treat TOP rib first (key rib) with inhalation ME. Inhalation dysfunction: treat BOTTOM rib first with exhalation ME. Thoracic inlet first before pedal/thoracic pumps; defer in tension PTX/PE. Guild Master's Secret: BBIT = Bottom (Inhalation), Top (Exhalation)."
+    }
+  ],
+  "questions": [
+    {
+      "id": "RS01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Obstructive Lung Disease (COPD, Asthma, Bronchiectasis)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "COPD_Mortality",
+        "Home_O2_Smoking",
+        "Blue_Bloater"
+      ],
+      "shortAnswer": "Smoking cessation and home oxygen therapy",
+      "stem": "A 66-year-old man with severe COPD (FEV1 34% predicted) has productive cough for 4 months/year for 3 consecutive years, resting PaO2 51 mmHg, SpO2 86%, and secondary polycythemia (Hct 58%). Which two interventions are proven to reduce mortality in his disease?",
+      "clue": "Bronchodilators and inhaled steroids improve symptoms and reduce exacerbations—but only two interventions prolong survival in COPD.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "ABG",
+          "name": "Resting PaO2",
+          "value": "51 mmHg",
+          "ref": "80–100 mmHg",
+          "status": "low"
+        },
+        {
+          "category": "CBC",
+          "name": "Hematocrit",
+          "value": "58%",
+          "ref": "41–50%",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Smoking cessation and continuous long-term home oxygen therapy",
+        "Oral corticosteroids and theophylline",
+        "Inhaled short-acting β2-agonist and mucolytics"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Only smoking cessation and continuous home oxygen therapy (when resting PaO2 <=55 mmHg or SpO2 <=88%, or <=59 mmHg with cor pulmonale/polycythemia) improve survival in COPD.<br>Distractor exclusion: Chronic systemic steroids, theophylline, and SABAs do not reduce COPD mortality.",
+      "secondOrderClue": "COPD mortality reduction = Smoking cessation + Home O2 (PaO2 <=55 or <=59 with cor pulmonale).",
+      "phase1Pearl": "Chronic hypoxia drives pulmonary vasoconstriction (cor pulmonale) and renal EPO release (polycythemia); O2 reverses both.",
+      "phase2Hallmark": "Reid index >50% (mucous gland hypertrophy) in chronic bronchitis; FEV1/FVC <0.70.",
+      "phase3Secret": "Prescribe continuous home O2 targeting SpO2 88–92% and smoking cessation (varenicline/NRT).",
+      "dossierBullets": {
+        "p1": [
+          "Mucous gland hyperplasia (Reid index >50%)",
+          "Chronic hypoxemia -> hypoxic pulmonary vasoconstriction & ↑ EPO"
+        ],
+        "p2": [
+          "FEV1/FVC <0.70; PaO2 51 mmHg; ↑ hematocrit",
+          "Cor pulmonale (RVH, JVD, edema)"
+        ],
+        "p3": [
+          "Smoking cessation & home O2 improve mortality",
+          "Target SpO2 88–92% in chronic CO2 retainers"
+        ]
+      }
+    },
+    {
+      "id": "RS01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Obstructive Lung Disease (COPD, Asthma, Bronchiectasis)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Centriacinar_Emphysema",
+        "Protease_Antiprotease",
+        "Upper_Lobes"
+      ],
+      "shortAnswer": "Neutrophil elastase destroys upper-lobe respiratory bronchioles",
+      "stem": "A 62-year-old man with a 45-pack-year smoking history presents with progressive dyspnea, barrel chest, and pursed-lip breathing. Chest CT shows centrilobular air-space enlargement concentrated in the upper lobes. Which mechanism explains this pattern?",
+      "clue": "Tobacco smoke recruits neutrophils/macrophages while oxidatively inactivating α1-antitrypsin—hitting the upper zones where smoke concentrates.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Tobacco-induced macrophage/neutrophil elastase release and oxidative inactivation of α1-antitrypsin damaging upper-lobe respiratory bronchioles",
+        "Inherited SERPINA1 deficiency causing panacinar destruction of the lower lobes",
+        "Type I IgE-mediated eosinophilic smooth muscle constriction of mainstem bronchi"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Smoking causes centriacinar (centrilobular) emphysema predominantly in the upper lobes by recruiting neutrophils/macrophages that release elastase while ROS inactivate α1-antitrypsin.<br>Distractor exclusion: Inherited α1-antitrypsin deficiency causes panacinar emphysema in the LOWER lobes; IgE/eosinophils drive asthma.",
+      "secondOrderClue": "Smoking -> centriacinar upper-lobe emphysema; α1-AT deficiency -> panacinar lower-lobe emphysema.",
+      "phase1Pearl": "Loss of alveolar elastic fibers destroys radial traction on small airways, causing expiratory airway collapse ('pink puffer').",
+      "phase2Hallmark": "Enlarged respiratory bronchioles sparing distal alveoli initially; ↑ TLC, ↓ DLCO, flat diaphragms.",
+      "phase3Secret": "Smoking cessation, LABA/LAMA bronchodilators, and pulmonary rehabilitation.",
+      "dossierBullets": {
+        "p1": [
+          "Smoking -> ↑ neutrophil elastase + ↓ α1-AT activity",
+          "Loss of radial traction -> premature airway collapse"
+        ],
+        "p2": [
+          "Centriacinar upper-lobe emphysema on CT",
+          "↑ TLC, ↑ RV, ↓ DLCO, ↓ FEV1/FVC"
+        ],
+        "p3": [
+          "Pursed-lip breathing generates auto-PEEP",
+          "Smoking cessation + LAMA/LABA"
+        ]
+      }
+    },
+    {
+      "id": "RS01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Obstructive Lung Disease (COPD, Asthma, Bronchiectasis)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Asthma_Histology",
+        "Curschmann_Spirals",
+        "Charcot_Leyden"
+      ],
+      "shortAnswer": "Curschmann spirals and Charcot-Leyden crystals",
+      "stem": "A 19-year-old woman with atopic dermatitis and seasonal allergies presents with episodic wheezing and cough that improves after albuterol. Sputum microscopy is performed during an exacerbation. Which pair of microscopic findings is characteristic of her airway inflammation?",
+      "clue": "Asthma sputum shows whorled mucus plugs cast from small bronchioles alongside eosinophil-derived hexagonal/needle crystals.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Curschmann spirals (whorled mucus plugs) and Charcot-Leyden crystals (eosinophil galectin-10)",
+        "Ferruginous asbestos bodies and noncaseating epithelioid granulomas",
+        "PAS-positive diastase-resistant lipoproteinaceous alveolar globules"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Asthma sputum/histology shows Curschmann spirals (shed epithelium + mucus plugs) and Charcot-Leyden crystals (crystallized eosinophil lysophospholipase/galectin-10), alongside smooth muscle hypertrophy and basement membrane thickening.<br>Distractor exclusion: Ferruginous bodies/granulomas belong to asbestosis/sarcoidosis; PAS+ alveolar globules belong to pulmonary alveolar proteinosis.",
+      "secondOrderClue": "Asthma sputum = Curschmann spirals + Charcot-Leyden crystals (eosinophils).",
+      "phase1Pearl": "Th2 cytokines (IL-4 -> IgE, IL-5 -> eosinophils, IL-13 -> mucus) drive chronic bronchial hyperresponsiveness.",
+      "phase2Hallmark": "Curschmann spirals, Charcot-Leyden crystals, goblet cell hyperplasia, and smooth muscle hypertrophy.",
+      "phase3Secret": "Stepwise GINA therapy: ICS-formoterol controller/reliever; avoid β-blockers and NSAIDs if Samter triad.",
+      "dossierBullets": {
+        "p1": [
+          "Th2 IgE + eosinophilic airway inflammation",
+          "IL-5 recruits eosinophils; IL-13 drives mucus"
+        ],
+        "p2": [
+          "Curschmann spirals & Charcot-Leyden crystals",
+          "Reversible >=12% & >=200 mL FEV1 post-albuterol"
+        ],
+        "p3": [
+          "ICS-formoterol preferred controller",
+          "Methacholine challenge confirms if spirometry normal"
+        ]
+      }
+    },
+    {
+      "id": "RS01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Obstructive Lung Disease (COPD, Asthma, Bronchiectasis)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Kartagener_Syndrome",
+        "Primary_Ciliary_Dyskinesia",
+        "Bronchiectasis"
+      ],
+      "shortAnswer": "Kartagener syndrome (dynein arm defect)",
+      "stem": "A 23-year-old man presents with chronic productive cough, recurrent sinusitis, bronchiectasis on chest CT, and infertility (immotile spermatozoa). Chest radiograph shows the cardiac apex pointing to the right fifth intercostal space. Which structural defect underlies this syndrome?",
+      "clue": "Think of primary ciliary dyskinesia + situs inversus (Kartagener syndrome): what motor protein powers both respiratory cilia and sperm flagella?",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Autosomal recessive dynein arm defect causing immotile cilia",
+        "Autosomal recessive CFTR chloride channel misfolding",
+        "X-linked Bruton tyrosine kinase (BTK) agammaglobulinemia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Kartagener syndrome (primary ciliary dyskinesia) is caused by an autosomal recessive defect in ciliary dynein arms, resulting in impaired mucociliary clearance (bronchiectasis, sinusitis, otitis), immotile sperm, and situs inversus (dextrocardia).<br>Distractor exclusion: CFTR causes thick mucus with normal dynein arms and CBAVD without situs inversus; BTK causes recurrent bacterial infections without dextrocardia.",
+      "secondOrderClue": "Bronchiectasis + sinusitis + situs inversus + immotile sperm = Kartagener (dynein arm defect).",
+      "phase1Pearl": "Absent outer/inner dynein arms prevent ATP-driven microtubule sliding in cilia, embryonic nodal cilia (situs), and sperm.",
+      "phase2Hallmark": "Absent dynein arms on EM, low nasal nitric oxide, dextrocardia on CXR, 'tram-track' bronchiectasis on CT.",
+      "phase3Secret": "Chest physiotherapy, mucolytics, prompt antibiotics for exacerbations, and vaccinations.",
+      "dossierBullets": {
+        "p1": [
+          "AR dynein arm defect -> immotile cilia & flagella",
+          "Nodal cilia failure -> random left-right situs (50% inversus)"
+        ],
+        "p2": [
+          "Dextrocardia + 'tram-track' bronchiectasis",
+          "Low nasal NO; absent dynein arms on EM"
+        ],
+        "p3": [
+          "Airway clearance + targeted antibiotics",
+          "Infertility in males; ectopic pregnancy risk in females"
+        ]
+      }
+    },
+    {
+      "id": "RS01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Obstructive Lung Disease (COPD, Asthma, Bronchiectasis)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Samter_Triad",
+        "Aspirin_Exacerbated",
+        "Leukotriene_Shunt"
+      ],
+      "shortAnswer": "COX-1 blockade shunts arachidonic acid to 5-LOX leukotrienes",
+      "stem": "A 36-year-old woman with adult-onset asthma and recurrent nasal polyps develops severe bronchospasm, rhinorrhea, and flushing 30 minutes after taking ibuprofen for a headache. What is the biochemical mechanism of her reaction?",
+      "clue": "Blocking COX-1 in susceptible patients diverts arachidonic acid down the competing eicosanoid pathway, flooding the airways with potent bronchoconstrictors.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "COX-1 inhibition shunts arachidonic acid toward 5-lipoxygenase, overproducing bronchoconstrictive leukotrienes (LTC4, LTD4, LTE4)",
+        "IgE-mediated mast cell degranulation triggered by cross-linking ibuprofen haptens",
+        "Bradykinin accumulation due to ACE inhibition in bronchial capillaries"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aspirin-exacerbated respiratory disease (Samter triad: asthma, nasal polyps, NSAID sensitivity) occurs when COX-1 inhibition reduces PGE2 (a mast-cell brake) and shunts arachidonic acid to 5-LOX -> ↑ cysteinyl leukotrienes (LTC4/D4/E4).<br>Distractor exclusion: Samter triad is a pseudoallergic biochemical shunt (not IgE-mediated); ACEi causes bradykinin cough/angioedema.",
+      "secondOrderClue": "Asthma + nasal polyps + NSAID bronchospasm = Samter triad -> ↑ 5-LOX leukotrienes -> montelukast/zileuton.",
+      "phase1Pearl": "COX-1 inhibition removes PGE2 suppression and shunts arachidonic acid to 5-LOX cysteinyl leukotrienes.",
+      "phase2Hallmark": "Nasal polyposis, eosinophilia, bronchospasm after any COX-1 inhibitor (aspirin/NSAIDs).",
+      "phase3Secret": "Strict COX-1 avoidance (celecoxib/acetaminophen usually tolerated), leukotriene modifiers (montelukast/zileuton), and aspirin desensitization.",
+      "dossierBullets": {
+        "p1": [
+          "COX-1 block -> ↓ PGE2 brake + 5-LOX shunt",
+          "↑ LTC4, LTD4, LTE4 -> bronchospasm & mucus"
+        ],
+        "p2": [
+          "Asthma + nasal polyps + NSAID-triggered wheezing",
+          "Not IgE-mediated (negative skin test)"
+        ],
+        "p3": [
+          "Avoid NSAIDs; treat with montelukast or zileuton",
+          "Selective COX-2 inhibitors generally safe"
+        ]
+      }
+    },
+    {
+      "id": "RS01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Obstructive Lung Disease (COPD, Asthma, Bronchiectasis)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bronchiectasis_Workup",
+        "Signet_Ring_CT",
+        "Pseudomonas_CF"
+      ],
+      "shortAnswer": "High-resolution chest CT showing dilated 'signet-ring' airways",
+      "stem": "A 45-year-old woman with a history of severe childhood necrotizing pneumonia presents with daily copious, foul-smelling purulent sputum, intermittent hemoptysis, and digital clubbing. Plain chest radiograph is nonspecific. What is the gold-standard imaging test to confirm her diagnosis?",
+      "clue": "Permanent, irreversible dilation of bronchi from chronic transmural inflammation requires a specific cross-sectional imaging modality to visualize thickened airway walls.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "High-resolution chest CT (HRCT) demonstrating dilated bronchi ('tram-track' and 'signet-ring' signs)",
+        "Ventilation-perfusion (V/Q) lung scan",
+        "Barium esophagram with fluoroscopy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: High-resolution chest CT (HRCT) is the diagnostic gold standard for bronchiectasis, showing non-tapering dilated bronchi ('tram-track' lines and 'signet-ring' sign where bronchus > adjacent artery).<br>Distractor exclusion: V/Q scan evaluates pulmonary embolism; barium esophagram evaluates esophageal motility/strictures.",
+      "secondOrderClue": "Copious foul sputum + hemoptysis + clubbing = Bronchiectasis -> confirm with HRCT ('signet-ring' / 'tram-track').",
+      "phase1Pearl": "Vicious cycle of impaired mucociliary clearance and recurrent infection (Pseudomonas, H. influenzae) destroys bronchial wall elastin/muscle.",
+      "phase2Hallmark": "HRCT: bronchial diameter > adjacent pulmonary artery ('signet-ring' sign) + lack of peripheral tapering ('tram-tracks').",
+      "phase3Secret": "Evaluate underlying cause (CF sweat test, IgG/IgA/IgM, ABPA IgE), airway clearance, and targeted antibiotics.",
+      "dossierBullets": {
+        "p1": [
+          "Transmural airway inflammation destroys cartilage/elastin",
+          "Causes: CF, Kartagener, ABPA, CVID, prior severe infection"
+        ],
+        "p2": [
+          "HRCT: 'signet-ring' & 'tram-track' dilated airways",
+          "Copious 3-layered foul sputum + clubbing"
+        ],
+        "p3": [
+          "Chest physiotherapy + inhaled hypertonic saline",
+          "Treat Pseudomonas/exacerbations; check CF/Igs/ABPA"
+        ]
+      }
+    },
+    {
+      "id": "RS02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Restrictive ILD, Sarcoidosis & Pneumoconioses",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Sarcoidosis_Hypercalcemia",
+        "Bilateral_Hilar_LAD",
+        "Steroids"
+      ],
+      "shortAnswer": "Sarcoidosis (systemic corticosteroids)",
+      "stem": "A 31-year-old Black woman presents with dyspnea, dry cough, blurred vision (anterior uveitis), and tender red nodules on her shins (erythema nodosum). Chest X-ray shows bilateral hilar lymphadenopathy, and labs show serum calcium 11.4 mg/dL, elevated ACE, and normal PTHrP. Which diagnosis and treatment apply?",
+      "clue": "Young Black female + bilateral hilar LAD + uveitis + erythema nodosum + hypercalcemia (↑ 1α-hydroxylase) = multisystem noncaseating granulomas.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Metabolic",
+          "name": "Serum Ca2+",
+          "value": "11.4 mg/dL",
+          "ref": "8.5–10.5 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Endocrine",
+          "name": "1,25-(OH)2 Vit D",
+          "value": "94 pg/mL",
+          "ref": "18–72 pg/mL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Sarcoidosis; treat with systemic corticosteroids",
+        "Tuberculosis; treat immediately with RIPE without steroids",
+        "Small cell lung cancer; treat with cisplatin and etoposide"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sarcoidosis is a CD4+ Th1 noncaseating granulomatous disorder classically affecting young Black women, presenting with bilateral hilar LAD, uveitis, erythema nodosum, ↑ ACE, and hypercalcemia (granuloma macrophage 1α-hydroxylase -> ↑ calcitriol); treat symptomatic disease with systemic corticosteroids.<br>Distractor exclusion: TB causes caseating granulomas and unilateral/asymmetric adenopathy; SCLC causes SIADH/ACTH rather than erythema nodosum/bilateral hilar LAD.",
+      "secondOrderClue": "Black female + bilateral hilar LAD + uveitis + erythema nodosum + ↑ Ca2+ = Sarcoidosis -> steroids.",
+      "phase1Pearl": "Granuloma epithelioid macrophages express 1α-hydroxylase, converting 25-OH-D to active 1,25-(OH)2-D -> ↑ gut Ca2+ absorption.",
+      "phase2Hallmark": "Noncaseating granulomas with Schaumann/asteroid bodies; ↑ ACE; ↑ calcitriol; ↓ PTH.",
+      "phase3Secret": "Systemic corticosteroids (prednisone) for symptomatic pulmonary, ocular, cardiac, neuro, or hypercalcemic disease.",
+      "dossierBullets": {
+        "p1": [
+          "CD4+ Th1 noncaseating granulomas (diagnosis of exclusion)",
+          "Macrophage 1α-hydroxylase -> ↑ calcitriol -> ↑ Ca2+"
+        ],
+        "p2": [
+          "Bilateral hilar LAD on CXR; ↑ ACE",
+          "Asteroid & Schaumann bodies on biopsy"
+        ],
+        "p3": [
+          "Uveitis, erythema nodosum, lupus pernio, Bell palsy",
+          "Steroids for symptomatic/organ-threatening disease"
+        ]
+      }
+    },
+    {
+      "id": "RS02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Restrictive ILD, Sarcoidosis & Pneumoconioses",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Silicosis_TB_Risk",
+        "Macrophage_Phagolysosome",
+        "Upper_Lobes"
+      ],
+      "shortAnswer": "Silica disrupts macrophage phagolysosomes, impairing TB killing",
+      "stem": "A 59-year-old sandblaster presents with progressive dyspnea. Chest X-ray shows upper-lobe nodular opacities and 'eggshell' calcification of hilar lymph nodes. Why does this occupational exposure dramatically increase his risk of Mycobacterium tuberculosis reactivation?",
+      "clue": "Crystalline silica is directly cytotoxic to alveolar macrophages—the exact cells required to contain intracellular mycobacteria.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Crystalline silica lyses alveolar macrophage phagolysosomes, impairing macrophage activation and intracellular mycobacterial killing",
+        "Silica binds directly to bronchial cilia, paralyzing dynein arms",
+        "Silica stimulates excess IgE production against mycobacterial antigens"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Inhaled crystalline silica particles are phagocytosed by alveolar macrophages, where they damage phagolysosomal membranes, killing macrophages and impairing cell-mediated immunity against M. tuberculosis (silicotuberculosis).<br>Distractor exclusion: Dynein arm paralysis is Kartagener syndrome; IgE does not mediate mycobacterial immunity.",
+      "secondOrderClue": "Sandblaster/foundry + upper lobes + eggshell hilar calcification = Silicosis -> ↑↑ TB risk.",
+      "phase1Pearl": "Silica triggers inflammasome (IL-1β) and macrophage death -> fibrogenic cytokines + loss of TB containment.",
+      "phase2Hallmark": "Birefringent silica particles, 'eggshell' hilar lymph node calcification, upper-lobe fibrotic nodules.",
+      "phase3Secret": "Preventive respirator use, smoking cessation, annual latent TB screening (IGRA/PPD), and treat TB if positive.",
+      "dossierBullets": {
+        "p1": [
+          "Silica lyses macrophage phagolysosomes",
+          "Impairs macrophage killing of M. tuberculosis"
+        ],
+        "p2": [
+          "Upper-lobe nodules + 'eggshell' hilar calcification",
+          "Birefringent particles under polarized light"
+        ],
+        "p3": [
+          "Occupations: sandblasting, mining, stone cutting",
+          "High risk of TB -> screen & treat latent TB"
+        ]
+      }
+    },
+    {
+      "id": "RS02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Restrictive ILD, Sarcoidosis & Pneumoconioses",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Asbestosis_Plaques",
+        "Ferruginous_Bodies",
+        "Lower_Lobes"
+      ],
+      "shortAnswer": "Lower-lobe fibrosis, pleural plaques, and ferruginous bodies",
+      "stem": "A 68-year-old retired shipyard insulator presents with progressive exertional dyspnea and bibasilar inspiratory crackles. Which radiographic and histologic hallmarks confirm asbestosis?",
+      "clue": "Remember the key lobar and pleural distinctions between asbestosis (shipyard/insulation) and silicosis (sandblasting/mining).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Lower-lobe interstitial fibrosis, calcified ivory-white pleural plaques, and golden-brown beaded ferruginous bodies",
+        "Upper-lobe cavitation with 'eggshell' hilar lymph node calcification",
+        "Bilateral hilar lymphadenopathy with noncaseating epithelioid granulomas"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Asbestosis produces lower-lobe interstitial fibrosis, calcified parietal pleural plaques (most common manifestation, benign), and dumbbell-shaped golden-brown ferruginous (asbestos) bodies coated with iron/protein.<br>Distractor exclusion: Upper-lobe nodules with eggshell calcification is silicosis; bilateral hilar LAD with noncaseating granulomas is sarcoidosis.",
+      "secondOrderClue": "Shipyard/insulation + lower lobes + pleural plaques + ferruginous bodies = Asbestosis.",
+      "phase1Pearl": "Amphibole/serpentine fibers reach lower-lobe alveoli, injuring epithelium and activating profibrotic macrophages (TGF-β).",
+      "phase2Hallmark": "Calcified diaphragmatic/parietal pleural plaques, lower-lobe honeycombing, Prussian blue+ ferruginous bodies.",
+      "phase3Secret": "Smoking cessation (bronchogenic carcinoma is MORE common than mesothelioma and synergistic with smoking!).",
+      "dossierBullets": {
+        "p1": [
+          "Asbestos fibers induce macrophage TGF-β fibrosis",
+          "Synergistic with smoking for bronchogenic carcinoma"
+        ],
+        "p2": [
+          "Lower-lobe fibrosis + calcified pleural plaques",
+          "Golden-brown beaded ferruginous bodies"
+        ],
+        "p3": [
+          "Bronchogenic CA >> mesothelioma in asbestos workers",
+          "Smoking cessation is critical"
+        ]
+      }
+    },
+    {
+      "id": "RS02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Restrictive ILD, Sarcoidosis & Pneumoconioses",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Idiopathic_Pulmonary_Fibrosis",
+        "UIP_Honeycombing",
+        "Velcro_Crackles"
+      ],
+      "shortAnswer": "Idiopathic pulmonary fibrosis (UIP)",
+      "stem": "A 69-year-old man presents with 2 years of progressive exertional dyspnea, nonproductive cough, digital clubbing, and fine bibasilar 'Velcro-like' end-inspiratory crackles. High-resolution CT shows basilar, subpleural reticular opacities with traction bronchiectasis and 'honeycombing', and biopsy shows temporally heterogeneous fibroblastic foci. Which diagnosis is present?",
+      "clue": "Older adult + Velcro crackles + subpleural basilar honeycombing + fibroblastic foci of differing ages = usual interstitial pneumonia (UIP) pattern.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Idiopathic pulmonary fibrosis (IPF)",
+        "Hypersensitivity pneumonitis",
+        "Berylliosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: IPF presents in older adults with insidious dyspnea, clubbing, Velcro crackles, ↓ DLCO, subpleural basilar honeycombing on HRCT, and temporally heterogeneous UIP (fibroblastic foci next to normal lung and dense scar).<br>Distractor exclusion: Hypersensitivity pneumonitis shows poorly formed granulomas in bird/hay exposure; berylliosis shows noncaseating granulomas in aerospace workers.",
+      "secondOrderClue": "Older male + Velcro crackles + subpleural basilar honeycombing = IPF (pirfenidone/nintedanib).",
+      "phase1Pearl": "Recurrent alveolar epithelial microinjury triggers aberrant TGF-β myofibroblast proliferation and collagen deposition.",
+      "phase2Hallmark": "HRCT: subpleural basilar honeycombing + traction bronchiectasis; biopsy: patchy temporally heterogeneous UIP.",
+      "phase3Secret": "Antifibrotics (pirfenidone or nintedanib) slow FVC decline; steroids are NOT effective; lung transplant for eligible patients.",
+      "dossierBullets": {
+        "p1": [
+          "Alveolar epithelial injury -> aberrant TGF-β fibrosis",
+          "Temporally heterogeneous (active foci + old scar)"
+        ],
+        "p2": [
+          "Subpleural basilar honeycombing on HRCT",
+          "↓ TLC, ↓ FVC, ↑/normal FEV1/FVC, ↓ DLCO"
+        ],
+        "p3": [
+          "Pirfenidone or nintedanib (NOT chronic steroids)",
+          "Refer early for lung transplantation"
+        ]
+      }
+    },
+    {
+      "id": "RS02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Restrictive ILD, Sarcoidosis & Pneumoconioses",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Hypersensitivity_Pneumonitis",
+        "Type_III_IV",
+        "Bird_Fancier"
+      ],
+      "shortAnswer": "Type III/IV hypersensitivity to organic antigens",
+      "stem": "A 42-year-old pigeon breeder develops fever, cough, and dyspnea 4–6 hours after cleaning his bird coop; symptoms resolve when he is away on vacation. HRCT shows centrilobular ground-glass nodules, and BAL shows marked lymphocytosis. What is the immunologic mechanism?",
+      "clue": "Farmer's lung (thermophilic actinomycetes) and bird-fancier's lung are classic organic antigen reactions bridging two hypersensitivity types.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Mixed Type III (immune-complex) acutely and Type IV (T-cell granulomatous) chronically",
+        "Type I IgE-mediated mast cell degranulation exclusively",
+        "Type II anti-alveolar basement membrane antibody cytotoxicity"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hypersensitivity pneumonitis is driven by Type III immune-complex pneumonitis acutely (4–6h post-exposure) and Type IV CD4+/CD8+ T-cell-mediated poorly formed noncaseating granulomas with chronic exposure.<br>Distractor exclusion: Type I IgE causes allergic asthma; Type II anti-BM antibodies cause Goodpasture syndrome.",
+      "secondOrderClue": "Bird/moldy hay + symptoms 4–6h after exposure + improves away = HP (Type III + Type IV).",
+      "phase1Pearl": "Inhaled organic antigens (avian proteins, Saccharopolyspora rectivirgula) form IgG complexes (acute) and T-cell granulomas (chronic).",
+      "phase2Hallmark": "BAL lymphocytosis (>40%, ↓ CD4:CD8), centrilobular ground-glass nodules, poorly formed noncaseating granulomas.",
+      "phase3Secret": "Strict antigen avoidance (resolves early disease); systemic corticosteroids if severe or persistent.",
+      "dossierBullets": {
+        "p1": [
+          "Type III (acute) + Type IV (chronic) hypersensitivity",
+          "Triggers: moldy hay (farmer), bird droppings, hot tubs"
+        ],
+        "p2": [
+          "BAL lymphocytosis + poorly formed granulomas",
+          "Centrilobular ground-glass nodules on HRCT"
+        ],
+        "p3": [
+          "Symptoms 4–6h post-exposure, resolve on vacation",
+          "Antigen avoidance +/- systemic steroids"
+        ]
+      }
+    },
+    {
+      "id": "RS02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Restrictive ILD, Sarcoidosis & Pneumoconioses",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Berylliosis_Aerospace",
+        "Granulomatous_Lung",
+        "LPT_Test"
+      ],
+      "shortAnswer": "Berylliosis (beryllium lymphocyte proliferation test + steroids)",
+      "stem": "A 44-year-old aerospace machinist who works with metal alloys presents with chronic cough and dyspnea. Chest X-ray shows bilateral hilar adenopathy and upper-lobe reticulonodular infiltrates, and transbronchial biopsy reveals noncaseating granulomas identical to sarcoidosis. Which exposure-specific test confirms the diagnosis?",
+      "clue": "Aerospace/nuclear/electronics workers exposed to beryllium develop a sarcoidosis-mimic requiring a specific T-cell sensitization assay.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Beryllium lymphocyte proliferation test (BeLPT) and treat with corticosteroids plus exposure cessation",
+        "Serum α1-antitrypsin level and IV augmentation therapy",
+        "Sweat chloride test and CFTR modulator therapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic beryllium disease (berylliosis) mimics sarcoidosis histologically (noncaseating granulomas) in aerospace/electronics workers; confirm with BeLPT and treat with exposure removal + corticosteroids.<br>Distractor exclusion: α1-AT deficiency causes panacinar emphysema without granulomas; CF causes bronchiectasis and pancreatic insufficiency.",
+      "secondOrderClue": "Aerospace/electronics worker + noncaseating granulomas = Berylliosis -> BeLPT + stop exposure + steroids.",
+      "phase1Pearl": "Beryllium acts as a hapten bound to HLA-DPB1, triggering CD4+ Th1 granulomatous inflammation.",
+      "phase2Hallmark": "Noncaseating granulomas indistinguishable from sarcoidosis; positive BeLPT.",
+      "phase3Secret": "Permanent removal from beryllium exposure + systemic corticosteroids.",
+      "dossierBullets": {
+        "p1": [
+          "Beryllium hapten -> CD4+ Th1 noncaseating granulomas",
+          "Associated with HLA-DPB1 (Glu69)"
+        ],
+        "p2": [
+          "Histology identical to sarcoidosis",
+          "Confirmed by Beryllium Lymphocyte Proliferation Test (BeLPT)"
+        ],
+        "p3": [
+          "Aerospace, nuclear, ceramics, electronics workers",
+          "Remove from exposure + corticosteroids"
+        ]
+      }
+    },
+    {
+      "id": "RS03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: ARDS, NRDS, TRALI & Atelectasis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "ARDS_Ventilation",
+        "Low_Tidal_Volume",
+        "Refractory_Hypoxemia"
+      ],
+      "shortAnswer": "Low tidal volume (6 mL/kg IBW) and PEEP",
+      "stem": "A 52-year-old man with severe acute pancreatitis develops acute tachypnea, diffuse bilateral alveolar infiltrates on CXR, PCWP 11 mmHg, and PaO2 54 mmHg despite FiO2 0.80 (PaO2/FiO2 = 68). He is intubated. Which ventilator strategy improves survival?",
+      "clue": "ARDS causes severe noncardiogenic pulmonary edema with stiff, collapsed alveoli ('baby lung')—excessive stretch causes volutrauma/barotrauma.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "ABG",
+          "name": "PaO2 / FiO2 Ratio",
+          "value": "68",
+          "ref": ">400",
+          "status": "low"
+        },
+        {
+          "category": "Hemodynamics",
+          "name": "PCWP",
+          "value": "11 mmHg",
+          "ref": "6–12 mmHg",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Low tidal volume (6 mL/kg ideal body weight), adequate PEEP, and prone positioning",
+        "High tidal volume (12 mL/kg) with zero PEEP to maximize minute ventilation",
+        "High-dose IV furosemide and nitrates as primary therapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ARDS management requires lung-protective ventilation—low tidal volume (6 mL/kg IBW, plateau pressure <=30 cmH2O), PEEP to recruit collapsed alveoli, and prone positioning for severe ARDS (PaO2/FiO2 <150).<br>Distractor exclusion: High tidal volumes worsen ventilator-induced lung injury and mortality; aggressive diuresis is for cardiogenic edema (PCWP >18).",
+      "secondOrderClue": "ARDS (PaO2/FiO2 <=300, PCWP <=18) -> Low TV (6 mL/kg IBW) + PEEP + prone positioning.",
+      "phase1Pearl": "Neutrophil proteases/ROS damage type I/II pneumocytes and capillary endothelium -> protein-rich hyaline membranes -> R->L intrapulmonary shunt.",
+      "phase2Hallmark": "Bilateral infiltrates, PCWP <=18 mmHg, PaO2/FiO2 <=300, intra-alveolar hyaline membranes.",
+      "phase3Secret": "Treat underlying trigger (sepsis/pancreatitis) + 6 mL/kg IBW TV + PEEP + prone positioning.",
+      "dossierBullets": {
+        "p1": [
+          "Diffuse alveolar damage -> proteinaceous exudate -> hyaline membranes",
+          "Loss of surfactant -> alveolar collapse & R->L shunt"
+        ],
+        "p2": [
+          "PaO2/FiO2 <=300, bilateral infiltrates, PCWP <=18",
+          "Refractory hypoxemia on 100% O2"
+        ],
+        "p3": [
+          "Low tidal volume (6 mL/kg IBW) + PEEP + prone",
+          "Target plateau pressure <=30 cmH2O"
+        ]
+      }
+    },
+    {
+      "id": "RS03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: ARDS, NRDS, TRALI & Atelectasis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "NRDS_Surfactant",
+        "Maternal_Diabetes",
+        "Ground_Glass"
+      ],
+      "shortAnswer": "Fetal hyperinsulinemia inhibits surfactant synthesis",
+      "stem": "A term infant born by elective cesarean section to a mother with poorly controlled gestational diabetes develops grunting, nasal flaring, subcostal retractions, and a 'ground-glass' chest radiograph with air bronchograms. Why does maternal diabetes predispose even a term newborn to neonatal RDS?",
+      "clue": "Maternal hyperglycemia crosses the placenta, triggering fetal pancreatic β-cell hyperplasia—and fetal insulin directly antagonizes a key maturation hormone.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Fetal hyperinsulinemia inhibits cortisol-induced type II pneumocyte maturation and phosphatidylcholine surfactant synthesis",
+        "Maternal insulin crosses the placenta and lyses fetal type I pneumocytes",
+        "Maternal hyperglycemia causes congenital diaphragmatic hernia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Maternal hyperglycemia -> fetal hyperinsulinemia -> insulin inhibits cortisol-stimulated type II pneumocyte synthesis of dipalmitoylphosphatidylcholine (surfactant) -> ↑ alveolar surface tension -> alveolar collapse (NRDS).<br>Distractor exclusion: Maternal insulin does NOT cross the placenta; diabetes does not cause congenital diaphragmatic hernia.",
+      "secondOrderClue": "Maternal DM -> fetal hyperinsulinemia -> ↓ cortisol surfactant induction -> NRDS (even at term).",
+      "phase1Pearl": "Surfactant (DPPC) reduces surface tension (LaPlace P = 2T/r); deficiency collapses small alveoli.",
+      "phase2Hallmark": "Bilateral 'ground-glass' reticular-granular infiltrates with air bronchograms; L:S ratio <1.5 (mature >=2.0).",
+      "phase3Secret": "Antenatal betamethasone (if preterm), CPAP + exogenous endotracheal surfactant; keep SpO2 90–95% (excess O2 -> ROP/BPD).",
+      "dossierBullets": {
+        "p1": [
+          "Fetal hyperinsulinemia blocks cortisol-driven surfactant synthesis",
+          "↑ Surface tension collapses small alveoli (LaPlace P = 2T/r)"
+        ],
+        "p2": [
+          "'Ground-glass' CXR with air bronchograms",
+          "Amniotic L:S ratio <1.5 (mature >=2.0)"
+        ],
+        "p3": [
+          "CPAP + exogenous surfactant",
+          "Keep SpO2 90–95% (avoid hyperoxia -> ROP/BPD/IVH)"
+        ]
+      }
+    },
+    {
+      "id": "RS03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: ARDS, NRDS, TRALI & Atelectasis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "TRALI_vs_TACO",
+        "Anti_HLA_Antibodies",
+        "Transfusion_Reaction"
+      ],
+      "shortAnswer": "TRALI (stop transfusion, respiratory support, avoid diuretics)",
+      "stem": "Two hours after receiving 2 units of fresh frozen plasma, a 49-year-old man develops acute dyspnea, fever (38.7°C), BP 88/54 mmHg, SpO2 84%, and new bilateral pulmonary infiltrates. BNP is normal (75 pg/mL) and JVP is flat. What is the diagnosis and immediate management?",
+      "clue": "Acute noncardiogenic pulmonary edema <6 hours post-transfusion with fever, hypotension, and normal BNP/JVP distinguishes TRALI from TACO.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Transfusion-related acute lung injury (TRALI); stop transfusion, provide O2/ventilation support, and avoid diuretics",
+        "Transfusion-associated circulatory overload (TACO); give high-dose IV furosemide",
+        "IgA-deficiency anaphylactic reaction; treat with oral antihistamines alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: TRALI occurs within 6 hours of transfusion (especially FFP/platelets from multiparous donors containing anti-HLA/anti-HNA antibodies that prime and activate recipient lung neutrophils), causing fever, hypotension, and normal BNP; stop transfusion and support oxygenation (NO diuretics).<br>Distractor exclusion: TACO causes hypertension, JVD, and ↑↑ BNP (responsive to furosemide); IgA anaphylaxis causes rapid bronchospasm/angioedema requiring IM epinephrine.",
+      "secondOrderClue": "<6h post-FFP/PRBC + fever + hypotension + normal BNP = TRALI (stop transfusion, O2, NO diuretics).",
+      "phase1Pearl": "Donor anti-HLA/HNA antibodies bind recipient neutrophils sequestered in pulmonary capillaries -> endothelial leak.",
+      "phase2Hallmark": "Bilateral pulmonary infiltrates <6h post-transfusion, PaO2/FiO2 <300, normal BNP, flat JVP.",
+      "phase3Secret": "Stop transfusion immediately, notify blood bank, provide O2/mechanical ventilation and fluids if hypotensive.",
+      "dossierBullets": {
+        "p1": [
+          "Donor anti-HLA/HNA antibodies activate lung neutrophils",
+          "2-hit mechanism -> noncardiogenic capillary leak"
+        ],
+        "p2": [
+          "<6h post-transfusion; normal BNP; flat JVP",
+          "Fever + hypotension + bilateral infiltrates"
+        ],
+        "p3": [
+          "Stop transfusion + respiratory support",
+          "Avoid diuretics (contrast with TACO ↑ BP/↑ BNP)"
+        ]
+      }
+    },
+    {
+      "id": "RS03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: ARDS, NRDS, TRALI & Atelectasis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Resorption_Atelectasis",
+        "Tracheal_Shift_Toward",
+        "Post_Op_Mucus_Plug"
+      ],
+      "shortAnswer": "Resorption atelectasis (trachea shifts TOWARD collapse)",
+      "stem": "Two days after abdominal surgery, a 58-year-old man develops acute dyspnea, ↓ breath sounds over the left lung base, and SpO2 87%. Chest X-ray shows complete opacification of the left lower lobe with elevation of the left hemidiaphragm and shift of the trachea TOWARD the left side. Which type of atelectasis and mechanism are present?",
+      "clue": "Contrast the direction of mediastinal/tracheal shift: effusion and tension PTX push the trachea AWAY, whereas volume loss pulls it TOWARD the affected lung.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Resorption atelectasis from a post-op bronchial mucus plug (air absorbed distal to obstruction)",
+        "Compression atelectasis from a massive left pleural effusion",
+        "Tension pneumothorax pushing the mediastinum"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Resorption atelectasis (mucus plug, foreign body, tumor) blocks air entry while blood absorbs remaining alveolar O2 -> lobar collapse pulls the trachea/mediastinum TOWARD the collapsed side.<br>Distractor exclusion: Massive pleural effusion (compression atelectasis) and tension PTX push the trachea AWAY from the affected side.",
+      "secondOrderClue": "Post-op + ↓ breath sounds + trachea shifts TOWARD opacity = Resorption atelectasis (mucus plug).",
+      "phase1Pearl": "Complete bronchial obstruction traps distal gas, which is absorbed into pulmonary capillary blood -> lobar collapse.",
+      "phase2Hallmark": "Lobar opacification, elevated hemidiaphragm, and ipsilateral tracheal shift.",
+      "phase3Secret": "Incentive spirometry, chest physiotherapy, early ambulation, and bronchoscopy if refractory lobar collapse.",
+      "dossierBullets": {
+        "p1": [
+          "Mucus plug/tumor obstructs bronchus -> distal gas absorbed",
+          "Hypoxic vasoconstriction limits V/Q mismatch"
+        ],
+        "p2": [
+          "Trachea shifts TOWARD collapsed lobe",
+          "Elevated ipsilateral hemidiaphragm"
+        ],
+        "p3": [
+          "Incentive spirometry, ambulation, chest PT",
+          "Bronchoscopy if persistent mucus plug"
+        ]
+      }
+    },
+    {
+      "id": "RS03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: ARDS, NRDS, TRALI & Atelectasis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "NRDS_Prevention",
+        "Antenatal_Betamethasone",
+        "ROP_Hyperoxia"
+      ],
+      "shortAnswer": "Retinopathy of prematurity and bronchopulmonary dysplasia",
+      "stem": "A 29-week premature neonate treated with exogenous surfactant and prolonged high-concentration oxygen (FiO2 0.90) for NRDS later develops abnormal retinal neovascularization leading to retinal detachment. What is the pathogenesis of this iatrogenic complication?",
+      "clue": "Hyperoxia suppresses retinal VEGF during vessel development, followed by rebound hypoxic ischemia and pathologic neovascularization.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hyperoxia generates ROS and suppresses VEGF, halting retinal vessel growth followed by rebound hypoxia-driven neovascularization (ROP)",
+        "Hypoxia directly stimulates surfactant overproduction inside the vitreous humor",
+        "Antenatal betamethasone permanently closes the central retinal artery"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Excessive O2 in premature neonates causes retinal vasoconstriction and ↓ VEGF (arresting vascularization), followed by rebound retinal hypoxia -> ↑↑ VEGF -> abnormal neovascularization -> traction retinal detachment (retinopathy of prematurity).<br>Distractor exclusion: Betamethasone prevents NRDS/IVH without causing retinal artery occlusion.",
+      "secondOrderClue": "Preterm + high O2 -> ROS + ↓ then ↑↑ VEGF -> Retinopathy of prematurity (also BPD & IVH).",
+      "phase1Pearl": "Immature retinal vessels undergo hyperoxic obliteration, then hypoxic VEGF-driven neovascularization.",
+      "phase2Hallmark": "Abnormal fibrovascular retinal proliferation on dilated fundus exam.",
+      "phase3Secret": "Target SpO2 90–95% in preterm neonates; treat threshold ROP with anti-VEGF (bevacizumab) or laser photocoagulation.",
+      "dossierBullets": {
+        "p1": [
+          "Hyperoxia -> ↓ VEGF -> vessel obliteration -> rebound ↑ VEGF",
+          "Also drives bronchopulmonary dysplasia (BPD)"
+        ],
+        "p2": [
+          "Abnormal retinal neovascularization on ophthalmoscopy",
+          "Risk highest in <30w GA with high O2"
+        ],
+        "p3": [
+          "Target SpO2 90–95% (avoid hyperoxia)",
+          "Treat ROP with laser or intravitreal anti-VEGF"
+        ]
+      }
+    },
+    {
+      "id": "RS03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: ARDS, NRDS, TRALI & Atelectasis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "NRDS_Prevention_Steroids",
+        "Preterm_Labor",
+        "L_S_Ratio"
+      ],
+      "shortAnswer": "Maternal IM betamethasone before delivery",
+      "stem": "A 26-year-old woman at 30 weeks' gestation presents in preterm labor with intact membranes and no chorioamnionitis. Which maternal intervention prior to delivery significantly accelerates fetal lung maturation and reduces neonatal RDS, intraventricular hemorrhage, and mortality?",
+      "clue": "Endogenous cortisol surges near term to turn on surfactant synthesis—when delivery threatens early (<34 weeks), give a fluorinated steroid that crosses the placenta.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Administer maternal IM betamethasone (antenatal corticosteroids)",
+        "Administer maternal IV magnesium sulfate alone to stimulate surfactant",
+        "Administer maternal oral indomethacin to open the fetal ductus arteriosus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Maternal IM betamethasone (or dexamethasone) between 24–34 weeks' gestation crosses the placenta, inducing fetal type II pneumocyte surfactant production and lowering NRDS, IVH, NEC, and neonatal mortality.<br>Distractor exclusion: MgSO4 provides fetal neuroprotection (<32w) and tocolysis but does NOT induce surfactant; indomethacin closes (never opens) the ductus arteriosus.",
+      "secondOrderClue": "Preterm labor (24–34w) -> Maternal IM betamethasone to induce fetal surfactant.",
+      "phase1Pearl": "Glucocorticoids bind fetal type II pneumocyte receptors to upregulate surfactant apoproteins and DPPC synthesis.",
+      "phase2Hallmark": "Amniotic fluid L:S ratio >=2.0 or presence of phosphatidylglycerol indicates lung maturity.",
+      "phase3Secret": "Give 2 doses of IM betamethasone 24 hours apart (plus MgSO4 if <32w for neuroprotection).",
+      "dossierBullets": {
+        "p1": [
+          "Betamethasone crosses placenta -> ↑ type II pneumocyte DPPC",
+          "Reduces NRDS, IVH, NEC, and mortality"
+        ],
+        "p2": [
+          "Mature L:S ratio >=2.0; phosphatidylglycerol present",
+          "Immature L:S <1.5"
+        ],
+        "p3": [
+          "Maternal IM betamethasone for 24–34w preterm labor",
+          "MgSO4 <32w for neuroprotection"
+        ]
+      }
+    },
+    {
+      "id": "RS04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Pulmonary Embolism & Pulmonary Hypertension",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Massive_PE",
+        "Thrombolysis_Alteplase",
+        "S1Q3T3"
+      ],
+      "shortAnswer": "Massive pulmonary embolism (IV alteplase)",
+      "stem": "A 65-year-old woman 5 days post-total hip arthroplasty develops sudden dyspnea, pleuritic chest pain, BP 76/48 mmHg, HR 132/min, SpO2 82%, and JVD. ECG shows sinus tachycardia with S1Q3T3, and bedside echo reveals severe RV dilation and hypokinesis. After fluid caution and O2, what is the immediate definitive therapy?",
+      "clue": "Hemodynamic instability (hypotension/shock) + acute RV strain defines MASSIVE (high-risk) pulmonary embolism—anticoagulation alone is too slow.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Cardiac",
+          "name": "Troponin I",
+          "value": "0.42 ng/mL",
+          "ref": "<0.04 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "ABG",
+          "name": "PaCO2",
+          "value": "26 mmHg",
+          "ref": "35–45 mmHg",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Systemic thrombolysis with IV alteplase (tPA) alongside anticoagulation",
+        "Subcutaneous enoxaparin alone with outpatient discharge",
+        "Immediate placement of an IVC filter without any anticoagulation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Massive PE (sustained hypotension SBP <90 mmHg with RV strain) requires immediate systemic thrombolysis (IV alteplase) unless strictly contraindicated (in which case surgical/catheter embolectomy).<br>Distractor exclusion: Heparin/LMWH alone prevents clot propagation without acutely lysing the obstructing saddle embolus; IVC filters do not treat an existing massive PE.",
+      "secondOrderClue": "Post-op + shock + RV strain + S1Q3T3 = Massive PE -> systemic alteplase (tPA).",
+      "phase1Pearl": "Large saddle/lobar embolus abruptly spikes PVR -> acute RV failure -> LV underfilling -> obstructive shock.",
+      "phase2Hallmark": "Bedside echo: dilated hypokinetic RV (McConnell sign); ECG: sinus tachycardia (#1), S1Q3T3; ↑ troponin/BNP.",
+      "phase3Secret": "IV alteplase (or catheter/surgical embolectomy if bleeding contraindication) + heparin.",
+      "dossierBullets": {
+        "p1": [
+          "Abrupt ↑ PVR -> acute RV dilation & septal bowing into LV",
+          "↑ Dead space + V/Q mismatch + respiratory alkalosis"
+        ],
+        "p2": [
+          "Sinus tachycardia (#1 ECG), S1Q3T3, RV strain on echo",
+          "Westermark (oligemia) & Hampton hump (wedge infarct)"
+        ],
+        "p3": [
+          "Massive PE (SBP <90) -> IV alteplase (tPA)",
+          "Submassive/stable PE -> LMWH/UFH/DOAC"
+        ]
+      }
+    },
+    {
+      "id": "RS04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Pulmonary Embolism & Pulmonary Hypertension",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Idiopathic_PAH",
+        "BMPR2_Mutation",
+        "Plexiform_Lesions"
+      ],
+      "shortAnswer": "Loss-of-function BMPR2 mutation drives vascular remodeling",
+      "stem": "A 31-year-old woman presents with progressive exertional dyspnea, exertional syncope, and a loud pulmonic S2 (P2). Right heart catheterization shows mean pulmonary artery pressure 48 mmHg with normal PCWP 8 mmHg. Biopsy shows medial hypertrophy, intimal fibrosis, and 'plexiform lesions'. Which genetic mechanism underlies familial/idiopathic PAH?",
+      "clue": "Inactivating mutations in a TGF-β superfamily receptor remove growth inhibition on pulmonary arterial smooth muscle and endothelial cells.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Inactivating BMPR2 mutation causing unopposed pulmonary arterial smooth muscle proliferation and ↓ prostacyclin/NO",
+        "Gain-of-function CFTR mutation causing mucous plugging of pulmonary arterioles",
+        "Autoimmune destruction of alveolar type I cells by anti-GBM antibodies"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Familial/idiopathic PAH (young females, also fenfluramine/dexfenfluramine, scleroderma, HIV) is linked to inactivating BMPR2 mutations -> smooth muscle/endothelial proliferation, vasoconstriction (↑ endothelin-1, ↓ NO/PGI2), and plexiform lesions.<br>Distractor exclusion: CFTR causes airway bronchiectasis; anti-GBM causes Goodpasture DAH/RPGN.",
+      "secondOrderClue": "Young female + loud P2 + mPAP >20 + normal PCWP + plexiform lesions = PAH (BMPR2 mutation).",
+      "phase1Pearl": "BMPR2 normally inhibits vascular smooth muscle growth; loss causes medial hypertrophy and obliterative plexiform lesions.",
+      "phase2Hallmark": "mPAP >20 mmHg with PCWP <=15 mmHg (pre-capillary PAH); medial hypertrophy + plexiform lesions.",
+      "phase3Secret": "Vasodilators: endothelin antagonists (bosentan), PDE-5 inhibitors (sildenafil), and prostacyclins (epoprostenol).",
+      "dossierBullets": {
+        "p1": [
+          "BMPR2 loss -> ↑ SMC proliferation + ↑ ET-1 / ↓ NO & PGI2",
+          "Pre-capillary (mPAP >20, PCWP <=15)"
+        ],
+        "p2": [
+          "Medial hypertrophy + intimal fibrosis + plexiform lesions",
+          "Loud P2, RV heave, RVH on ECG"
+        ],
+        "p3": [
+          "Bosentan (ET-1 blocker), sildenafil, epoprostenol",
+          "Avoid pregnancy (high maternal mortality)"
+        ]
+      }
+    },
+    {
+      "id": "RS04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Pulmonary Embolism & Pulmonary Hypertension",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Fat_Embolism",
+        "Long_Bone_Fracture",
+        "Petechiae_Neuro"
+      ],
+      "shortAnswer": "Fat embolism syndrome (hypoxemia, neuro confusion, petechiae)",
+      "stem": "Thirty-six hours after an open femur fracture from a motorcycle crash, a 25-year-old man develops acute tachypnea, hypoxemia (SpO2 83%), confusion, and non-blanching petechiae over his upper chest, axillae, and conjunctivae. Which diagnosis explains this triad?",
+      "clue": "Marrow fat globules enter torn bone venules after long-bone/pelvic fractures—and free fatty acids cause toxic endothelial vasculitis 24–72 hours later.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Fat embolism syndrome",
+        "Septic shock from Staphylococcus aureus",
+        "Acute pulmonary thromboembolism"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fat embolism syndrome occurs 24–72 hours after long-bone/pelvic fractures or orthopedic instrumentation, presenting with the classic triad of hypoxemia/ARDS, neurologic dysfunction (confusion), and petechial rash (axillae, chest, conjunctivae).<br>Distractor exclusion: Thromboembolism causes sudden dyspnea without petechiae or fever/neuro rash; S. aureus sepsis rarely presents with isolated axillary/conjunctival petechiae at 36h.",
+      "secondOrderClue": "24–72h post-femur fracture + hypoxemia + confusion + axillary/conjunctival petechiae = Fat embolism.",
+      "phase1Pearl": "Marrow fat globules mechanically plug pulmonary capillaries and are hydrolyzed to toxic free fatty acids -> endothelial injury.",
+      "phase2Hallmark": "Oil-red-O fat globules in BAL macrophages/urine; snowstorm bilateral infiltrates on CXR.",
+      "phase3Secret": "Supportive oxygenation/ventilation and early surgical fracture stabilization (anticoagulation/steroids are NOT effective).",
+      "dossierBullets": {
+        "p1": [
+          "Marrow fat globules -> toxic FFAs injure lung/brain/skin capillaries",
+          "Occurs 24–72h post-long-bone fracture"
+        ],
+        "p2": [
+          "Triad: hypoxemia, neuro confusion, axillary/conjunctival petechiae",
+          "Oil-red-O positive fat globules"
+        ],
+        "p3": [
+          "Supportive O2/ventilation + early fracture fixation",
+          "Anticoagulation is NOT effective"
+        ]
+      }
+    },
+    {
+      "id": "RS04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Pulmonary Embolism & Pulmonary Hypertension",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "PE_Workup_Pretest",
+        "CTA_vs_Ddimer",
+        "Well_Score"
+      ],
+      "shortAnswer": "CT pulmonary angiography (CTA) after empiric anticoagulation",
+      "stem": "A 55-year-old man with active colon cancer presents with acute pleuritic chest pain, unilateral calf swelling, HR 114/min, and SpO2 89%. Blood pressure is 124/76 mmHg and renal function is normal. What is the most appropriate diagnostic next step?",
+      "clue": "Use pretest probability (Wells score): low probability -> D-dimer to rule out; high probability -> skip D-dimer and go straight to CTA (and start anticoagulation if no bleeding contraindication).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Start empiric anticoagulation (LMWH/UFH) and obtain CT pulmonary angiography (CTA)",
+        "Order a D-dimer alone and discharge if mildly elevated",
+        "Perform a right heart catheterization before any imaging"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: High pretest probability for PE (cancer + DVT signs + tachycardia) requires skipping D-dimer, initiating empiric anticoagulation (if safe), and confirming with CT pulmonary angiography (CTA).<br>Distractor exclusion: D-dimer is only useful to rule out low/intermediate-probability PE (it is almost always high in cancer/post-op); RHC is for pulmonary HTN.",
+      "secondOrderClue": "High Wells probability (cancer + DVT + tachycardia) -> skip D-dimer -> empiric AC + CTA.",
+      "phase1Pearl": "Malignancy induces tissue-factor hypercoagulability (Virchow triad); normal renal function permits iodinated contrast CTA.",
+      "phase2Hallmark": "CTA shows intraluminal filling defects in pulmonary arteries; V/Q scan if severe CKD or contrast allergy.",
+      "phase3Secret": "Anticoagulate with LMWH/DOAC (or UFH if unstable); check lower-extremity duplex US if needed.",
+      "dossierBullets": {
+        "p1": [
+          "Virchow triad: stasis, hypercoagulability (cancer/FVL), endothelial injury",
+          "High probability skips D-dimer"
+        ],
+        "p2": [
+          "CTA filling defect (gold standard)",
+          "V/Q scan if severe CKD/contrast allergy"
+        ],
+        "p3": [
+          "Empiric anticoagulation + CTA",
+          "DOAC or LMWH for cancer-associated VTE"
+        ]
+      }
+    },
+    {
+      "id": "RS04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Pulmonary Embolism & Pulmonary Hypertension",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "PE_ABG_Physiology",
+        "Dead_Space_Hyperventilation",
+        "A_a_Gradient"
+      ],
+      "shortAnswer": "Alveolar dead space + hypoxic hyperventilation",
+      "stem": "A 48-year-old woman with an acute pulmonary embolism has an ABG showing pH 7.50, PaCO2 27 mmHg, PaO2 62 mmHg on room air, and an A-a gradient of 52 mmHg. Why does she have respiratory alkalosis despite increased physiologic dead space?",
+      "clue": "Intrapulmonary irritant/J-receptors and hypoxemia drive hyperventilation of the remaining perfused alveoli, blowing off CO2 faster than dead space retains it.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hypoxemia and J-receptor stimulation drive compensatory hyperventilation of perfused lung units, causing respiratory alkalosis and an elevated A-a gradient",
+        "The embolus directly stimulates medullary carbonic anhydrase to retain bicarbonate",
+        "Dead space ventilation completely prevents CO2 excretion, causing severe respiratory acidosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute PE creates ventilated-but-unperfused alveoli (↑ dead space) and V/Q mismatch (↑ A-a gradient); hypoxemia and J-receptor stretch reflexes stimulate hyperventilation -> respiratory alkalosis (↓ PaCO2).<br>Distractor exclusion: Early/moderate PE causes respiratory alkalosis (not acidosis); medullary carbonic anhydrase does not drive metabolic alkalosis here.",
+      "secondOrderClue": "Acute PE ABG = ↓ PaO2 + ↓ PaCO2 (respiratory alkalosis) + ↑ A-a gradient.",
+      "phase1Pearl": "J-receptors + hypoxemia drive hyperventilation; shunting/V/Q mismatch in remaining overperfused units widens A-a gradient.",
+      "phase2Hallmark": "Respiratory alkalosis (pH >7.45, PaCO2 <35) + hypoxemia + elevated A-a gradient.",
+      "phase3Secret": "Supplemental O2 + prompt anticoagulation (and thrombolysis if massive/hypotensive).",
+      "dossierBullets": {
+        "p1": [
+          "↑ Physiologic dead space (V/Q = infinity) at clot",
+          "J-receptors + hypoxemia -> hyperventilation -> ↓ PaCO2"
+        ],
+        "p2": [
+          "Respiratory alkalosis + hypoxemia + ↑ A-a gradient",
+          "ECG: sinus tachycardia (#1)"
+        ],
+        "p3": [
+          "Supplemental O2 + anticoagulation",
+          "Massive PE -> alteplase"
+        ]
+      }
+    },
+    {
+      "id": "RS04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Pulmonary Embolism & Pulmonary Hypertension",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Amniotic_Fluid_Embolism",
+        "DIC_Cardiogenic_Shock",
+        "Squamous_Debris"
+      ],
+      "shortAnswer": "Amniotic fluid embolism (supportive ICU + massive transfusion)",
+      "stem": "During active labor, a 33-year-old woman suddenly develops severe dyspnea, cyanosis, hypotension (BP 70/40 mmHg), seizures, and diffuse oozing from her IV sites (INR 2.9, fibrinogen 65 mg/dL, platelets 42,000/mm3). Autopsy in fatal cases reveals fetal squamous cells and mucin in maternal pulmonary arterioles. What is the diagnosis and priority management?",
+      "clue": "Sudden peripartum cardiorespiratory collapse + hypoxia + neurologic seizures + fulminant DIC = catastrophic amniotic fluid embolism.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Amniotic fluid embolism; immediate airway/hemodynamic support and massive transfusion/DIC correction",
+        "Uncomplicated pulmonary thromboembolism; immediate systemic alteplase",
+        "Chorioamnionitis; oral amoxicillin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Amniotic fluid embolism enters torn uterine veins during labor/delivery, triggering anaphylactoid shock, pulmonary vasospasm, ARDS, seizures, and fulminant DIC (tissue factor); manage with emergent airway, vasopressors, and massive transfusion (never alteplase in active DIC/labor).<br>Distractor exclusion: Alteplase is fatal in active DIC/obstetric hemorrhage; chorioamnionitis causes maternal fever and uterine tenderness without instant DIC collapse.",
+      "secondOrderClue": "Labor/delivery + sudden hypoxia + shock + fulminant DIC = Amniotic fluid embolism.",
+      "phase1Pearl": "Amniotic fluid tissue factor and inflammatory mediators trigger acute pulmonary hypertension, LV failure, and consumptive DIC.",
+      "phase2Hallmark": "Fetal squamous cells, lanugo hair, and mucin in maternal pulmonary capillaries; severe DIC labs.",
+      "phase3Secret": "Emergent intubation, vasopressors, massive transfusion (PRBC:FFP:platelets + cryoprecipitate), and emergent delivery if still pregnant.",
+      "dossierBullets": {
+        "p1": [
+          "Amniotic fluid enters maternal veins -> anaphylactoid shock + DIC",
+          "Tissue factor triggers massive consumptive coagulopathy"
+        ],
+        "p2": [
+          "Fetal squamous cells/mucin in pulmonary vessels",
+          "↓↓ Fibrinogen, ↑↑ D-dimer, ↑ PT/aPTT, ↓ platelets"
+        ],
+        "p3": [
+          "Emergent airway + pressors + massive transfusion",
+          "Alteplase contraindicated (fulminant DIC)"
+        ]
+      }
+    },
+    {
+      "id": "RS05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Pleural Effusions (Light) & Pneumothorax",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Tension_Pneumothorax",
+        "Needle_Decompression",
+        "Tracheal_Deviation"
+      ],
+      "shortAnswer": "Immediate needle decompression without waiting for CXR",
+      "stem": "A 24-year-old man stabbed in the right chest arrives in severe respiratory distress with BP 72/44 mmHg, HR 138/min, distended neck veins, absent breath sounds and hyperresonance over the right hemithorax, and tracheal deviation to the left. What is the immediate life-saving step?",
+      "clue": "Hypotension + JVD + unilateral absent breath sounds/hyperresonance + contralateral tracheal shift = clinical diagnosis of tension pneumothorax.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Immediate needle thoracostomy decompression (or finger thoracostomy) followed by chest tube placement",
+        "Obtain a portable upright chest X-ray first to confirm the diagnosis",
+        "Immediate pericardiocentesis for cardiac tamponade"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tension pneumothorax is a CLINICAL diagnosis—never delay for a chest X-ray; perform immediate needle decompression (2nd ICS midclavicular or 4th–5th ICS anterior axillary line) followed by tube thoracostomy.<br>Distractor exclusion: Waiting for CXR causes fatal cardiac arrest; cardiac tamponade has equal bilateral breath sounds and normal lung resonance.",
+      "secondOrderClue": "Shock + JVD + unilateral absent breath sounds + hyperresonance + tracheal shift = Tension PTX -> decompress NOW.",
+      "phase1Pearl": "A one-way pleural flap valve traps air under positive pressure, collapsing the ipsilateral lung and kinking the vena cavae -> obstructive shock.",
+      "phase2Hallmark": "Clinical diagnosis only (CXR if obtained shows flattened hemidiaphragm and contralateral mediastinal shift).",
+      "phase3Secret": "Immediate needle decompression (2nd ICS MCL or 4th–5th ICS AAL) -> definitive chest tube.",
+      "dossierBullets": {
+        "p1": [
+          "One-way valve traps pleural air -> ↑ intrathoracic pressure",
+          "Kinks SVC/IVC -> ↓ venous return -> obstructive shock"
+        ],
+        "p2": [
+          "Hyperresonance + absent breath sounds + JVD + tracheal shift away",
+          "Distinguish from tamponade (normal breath sounds)"
+        ],
+        "p3": [
+          "Decompress IMMEDIATELY (NEVER wait for CXR)",
+          "Follow with tube thoracostomy"
+        ]
+      }
+    },
+    {
+      "id": "RS05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Pleural Effusions (Light) & Pneumothorax",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Chylothorax_Thoracic_Duct",
+        "Lymphoma_Trauma",
+        "Triglycerides_110"
+      ],
+      "shortAnswer": "Thoracic duct disruption leaks chylomicron-rich lymph",
+      "stem": "Five days after esophagectomy, a 60-year-old man develops a large right-sided pleural effusion. Thoracentesis yields milky, opalescent fluid with triglycerides of 240 mg/dL, predominance of lymphocytes, and chylomicrons. What caused this effusion?",
+      "clue": "Surgical trauma in the posterior mediastinum (or mediastinal lymphoma) can injure the main lymphatic vessel draining the gut and lower body.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Disruption of the thoracic duct leaking chylomicron-rich intestinal lymph into the pleural space",
+        "Rupture of a subpleural apical bleb in a tall thin smoker",
+        "Transudative hydrostatic fluid leak from acute left ventricular failure"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chylothorax results from thoracic duct injury (esophagectomy/chest surgery) or obstruction (mediastinal lymphoma), leaking milky, triglyceride-rich (>110 mg/dL), lymphocyte-predominant chyle into the pleural space.<br>Distractor exclusion: Apical blebs cause spontaneous pneumothorax; LV failure causes clear straw-colored transudative effusions.",
+      "secondOrderClue": "Post-esophagectomy/lymphoma + milky pleural fluid + TG >110 mg/dL = Chylothorax (thoracic duct).",
+      "phase1Pearl": "The thoracic duct ascends on the right before crossing left at T5; injury below T5 causes right chylothorax, above T5 left.",
+      "phase2Hallmark": "Milky fluid, pleural triglycerides >110 mg/dL, chylomicrons present, lymphocytic exudate.",
+      "phase3Secret": "Chest tube drainage, NPO/TPN or medium-chain triglyceride (MCT) diet (absorbed directly into portal blood, bypassing lymphatics), octreotide, or thoracic duct ligation.",
+      "dossierBullets": {
+        "p1": [
+          "Thoracic duct injury (surgery) or obstruction (lymphoma)",
+          "Crosses from right to left at T4–T6"
+        ],
+        "p2": [
+          "Milky fluid; TG >110 mg/dL; chylomicrons",
+          "Lymphocyte-predominant exudate"
+        ],
+        "p3": [
+          "MCT diet (bypasses lymphatics) or NPO/TPN + octreotide",
+          "Surgical ligation/embolization if persistent"
+        ]
+      }
+    },
+    {
+      "id": "RS05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Pleural Effusions (Light) & Pneumothorax",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Light_Criteria_Exudate",
+        "Empyema_Chest_Tube",
+        "Pleural_pH"
+      ],
+      "shortAnswer": "Exudative empyema requiring chest tube drainage",
+      "stem": "A 57-year-old man with recent Klebsiella pneumonia has persistent fever and a loculated right pleural effusion. Thoracentesis yields cloudy fluid with pleural protein 4.6 g/dL (serum 6.5 g/dL), pleural LDH 620 U/L (serum 200 U/L, ULN 220), pleural pH 7.08, and pleural glucose 32 mg/dL. How is this fluid classified and managed?",
+      "clue": "Apply Light criteria (protein ratio >0.5, LDH ratio >0.6, or LDH >2/3 ULN) AND check empyema drainage thresholds (pH <7.20, glucose <60, frank pus, or positive Gram stain).",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Pleural",
+          "name": "Pleural pH",
+          "value": "7.08",
+          "ref": "7.60–7.64",
+          "status": "low"
+        },
+        {
+          "category": "Pleural",
+          "name": "Pleural Glucose",
+          "value": "32 mg/dL",
+          "ref": ">60 mg/dL",
+          "status": "low"
+        },
+        {
+          "category": "Pleural",
+          "name": "Pleural LDH",
+          "value": "620 U/L",
+          "ref": "<145 U/L",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Exudative complicated parapneumonic effusion/empyema; place a chest tube alongside IV antibiotics",
+        "Transudative effusion from heart failure; treat with oral furosemide alone",
+        "Simple uncomplicated parapneumonic effusion; observe without drainage"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Protein ratio 4.6/6.5 = 0.71 (>0.5) and LDH ratio 620/200 = 3.1 (>0.6) confirm an EXUDATE; pH <7.20 (7.08) and glucose <60 (32) confirm empyema/complicated effusion requiring tube thoracostomy drainage + IV antibiotics.<br>Distractor exclusion: Transudates have ratios <=0.5 and <=0.6 with normal pH/glucose; simple uncomplicated effusions (pH >7.20, glucose >60) resolve with antibiotics alone.",
+      "secondOrderClue": "Light exudate (Prot >0.5, LDH >0.6, LDH >2/3 ULN) + pH <7.20 or glucose <60 = Empyema -> chest tube.",
+      "phase1Pearl": "Bacterial invasion and neutrophil glycolysis consume pleural glucose and generate lactic acid/CO2 (↓ pH).",
+      "phase2Hallmark": "Pleural pH <7.20, glucose <60 mg/dL, LDH >1,000, positive Gram stain/culture or frank pus.",
+      "phase3Secret": "Tube thoracostomy (chest tube) + intrapleural tPA/DNase if loculated + IV antibiotics.",
+      "dossierBullets": {
+        "p1": [
+          "Light criteria: Prot_p/s >0.5, LDH_p/s >0.6, LDH_p >2/3 ULN",
+          "Neutrophil/bacterial metabolism drops pH & glucose"
+        ],
+        "p2": [
+          "pH <7.20, glucose <60 mg/dL = complicated/empyema",
+          "Loculations on US/CT"
+        ],
+        "p3": [
+          "Chest tube drainage + IV antibiotics",
+          "Intrapleural tPA/DNase or VATS decortication if loculated"
+        ]
+      }
+    },
+    {
+      "id": "RS05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Pleural Effusions (Light) & Pneumothorax",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Primary_Spontaneous_PTX",
+        "Apical_Blebs",
+        "Tall_Thin_Smoker"
+      ],
+      "shortAnswer": "Primary spontaneous pneumothorax (apical bleb)",
+      "stem": "A 22-year-old tall, thin male smoker develops sudden-onset right-sided pleuritic chest pain and mild dyspnea while resting at his desk. Vitals are stable (BP 118/74, SpO2 95%), and CXR shows a 3-cm rim of pleural air at the right apex without mediastinal shift. What is the most likely etiology?",
+      "clue": "Tall, thin young male smokers (and Marfan patients) have increased negative apical intrapleural pressure, stretching subpleural blebs until they pop.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Rupture of a subpleural apical bleb (primary spontaneous pneumothorax)",
+        "Thoracic duct laceration from occult lymphoma",
+        "Post-MI Dressler autoimmune pleuritis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Primary spontaneous pneumothorax occurs in tall, thin young male smokers (or Marfan syndrome) due to rupture of subpleural apical blebs from high apical mechanical distending stress.<br>Distractor exclusion: Thoracic duct laceration causes chylothorax (dullness, milky fluid); Dressler causes pleuritic effusion weeks post-MI.",
+      "secondOrderClue": "Tall thin young male smoker + sudden chest pain + apical pleural air = Primary spontaneous PTX.",
+      "phase1Pearl": "Gravity creates more negative intrapleural pressure at the lung apex, stretching subpleural blebs; smoking increases risk 20-fold.",
+      "phase2Hallmark": "Visceral pleural line with absent peripheral lung markings on upright expiratory CXR.",
+      "phase3Secret": "Small (<2–3 cm) and stable -> O2 + observation/repeat CXR; large (>=3 cm) or symptomatic -> needle aspiration or small-bore chest tube + smoking cessation.",
+      "dossierBullets": {
+        "p1": [
+          "Rupture of subpleural apical bleb",
+          "Smoking ↑ risk ~20x; tall thin habitus ↑ apical stress"
+        ],
+        "p2": [
+          "Visceral pleural line + absent lung markings on CXR",
+          "Hyperresonance + ↓ breath sounds"
+        ],
+        "p3": [
+          "Small & stable: O2 + observe; large/symptomatic: aspirate/chest tube",
+          "Strict smoking cessation to prevent recurrence"
+        ]
+      }
+    },
+    {
+      "id": "RS05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Pleural Effusions (Light) & Pneumothorax",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Transudate_vs_Exudate",
+        "Starling_Forces",
+        "CHF_Effusion"
+      ],
+      "shortAnswer": "Elevated pulmonary capillary hydrostatic pressure with intact vessels",
+      "stem": "A 72-year-old man with decompensated HFrEF has bilateral pleural effusions. Thoracentesis shows pleural/serum protein ratio 0.32 and pleural/serum LDH ratio 0.40. Which Starling force abnormality explains this transudative effusion?",
+      "clue": "Transudates reflect systemic hemodynamic shifts (hydrostatic vs. oncotic) across an intact, non-inflamed pleural capillary barrier.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Elevated pulmonary venous/capillary hydrostatic pressure forcing low-protein ultrafiltrate across intact pleural capillaries",
+        "Cytokine-mediated endothelial gap formation leaking high-molecular-weight LDH into the pleura",
+        "Impaired diaphragmatic lymphatic clearance caused by metastatic tumor implants"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Heart failure (and cirrhosis/nephrotic syndrome) produces a transudate via altered Starling forces—↑ capillary hydrostatic pressure (CHF) or ↓ plasma oncotic pressure (cirrhosis/nephrotic)—across intact, low-permeability capillaries (low protein, low LDH).<br>Distractor exclusion: Endothelial gap formation and lymphatic tumor blockage cause high-protein, high-LDH EXUDATES.",
+      "secondOrderClue": "Transudate (CHF/cirrhosis/nephrotic) = Starling hydrostatic/oncotic shift across intact capillaries.",
+      "phase1Pearl": "Intact capillary endothelium retains large proteins and LDH while allowing water/electrolytes to filter.",
+      "phase2Hallmark": "Light criteria negative (Prot ratio <=0.5, LDH ratio <=0.6, LDH <=2/3 ULN).",
+      "phase3Secret": "Treat the underlying systemic cause (loop diuretics for CHF); routine therapeutic thoracentesis is unnecessary unless severely symptomatic.",
+      "dossierBullets": {
+        "p1": [
+          "↑ Hydrostatic pressure (CHF) or ↓ oncotic (cirrhosis/nephrotic)",
+          "Intact pleural capillary permeability"
+        ],
+        "p2": [
+          "Prot ratio <=0.5, LDH ratio <=0.6",
+          "Bilateral effusions (right > left in CHF)"
+        ],
+        "p3": [
+          "Diuretics/GDMT for CHF (treat underlying cause)",
+          "No chest tube needed"
+        ]
+      }
+    },
+    {
+      "id": "RS05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Pleural Effusions (Light) & Pneumothorax",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Rheumatoid_Effusion",
+        "Low_Glucose_Pleura",
+        "Exudate_Causes"
+      ],
+      "shortAnswer": "Rheumatoid pleuritis (very low pleural glucose <30 mg/dL)",
+      "stem": "A 58-year-old woman with severe seropositive rheumatoid arthritis presents with a unilateral exudative pleural effusion. Thoracentesis shows clear yellow fluid with lymphocyte predominance, pH 7.15, LDH 780 U/L, negative Gram stain/cultures, and a markedly depressed pleural glucose of 18 mg/dL. Which non-infectious etiology famously causes this extreme glucose drop?",
+      "clue": "Two classic causes of very low pleural glucose (<30–40 mg/dL) are empyema (infection) and one sterile autoimmune arthropathy that blocks glucose transport across the inflamed pleura.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Rheumatoid arthritis-associated pleural effusion (sterile rheumatoid pleuritis)",
+        "Decompensated congestive heart failure",
+        "Hepatic hydrothorax from cirrhosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rheumatoid arthritis causes sterile exudative pleural effusions with famously low glucose (<30 mg/dL, often <20) and low pH due to impaired pleural glucose transport and local macrophage consumption.<br>Distractor exclusion: CHF and hepatic hydrothorax cause transudates with normal pleural glucose (matching serum).",
+      "secondOrderClue": "RA + sterile exudate + markedly ↓ glucose (<30 mg/dL) = Rheumatoid pleuritis.",
+      "phase1Pearl": "Immune-complex rheumatoid inflammation thickens the pleura and blocks glucose transport into pleural fluid.",
+      "phase2Hallmark": "Sterile exudate with glucose <30 mg/dL, low pH, ↑ LDH, and negative cultures.",
+      "phase3Secret": "Rule out empyema first via cultures; treat underlying RA / NSAIDs / steroids if symptomatic.",
+      "dossierBullets": {
+        "p1": [
+          "Rheumatoid pleuritis blocks pleural glucose transport",
+          "Sterile (negative Gram stain & culture)"
+        ],
+        "p2": [
+          "Exudate with glucose <30 mg/dL & ↓ pH",
+          "High rheumatoid factor in pleural fluid"
+        ],
+        "p3": [
+          "Always exclude empyema with cultures first",
+          "Treat underlying RA / steroids if persistent"
+        ]
+      }
+    },
+    {
+      "id": "RS06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Hypoxemia, Shunt, V/Q & Sleep Apnea",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "OSA_CPAP",
+        "STOP_BANG",
+        "Pulmonary_HTN_EPO"
+      ],
+      "shortAnswer": "Obstructive sleep apnea (polysomnography -> CPAP)",
+      "stem": "A 51-year-old obese man (BMI 38 kg/m2, neck circumference 18 in) presents with loud snoring, witnessed nocturnal apneas, morning headaches, and severe daytime somnolence. Labs show hemoglobin 18.2 g/dL, and BP is 158/94 mmHg. What is the gold-standard diagnostic test and first-line treatment?",
+      "clue": "Repetitive upper airway collapse during sleep causes intermittent hypoxia, sympathetic surges (HTN), ↑ EPO (polycythemia), and pulmonary hypertension.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "18.2 g/dL",
+          "ref": "13.5–17.5 g/dL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Overnight polysomnography; treat with continuous positive airway pressure (CPAP) and weight loss",
+        "Daytime spirometry alone; treat with oral theophylline",
+        "CT pulmonary angiography; treat with lifelong warfarin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Obstructive sleep apnea (OSA) is diagnosed via overnight polysomnography (apnea-hypopnea index) and treated first-line with CPAP + weight loss, which lowers BP, daytime sleepiness, and cardiovascular/pulmonary HTN risk.<br>Distractor exclusion: Spirometry is normal in isolated OSA; CTA/warfarin is for PE.",
+      "secondOrderClue": "Obesity + snoring + witnessed apneas + morning headache + HTN + ↑ Hb = OSA -> polysomnography + CPAP.",
+      "phase1Pearl": "Loss of pharyngeal dilator tone during sleep (especially REM) collapses the upper airway despite continued respiratory effort.",
+      "phase2Hallmark": "Polysomnography: >=5 obstructive apneas/hypopneas per hour with symptoms (or >=15/hr); secondary polycythemia.",
+      "phase3Secret": "CPAP + weight loss + avoid evening alcohol/sedatives.",
+      "dossierBullets": {
+        "p1": [
+          "Pharyngeal soft-tissue collapse during sleep",
+          "Intermittent hypoxia -> ↑ SNS (HTN), ↑ EPO, pulmonary HTN"
+        ],
+        "p2": [
+          "Overnight polysomnography (AHI)",
+          "Polycythemia (↑ Hb/Hct)"
+        ],
+        "p3": [
+          "CPAP + weight loss first-line",
+          "Avoid sedatives/alcohol before bed"
+        ]
+      }
+    },
+    {
+      "id": "RS06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Hypoxemia, Shunt, V/Q & Sleep Apnea",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Right_To_Left_Shunt",
+        "100_Percent_O2",
+        "V_Q_Mismatch"
+      ],
+      "shortAnswer": "Shunted blood completely bypasses ventilated alveoli",
+      "stem": "A 45-year-old man with hepatopulmonary syndrome has a PaO2 of 52 mmHg on room air. After breathing 100% FiO2 for 20 minutes, his PaO2 rises only to 58 mmHg. Why does 100% oxygen fail to correct hypoxemia in a right-to-left shunt?",
+      "clue": "Contrast V/Q mismatch (where 100% O2 raises PAO2 in poorly ventilated units and corrects PaO2) with anatomic/physiologic shunt (V/Q = 0).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Shunted venous blood bypasses ventilated alveoli entirely, while blood from normal alveoli is already 100% Hb-saturated and cannot carry enough extra O2",
+        "100% oxygen paralyzes respiratory drive in all patients within 20 minutes",
+        "High FiO2 directly converts hemoglobin into methemoglobin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In a right-to-left shunt (ARDS, lobar consolidation, ASD/VSD Eisenmenger, pulmonary AVM), venous blood bypasses gas exchange (V/Q = 0); normal alveoli already saturate Hb ~100% on room air, so extra dissolved O2 cannot compensate.<br>Distractor exclusion: Normal patients do not hypoventilate on 100% O2; O2 does not oxidize Hb to methemoglobin.",
+      "secondOrderClue": "Hypoxemia refractory to 100% O2 = Right-to-left shunt (V/Q = 0).",
+      "phase1Pearl": "Hb saturation is sigmoidally maxed out ~100% at PaO2 100 mmHg; shunted deoxygenated blood mixes downstream.",
+      "phase2Hallmark": "Elevated A-a gradient + minimal PaO2 rise on 100% FiO2.",
+      "phase3Secret": "Treat underlying shunt (PEEP/prone in ARDS, embolize AVM, antibiotics for pneumonia).",
+      "dossierBullets": {
+        "p1": [
+          "V/Q = 0: venous blood bypasses ventilated alveoli",
+          "Non-shunted Hb already ~100% saturated"
+        ],
+        "p2": [
+          "↑ A-a gradient; refractory to 100% O2",
+          "Contrast with V/Q mismatch (corrects with 100% O2)"
+        ],
+        "p3": [
+          "Causes: ARDS, lobar pneumonia, R->L cardiac shunt, AVM",
+          "PEEP recruits collapsed alveoli in ARDS"
+        ]
+      }
+    },
+    {
+      "id": "RS06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Hypoxemia, Shunt, V/Q & Sleep Apnea",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Hypoventilation_ABG",
+        "Normal_A_a_Gradient",
+        "Opioid_Overdose"
+      ],
+      "shortAnswer": "Normal A-a gradient with acute respiratory acidosis",
+      "stem": "A 29-year-old man is brought to the ED with pinpoint pupils and a respiratory rate of 6/min after an opioid overdose. Room air ABG shows pH 7.22, PaCO2 68 mmHg, PaO2 54 mmHg, and HCO3- 27 mEq/L. What is his calculated A-a gradient status, and what does it indicate?",
+      "clue": "Use the alveolar gas equation at sea level on room air: PAO2 = 150 - (PaCO2 / 0.8). Compare PAO2 with PaO2.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Normal A-a gradient (~11 mmHg), indicating pure extrapulmonary hypoventilation with intact lungs",
+        "Markedly elevated A-a gradient (>40 mmHg), indicating severe ARDS",
+        "Negative A-a gradient, indicating cyanide poisoning"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: PAO2 = 150 - (68 / 0.8) = 150 - 85 = 65 mmHg; A-a gradient = 65 - 54 = 11 mmHg (normal 5–15 mmHg), proving hypoxemia is purely from central hypoventilation with normal lung parenchyma.<br>Distractor exclusion: ARDS causes a markedly elevated A-a gradient; cyanide causes lactic acidosis with normal PaO2 and elevated venous O2.",
+      "secondOrderClue": "Hypoxemia + ↑ PaCO2 + NORMAL A-a gradient = Hypoventilation (opioids, GBS, obesity) or high altitude.",
+      "phase1Pearl": "Opioids suppress medullary respiratory centers -> ↓ minute ventilation -> ↑ PaCO2 displaces alveolar O2 (PAO2 drops).",
+      "phase2Hallmark": "Normal A-a gradient (5–15 mmHg) + acute respiratory acidosis (↑ PaCO2, ↓ pH).",
+      "phase3Secret": "IV naloxone and ventilatory support; hypoxemia corrects easily with supplemental O2 or ventilation.",
+      "dossierBullets": {
+        "p1": [
+          "PAO2 = 150 - (PaCO2 / 0.8) on room air",
+          "↑ PaCO2 lowers PAO2 without parenchymal defect"
+        ],
+        "p2": [
+          "Normal A-a gradient (~11 mmHg)",
+          "Acute respiratory acidosis (pH 7.22, PaCO2 68)"
+        ],
+        "p3": [
+          "IV naloxone + airway/ventilation support",
+          "High altitude is the only other normal A-a hypoxemia"
+        ]
+      }
+    },
+    {
+      "id": "RS06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Hypoxemia, Shunt, V/Q & Sleep Apnea",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Obesity_Hypoventilation",
+        "Pickwickian_Syndrome",
+        "Daytime_Hypercapnia"
+      ],
+      "shortAnswer": "Obesity hypoventilation syndrome (OHS)",
+      "stem": "A 54-year-old man with BMI 44 kg/m2 presents with chronic daytime somnolence, lower-extremity edema, and loud snoring. Awake daytime ABG on room air shows pH 7.36, PaCO2 54 mmHg, PaO2 61 mmHg, and HCO3- 30 mEq/L, and spirometry shows a mild extraparenchymal restrictive pattern with normal DLCO. Which diagnosis is present?",
+      "clue": "Unlike pure OSA (where daytime awake PaCO2 is normal), Pickwickian syndrome features awake daytime hypercapnia (PaCO2 >45 mmHg) with renal HCO3- compensation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Obesity hypoventilation syndrome (Pickwickian syndrome)",
+        "Idiopathic pulmonary fibrosis",
+        "Primary pulmonary arterial hypertension (BMPR2)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Obesity hypoventilation syndrome is defined by BMI >=30 kg/m2, awake daytime hypercapnia (PaCO2 >45 mmHg) with chronic respiratory acidosis (↑ HCO3-), and exclusion of other causes; chest wall weight causes extraparenchymal restriction with normal DLCO.<br>Distractor exclusion: IPF causes ↓ DLCO and parenchymal honeycombing; PAH causes respiratory alkalosis (↓ PaCO2).",
+      "secondOrderClue": "BMI >=30 + daytime PaCO2 >45 + ↑ HCO3- + normal DLCO = Obesity hypoventilation syndrome.",
+      "phase1Pearl": "Excess chest wall/abdominal mass reduces chest wall compliance and blunts central hypercapnic ventilatory drive.",
+      "phase2Hallmark": "Daytime PaCO2 >45 mmHg, compensatory ↑ HCO3-, extraparenchymal restriction (↓ TLC, normal DLCO).",
+      "phase3Secret": "Weight loss + noninvasive positive-pressure ventilation (BiPAP or CPAP).",
+      "dossierBullets": {
+        "p1": [
+          "Chest wall mass + blunted central CO2 drive",
+          "Chronic hypercapnia -> cor pulmonale & polycythemia"
+        ],
+        "p2": [
+          "Awake PaCO2 >45 mmHg + ↑ HCO3-",
+          "↓ TLC with NORMAL DLCO"
+        ],
+        "p3": [
+          "BiPAP/CPAP + weight loss",
+          "Contrast with OSA (normal daytime PaCO2)"
+        ]
+      }
+    },
+    {
+      "id": "RS06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Hypoxemia, Shunt, V/Q & Sleep Apnea",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Haldane_Effect",
+        "COPD_Hyperoxia",
+        "Hypoxic_Vasoconstriction"
+      ],
+      "shortAnswer": "Loss of hypoxic vasoconstriction and Haldane CO2 offloading",
+      "stem": "A 70-year-old man with severe COPD (baseline PaCO2 58 mmHg) receives high-flow 100% oxygen via non-rebreather mask in the ambulance and arrives somnolent with PaCO2 82 mmHg and pH 7.21. What are the two primary mechanisms of oxygen-induced hypercapnia in COPD?",
+      "clue": "While hypoxic drive plays a minor role, the two dominant mechanisms are pulmonary vascular V/Q worsening and hemoglobin's affinity shift for CO2.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Reversal of hypoxic pulmonary vasoconstriction (worsening V/Q mismatch) and the Haldane effect (O2 displacing CO2 from hemoglobin)",
+        "Direct bronchoconstriction of mainstem bronchi by high-concentration O2",
+        "Increased metabolic CO2 production by alveolar type II pneumocytes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: High FiO2 in COPD reverses hypoxic pulmonary vasoconstriction (sending blood to poorly ventilated units -> ↑ dead space/V/Q mismatch) and triggers the Haldane effect (oxyhemoglobin binds less CO2/H+, releasing CO2 into plasma) -> acute hypercapnia.<br>Distractor exclusion: Oxygen does not cause direct bronchoconstriction or metabolic CO2 surges.",
+      "secondOrderClue": "High O2 in COPD -> ↑ PaCO2 via (1) loss of hypoxic vasoconstriction (↑ V/Q mismatch) + (2) Haldane effect.",
+      "phase1Pearl": "Oxyhemoglobin has lower affinity for CO2 (carbamino) and H+ than deoxyhemoglobin (Haldane effect).",
+      "phase2Hallmark": "Acute-on-chronic respiratory acidosis (↑↑ PaCO2, ↓ pH) after high-flow O2.",
+      "phase3Secret": "Titrate O2 strictly to SpO2 88–92% (use BiPAP if acute hypercapnic acidosis persists).",
+      "dossierBullets": {
+        "p1": [
+          "Reversal of hypoxic vasoconstriction worsens V/Q mismatch",
+          "Haldane effect: O2 displaces CO2 from Hb"
+        ],
+        "p2": [
+          "Acute ↑ PaCO2 & ↓ pH after excess FiO2",
+          "Target SpO2 88–92% in COPD"
+        ],
+        "p3": [
+          "Titrate O2 to 88–92%; NEVER withhold O2 if hypoxic",
+          "Noninvasive BiPAP if pH <7.35 with ↑ PaCO2"
+        ]
+      }
+    },
+    {
+      "id": "RS06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Hypoxemia, Shunt, V/Q & Sleep Apnea",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "High_Altitude_Pulmonary_Edema",
+        "Acetazolamide",
+        "Hypoxic_Vasoconstriction"
+      ],
+      "shortAnswer": "Rapid descent and supplemental O2 (plus nifedipine)",
+      "stem": "A 32-year-old mountaineer rapidly ascends to 14,000 feet and develops severe dyspnea at rest, cough with pink frothy sputum, bibasilar crackles, and SpO2 72%. Which diagnosis and emergent interventions apply?",
+      "clue": "Exaggerated, patchy hypoxic pulmonary vasoconstriction at high altitude causes capillary stress failure and noncardiogenic pulmonary edema (HAPE).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "High-altitude pulmonary edema (HAPE); immediate descent, supplemental O2, and nifedipine",
+        "Acute bacterial pneumonia; continue ascent with oral amoxicillin",
+        "Acute pulmonary embolism; give high-dose acetazolamide alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HAPE results from uneven hypoxic pulmonary vasoconstriction -> high capillary pressure in overperfused regions -> noncardiogenic edema; treat immediately with descent, O2, and nifedipine (pulmonary vasodilator).<br>Distractor exclusion: Continuing ascent is potentially fatal; acetazolamide prevents/treats mild acute mountain sickness (AMS), not established HAPE.",
+      "secondOrderClue": "Rapid ascent >8,000 ft + pink frothy sputum + crackles = HAPE -> descent + O2 + nifedipine.",
+      "phase1Pearl": "Low barometric PO2 triggers exaggerated hypoxic pulmonary arteriolar constriction -> patchy capillary stress failure.",
+      "phase2Hallmark": "Bilateral patchy alveolar infiltrates, hypoxemia, respiratory alkalosis.",
+      "phase3Secret": "Immediate descent + supplemental O2 + nifedipine (or sildenafil/tadalafil); prevent AMS with slow ascent + acetazolamide.",
+      "dossierBullets": {
+        "p1": [
+          "Low PiO2 -> uneven hypoxic pulmonary vasoconstriction",
+          "Overperfused capillaries leak -> noncardiogenic edema"
+        ],
+        "p2": [
+          "Pink frothy sputum + bibasilar crackles",
+          "Normal A-a initially at altitude, widens with HAPE"
+        ],
+        "p3": [
+          "Immediate descent + O2 + nifedipine",
+          "Acetazolamide prevents mild AMS (causes metabolic acidosis)"
+        ]
+      }
+    },
+    {
+      "id": "RS07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Pulmonary Vasculitides, DAH, PAP & ABPA",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "GPA_Wegener",
+        "cANCA_PR3",
+        "Saddle_Nose"
+      ],
+      "shortAnswer": "Granulomatosis with polyangiitis (steroids + cyclophosphamide/rituximab)",
+      "stem": "A 48-year-old man presents with chronic purulent sinusitis, epistaxis, nasal septal perforation ('saddle-nose' deformity), hemoptysis, and hematuria with RBC casts. Chest CT shows bilateral cavitary lung nodules, and c-ANCA (anti-PR3) is positive. Which diagnosis and treatment apply?",
+      "clue": "Remember the classic triad of GPA (formerly Wegener): upper respiratory (sinusitis/saddle-nose) + lower respiratory (cavitary nodules) + kidneys (RPGN) + c-ANCA.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Serology",
+          "name": "c-ANCA (PR3)",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Renal",
+          "name": "Serum Creatinine",
+          "value": "3.1 mg/dL",
+          "ref": "0.7–1.3 mg/dL",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Granulomatosis with polyangiitis (GPA); treat with high-dose corticosteroids plus cyclophosphamide or rituximab",
+        "Eosinophilic granulomatosis with polyangiitis (EGPA); treat with inhaled albuterol alone",
+        "Goodpasture syndrome; treat with oral antibiotics"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: GPA presents with necrotizing granulomatous vasculitis of the nasopharynx/sinuses, lungs (bilateral cavitary nodules), and kidneys (pauci-immune crescentic RPGN) with c-ANCA (PR3) positivity; treat with pulse steroids + cyclophosphamide or rituximab.<br>Distractor exclusion: EGPA features asthma, peripheral eosinophilia, and p-ANCA+; Goodpasture is linear anti-GBM+ without sinusitis/cavitary nodules.",
+      "secondOrderClue": "Sinusitis/saddle-nose + cavitary lung nodules + RPGN + c-ANCA = GPA -> steroids + cyclophosphamide/rituximab.",
+      "phase1Pearl": "PR3-ANCA activates neutrophils -> ROS/protease release -> necrotizing granulomatous vasculitis.",
+      "phase2Hallmark": "c-ANCA (PR3)+, pauci-immune crescentic GN, necrotizing granulomas with geographic necrosis.",
+      "phase3Secret": "Pulse IV methylprednisolone + cyclophosphamide or rituximab (plus TMP-SMX PJP prophylaxis).",
+      "dossierBullets": {
+        "p1": [
+          "c-ANCA (anti-PR3) activates primed neutrophils",
+          "Necrotizing granulomatous vasculitis (upper/lower airway + kidney)"
+        ],
+        "p2": [
+          "Bilateral cavitary lung nodules + saddle-nose deformity",
+          "Pauci-immune crescentic GN"
+        ],
+        "p3": [
+          "Steroids + cyclophosphamide or rituximab",
+          "TMP-SMX prophylaxis during induction"
+        ]
+      }
+    },
+    {
+      "id": "RS07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Pulmonary Vasculitides, DAH, PAP & ABPA",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Pulmonary_Alveolar_Proteinosis",
+        "Anti_GM_CSF",
+        "Crazy_Paving"
+      ],
+      "shortAnswer": "Anti-GM-CSF autoantibodies block macrophage surfactant clearance",
+      "stem": "A 41-year-old male smoker presents with progressive dyspnea. HRCT shows patchy ground-glass opacities with superimposed interlobular septal thickening ('crazy-paving' pattern), and bronchoalveolar lavage returns opaque, milky fluid containing PAS-positive, diastase-resistant lipoproteinaceous material. What is the pathogenesis of idiopathic PAP?",
+      "clue": "Surfactant turnover depends on alveolar macrophages clearing old phospholipids—a step controlled by one specific myeloid cytokine.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Autoantibodies against GM-CSF impair alveolar macrophage maturation and surfactant catabolism, filling alveoli with phospholipid-rich protein",
+        "IgE antibodies against Aspergillus fumigatus cause central bronchiectasis",
+        "Anti-basement membrane IgG antibodies cause alveolar hemorrhage"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Idiopathic pulmonary alveolar proteinosis (PAP) is caused by neutralizing anti-GM-CSF IgG autoantibodies, preventing alveolar macrophages from clearing spent surfactant -> alveoli fill with PAS+ lipoproteinaceous material.<br>Distractor exclusion: Aspergillus IgE causes ABPA; anti-BM IgG causes Goodpasture syndrome.",
+      "secondOrderClue": "Milky BAL + PAS+ alveolar globules + 'crazy-paving' CT = PAP (anti-GM-CSF -> whole-lung lavage).",
+      "phase1Pearl": "Without GM-CSF signaling (PU.1 transcription factor), alveolar macrophages cannot degrade surfactant lipids/proteins.",
+      "phase2Hallmark": "Milky BAL fluid; PAS+ diastase-resistant amorphous eosinophilic intra-alveolar material; 'crazy-paving' on HRCT.",
+      "phase3Secret": "Whole-lung lavage (gold standard) and inhaled/subcutaneous GM-CSF; avoid corticosteroids (↑ infection risk, including Nocardia).",
+      "dossierBullets": {
+        "p1": [
+          "Anti-GM-CSF autoantibodies block macrophage surfactant clearance",
+          "Alveolar architecture remains intact"
+        ],
+        "p2": [
+          "Milky BAL; PAS+ diastase-resistant material",
+          "'Crazy-paving' pattern on HRCT"
+        ],
+        "p3": [
+          "Whole-lung lavage + inhaled GM-CSF",
+          "High risk of Nocardia/opportunistic infection; avoid steroids"
+        ]
+      }
+    },
+    {
+      "id": "RS07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Pulmonary Vasculitides, DAH, PAP & ABPA",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "DAH_Elevated_DLCO",
+        "Hemoptysis_Alveolar_RBC",
+        "CO_Binding"
+      ],
+      "shortAnswer": "Paradoxically elevated DLCO (>120% predicted)",
+      "stem": "A 35-year-old woman with systemic lupus erythematosus presents with acute dyspnea, hemoptysis, bilateral alveolar infiltrates, and an acute drop in hemoglobin from 11.8 to 7.9 g/dL. BAL shows progressively bloodier aliquots with hemosiderin-laden macrophages (diffuse alveolar hemorrhage). What paradoxical change occurs on DLCO testing?",
+      "clue": "DLCO measures how much inhaled carbon monoxide disappears into blood—so think about what happens when alveoli themselves are full of red blood cells.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Markedly INCREASED DLCO because intra-alveolar hemoglobin avidly binds inhaled carbon monoxide",
+        "Markedly DECREASED DLCO identical to idiopathic pulmonary fibrosis",
+        "Complete absence of CO uptake with normal hemoglobin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Diffuse alveolar hemorrhage (DAH: Goodpasture, GPA, SLE, MPA) fills alveoli with RBCs; the intra-alveolar hemoglobin binds inhaled CO directly, producing a paradoxically INCREASED DLCO.<br>Distractor exclusion: IPF, emphysema, and PAH all decrease DLCO.",
+      "secondOrderClue": "Hemoptysis + ↓ Hb + progressively bloodier BAL = DAH -> paradoxically ↑↑ DLCO.",
+      "phase1Pearl": "Alveolar capillaritis (ANCA, anti-GBM, SLE) leaks RBCs into alveolar spaces, creating an extra sink for CO.",
+      "phase2Hallmark": "Paradoxically ↑ DLCO (>30% above baseline), progressively bloodier BAL aliquots, hemosiderin-laden macrophages.",
+      "phase3Secret": "High-dose IV pulse corticosteroids + treat underlying vasculitis/autoimmune cause (+ plasmapheresis if anti-GBM).",
+      "dossierBullets": {
+        "p1": [
+          "Alveolar capillaritis leaks RBCs into alveoli",
+          "Intra-alveolar Hb binds CO -> ↑↑ DLCO"
+        ],
+        "p2": [
+          "Paradoxically elevated DLCO",
+          "Progressively bloodier BAL + hemosiderin macrophages"
+        ],
+        "p3": [
+          "IV pulse methylprednisolone + cyclophosphamide/rituximab",
+          "Plasmapheresis if Goodpasture"
+        ]
+      }
+    },
+    {
+      "id": "RS07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Pulmonary Vasculitides, DAH, PAP & ABPA",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "EGPA_Churg_Strauss",
+        "pANCA_Eosinophilia",
+        "Mononeuritis_Multiplex"
+      ],
+      "shortAnswer": "Eosinophilic granulomatosis with polyangiitis (EGPA)",
+      "stem": "A 46-year-old man with adult-onset asthma and allergic rhinitis presents with fever, migratory pulmonary infiltrates, palpable purpura, and acute wrist/foot drop (mononeuritis multiplex). Labs show 28% peripheral eosinophils (absolute 3,600/mm3) and positive p-ANCA (MPO). Which diagnosis is most likely?",
+      "clue": "Adult-onset asthma + marked peripheral eosinophilia (>10%) + mononeuritis multiplex + p-ANCA = small-vessel granulomatous vasculitis.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Eosinophilic granulomatosis with polyangiitis (EGPA / Churg-Strauss)",
+        "Granulomatosis with polyangiitis (GPA / Wegener)",
+        "Allergic bronchopulmonary aspergillosis (ABPA)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: EGPA (Churg-Strauss) presents with asthma, sinusitis, marked peripheral/tissue eosinophilia, migratory infiltrates, mononeuritis multiplex, myocarditis, and p-ANCA (MPO) positivity.<br>Distractor exclusion: GPA has c-ANCA+ and cavitary nodules without asthma/marked eosinophilia; ABPA lacks systemic vasculitis, purpura, and mononeuritis multiplex.",
+      "secondOrderClue": "Asthma + ↑↑ eosinophils + mononeuritis multiplex + p-ANCA = EGPA (Churg-Strauss).",
+      "phase1Pearl": "Eosinophil granule proteins (major basic protein) and MPO-ANCA drive necrotizing granulomatous small-vessel vasculitis.",
+      "phase2Hallmark": "Marked eosinophilia (>10%), p-ANCA (MPO)+, extravascular eosinophilic granulomas.",
+      "phase3Secret": "Systemic corticosteroids (+ cyclophosphamide/rituximab if cardiac/renal/neuro involvement, or mepolizumab anti-IL-5).",
+      "dossierBullets": {
+        "p1": [
+          "p-ANCA (MPO) + eosinophil-rich granulomatous vasculitis",
+          "Heart involvement (eosinophilic myocarditis) = #1 death"
+        ],
+        "p2": [
+          "Marked peripheral eosinophilia (>10%) + p-ANCA+",
+          "Migratory lung infiltrates + mononeuritis multiplex"
+        ],
+        "p3": [
+          "Systemic steroids (+/- cyclophosphamide/mepolizumab)",
+          "Monitor closely for cardiac involvement"
+        ]
+      }
+    },
+    {
+      "id": "RS07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Pulmonary Vasculitides, DAH, PAP & ABPA",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "ABPA_Aspergillus",
+        "Central_Bronchiectasis",
+        "Total_IgE_1000"
+      ],
+      "shortAnswer": "IgE & Type III/IV Aspergillus hypersensitivity",
+      "stem": "A 27-year-old woman with cystic fibrosis and difficult-to-control asthma expectorates brownish mucus plugs. Chest CT reveals central bronchiectasis, total serum IgE is 2,400 IU/mL, Aspergillus fumigatus skin test is positive, and eosinophil count is elevated. What is the mechanism of ABPA?",
+      "clue": "Aspergillus colonizes thick airway mucus without invading tissue, triggering an intense allergic/eosinophilic inflammatory response that dilates central bronchi.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Type I IgE and Type III/IV immune response to colonizing Aspergillus antigens causing eosinophilic airway damage and central bronchiectasis",
+        "Angioinvasive Aspergillus hyphae invading pulmonary arterioles and causing hemorrhagic infarction",
+        "Saprophytic Aspergillus fungus ball growing inside a preexisting TB cavity"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ABPA is a noninvasive hypersensitivity reaction (IgE >1,000 + eosinophilia) to Aspergillus colonizing the airways in asthma or CF, causing mucoid impaction and central bronchiectasis.<br>Distractor exclusion: Angioinvasive aspergillosis occurs in severe neutropenia (halo sign, voriconazole); aspergilloma is a gravity-dependent fungus ball in a preexisting cavity.",
+      "secondOrderClue": "Asthma/CF + brown mucus plugs + central bronchiectasis + IgE >1,000 = ABPA -> steroids + itraconazole.",
+      "phase1Pearl": "Noninvasive fungal colonization drives Th2 IL-4/IL-5/IgE inflammation, destroying central bronchial walls.",
+      "phase2Hallmark": "Total serum IgE >1,000 IU/mL, Aspergillus-specific IgE/IgG, central bronchiectasis, eosinophilia.",
+      "phase3Secret": "Systemic corticosteroids (reduce inflammation) + itraconazole (reduce fungal antigen burden).",
+      "dossierBullets": {
+        "p1": [
+          "Noninvasive Aspergillus colonization -> Th2 IgE/eosinophil response",
+          "Occurs in asthma and cystic fibrosis"
+        ],
+        "p2": [
+          "Total IgE >1,000 IU/mL + central bronchiectasis",
+          "Brownish mucus plugs + peripheral eosinophilia"
+        ],
+        "p3": [
+          "Systemic corticosteroids + itraconazole",
+          "Contrast with invasive aspergillosis (neutropenia) & aspergilloma"
+        ]
+      }
+    },
+    {
+      "id": "RS07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Pulmonary Vasculitides, DAH, PAP & ABPA",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "MPA_pANCA",
+        "Pauci_Immune_No_Granulomas",
+        "Rituximab"
+      ],
+      "shortAnswer": "Microscopic polyangiitis (steroids + rituximab/cyclophosphamide)",
+      "stem": "A 61-year-old man presents with hemoptysis, palpable purpura, and rapidly rising creatinine (3.4 mg/dL) with RBC casts. Chest CT shows diffuse alveolar hemorrhage without cavitary nodules or sinusitis, peripheral eosinophils are normal, and p-ANCA (MPO) is positive. Biopsy shows necrotizing capillaritis without granulomas. What is the diagnosis and treatment?",
+      "clue": "Compare the three ANCA vasculitides: GPA (c-ANCA, granulomas, sinusitis), EGPA (p-ANCA, asthma, eosinophilia), and MPA (p-ANCA, NO granulomas, NO asthma).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Microscopic polyangiitis (MPA); treat with high-dose corticosteroids plus rituximab or cyclophosphamide",
+        "Eosinophilic granulomatosis with polyangiitis (EGPA); treat with montelukast alone",
+        "Granulomatosis with polyangiitis (GPA); treat with nasal mupirocin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Microscopic polyangiitis (MPA) is a p-ANCA (MPO)+ pauci-immune small-vessel vasculitis causing pulmonary capillaritis (DAH) and RPGN WITHOUT granulomas, sinusitis, or asthma/eosinophilia; treat with steroids + rituximab or cyclophosphamide.<br>Distractor exclusion: EGPA requires asthma and eosinophilia; GPA requires granulomas/upper airway involvement and is usually c-ANCA+.",
+      "secondOrderClue": "DAH + RPGN + p-ANCA + NO granulomas/asthma/eosinophils = MPA -> steroids + rituximab/cyclophosphamide.",
+      "phase1Pearl": "MPO-ANCA activates neutrophils, causing necrotizing capillaritis in glomeruli and alveoli without granuloma formation.",
+      "phase2Hallmark": "p-ANCA (MPO)+, pauci-immune crescentic GN, alveolar capillaritis, absence of granulomas.",
+      "phase3Secret": "Pulse IV steroids + rituximab or cyclophosphamide for induction.",
+      "dossierBullets": {
+        "p1": [
+          "p-ANCA (MPO)+ small-vessel necrotizing vasculitis",
+          "No granulomas, no asthma, no sinusitis"
+        ],
+        "p2": [
+          "Pauci-immune RPGN + pulmonary capillaritis (DAH)",
+          "Normal eosinophils; MPO-ANCA+"
+        ],
+        "p3": [
+          "Steroids + rituximab or cyclophosphamide",
+          "Maintenance with rituximab or azathioprine"
+        ]
+      }
+    },
+    {
+      "id": "RS08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: PFTs, Flow-Volume Loops & Respiratory OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Extraparenchymal_Restriction",
+        "Myasthenia_PFT",
+        "Normal_DLCO"
+      ],
+      "shortAnswer": "Extraparenchymal restrictive lung disease (normal DLCO)",
+      "stem": "A 38-year-old woman with myasthenia gravis presents with progressive dyspnea. Spirometry and lung volumes show FEV1 58% predicted, FVC 56% predicted, FEV1/FVC ratio 84%, TLC 60% predicted, and DLCO 96% predicted. Which PFT category explains her normal DLCO despite low lung volumes?",
+      "clue": "In restrictive lung disease (↓ TLC, normal/↑ FEV1/FVC), DLCO separates damaged alveolar-capillary membranes from weak chest bellows.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "PFTs",
+          "name": "TLC / FEV1:FVC",
+          "value": "60% / 84%",
+          "ref": ">80% / >70%",
+          "status": "low"
+        },
+        {
+          "category": "PFTs",
+          "name": "DLCO",
+          "value": "96% pred",
+          "ref": ">80% pred",
+          "status": "normal"
+        }
+      ],
+      "choices": [
+        "Extraparenchymal restrictive lung disease (neuromuscular weakness) with intact alveolar-capillary membrane",
+        "Parenchymal restrictive lung disease (idiopathic pulmonary fibrosis)",
+        "Obstructive lung disease (severe emphysema)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Neuromuscular weakness (MG, GBS, ALS) and chest wall disorders (kyphoscoliosis, obesity) cause extraparenchymal restriction—↓ TLC and ↓ FVC with normal/↑ FEV1/FVC—while the alveolar-capillary membrane remains intact, yielding a NORMAL DLCO.<br>Distractor exclusion: Parenchymal ILD (IPF) and emphysema both markedly reduce DLCO.",
+      "secondOrderClue": "↓ TLC + normal/↑ FEV1/FVC + NORMAL DLCO = Extraparenchymal restriction (MG/obesity/kyphoscoliosis).",
+      "phase1Pearl": "Weak inspiratory muscles cannot fully expand the thorax (↓ TLC/FVC), but alveolar gas diffusion per unit volume is normal.",
+      "phase2Hallmark": "↓ TLC, ↓ FVC, FEV1/FVC >=80%, NORMAL DLCO, ↓ MIP/NIF (< -30 cmH2O warns of respiratory failure).",
+      "phase3Secret": "Monitor serial FVC and negative inspiratory force (NIF); intubate electively if FVC <15–20 mL/kg or NIF weaker than -30 cmH2O.",
+      "dossierBullets": {
+        "p1": [
+          "Normal alveolar-capillary membrane -> NORMAL DLCO",
+          "Neuromuscular/chest wall bellows failure -> ↓ TLC"
+        ],
+        "p2": [
+          "↓ TLC, ↓ FVC, normal/↑ FEV1/FVC, NORMAL DLCO",
+          "Contrast with IPF (↓ DLCO)"
+        ],
+        "p3": [
+          "Monitor FVC (<20 mL/kg) & NIF (< -30 cmH2O)",
+          "Treat underlying MG (IVIG/PLEX if crisis)"
+        ]
+      }
+    },
+    {
+      "id": "RS08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: PFTs, Flow-Volume Loops & Respiratory OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Flow_Volume_Loops",
+        "Variable_Extrathoracic",
+        "Vocal_Cord_Paralysis"
+      ],
+      "shortAnswer": "Negative inspiratory airway pressure collapses extrathoracic trachea",
+      "stem": "A 54-year-old woman develops stridor after total thyroidectomy. Her flow-volume loop shows flattening of the INSPIRATORY limb with a normal expiratory limb. Why does variable extrathoracic obstruction selectively flatten inspiration?",
+      "clue": "During inspiration, pressure inside the extrathoracic airway becomes negative relative to atmospheric pressure outside the neck.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Negative intraluminal pressure during inspiration pulls the floppy extrathoracic vocal cords inward relative to atmospheric pressure, whereas positive expiratory pressure pushes them open",
+        "Positive intrathoracic pleural pressure during expiration compresses the cervical trachea",
+        "Fixed circumferential tracheal stenosis prevents airflow equally in both phases"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Outside the thorax (extrathoracic: vocal cord paralysis, subglottic edema), inspiration creates negative intraluminal pressure relative to atmospheric pressure, sucking the airway closed (flat inspiratory loop); expiration generates positive intraluminal pressure, stenting it open.<br>Distractor exclusion: Intrathoracic pleural pressure compresses variable INTRATHORACIC lesions during expiration; fixed lesions flatten BOTH limbs.",
+      "secondOrderClue": "Variable EXTRATHORACIC = flat INSPIRATORY loop; Variable INTRATHORACIC = flat EXPIRATORY loop; Fixed = BOTH.",
+      "phase1Pearl": "Transmural pressure gradient across the cervical trachea reverses between inspiration (collapses) and expiration (stents open).",
+      "phase2Hallmark": "Flattened inspiratory curve on flow-volume loop; stridor.",
+      "phase3Secret": "Airway evaluation (laryngoscopy) for bilateral recurrent laryngeal nerve injury; tracheostomy if bilateral vocal cord paralysis.",
+      "dossierBullets": {
+        "p1": [
+          "Extrathoracic inspiration: Pin < Patm -> collapses inward",
+          "Expiration: Pin > Patm -> stents open"
+        ],
+        "p2": [
+          "Flow-volume loop: flat INSPIRATORY limb",
+          "Variable intrathoracic -> flat EXPIRATORY; fixed -> BOTH"
+        ],
+        "p3": [
+          "Post-thyroidectomy stridor -> laryngoscopy",
+          "Urgent airway/tracheostomy if bilateral RLN palsy"
+        ]
+      }
+    },
+    {
+      "id": "RS08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: PFTs, Flow-Volume Loops & Respiratory OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Fixed_Upper_Airway",
+        "Tracheal_Stenosis",
+        "Flow_Volume_Box"
+      ],
+      "shortAnswer": "Flattening of both inspiratory and expiratory flow-volume loops",
+      "stem": "A 46-year-old man who required prolonged endotracheal intubation 3 months ago develops progressive exertional dyspnea and stridor. Bronchoscopy reveals a rigid, circumferential post-intubation tracheal stenosis. Which flow-volume loop pattern is diagnostic?",
+      "clue": "A rigid, scarred circumferential narrowing cannot expand or collapse dynamically with respiratory pressure changes.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Flattening of BOTH the inspiratory and expiratory limbs ('box-like' loop)",
+        "Scooped-out ('coving') expiratory limb with normal inspiratory loop",
+        "Narrow, tall loop with reduced TLC and normal peak flows"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A fixed upper-airway obstruction (post-intubation tracheal stenosis, goiter, tracheal tumor) limits peak airflow equally during both inspiration and expiration, producing a 'box-like' flattening of both loops.<br>Distractor exclusion: Scooped expiratory limb is lower-airway obstruction (COPD/asthma); tall narrow loop with ↓ TLC is restrictive lung disease.",
+      "secondOrderClue": "Fixed airway obstruction (tracheal stenosis/goiter) = flat INSPIRATORY + EXPIRATORY loops ('box').",
+      "phase1Pearl": "Rigid circumferential scar fixes cross-sectional area, capping maximal flow regardless of transmural pressure.",
+      "phase2Hallmark": "'Box-like' flattening of both inspiratory and expiratory limbs on flow-volume loop.",
+      "phase3Secret": "Rigid bronchoscopy with balloon dilation, laser/stenting, or surgical tracheal resection.",
+      "dossierBullets": {
+        "p1": [
+          "Rigid circumferential tracheal scar fixes airway lumen",
+          "Unaffected by inspiratory/expiratory pressure shifts"
+        ],
+        "p2": [
+          "Both inspiratory & expiratory limbs flattened ('box')",
+          "Confirm with bronchoscopy/CT neck"
+        ],
+        "p3": [
+          "Bronchoscopic dilation or tracheal resection",
+          "Prevent with proper ETT cuff pressure monitoring"
+        ]
+      }
+    },
+    {
+      "id": "RS08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: PFTs, Flow-Volume Loops & Respiratory OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Rib_Exhalation_OMT",
+        "BBIT_Rule",
+        "Key_Rib"
+      ],
+      "shortAnswer": "Treat Rib 3 first (inhalation muscle energy)",
+      "stem": "A 36-year-old man with resolving bronchitis has restricted inhalation of ribs 3, 4, and 5 on the right side (exhalation somatic dysfunction of ribs 3–5). Which rib is the 'key rib' to treat first, and which muscle energy activating force is used?",
+      "clue": "Apply the BBIT mnemonic: Bottom rib for Inhalation dysfunction (exhalation restriction), Top rib for Exhalation dysfunction (inhalation restriction).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Treat the TOP rib (Rib 3) first using inhalation muscle energy (pectoralis minor)",
+        "Treat the BOTTOM rib (Rib 5) first using exhalation muscle energy",
+        "Treat Rib 4 first using forceful thoracic HVLA"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: For an exhalation somatic dysfunction (ribs stuck down, won't move up in inhalation), the TOP rib (Rib 3) is the key rib holding the group down; treat Rib 3 first using inhalation muscle energy (ribs 3–5 = pectoralis minor).<br>Distractor exclusion: Treating the bottom rib first applies to INHALATION dysfunction (ribs stuck up); middle rib is never the key rib.",
+      "secondOrderClue": "Exhalation dysfunction (stuck down) = treat TOP rib first (inhalation ME); Inhalation (stuck up) = BOTTOM rib first (exhalation ME).",
+      "phase1Pearl": "In an exhalation group dysfunction, the uppermost restricted rib blocks upward bucket/pump-handle excursion of ribs below it.",
+      "phase2Hallmark": "Right ribs 3–5 move freely into exhalation (down) but stop early during inhalation (up).",
+      "phase3Secret": "Stabilize/depress Rib 3 during exhalation, then have patient inhale against resistance while pulling arm/shoulder to engage pectoralis minor (3–5).",
+      "dossierBullets": {
+        "p1": [
+          "BBIT: Bottom = Inhalation dysfunction; Top = Exhalation dysfunction",
+          "Rib 1–2 scalenes; 3–5 pec minor; 6–9 serratus anterior; 10–12 lat/QL"
+        ],
+        "p2": [
+          "Group of ribs restricted in inhalation (stuck down)",
+          "Uppermost rib (Rib 3) is key rib"
+        ],
+        "p3": [
+          "Treat Rib 3 first with inhalation muscle energy",
+          "Engage pectoralis minor via shoulder/arm position"
+        ]
+      }
+    },
+    {
+      "id": "RS08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: PFTs, Flow-Volume Loops & Respiratory OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Pump_vs_Bucket_Handle",
+        "Rib_Axes",
+        "Thoracic_Biomechanics"
+      ],
+      "shortAnswer": "Ribs 1–5 pump-handle increases AP diameter",
+      "stem": "A 40-year-old woman with asthma has somatic dysfunction of right ribs 2 and 8. How do the primary biomechanical axes and diameter changes differ between upper ribs (1–5) and lower ribs (6–10) during inhalation?",
+      "clue": "Remember the two classic thoracic rib motions: anterior-posterior chest expansion at the sternum vs. lateral chest expansion at the flanks.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Ribs 1–5 move primarily in a sagittal 'pump-handle' motion (increasing AP diameter), whereas ribs 6–10 move in a coronal 'bucket-handle' motion (increasing transverse diameter)",
+        "Ribs 1–5 move in a caliper motion (increasing transverse diameter), whereas ribs 6–10 move in a pump-handle motion",
+        "Both ribs 1–5 and 6–10 move exclusively in a caliper motion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Upper ribs (1–5) rotate around a transverse axis ('pump-handle'), elevating the sternum to increase AP thoracic diameter; lower ribs (6–10) rotate around an AP axis ('bucket-handle'), flaring laterally to increase transverse diameter.<br>Distractor exclusion: Caliper motion applies to false/floating ribs 11–12; the axes are reversed in the second option.",
+      "secondOrderClue": "Ribs 1–5 = Pump-handle (↑ AP diameter); Ribs 6–10 = Bucket-handle (↑ transverse); Ribs 11–12 = Caliper.",
+      "phase1Pearl": "Costovertebral/costotransverse joint orientation transitions from coronal/transverse superiorly to sagittal/AP inferiorly.",
+      "phase2Hallmark": "Palpate anterior sternal/parasternal rise for pump-handle (1–5) and lateral midaxillary flare for bucket-handle (6–10).",
+      "phase3Secret": "Target anterior chest wall for ribs 1–5 dysfunction and lateral rib cage for ribs 6–10 dysfunction.",
+      "dossierBullets": {
+        "p1": [
+          "Ribs 1–5: transverse axis -> pump-handle (↑ AP diameter)",
+          "Ribs 6–10: AP axis -> bucket-handle (↑ transverse diameter)"
+        ],
+        "p2": [
+          "Ribs 11–12: caliper motion (QL attachment)",
+          "Palpate anterior (1–5) vs. lateral (6–10)"
+        ],
+        "p3": [
+          "Treat thoracic inlet + ribs + diaphragm",
+          "Improves respiratory excursion in asthma/COPD"
+        ]
+      }
+    },
+    {
+      "id": "RS08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: PFTs, Flow-Volume Loops & Respiratory OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Respiratory_OMT_Sequence",
+        "T1_T6_Vagal",
+        "Thoracic_Inlet_First"
+      ],
+      "shortAnswer": "Thoracic inlet first -> diaphragm, T1–T6, OA/AA/C2",
+      "stem": "A 62-year-old man recovering from community-acquired pneumonia (now afebrile, hemodynamically stable, on oral antibiotics) has T1–T4 paraspinal hypertonicity, tight thoracic inlet, and restricted diaphragmatic excursion. Which OMT sequence safely optimizes pulmonary lymphatic drainage and autonomic tone?",
+      "clue": "Follow the universal osteopathic lymphatic and autonomic sequence: open the central drain before pumping, and balance T1–T6 sympathetics + CN X (OA/AA/C2) + C3–C5 diaphragm.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Release the thoracic inlet (Sibson fascia) first, followed by diaphragmatic doming, T1–T6 rib raising, OA/AA/C2 MFR, and thoracic pump",
+        "Perform aggressive thoracic lymphatic pump immediately without checking the thoracic inlet",
+        "Perform prone thoracic HVLA over consolidated lung lobes during acute sepsis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Always release the thoracic inlet first so central lymphatics can drain, then address the diaphragm (C3–C5), normalize T1–T6 sympathetics (rib raising) and CN X vagal tone (OA/AA/C2), and finish with gentle thoracic pump if afebrile/stable.<br>Distractor exclusion: Pumping without opening the thoracic inlet causes congestion; forceful HVLA/pumps during acute sepsis/unstable pneumonia or rib fracture are contraindicated.",
+      "secondOrderClue": "Respiratory OMT = Thoracic inlet FIRST -> diaphragm/T1–T6 rib raising/OA-AA-C2 -> thoracic pump (if stable).",
+      "phase1Pearl": "Opening Sibson fascia clears thoracic/right lymphatic duct outflow; rib raising reduces sympathetic bronchoconstriction/mucus viscosity.",
+      "phase2Hallmark": "T1–T6 paraspinal hypertonicity, Chapman points at 3rd–4th ICS parasternal, restricted diaphragm.",
+      "phase3Secret": "Defer lymphatic pumps in unstable sepsis, tension PTX, PE, or rib fracture; use gentle rib raising/inlet release when stable.",
+      "dossierBullets": {
+        "p1": [
+          "Thoracic inlet first (Sibson fascia)",
+          "T1–T6 sympathetics; OA/AA/C2 CN X; C3–C5 diaphragm"
+        ],
+        "p2": [
+          "T1–T6 paraspinal hypertonicity",
+          "Chapman points: 3rd/4th ICS parasternal"
+        ],
+        "p3": [
+          "Inlet -> diaphragm -> rib raising -> OA/AA/C2 -> pump",
+          "Contraindicated in tension PTX, PE, acute sepsis, rib fx"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

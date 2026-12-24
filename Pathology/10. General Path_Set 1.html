@@ -1,0 +1,2488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>10. General Pathology Overview — Diagnostic Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.endRunNow()">🏁 End Now</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (94vw x 92dvh via external CSS) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Loot Codex</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+      </div>
+      <div class="dossier-block" id="missed-review-list" style="width:100%;"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" style="display:none;" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed &amp; Re-Queued</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "10. General Pathology Overview — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-12 // General Pathology XR Raid",
+    "lectureTag": "Block_10_General_Pathology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Cell Injury & Inflammation"
+    },
+    {
+      "id": "cat_2",
+      "label": "Healing, Hemodynamics & Storage"
+    },
+    {
+      "id": "cat_3",
+      "label": "Acid-Base & General OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "ADAPTATION & CELL INJURY",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 65, 105",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "NECROSIS & APOPTOSIS",
+      "particleColor": "#ffa502",
+      "gridRgb": "155, 100, 40",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "FREE RADICALS & CALCIFICATION",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 55",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "ACUTE INFLAMMATION",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "CHRONIC & WOUND HEALING",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "HEMODYNAMICS & SHOCK",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "AMYLOID & STORAGE DISEASES",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "ACID-BASE & GENERAL OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Cellular Adaptation & Injury",
+      "badgeMeta": "CP 12.1 • Reversible vs. Irreversible Injury",
+      "etiology": "Hypoxia/ATP depletion, physiologic/pathologic hypertrophy/hyperplasia, atrophy, metaplasia, and dysplasia.",
+      "pathogenesis": "ATP depletion stops Na+/K+-ATPase -> cellular swelling (reversible); Ca2+ influx activates phospholipases/proteases/endonucleases + mitochondrial cytochrome c -> irreversible membrane rupture.",
+      "hallmarks": "Reversible: cellular swelling, ER dilation, ribosomal detachment, myelin figures; Irreversible: pyknosis, karyorrhexis, karyolysis, membrane disruption.",
+      "clinical": "Barrett intestinal metaplasia (stratified squamous -> columnar goblet cells); hypoxic vulnerability in hippocampal CA1, Purkinje, PCT, TAL, subendocardium.",
+      "management": "Remove noxious stimulus early while reversible; monitor metaplasia/dysplasia for malignant progression. Guild Master's Secret: Plasma membrane disruption + nuclear karyolysis = irreversible cell death."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Necrosis & Apoptosis",
+      "badgeMeta": "CP 12.2 • Necrosis Patterns & Caspases",
+      "etiology": "Ischemic coagulative necrosis, enzymatic liquefactive necrosis, TB caseous necrosis, vasculitic fibrinoid necrosis, and intrinsic/extrinsic apoptosis.",
+      "pathogenesis": "Coagulative denatures structural proteins + enzymes (preserving outlines); liquefactive neutrophils digest tissue; intrinsic apoptosis releases cytochrome c -> Apaf-1 -> caspase-9 -> caspase-3.",
+      "hallmarks": "Coagulative: ghost cells (heart/kidney/spleen); Liquefactive: brain infarct/abscess; Caseous: cheese-like granuloma; Apoptosis: cell shrinkage, chromatin condensation, DNA laddering (180 bp), no inflammation.",
+      "clinical": "Dry gangrene (coagulative) vs. wet gangrene (liquefactive superinfection); BCL-2 inhibits mitochondrial cytochrome c release.",
+      "management": "Debride/drain liquefactive abscesses/wet gangrene; target BCL-2 (venetoclax) in follicular lymphoma/CLL. Guild Master's Secret: Apoptosis shrinks cells with intact membranes and ZERO inflammation."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Free Radicals & Calcification",
+      "badgeMeta": "CP 12.3 • ROS, CCl4, Dystrophic & Metastatic",
+      "etiology": "Fenton reaction OH•, CCl4 P450 trichloromethyl radical, reperfusion ROS, dystrophic vs. metastatic calcification, lipofuscin, and hemosiderin.",
+      "pathogenesis": "SOD (O2-• -> H2O2), catalase, and glutathione peroxidase neutralize ROS; dystrophic calcification occurs in necrotic tissue (normal Ca2+), whereas metastatic calcification occurs in normal tissue (↑ Ca2+).",
+      "hallmarks": "CCl4: centrilobular Zone 3 fatty change; Lipofuscin: perinuclear yellow-brown 'wear-and-tear' pigment; Hemosiderin: Prussian blue iron granules.",
+      "clinical": "Reperfusion injury worsens troponin/arrhythmias post-PCI; metastatic calcification deposits in alveolar septa, renal tubules, gastric mucosa.",
+      "management": "Administer NAC for acetaminophen; avoid hyperoxia/reperfusion injury where possible; treat hypercalcemia in metastatic calcification. Guild Master's Secret: Normal serum Ca2+ + calcified necrotic valve = dystrophic; ↑ Ca2+ + normal lung/kidney = metastatic."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_1",
+      "entity": "Acute Inflammation & Leukocytes",
+      "badgeMeta": "CP 12.4 • Margination, LAD-1, CGD & HAE",
+      "etiology": "Histamine/NO vasodilation, selectin-integrin-PECAM extravasation, LAD-1 (CD18), Chédiak-Higashi (LYST), CGD (NADPH oxidase), and HAE (C1-INH).",
+      "pathogenesis": "Selectins (Sialyl-Lewis X) mediate rolling; integrins (LFA-1/Mac-1 -> ICAM-1) mediate tight adhesion; PECAM-1 (CD31) mediates diapedesis; NADPH oxidase generates O2-• -> HOCl.",
+      "hallmarks": "LAD-1: delayed umbilical cord separation + ↑↑ neutrophils + NO pus; Chédiak-Higashi: giant azurophilic granules + albinism; CGD: flat DHR/NBT + catalase+ granulomas.",
+      "clinical": "HAE (↓ C1-INH): recurrent non-pruritic angioedema without urticaria (↑ bradykinin, ↓ C4); ACE inhibitors contraindicated.",
+      "management": "TMP-SMX + itraconazole + IFN-γ for CGD; C1-INH concentrate or icatibant (bradykinin B2 blocker) for acute HAE. Guild Master's Secret: Delayed umbilical cord separation + leukocytosis + absent pus = LAD-1 (CD18)."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Chronic Inflammation & Wound Healing",
+      "badgeMeta": "CP 12.5 • Granulomas, Collagen & Keloids",
+      "etiology": "IL-12/IFN-γ granulomas, M1 vs. M2 macrophages, primary vs. secondary intention healing, TGF-β/FGF/VEGF, and keloid vs. hypertrophic scar.",
+      "pathogenesis": "TGF-β recruits fibroblasts and inhibits MMPs; myofibroblasts contract wounds; Type III collagen (early granulation) is replaced by Type I collagen via zinc-dependent collagenases.",
+      "hallmarks": "Primary intention: minimal scarring; Secondary intention: wound contraction by myofibroblasts; Keloid: Type I/III disorganized collagen extending BEYOND wound margins.",
+      "clinical": "Vitamin C deficiency (↓ prolyl/lysyl hydroxylation) -> poor wound tensile strength; zinc deficiency -> impaired collagen remodeling; excess copper/steroids impair healing.",
+      "management": "Intralesional triamcinolone + silicone sheeting for keloids (surgical excision alone recurs); correct vitamin C/zinc/protein deficits. Guild Master's Secret: Keloids extend BEYOND original wound borders; hypertrophic scars stay WITHIN borders."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Hemodynamics, Shock & Thrombosis",
+      "badgeMeta": "CP 12.6 • Starling, Shock & Virchow Triad",
+      "etiology": "Starling transudate vs. exudate, hypovolemic/cardiogenic/distributive/obstructive shock, Virchow triad, Lines of Zahn, and red vs. pale infarcts.",
+      "pathogenesis": "Transudate reflects ↑ hydrostatic or ↓ oncotic pressure; exudate reflects ↑ vascular permeability; Virchow triad = endothelial injury, stasis/turbulence, hypercoagulability.",
+      "hallmarks": "Lines of Zahn: alternating RBC/fibrin and platelet layers in antemortem thrombi; Pale infarcts: solid organs (heart, kidney, spleen); Red infarcts: dual blood supply/loose tissue (lung, intestine, testis).",
+      "clinical": "Distributive shock (septic/anaphylactic/neurogenic): ↓ SVR, warm extremities (initially); Cardiogenic/hypovolemic: ↑ SVR, cold clammy skin.",
+      "management": "Fluid resuscitation + norepinephrine for septic shock; anticoagulation for FVL/DVT. Guild Master's Secret: Warm extremities + ↓ SVR + ↑ CO = distributive (septic) shock; neurogenic shock uniquely has bradycardia."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_2",
+      "entity": "Amyloidosis & Storage Diseases",
+      "badgeMeta": "CP 12.7 • AL, AA, TTR & LSDs/GSDs",
+      "etiology": "AL (light chain), AA (chronic inflammation SAA), ATTR (transthyretin), β2-microglobulin (dialysis), glycogen (GSDs), and lysosomal storage diseases (LSDs).",
+      "pathogenesis": "Misfolded β-pleated sheets deposit extracellularly; von Gierke (G6Pase) traps G6P; Pompe (acid α-glucosidase) causes cardiomegaly; Gaucher/Tay-Sachs/Niemann-Pick accumulate sphingolipids.",
+      "hallmarks": "Amyloid: Congo red apple-green birefringence under polarized light; Gaucher: crumpled tissue paper macrophages; Niemann-Pick: foamy macrophages + cherry-red macula.",
+      "clinical": "AL/AA: nephrotic syndrome + restrictive cardiomyopathy + hepatomegaly + macroglossia; Tay-Sachs: cherry-red macula WITHOUT hepatosplenomegaly.",
+      "management": "Abdominal fat pad or rectal biopsy for amyloidosis; tafamidis for ATTR; imiglucerase for Gaucher. Guild Master's Secret: Cherry-red macula + NO hepatosplenomegaly = Tay-Sachs; WITH HSM = Niemann-Pick."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Acid-Base & General OMT Integration",
+      "badgeMeta": "CP 12.8 • Winter, Delta-Delta & OMT Safety",
+      "etiology": "MUDPILES anion-gap acidosis, HARDUP NAGMA, Winter formula compensation, Delta-Delta gap, osmolar gap, and systemic OMT contraindications.",
+      "pathogenesis": "AG = Na - (Cl + HCO3); Winter expected PCO2 = 1.5(HCO3) + 8 +/- 2; Delta-Delta checks concurrent NAGMA or metabolic alkalosis; osmolar gap >10 signals toxic alcohols.",
+      "hallmarks": "Methanol: retinal toxicity; Ethylene glycol: envelope Ca-oxalate crystals + AKI; Salicylates: mixed respiratory alkalosis + AG metabolic acidosis.",
+      "clinical": "Fever/sepsis, acute DVT, severe osteoporosis, fracture, and acute cord compression contraindicate aggressive HVLA or lymphatic pumps.",
+      "management": "Fomepizole + hemodialysis for methanol/ethylene glycol; NaHCO3 for salicylate ion trapping; thoracic inlet first in cleared chronic edema. Guild Master's Secret: Always apply Winter's formula before calling a respiratory acid-base disorder 'compensated'."
+    }
+  ],
+  "questions": [
+    {
+      "id": "GP01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Adaptation & Cell Injury",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Irreversible_Cell_Injury",
+        "Karyolysis_Membrane",
+        "Calcium_Influx"
+      ],
+      "shortAnswer": "Plasma membrane rupture and nuclear karyolysis",
+      "stem": "A 62-year-old man has an acute STEMI. Electron microscopy of ischemic cardiomyocytes at 30 minutes shows cellular swelling and mitochondrial amorphous densities, progressing by 4 hours to chromatin dissolution and cell membrane disruption. Which finding marks the point of irreversible injury?",
+      "clue": "Swelling and ribosomal detachment reverse with reperfusion, whereas membrane rupture and nuclear dissolution are terminal.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Plasma membrane rupture and nuclear karyolysis",
+        "Cellular swelling from Na+/K+-ATPase slowing",
+        "Detachment of ribosomes from rough ER"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Massive Ca2+ influx activates phospholipases, proteases, and endonucleases, causing plasma/lysosomal membrane disruption, mitochondrial permeability transition, and nuclear pyknosis/karyorrhexis/karyolysis—the hallmarks of irreversible cell death.<br>Distractor exclusion: Cellular swelling, fatty change, and ribosomal detachment are reversible upon oxygen restoration.",
+      "secondOrderClue": "Swelling/blebs = reversible; membrane rupture + mitochondrial Ca2+ densities + karyolysis = irreversible.",
+      "phase1Pearl": "Ischemia -> ↓ ATP -> Na+/K+-ATPase failure (reversible) -> Ca2+ influx -> membrane lysis (irreversible).",
+      "phase2Hallmark": "Pyknosis -> karyorrhexis -> karyolysis + disrupted plasma/lysosomal membranes.",
+      "phase3Secret": "Early PCI/thrombolysis (<90 min door-to-balloon) salvages myocardium before irreversible necrosis.",
+      "dossierBullets": {
+        "p1": [
+          "↓ ATP -> reversible swelling -> Ca2+ influx",
+          "Ca2+ activates phospholipases, proteases, endonucleases"
+        ],
+        "p2": [
+          "Irreversible: membrane rupture + karyolysis + amorphous densities",
+          "Reversible: cell swelling, ER dilation, myelin figures"
+        ],
+        "p3": [
+          "Early reperfusion limits infarct size",
+          "Troponin rises 4–6h post-MI from membrane rupture"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Adaptation & Cell Injury",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Barrett_Metaplasia",
+        "Columnar_Goblet",
+        "GERD_Adaptation"
+      ],
+      "shortAnswer": "Intestinal metaplasia (Barrett esophagus)",
+      "stem": "A 56-year-old man with 15 years of untreated GERD undergoes upper endoscopy, revealing salmon-colored mucosa extending 4 cm above the gastroesophageal junction. Biopsy shows columnar epithelium with mucin-filled goblet cells. What is this cellular adaptation?",
+      "clue": "Replacement of one mature adult epithelium by another better able to withstand chronic acid injury.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Intestinal metaplasia (Barrett esophagus)",
+        "Squamous dysplasia",
+        "Smooth muscle hyperplasia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Barrett esophagus is columnar intestinal metaplasia (stratified squamous -> nonciliated columnar with goblet cells) triggered by chronic acid/bile reflux; it carries an increased risk of esophageal adenocarcinoma.<br>Distractor exclusion: Dysplasia shows disordered nuclear atypia; hyperplasia is increased cell number.",
+      "secondOrderClue": "GERD + salmon mucosa + goblet cells = Barrett intestinal metaplasia (adenocarcinoma risk).",
+      "phase1Pearl": "Reprogramming of mucosal stem cells in response to chronic acid/bile stress.",
+      "phase2Hallmark": "Columnar epithelium with Alcian-blue-positive goblet cells above the GEJ.",
+      "phase3Secret": "Lifelong PPI therapy + periodic endoscopic surveillance (ablation if dysplasia).",
+      "dossierBullets": {
+        "p1": [
+          "Metaplasia = reversible replacement of one mature cell type",
+          "Chronic acid/smoke triggers stem-cell reprogramming"
+        ],
+        "p2": [
+          "Goblet cells in distal esophagus (Barrett)",
+          "Smokers: ciliated columnar -> stratified squamous"
+        ],
+        "p3": [
+          "PPI + endoscopic surveillance",
+          "Persistent metaplasia can progress to dysplasia -> adenocarcinoma"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Adaptation & Cell Injury",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Hypoxic_Vulnerability",
+        "CA1_Purkinje_PCT",
+        "Watershed_Ischemia"
+      ],
+      "shortAnswer": "Hippocampal CA1 pyramidal neurons and cerebellar Purkinje cells",
+      "stem": "A 58-year-old man is resuscitated after 10 minutes of cardiac arrest and remains comatose. Which brain regions are most selectively vulnerable to global hypoxic-ischemic injury?",
+      "clue": "High metabolic demand and glutamate excitotoxicity make specific cortical, hippocampal, and cerebellar layers fail first.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hippocampal CA1 pyramidal neurons and cerebellar Purkinje cells",
+        "Substantia nigra and locus coeruleus only",
+        "Anterior horn motor neurons exclusively"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In the CNS, hippocampal CA1 (Sommer sector), cerebellar Purkinje cells, and neocortical layers 3/5/6 are most sensitive to global hypoxia; in the kidney, PCT and thick ascending limb; in the heart, subendocardium.<br>Distractor exclusion: Substantia nigra degenerates in Parkinson; anterior horns degenerate in polio/ALS.",
+      "secondOrderClue": "Most hypoxia-sensitive: Brain (CA1, Purkinje), Kidney (PCT, TAL), Heart (subendocardium).",
+      "phase1Pearl": "High O2 demand + NMDA glutamate excitotoxicity cause rapid Ca2+ overload in CA1 and Purkinje cells.",
+      "phase2Hallmark": "'Red neurons' (eosinophilic cytoplasm, pyknotic nuclei) appear 12–24 hours post-hypoxia.",
+      "phase3Secret": "Maintain oxygenation, normothermia/targeted temperature management, and cerebral perfusion pressure.",
+      "dossierBullets": {
+        "p1": [
+          "High metabolic rate + NMDA excitotoxicity",
+          "Kidney: PCT & medullary TAL; Heart: subendocardium"
+        ],
+        "p2": [
+          "'Red neurons' at 12–24h post-ischemia",
+          "Watershed infarcts between ACA/MCA and MCA/PCA"
+        ],
+        "p3": [
+          "Targeted temperature management post-arrest",
+          "Prevent secondary hypotension and hypoxia"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Adaptation & Cell Injury",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Atrophy_Ubiquitin",
+        "Autophagy_Proteasome",
+        "Disuse_Atrophy"
+      ],
+      "shortAnswer": "Ubiquitin-proteasome protein degradation and autophagocytosis",
+      "stem": "Six weeks after casting a tibial fracture, a 28-year-old man's calf circumference is noticeably smaller. Which intracellular mechanisms mediate this decrease in muscle cell size?",
+      "clue": "Reduced workload triggers coordinated protein breakdown and organelle recycling without killing the cell.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Ubiquitin-proteasome protein degradation and autophagocytosis",
+        "Caspase-3 DNA laddering and apoptotic body formation",
+        "Neutrophilic enzymatic liquefaction"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Atrophy (↓ cell size/organelle content from disuse, denervation, ischemia, or ↓ nutrition/hormones) occurs via ubiquitin-proteasome degradation of myofibrils and autophagy (often leaving residual lipofuscin).<br>Distractor exclusion: Caspase-3 causes apoptosis (cell loss); neutrophils cause liquefactive necrosis.",
+      "secondOrderClue": "Cast immobilization -> disuse atrophy via ubiquitin-proteasome + autophagy.",
+      "phase1Pearl": "Decreased protein synthesis + accelerated ubiquitin-proteasome degradation and autophagy.",
+      "phase2Hallmark": "Reduced myofiber diameter with residual lipofuscin granules ('brown atrophy' in heart/liver).",
+      "phase3Secret": "Progressive resistance physical therapy reverses disuse atrophy.",
+      "dossierBullets": {
+        "p1": [
+          "Ubiquitin-proteasome degrades structural proteins",
+          "Autophagy recycles organelles in autophagolysosomes"
+        ],
+        "p2": [
+          "Decreased cell size (not apoptosis)",
+          "Residual lipofuscin -> 'brown atrophy'"
+        ],
+        "p3": [
+          "Reversible with physical rehabilitation",
+          "Causes: disuse, denervation, ischemia, aging, ↓ hormones"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Adaptation & Cell Injury",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Hypertrophy_vs_Hyperplasia",
+        "BPH_vs_LVH",
+        "Cardiac_Remodeling"
+      ],
+      "shortAnswer": "Myocyte hypertrophy (permanent cells cannot undergo hyperplasia)",
+      "stem": "A 66-year-old man with severe aortic stenosis develops a thick left ventricular wall (1.8 cm). How does the myocardium adapt to chronic pressure overload compared with uterine myometrium in pregnancy?",
+      "clue": "Permanent post-mitotic cardiac myocytes adapt by enlarging sarcomeres rather than dividing.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Myocyte hypertrophy (permanent cells cannot undergo hyperplasia)",
+        "Pure myocyte hyperplasia without cell enlargement",
+        "Squamous metaplasia of endocardium"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cardiac and skeletal myocytes are permanent cells that cannot divide, so pressure overload triggers pure hypertrophy (↑ sarcomeres in parallel -> concentric LVH), whereas uterine smooth muscle undergoes both hypertrophy and hyperplasia.<br>Distractor exclusion: Myocytes lack proliferative hyperplasia; metaplasia does not thicken myocardium.",
+      "secondOrderClue": "Permanent cardiac myocytes = pure hypertrophy; uterus in pregnancy = hypertrophy + hyperplasia.",
+      "phase1Pearl": "Mechanical stretch activates PI3K/AKT/mTOR and fetal gene programs -> new sarcomeres.",
+      "phase2Hallmark": "Enlarged 'boxcar' cardiomyocyte nuclei and concentric wall thickening.",
+      "phase3Secret": "Aortic valve replacement relieves pressure overload and allows partial LVH regression.",
+      "dossierBullets": {
+        "p1": [
+          "Permanent cells (heart, skeletal muscle, neurons) = hypertrophy only",
+          "Labile/stable cells (uterus, BPH, thyroid) = hyperplasia + hypertrophy"
+        ],
+        "p2": [
+          "Concentric LVH (parallel sarcomeres) + 'boxcar' nuclei",
+          "Eccentric LVH (series sarcomeres) in volume overload"
+        ],
+        "p3": [
+          "Pathologic LVH risks arrhythmia and diastolic HF",
+          "Treat underlying aortic stenosis or HTN"
+        ]
+      }
+    },
+    {
+      "id": "GP01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Adaptation & Cell Injury",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Fatty_Change_Steatosis",
+        "Alcohol_NADH",
+        "Liver_Steatosis"
+      ],
+      "shortAnswer": "Elevated NADH/NAD+ inhibiting β-oxidation and ↑ triglycerides",
+      "stem": "A 45-year-old man with heavy alcohol use has an enlarged, yellow, greasy liver and AST 94 U/L, ALT 42 U/L. Liver biopsy shows clear intracytoplasmic triglyceride vacuoles displacing hepatocyte nuclei. What is the biochemical mechanism?",
+      "clue": "Ethanol metabolism floods hepatocytes with reducing equivalents that block fatty acid breakdown and drive lipogenesis.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "LFTs",
+          "name": "AST / ALT",
+          "value": "94 / 42 U/L",
+          "ref": "<40 / <40",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Elevated NADH/NAD+ ratio inhibiting β-oxidation and promoting triglyceride synthesis",
+        "Complement-mediated hepatocyte membrane lysis",
+        "Autoimmune destruction of intrahepatic bile ducts"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Alcohol dehydrogenase and ALDH2 generate excess NADH/NAD+, shunting DHAP to glycerol-3-phosphate, inhibiting fatty acid β-oxidation, and driving triglyceride accumulation (reversible macrovesicular steatosis).<br>Distractor exclusion: Complement lysis and bile duct destruction (PBC) do not produce reversible steatosis.",
+      "secondOrderClue": "Alcohol -> ↑ NADH/NAD+ -> ↓ β-oxidation + ↑ triglycerides = reversible hepatic steatosis.",
+      "phase1Pearl": "Ethanol -> ↑ NADH -> inhibits TCA/β-oxidation + ↑ glycerol-3-P -> VLDL/TG accumulation.",
+      "phase2Hallmark": "Clear lipid vacuoles pushing hepatocyte nuclei to periphery (Oil Red O+ on frozen section).",
+      "phase3Secret": "Complete alcohol abstinence reverses steatosis before steatohepatitis/cirrhosis develops.",
+      "dossierBullets": {
+        "p1": [
+          "Alcohol dehydrogenase + ALDH2 -> ↑↑ NADH/NAD+",
+          "Inhibits β-oxidation; ↑ fatty acid & TG synthesis"
+        ],
+        "p2": [
+          "Macrovesicular clear vacuoles (Oil Red O+ frozen)",
+          "Reversible if abstinence achieved early"
+        ],
+        "p3": [
+          "AST:ALT >=2:1 (mitochondrial AST + B6 deficiency)",
+          "Alcohol cessation is definitive"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Necrosis & Apoptosis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Coagulative_Necrosis",
+        "Ghost_Cells",
+        "Renal_Infarct"
+      ],
+      "shortAnswer": "Coagulative necrosis",
+      "stem": "A 68-year-old man with atrial fibrillation develops acute left flank pain. Wedge-shaped renal biopsy shows eosinophilic, anucleate renal tubules with preserved overall cellular and glomerular architecture ('ghost cells'). Which type of necrosis is present?",
+      "clue": "Ischemia in solid organs (except the brain) denatures both structural proteins and lysosomal enzymes, preserving tissue outlines.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Coagulative necrosis",
+        "Liquefactive necrosis",
+        "Caseous necrosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ischemic infarction of solid organs (heart, kidney, spleen) causes coagulative necrosis, where intracellular acidosis denatures proteolytic enzymes so cell outlines ('ghost cells') persist for days.<br>Distractor exclusion: Liquefactive necrosis digests architecture (brain/abscess); caseous necrosis shows amorphous cheese-like debris.",
+      "secondOrderClue": "Wedge infarct (heart/kidney/spleen) + preserved outlines ('ghost cells') = coagulative necrosis.",
+      "phase1Pearl": "Ischemic acidosis denatures structural proteins and hydrolytic enzymes simultaneously.",
+      "phase2Hallmark": "Eosinophilic anucleate 'ghost cells' with preserved tissue architecture.",
+      "phase3Secret": "Anticoagulation for atrial fibrillation to prevent further thromboembolic infarcts.",
+      "dossierBullets": {
+        "p1": [
+          "Ischemic acidosis denatures proteins + enzymes",
+          "Occurs in all solid organs EXCEPT brain"
+        ],
+        "p2": [
+          "Wedge-shaped pale infarct in kidney/spleen",
+          "Anucleate eosinophilic ghost outlines"
+        ],
+        "p3": [
+          "Evaluate for cardioembolic source (AFib/echo)",
+          "Brain infarcts undergo liquefactive necrosis"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Necrosis & Apoptosis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Liquefactive_Necrosis",
+        "Brain_Infarct_Abscess",
+        "Neutrophil_Hydrolases"
+      ],
+      "shortAnswer": "Liquefactive necrosis",
+      "stem": "Two weeks after an acute left MCA ischemic stroke, brain autopsy of a 75-year-old man reveals a soft, fluid-filled cystic cavity lined by lipid-laden macrophages (gitter cells) and reactive astrocytes. Which necrosis pattern occurred?",
+      "clue": "Unlike the heart or kidney, CNS ischemia rapidly dissolves into liquid due to high lipid content and microglial/neutrophil enzymes.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Liquefactive necrosis",
+        "Coagulative necrosis",
+        "Fibrinoid necrosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Liquefactive necrosis occurs in bacterial abscesses (neutrophil hydrolases) and CNS ischemic infarcts (microglial/lysosomal digestion of lipid-rich brain tissue), leaving a cystic cavity.<br>Distractor exclusion: Coagulative preserves outlines; fibrinoid affects blood vessel walls.",
+      "secondOrderClue": "Brain infarct or bacterial abscess = liquefactive necrosis.",
+      "phase1Pearl": "Hydrolytic enzymes from neutrophils/microglia completely digest cells into viscous liquid.",
+      "phase2Hallmark": "Fluid-filled cystic cavity with foamy gitter cells (macrophages) and peripheral gliosis.",
+      "phase3Secret": "Secondary stroke prevention (antiplatelet, statin, BP control).",
+      "dossierBullets": {
+        "p1": [
+          "Complete enzymatic digestion of dead cells",
+          "Occurs in CNS ischemia and bacterial/fungal abscesses"
+        ],
+        "p2": [
+          "Cystic cavity + foamy gitter cells + reactive gliosis",
+          "No preserved cellular outlines"
+        ],
+        "p3": [
+          "Drainage required for bacterial abscesses",
+          "Brain heals by gliosis rather than scar fibrosis"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Necrosis & Apoptosis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Intrinsic_Apoptosis",
+        "Cytochrome_C_BCL2",
+        "Caspase_Cascade"
+      ],
+      "shortAnswer": "Mitochondrial cytochrome c release activating caspase-9",
+      "stem": "Following severe DNA damage, p53 upregulates BAX and BAK in a cell. Which downstream event commits the cell to intrinsic apoptosis?",
+      "clue": "Pro-apoptotic BAX/BAK pores overcome BCL-2/BCL-XL to release a respiratory-chain protein into the cytosol.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Mitochondrial outer membrane permeabilization releasing cytochrome c to activate caspase-9",
+        "FasL binding Fas (CD95) to activate caspase-8 directly",
+        "TNF-α activation of RIPK1 necroptosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Intrinsic (mitochondrial) apoptosis occurs when BAX/BAK pore formation releases cytochrome c into the cytosol, binding Apaf-1 to form the apoptosome and activate initiator caspase-9 -> executioner caspase-3/6/7.<br>Distractor exclusion: FasL/Fas activates caspase-8 (extrinsic pathway); RIPK1 mediates necroptosis.",
+      "secondOrderClue": "Intrinsic apoptosis: p53 -> BAX/BAK -> cytochrome c -> Apaf-1 -> caspase-9 -> caspase-3.",
+      "phase1Pearl": "BCL-2/BCL-XL prevent cytochrome c leak; BAX/BAK promote mitochondrial outer membrane permeabilization.",
+      "phase2Hallmark": "Cell shrinkage, chromatin condensation, apoptotic bodies, 180 bp DNA laddering, NO inflammation.",
+      "phase3Secret": "Venetoclax inhibits BCL-2 to restore intrinsic apoptosis in CLL/AML.",
+      "dossierBullets": {
+        "p1": [
+          "Intrinsic: DNA damage/growth factor withdrawal -> BAX/BAK",
+          "Extrinsic: FasL/TNF-R -> FADD -> caspase-8"
+        ],
+        "p2": [
+          "Cytochrome c + Apaf-1 -> caspase-9 -> caspase-3",
+          "180 bp internucleosomal DNA laddering; zero inflammation"
+        ],
+        "p3": [
+          "BCL-2 overexpression t(14;18) blocks apoptosis (follicular lymphoma)",
+          "Venetoclax targets BCL-2"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Necrosis & Apoptosis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Fat_Necrosis_Pancreas",
+        "Saponification",
+        "Hypocalcemia_Pancreatitis"
+      ],
+      "shortAnswer": "Lipase-mediated triglyceride cleavage and calcium soap precipitation (saponification)",
+      "stem": "A 49-year-old man with gallstone pancreatitis develops chalky white deposits in the peripancreatic mesentery and serum Ca2+ 7.1 mg/dL. Biopsy shows shadowy adipocyte outlines with basophilic amorphous calcium deposits. What is the mechanism?",
+      "clue": "Pancreatic enzymes leak into peripancreatic fat, creating insoluble salts that consume serum calcium.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "Serum Ca2+ / Lipase",
+          "value": "7.1 mg/dL / 1,850 U/L",
+          "ref": "8.5-10.5 / <160",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Lipase-mediated triglyceride cleavage and calcium soap precipitation (saponification)",
+        "Immune-complex fibrinoid deposition in mesenteric arterioles",
+        "Caseous granulomatous inflammation from mycobacteria"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Enzymatic fat necrosis in acute pancreatitis occurs when activated pancreatic lipases cleave adipocyte triglycerides into free fatty acids, which bind serum Ca2+ (saponification), forming chalky white soaps and causing hypocalcemia.<br>Distractor exclusion: Fibrinoid is vascular; caseous is TB.",
+      "secondOrderClue": "Pancreatitis + chalky white mesenteric deposits + ↓ Ca2+ = enzymatic fat necrosis (saponification).",
+      "phase1Pearl": "Lipase releases FFAs -> bind Ca2+ -> insoluble calcium soaps (saponification).",
+      "phase2Hallmark": "Chalky white gross plaques; shadowy fat cell outlines with dark blue (basophilic) Ca2+ deposits.",
+      "phase3Secret": "Aggressive IV fluids, analgesia, NPO/early enteral nutrition, and Ca2+ repletion.",
+      "dossierBullets": {
+        "p1": [
+          "Enzymatic (pancreatitis) vs. traumatic (breast) fat necrosis",
+          "FFAs + Ca2+ -> chalky white calcium soaps"
+        ],
+        "p2": [
+          "Shadowy adipocyte outlines + basophilic Ca2+ deposits",
+          "Causes hypocalcemia in severe acute pancreatitis"
+        ],
+        "p3": [
+          "Aggressive IV Lactated Ringer's + pain control",
+          "ERCP if cholangitis or persistent CBD stone"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Necrosis & Apoptosis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Fibrinoid_Necrosis",
+        "Malignant_HTN_Vasculitis",
+        "Immune_Complex_Wall"
+      ],
+      "shortAnswer": "Fibrinoid necrosis",
+      "stem": "A 46-year-old man with BP 226/134 mmHg and Cr 3.4 mg/dL undergoes renal biopsy, showing bright pink, smudgy eosinophilic proteinaceous material within the walls of afferent arterioles ('onion-skinning' and wall necrosis). Which necrosis pattern is seen?",
+      "clue": "Immune-complex vasculitis and malignant hypertension force plasma proteins and fibrin into damaged arterial walls.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Fibrinoid necrosis",
+        "Caseous necrosis",
+        "Gangrenous necrosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fibrinoid necrosis occurs in blood vessel walls during Type III immune-complex vasculitis (PAN, SLE) and malignant hypertension, where leaked plasma fibrin + immune complexes stain bright pink/amorphous.<br>Distractor exclusion: Caseous is TB granulomas; gangrenous is limb/bowel ischemia.",
+      "secondOrderClue": "Malignant HTN / immune-complex vasculitis + bright pink vessel walls = fibrinoid necrosis.",
+      "phase1Pearl": "Endothelial damage allows plasma fibrinogen/proteins to infiltrate and coagulate within tunica media.",
+      "phase2Hallmark": "Smudgy, intensely eosinophilic (bright pink) vessel wall deposition.",
+      "phase3Secret": "Controlled IV nicardipine or labetalol (drop MAP <=20–25% in 1st hour) for hypertensive emergency.",
+      "dossierBullets": {
+        "p1": [
+          "Immune-complex vasculitis (PAN) or malignant HTN",
+          "Plasma proteins + fibrin leak into vessel wall"
+        ],
+        "p2": [
+          "Bright pink smudgy vessel walls + hyperplastic arteriolosclerosis",
+          "Requires H&E inspection of arterioles"
+        ],
+        "p3": [
+          "Hypertensive emergency: IV nicardipine/labetalol",
+          "Lower MAP by <=20–25% initially to avoid watershed stroke"
+        ]
+      }
+    },
+    {
+      "id": "GP02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Necrosis & Apoptosis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Gangrenous_Necrosis",
+        "Wet_vs_Dry_Gangrene",
+        "Surgical_Debridement"
+      ],
+      "shortAnswer": "Wet gangrene (emergent IV antibiotics and debridement)",
+      "stem": "A 64-year-old man with poorly controlled diabetes and PAD develops a foul-smelling, swollen, blistering, black foot with purulent drainage and fever (38.9°C). What is the diagnosis and immediate management?",
+      "clue": "Superimposed bacterial infection converts dry ischemic coagulative necrosis into a surgical emergency.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Wet gangrene requiring emergent broad-spectrum IV antibiotics and surgical debridement",
+        "Dry gangrene managed with outpatient aspirin alone",
+        "Apoptotic involution requiring observation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Wet gangrene occurs when bacterial superinfection superimposes liquefactive necrosis onto ischemic coagulative tissue, causing swelling, crepitus/pus, and sepsis; treat emergently with IV broad-spectrum antibiotics and surgical debridement/amputation.<br>Distractor exclusion: Dry gangrene is mummified and non-infected; observation risks fatal sepsis.",
+      "secondOrderClue": "Black ischemic limb + swelling + pus + fever = wet gangrene -> emergent IV abx + debridement.",
+      "phase1Pearl": "Bacterial superinfection adds neutrophilic liquefactive necrosis onto arterial coagulative necrosis.",
+      "phase2Hallmark": "Swollen, foul-smelling, edematous black tissue with PMNs and bacteria.",
+      "phase3Secret": "Emergent surgical debridement/amputation + broad-spectrum IV antibiotics (vanc + pip-tazo).",
+      "dossierBullets": {
+        "p1": [
+          "Dry gangrene = coagulative ischemia",
+          "Wet gangrene = superimposed bacterial liquefactive necrosis"
+        ],
+        "p2": [
+          "Erythema, edema, purulence, foul odor",
+          "Gas in tissue suggests clostridial myonecrosis"
+        ],
+        "p3": [
+          "Emergent surgical debridement + IV antibiotics",
+          "Do NOT delay for elective vascular workup if septic"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Free Radicals & Calcification",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Metastatic_Calcification",
+        "Hypercalcemia_Alveoli",
+        "Normal_Tissue_Calcium"
+      ],
+      "shortAnswer": "Metastatic calcification (driven by hypercalcemia)",
+      "stem": "A 63-year-old woman with primary hyperparathyroidism (Ca2+ 13.4 mg/dL) dies of arrhythmia. Autopsy shows basophilic calcium deposits along normal alveolar septa, gastric mucosa, and renal tubular basement membranes. What is the diagnosis?",
+      "clue": "Elevated serum Ca2+ x PO4 product precipitates calcium in otherwise healthy, alkaline-compartment tissues.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "Serum Ca2+",
+          "value": "13.4 mg/dL",
+          "ref": "8.5-10.5",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Metastatic calcification (driven by hypercalcemia)",
+        "Dystrophic calcification (driven by local necrosis)",
+        "Lipofuscin wear-and-tear deposition"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Metastatic calcification occurs in NORMAL tissues due to systemic hypercalcemia or hyperphosphatemia (primary HPT, vitamin D toxicity, CKD secondary HPT, bone metastases), favoring alkaline compartments (lung, stomach, kidney).<br>Distractor exclusion: Dystrophic calcification occurs in necrotic/damaged tissue with NORMAL serum calcium.",
+      "secondOrderClue": "↑ Ca2+ + normal lung/kidney/stomach calcification = metastatic; normal Ca2+ + dead tissue = dystrophic.",
+      "phase1Pearl": "High Ca2+ x PO4 product precipitates hydroxyapatite in normal tissues losing acid (alkaline microenvironment).",
+      "phase2Hallmark": "Von Kossa (black) or Alizarin red (red) / basophilic deposits in alveolar septa and renal tubules.",
+      "phase3Secret": "Treat underlying hypercalcemia (IV saline, calcitonin, bisphosphonates/parathyroidectomy).",
+      "dossierBullets": {
+        "p1": [
+          "Systemic ↑ Ca2+ or ↑ PO4 (HPT, CKD, vit D, malignancy)",
+          "Favors alkaline tissues (lung, stomach, kidney)"
+        ],
+        "p2": [
+          "Normal underlying tissue + basophilic Ca2+ deposits",
+          "Dystrophic = damaged/necrotic tissue + normal serum Ca2+"
+        ],
+        "p3": [
+          "Treat hypercalcemia / underlying cause",
+          "Calciphylaxis in CKD causes painful skin necrosis"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Free Radicals & Calcification",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Dystrophic_Calcification",
+        "Calcific_Aortic_Stenosis",
+        "Normal_Calcium"
+      ],
+      "shortAnswer": "Dystrophic calcification",
+      "stem": "A 78-year-old man with normal serum Ca2+ (9.4 mg/dL) and PO4 (3.5 mg/dL) undergoes valve replacement for severe aortic stenosis. Pathology shows dense calcific nodules on fibrotic, worn aortic valve cusps. What process caused these deposits?",
+      "clue": "Normal serum calcium precipitating onto mechanically damaged, degenerated, or necrotic tissue.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Dystrophic calcification",
+        "Metastatic calcification",
+        "Hemosiderosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Dystrophic calcification occurs in necrotic, fibrotic, or degenerated tissue (calcific aortic stenosis, atherosclerotic plaques, psammoma bodies, old TB Ghon complexes) despite NORMAL serum calcium.<br>Distractor exclusion: Metastatic calcification requires systemic hypercalcemia/hyperphosphatemia; hemosiderosis is iron deposition.",
+      "secondOrderClue": "Normal serum Ca2+ + calcified aortic valve/atheroma/psammoma = dystrophic calcification.",
+      "phase1Pearl": "Exposed phospholipid membranes in damaged/necrotic cells nucleate calcium-phosphate crystals.",
+      "phase2Hallmark": "Basophilic amorphous/lamellated calcium (psammoma bodies) in degenerated tissue.",
+      "phase3Secret": "Aortic valve replacement if symptomatic severe aortic stenosis.",
+      "dossierBullets": {
+        "p1": [
+          "Occurs in dead/damaged tissue with NORMAL serum Ca2+",
+          "Examples: aortic stenosis, atheroma, psammoma, caseous TB"
+        ],
+        "p2": [
+          "Phospholipids from dead cells nucleate Ca-PO4 crystals",
+          "Can cause organ dysfunction (e.g., calcific AS)"
+        ],
+        "p3": [
+          "SAVR/TAVR for symptomatic severe AS",
+          "Serum Ca2+ and PO4 remain normal"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Free Radicals & Calcification",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "CCl4_Free_Radical",
+        "Centrilobular_Steatosis",
+        "CYP450_Toxicity"
+      ],
+      "shortAnswer": "CYP450 CCl3• free radical lipid peroxidation",
+      "stem": "A factory worker exposed to carbon tetrachloride (CCl4) develops acute hepatotoxicity. Biopsy shows centrilobular (Zone 3) hepatocyte swelling, macrovesicular steatosis, and necrosis. What is the mechanism of injury?",
+      "clue": "Smooth ER cytochrome P450 enzymes (densest in Zone 3) bioactivate this solvent into a reactive free radical.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "CYP450 conversion of CCl4 into CCl3• free radicals causing lipid peroxidation",
+        "Direct inhibition of mitochondrial complex IV by cyanide",
+        "Autoimmune CD8+ T-cell attack on portal tracts"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hepatocyte smooth ER CYP450 converts CCl4 into the trichloromethyl free radical (CCl3•), initiating autocatalytic lipid peroxidation of ER/plasma membranes -> ↓ apolipoprotein synthesis -> Zone 3 steatosis and necrosis.<br>Distractor exclusion: Cyanide inhibits Complex IV causing lactic acidosis; autoimmune hepatitis affects portal tracts.",
+      "secondOrderClue": "CCl4 -> CYP450 CCl3• radical -> lipid peroxidation -> Zone 3 steatosis/necrosis.",
+      "phase1Pearl": "CYP450 is highest in Zone 3 (pericentral), generating CCl3• -> membrane lipid peroxidation.",
+      "phase2Hallmark": "Zone 3 centrilobular necrosis + fatty change (↓ apolipoprotein export).",
+      "phase3Secret": "Remove exposure and provide supportive hepatic care.",
+      "dossierBullets": {
+        "p1": [
+          "CYP450 (Zone 3) converts CCl4 -> CCl3• radical",
+          "Lipid peroxidation destroys RER -> ↓ apolipoproteins -> steatosis"
+        ],
+        "p2": [
+          "Zone 3 centrilobular swelling, steatosis, necrosis",
+          "Same Zone 3 CYP2E1 vulnerability as acetaminophen"
+        ],
+        "p3": [
+          "Supportive care + remove toxin",
+          "Vitamin E / glutathione neutralize lipid peroxides"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Free Radicals & Calcification",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Fenton_Reaction",
+        "ROS_Defense",
+        "Reperfusion_Injury"
+      ],
+      "shortAnswer": "Fenton reaction generating destructive hydroxyl radicals (OH•)",
+      "stem": "During coronary reperfusion after PCI for an acute MI, sudden oxygen re-entry generates a burst of reactive oxygen species that worsens myocyte death. Which metal-catalyzed reaction produces the most destructive ROS (OH•)?",
+      "clue": "Free ferrous iron converts hydrogen peroxide into the most potent, indiscriminate free radical.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Fe2+-catalyzed Fenton reaction generating hydroxyl radicals (OH•) that damage DNA and lipids",
+        "Superoxide dismutase conversion of H2O2 into water",
+        "Glutathione peroxidase reduction of NADPH"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In the Fenton reaction, Fe2+ + H2O2 -> Fe3+ + OH• + OH-; the hydroxyl radical (OH•) is the most reactive ROS, causing DNA breaks, protein cross-linking, and membrane lipid peroxidation during reperfusion.<br>Distractor exclusion: SOD converts O2-• to H2O2; glutathione peroxidase uses GSH to convert H2O2 to H2O.",
+      "secondOrderClue": "Fenton reaction: Fe2+ + H2O2 -> OH• (most destructive ROS).",
+      "phase1Pearl": "Reperfusion restores O2 -> xanthine oxidase + neutrophil NADPH oxidase -> O2-• -> H2O2 -> Fenton OH•.",
+      "phase2Hallmark": "Contraction band necrosis in reperfused myocardium.",
+      "phase3Secret": "Antioxidants (SOD, catalase, glutathione peroxidase, vitamin E/C) scavenge ROS.",
+      "dossierBullets": {
+        "p1": [
+          "Fenton: Fe2+ + H2O2 -> OH• (most toxic ROS)",
+          "Reperfusion activates xanthine oxidase & PMN ROS burst"
+        ],
+        "p2": [
+          "Contraction band necrosis on reperfused MI histology",
+          "Iron overload (hemochromatosis) amplifies Fenton OH•"
+        ],
+        "p3": [
+          "SOD -> Catalase/GSH-Px detoxify O2-• and H2O2",
+          "Vitamin E scavenges membrane lipid peroxides"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Free Radicals & Calcification",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Lipofuscin_Pigment",
+        "Brown_Atrophy",
+        "Hemosiderin_Iron"
+      ],
+      "shortAnswer": "Lipofuscin (lipochrome) 'wear-and-tear' pigment",
+      "stem": "Autopsy of an 88-year-old man shows a small, dark-brown heart ('brown atrophy'). Histology reveals fine, golden-brown, perinuclear granules inside cardiomyocytes that are Prussian blue-negative. What is this pigment?",
+      "clue": "Insoluble perinuclear lipid-peroxidation residue from autophagocytosed membranes in aging organs.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Lipofuscin (lipochrome) 'wear-and-tear' pigment",
+        "Hemosiderin iron-storage pigment",
+        "Bilirubin bile pigment"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lipofuscin is an insoluble yellow-brown perinuclear pigment composed of lipid peroxidation polymers from degraded organelles; it accumulates in aging/atrophic heart and liver ('brown atrophy') and is Prussian blue-negative.<br>Distractor exclusion: Hemosiderin stains blue with Prussian blue; bilirubin is seen in cholestasis.",
+      "secondOrderClue": "Elderly small brown heart + perinuclear golden-brown (Prussian blue-) = lipofuscin.",
+      "phase1Pearl": "Autophagolysosomal lipid peroxidation residue that cannot be exocytosed.",
+      "phase2Hallmark": "Fine golden-brown perinuclear granules; Prussian blue-negative.",
+      "phase3Secret": "Benign marker of aging/atrophy requiring no treatment.",
+      "dossierBullets": {
+        "p1": [
+          "Residual bodies from free-radical lipid peroxidation",
+          "Marker of aging and cellular atrophy ('brown atrophy')"
+        ],
+        "p2": [
+          "Perinuclear golden-brown granules",
+          "Prussian blue-negative (unlike hemosiderin)"
+        ],
+        "p3": [
+          "Benign incidental finding",
+          "Hemosiderin = Prussian blue+; Melanin = Fontana-Masson+"
+        ]
+      }
+    },
+    {
+      "id": "GP03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Free Radicals & Calcification",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Hemosiderosis_Hemochromatosis",
+        "Prussian_Blue",
+        "Phlebotomy"
+      ],
+      "shortAnswer": "Prussian blue hemosiderin stain (treat with phlebotomy)",
+      "stem": "A 52-year-old man with bronze skin, diabetes, and cirrhosis has transferrin saturation 86% and ferritin 1,400 ng/mL. Liver biopsy shows golden-brown granules in hepatocytes and Kupffer cells that turn bright blue on special stain. What is the stain and treatment?",
+      "clue": "Excess iron stored as hemosiderin aggregates stains specifically with potassium ferrocyanide.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Prussian blue iron staining of hemosiderin (treat hereditary hemochromatosis with phlebotomy)",
+        "Congo red staining of amyloid (treat with melphalan)",
+        "Oil Red O staining of triglycerides (treat with alcohol cessation)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hereditary hemochromatosis (*HFE* C282Y) causes ↑ duodenal iron absorption and hemosiderin deposition (stains blue with Prussian blue); treat with serial phlebotomy (or deferasirox/deferoxamine if anemic).<br>Distractor exclusion: Congo red stains amyloid; Oil Red O stains lipids.",
+      "secondOrderClue": "Bronze diabetes + cirrhosis + ↑ ferritin/TSAT + Prussian blue+ = hemochromatosis -> phlebotomy.",
+      "phase1Pearl": "Mutant HFE decreases hepcidin -> uninhibited ferroportin iron absorption -> Fenton ROS.",
+      "phase2Hallmark": "Prussian blue-positive hemosiderin granules in liver, pancreas, heart, joints (CPPD), pituitary.",
+      "phase3Secret": "Serial phlebotomy (deferasirox if secondary transfusion overload) + HCC screening.",
+      "dossierBullets": {
+        "p1": [
+          "AR HFE C282Y -> ↓ hepcidin -> ↑ ferroportin",
+          "Iron triggers Fenton ROS -> cirrhosis, DM, DCM, HCC"
+        ],
+        "p2": [
+          "Prussian blue stains hemosiderin bright blue",
+          "TSAT >45% + ferritin >1,000 ng/mL"
+        ],
+        "p3": [
+          "Serial phlebotomy (1st-line)",
+          "Deferasirox/deferoxamine for secondary iron overload"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Inflammation",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "LAD_Type_1",
+        "CD18_Integrin",
+        "Delayed_Umbilical_Cord"
+      ],
+      "shortAnswer": "Leukocyte adhesion deficiency type 1 (CD18 integrin defect)",
+      "stem": "A 3-week-old newborn has delayed umbilical cord separation, omphalitis without pus, WBC 54,000/mm3 (90% neutrophils), and absent neutrophils on skin window biopsy. What is the diagnosis?",
+      "clue": "Marked neutrophilia with absent pus and delayed umbilical cord detachment points to failure of leukocyte extravasation.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "WBC / Neutrophils",
+          "value": "54,000 / 90%",
+          "ref": "5-19k / 40-60%",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Leukocyte adhesion deficiency type 1 (CD18 integrin defect)",
+        "Chronic granulomatous disease (NADPH oxidase defect)",
+        "Chédiak-Higashi syndrome (LYST defect)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: LAD-1 is an AR defect in *ITGB2* (CD18, the β2 subunit of LFA-1 and Mac-1 integrins), preventing tight neutrophil adhesion to endothelial ICAM-1 -> no extravasation -> no pus, delayed cord separation, and extreme neutrophilia.<br>Distractor exclusion: CGD neutrophils reach tissues and form pus/granulomas; Chédiak-Higashi shows giant granules and albinism.",
+      "secondOrderClue": "Delayed cord separation + WBC >40k + NO pus = LAD-1 (CD18 integrin).",
+      "phase1Pearl": "Absent CD18 impairs LFA-1/Mac-1 binding to endothelial ICAM-1 (tight adhesion).",
+      "phase2Hallmark": "Marked peripheral neutrophilia with absent tissue neutrophils/pus.",
+      "phase3Secret": "Aggressive antibiotic prophylaxis and curative allogeneic HSCT.",
+      "dossierBullets": {
+        "p1": [
+          "AR CD18 defect impairs β2-integrins (LFA-1, Mac-1)",
+          "Neutrophils cannot bind ICAM-1 for tight adhesion"
+        ],
+        "p2": [
+          "Delayed umbilical cord separation (>3 weeks)",
+          "Extreme neutrophilia with absent pus"
+        ],
+        "p3": [
+          "Allogeneic HSCT is curative",
+          "LAD-2 = absent Sialyl-Lewis X (defective rolling)"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Inflammation",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Chediak_Higashi",
+        "LYST_Microtubule",
+        "Giant_Granules"
+      ],
+      "shortAnswer": "Chédiak-Higashi syndrome (LYST microtubule trafficking defect)",
+      "stem": "A 4-year-old boy with silvery hair, oculocutaneous albinism, and peripheral neuropathy has recurrent *S. aureus* infections. Peripheral smear shows giant azurophilic granules inside neutrophils. What is the diagnosis?",
+      "clue": "Partial oculocutaneous albinism, neuropathy, and giant neutrophil granules from failed phagolysosome fusion.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Chédiak-Higashi syndrome (LYST microtubule trafficking defect)",
+        "Leukocyte adhesion deficiency type 1",
+        "Myeloperoxidase deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chédiak-Higashi syndrome is an AR *LYST* mutation impairing microtubule-dependent phagosome–lysosome fusion and melanosome/platelet granule trafficking -> giant granules, albinism, neuropathy, and recurrent pyogenic infections.<br>Distractor exclusion: LAD-1 lacks albinism/giant granules; MPO deficiency is usually asymptomatic.",
+      "secondOrderClue": "Albinism + neuropathy + giant neutrophil granules = Chédiak-Higashi (LYST).",
+      "phase1Pearl": "Mutant LYST disrupts microtubule vesicle fusion (phagolysosomes, melanosomes, NK perforin, platelet δ-granules).",
+      "phase2Hallmark": "Giant azurophilic cytoplasmic granules in granulocytes and lymphocytes.",
+      "phase3Secret": "Allogeneic HSCT (prevents fatal hemophagocytic lymphohistiocytosis 'accelerated phase').",
+      "dossierBullets": {
+        "p1": [
+          "AR LYST mutation impairs phagolysosome fusion",
+          "Also impairs melanosomes, NK cells, platelet dense granules"
+        ],
+        "p2": [
+          "Giant azurophilic granules in PMNs",
+          "Oculocutaneous albinism + neuropathy + bleeding"
+        ],
+        "p3": [
+          "Allogeneic HSCT before HLH accelerated phase",
+          "Supportive antibiotics and G-CSF"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Inflammation",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "CGD_NADPH_Oxidase",
+        "Catalase_Positive",
+        "Flat_DHR_Test"
+      ],
+      "shortAnswer": "Absent NADPH oxidase burst against catalase-positive microbes",
+      "stem": "A 5-year-old boy has recurrent liver abscesses (*S. aureus*), *Serratia* osteomyelitis, and *Aspergillus* pneumonia. Dihydrorhodamine (DHR) flow cytometry shows zero fluorescence shift after PMA stimulation. What is the mechanism?",
+      "clue": "Catalase-positive bacteria destroy their own H2O2, leaving myeloperoxidase without substrate when host NADPH oxidase fails.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Absent NADPH oxidase respiratory burst failing to neutralize catalase-positive microbes",
+        "Defective CD18 integrin preventing neutrophil diapedesis",
+        "Absent myeloperoxidase with normal superoxide generation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic granulomatous disease (usually X-linked gp91phox) lacks NADPH oxidase (O2 -> O2-•), so PMNs cannot make H2O2; catalase-negative bugs supply their own H2O2 for MPO, whereas catalase-positive bugs (*S. aureus*, *Serratia*, *Burkholderia*, *Nocardia*, *Aspergillus*) survive.<br>Distractor exclusion: LAD-1 has normal DHR; MPO deficiency has normal O2-• and normal DHR.",
+      "secondOrderClue": "Catalase+ infections + flat DHR = CGD (NADPH oxidase -> TMP-SMX + itraconazole + IFN-γ).",
+      "phase1Pearl": "Absent NADPH oxidase -> no O2-• / H2O2 -> catalase+ bugs survive inside phagolysosomes.",
+      "phase2Hallmark": "Flat DHR flow cytometry (or negative NBT dye reduction); tissue granulomas.",
+      "phase3Secret": "Lifelong TMP-SMX + itraconazole prophylaxis + IFN-γ (enhances macrophage killing); HSCT curative.",
+      "dossierBullets": {
+        "p1": [
+          "X-linked gp91phox (or AR p47phox) NADPH oxidase defect",
+          "Catalase+ bugs destroy own H2O2 -> escape MPO"
+        ],
+        "p2": [
+          "Flat DHR flow cytometry (gold standard)",
+          "Granulomas obstructing GI/GU tract"
+        ],
+        "p3": [
+          "TMP-SMX + itraconazole + IFN-γ prophylaxis",
+          "HSCT is curative"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Inflammation",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Leukocyte_Extravasation",
+        "Selectins_Integrins_PECAM",
+        "Diapedesis"
+      ],
+      "shortAnswer": "Endothelial P/E-selectins binding leukocyte Sialyl-Lewis X for rolling",
+      "stem": "During the early phase of acute inflammation, TNF-α and IL-1 induce endothelial cells to express P-selectin (from Weibel-Palade bodies) and E-selectin. Which step of leukocyte extravasation do these molecules mediate?",
+      "clue": "Distinguish initial low-affinity tethering from integrin-mediated firm arrest and CD31 transmigration.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Endothelial P/E-selectins binding leukocyte Sialyl-Lewis X for rolling",
+        "ICAM-1 binding LFA-1 for firm tight adhesion",
+        "PECAM-1 (CD31) mediating transendothelial diapedesis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Margination and rolling are mediated by endothelial P-selectin (released by histamine/thrombin from Weibel-Palade bodies) and E-selectin (induced by TNF/IL-1) binding leukocyte Sialyl-Lewis X.<br>Distractor exclusion: ICAM-1/LFA-1 mediates tight adhesion; PECAM-1 mediates transmigration (diapedesis).",
+      "secondOrderClue": "Rolling = Selectins + Sialyl-Lewis X; Tight adhesion = ICAM-1 + Integrins; Diapedesis = PECAM-1.",
+      "phase1Pearl": "Histamine rapidly mobilizes P-selectin from Weibel-Palade bodies; IL-1/TNF induce E-selectin/ICAM-1.",
+      "phase2Hallmark": "Neutrophils marginating and rolling along postcapillary venule endothelium.",
+      "phase3Secret": "LAD-1 blocks tight adhesion (CD18); LAD-2 blocks rolling (Sialyl-Lewis X).",
+      "dossierBullets": {
+        "p1": [
+          "1. Margination & Rolling: Selectins + Sialyl-Lewis X",
+          "2. Tight adhesion: Integrins (CD18) + ICAM-1/VCAM-1"
+        ],
+        "p2": [
+          "3. Diapedesis: PECAM-1 (CD31)",
+          "4. Chemotaxis: C5a, LTB4, IL-8, fMLP"
+        ],
+        "p3": [
+          "Weibel-Palade bodies store P-selectin + vWF",
+          "Glucocorticoids inhibit adhesion -> neutrophilia"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Inflammation",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Hereditary_Angioedema",
+        "C1_INH_Bradykinin",
+        "ACEi_Contraindication"
+      ],
+      "shortAnswer": "Hereditary angioedema (C1-INH/icatibant; avoid ACE inhibitors)",
+      "stem": "A 20-year-old woman has recurrent episodes of non-pruritic lip/facial swelling and crampy abdominal pain without urticaria. Serum C4 is low, and C1 esterase inhibitor function is <20%. What is the diagnosis and key medication contraindication?",
+      "clue": "Non-pruritic angioedema without hives + low C4 + low C1-INH is mediated by bradykinin rather than histamine.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Immunology",
+          "name": "C4 / C1-INH Function",
+          "value": "Low / 14%",
+          "ref": "Normal / >60%",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Hereditary angioedema (treat acutely with C1-INH concentrate or icatibant; avoid ACE inhibitors)",
+        "IgE-mediated anaphylaxis (treat with antihistamines alone)",
+        "Mastocytosis (treat with lisinopril)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hereditary angioedema (AD C1-INH deficiency) causes unopposed kallikrein -> excess bradykinin -> recurrent non-pruritic facial/laryngeal/bowel edema with ↓ C4; treat acutely with C1-INH concentrate, icatibant (B2 antagonist), or ecallantide, and STRICTLY avoid ACE inhibitors and estrogen.<br>Distractor exclusion: Anaphylaxis has urticaria/↑ tryptase and normal C4; ACEi precipitates fatal laryngeal edema.",
+      "secondOrderClue": "Non-pruritic angioedema (no hives) + ↓ C4 + ↓ C1-INH = HAE -> C1-INH/icatibant (NO ACEi).",
+      "phase1Pearl": "C1-INH normally inhibits C1 and kallikrein; loss -> ↑ bradykinin vasodilation/permeability.",
+      "phase2Hallmark": "Low serum C4 (even between attacks) + low C1-INH level or function.",
+      "phase3Secret": "Acute: IV C1-INH concentrate, icatibant, or ecallantide (epinephrine/steroids/antihistamines fail!); avoid ACEi.",
+      "dossierBullets": {
+        "p1": [
+          "AD C1-INH deficiency -> ↑ kallikrein -> ↑ bradykinin",
+          "Not histamine-mediated (antihistamines/steroids fail)"
+        ],
+        "p2": [
+          "Low C4 + low C1-INH level/function",
+          "No urticaria or pruritus"
+        ],
+        "p3": [
+          "Acute: C1-INH concentrate or icatibant",
+          "Strictly avoid ACE inhibitors and oral estrogens"
+        ]
+      }
+    },
+    {
+      "id": "GP04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Acute Inflammation",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Acute_Phase_Reactants",
+        "IL6_CRP_Hepcidin",
+        "ESR_Rouleaux"
+      ],
+      "shortAnswer": "IL-6 upregulating CRP, fibrinogen, ferritin, and hepcidin",
+      "stem": "A patient with acute osteomyelitis has ESR 95 mm/hr, CRP 14 mg/dL, ferritin 520 ng/mL, and albumin 2.8 g/dL. Which cytokine drives this hepatic acute-phase response?",
+      "clue": "Positive acute-phase reactants rise via hepatocyte stimulation while albumin and transferrin fall.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IL-6 upregulating hepatic CRP, fibrinogen, ferritin, and hepcidin while decreasing albumin",
+        "IL-10 suppressing all hepatic protein synthesis",
+        "IFN-γ directly lysing RBCs to lower ESR"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Macrophage-derived IL-6 (with IL-1/TNF) stimulates hepatocytes to synthesize positive acute-phase reactants (CRP, fibrinogen -> ↑ ESR via rouleaux, ferritin, hepcidin, SAA) and decrease negative reactants (albumin, transferrin).<br>Distractor exclusion: IL-10 is anti-inflammatory; IFN-γ activates macrophages.",
+      "secondOrderClue": "IL-6 drives hepatic ↑ CRP, fibrinogen (↑ ESR), ferritin, hepcidin and ↓ albumin/transferrin.",
+      "phase1Pearl": "Fibrinogen neutralizes negative RBC zeta potential -> faster RBC stacking (rouleaux -> ↑ ESR).",
+      "phase2Hallmark": "Elevated CRP/ESR/ferritin/fibrinogen; low albumin/transferrin.",
+      "phase3Secret": "Treat underlying infection/inflammation; CRP falls faster than ESR when inflammation resolves.",
+      "dossierBullets": {
+        "p1": [
+          "IL-6 stimulates hepatic APR synthesis",
+          "Positive: CRP, fibrinogen, ferritin, hepcidin, SAA"
+        ],
+        "p2": [
+          "Negative APRs: albumin, transferrin, transthyretin",
+          "Fibrinogen drives rouleaux -> ↑ ESR"
+        ],
+        "p3": [
+          "CRP changes rapidly; ESR lags behind",
+          "Sickle cell lowers ESR (cannot stack into rouleaux)"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic & Wound Healing",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Keloid_vs_Hypertrophic",
+        "Type_I_III_Collagen",
+        "Intralesional_Steroids"
+      ],
+      "shortAnswer": "Keloid scar (exceeds original wound margins)",
+      "stem": "Four months after ear piercing, a 22-year-old Black woman develops a firm, raised, nodular 2.5 cm mass extending well beyond the original puncture site. Biopsy shows thick, disorganized bundles of Type I and Type III collagen. What is the diagnosis?",
+      "clue": "Excess collagen synthesis extending beyond the original wound borders, common on earlobes and sternum.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Keloid scar (exceeds original wound margins)",
+        "Hypertrophic scar (stays within wound margins)",
+        "Granulation tissue pyogenic granuloma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Keloids feature excessive, disorganized Type I and Type III collagen extending BEYOND the original wound boundaries (common in darker skin, earlobes, sternum) and tend to recur after simple excision.<br>Distractor exclusion: Hypertrophic scars stay within original wound margins and contain parallel Type III collagen that often regresses.",
+      "secondOrderClue": "Extends BEYOND wound borders + disorganized Type I/III collagen = keloid.",
+      "phase1Pearl": "Excessive TGF-β/fibroblast collagen synthesis outpacing MMP degradation.",
+      "phase2Hallmark": "Thick, glassy, haphazardly arranged Type I + Type III collagen bundles.",
+      "phase3Secret": "Intralesional triamcinolone + silicone sheeting (avoid simple surgical excision alone).",
+      "dossierBullets": {
+        "p1": [
+          "Excess TGF-β -> disorganized Type I & III collagen",
+          "Extends BEYOND wound margins; rarely regresses"
+        ],
+        "p2": [
+          "Hypertrophic = parallel Type III, stays WITHIN margins",
+          "Common on earlobes, deltoid, sternum"
+        ],
+        "p3": [
+          "Intralesional triamcinolone + silicone gel",
+          "Simple excision has high recurrence rate"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic & Wound Healing",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Granulomatous_Inflammation",
+        "IL12_IFNg_Macrophage",
+        "Langhans_Giant_Cells"
+      ],
+      "shortAnswer": "Th1 IFN-γ activating epithelioid and Langhans giant cells",
+      "stem": "A mediastinal lymph node biopsy shows well-formed noncaseating granulomas containing plump pink epithelioid macrophages and multinucleated giant cells with horseshoe-shaped peripheral nuclei. Which cytokine axis forms these structures?",
+      "clue": "Persistent indigestible antigens trigger macrophage-T-cell cross-talk to wall off the target.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Th1 CD4+ T-cell IFN-γ activation of macrophages into epithelioid and Langhans giant cells",
+        "IgE-mediated mast cell release of histamine and tryptase",
+        "Neutrophilic myeloperoxidase degranulation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Granuloma formation is driven by macrophages releasing IL-12 -> differentiating naive T cells into CD4+ Th1 cells -> secreting IFN-γ -> transforming macrophages into epithelioid cells and Langhans giant cells.<br>Distractor exclusion: IgE/mast cells mediate Type I; neutrophils mediate acute suppuration.",
+      "secondOrderClue": "Macrophage IL-12 -> Th1 IFN-γ -> epithelioid macrophages + Langhans giant cells.",
+      "phase1Pearl": "Persistent antigen (TB, sarcoid, Crohn, fungi, beryllium) triggers IL-12 <-> IFN-γ positive feedback.",
+      "phase2Hallmark": "Epithelioid histiocytes + Langhans giant cells (horseshoe nuclei) + peripheral lymphocyte cuff.",
+      "phase3Secret": "Always stain AFB (Ziehl-Neelsen) and GMS (fungi) before diagnosing sarcoidosis or starting steroids.",
+      "dossierBullets": {
+        "p1": [
+          "Macrophage IL-12 -> Th1 -> IFN-γ -> epithelioid cells",
+          "TNF-α maintains granuloma integrity (anti-TNF reactivates TB)"
+        ],
+        "p2": [
+          "Caseating (TB/fungi) vs. Noncaseating (sarcoid, Crohn)",
+          "Horseshoe peripheral nuclei = Langhans giant cell"
+        ],
+        "p3": [
+          "Exclude TB/fungi (AFB/GMS) before steroids",
+          "Screen latent TB (PPD/IGRA) before anti-TNF"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic & Wound Healing",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Collagen_Remodeling",
+        "Zinc_MMP_Vitamin_C",
+        "Wound_Healing_Phases"
+      ],
+      "shortAnswer": "Impaired zinc-dependent MMP Type III-to-I collagen remodeling",
+      "stem": "A malnourished post-op patient has poor wound tensile strength 3 weeks after surgery despite adequate granulation tissue. Lab shows low serum zinc. Which step of wound healing requires zinc as a cofactor?",
+      "clue": "Early granulation tissue lays down weak Type III collagen, which must be cleaved and replaced by strong Type I collagen.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Nutrition",
+          "name": "Serum Zinc",
+          "value": "42 μg/dL",
+          "ref": "60-130",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "Impaired zinc-dependent matrix metalloproteinase (collagenase) remodeling of Type III to Type I collagen",
+        "Impaired platelet GPIb adhesion during hemostasis",
+        "Defective neutrophil selectin rolling on day 1"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: During the remodeling phase (weeks–months), zinc-dependent matrix metalloproteinases (collagenases) degrade weak Type III collagen so fibroblasts can replace it with cross-linked Type I collagen (reaching ~80% tensile strength).<br>Distractor exclusion: GPIb acts in primary hemostasis; selectins act on day 1.",
+      "secondOrderClue": "Zinc = MMP collagenase (Type III -> Type I); Vit C = prolyl/lysyl hydroxylation; Cu = lysyl oxidase.",
+      "phase1Pearl": "Zinc is the essential catalytic cofactor for MMPs replacing Type III with Type I collagen.",
+      "phase2Hallmark": "Granulation tissue (Type III collagen, myofibroblasts, neovessels) fails to mature.",
+      "phase3Secret": "Replete zinc, vitamin C, and protein; note excess steroids/diabetes/infection also delay healing.",
+      "dossierBullets": {
+        "p1": [
+          "Inflammatory (0–3d) -> Proliferative (3d–3w) -> Remodeling (w–mo)",
+          "MMPs (zinc cofactor) replace Type III with Type I collagen"
+        ],
+        "p2": [
+          "Type III = early granulation; Type I = mature scar",
+          "Vitamin C hydroxylates Pro/Lys; Cu cross-links (lysyl oxidase)"
+        ],
+        "p3": [
+          "Replete zinc, vit C, protein; control glucose",
+          "Max scar tensile strength reaches ~70–80% of normal"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic & Wound Healing",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Macrophage_M1_M2",
+        "TGF_Beta_Healing",
+        "Wound_Contraction"
+      ],
+      "shortAnswer": "M2 macrophage IL-10 and TGF-β tissue repair",
+      "stem": "As an acute skin laceration transitions from day 3 to day 10, classically activated M1 macrophages shift toward alternatively activated M2 macrophages. What is the primary role of M2 macrophages?",
+      "clue": "Once debris and bacteria are cleared, macrophage polarization shifts from microbicidal killing to tissue repair.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "IL-10 and TGF-β from M2 macrophages driving fibroblast collagen and myofibroblast contraction",
+        "NADPH oxidase respiratory burst killing MRSA",
+        "Histamine release from basophils causing edema"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: M2 macrophages (induced by IL-4/IL-13) secrete IL-10 (anti-inflammatory), TGF-β (fibroblast recruitment/collagen/fibrosis), and VEGF/PDGF to drive granulation tissue, angiogenesis, and myofibroblast wound contraction.<br>Distractor exclusion: NADPH burst is M1/neutrophils; histamine is mast cells/basophils.",
+      "secondOrderClue": "M1 (IFN-γ) = microbicidal/ROS; M2 (IL-4/13) = IL-10 + TGF-β tissue repair/fibrosis.",
+      "phase1Pearl": "M2 polarization resolves inflammation and orchestrates ECM deposition and angiogenesis.",
+      "phase2Hallmark": "Granulation tissue with plump fibroblasts, capillaries (VEGF), and α-SMA+ myofibroblasts.",
+      "phase3Secret": "Excessive M2/TGF-β signaling drives pathologic fibrosis (cirrhosis, IPF, keloids).",
+      "dossierBullets": {
+        "p1": [
+          "M1 (IFN-γ/LPS) = ROS, NO, IL-12 killing",
+          "M2 (IL-4/13) = IL-10, TGF-β, VEGF repair & fibrosis"
+        ],
+        "p2": [
+          "Myofibroblasts contract secondary-intention wounds",
+          "Granulation tissue = new capillaries + Type III collagen"
+        ],
+        "p3": [
+          "Excessive TGF-β causes organ fibrosis",
+          "Primary intention = minimal contraction/scarring"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic & Wound Healing",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Wound_Dehiscence",
+        "Postop_Serosanguinous",
+        "Evisceration_Care"
+      ],
+      "shortAnswer": "Wound dehiscence (moist saline dressing and surgery)",
+      "stem": "Six days after laparotomy, an obese diabetic patient coughs hard and notices a sudden gush of salmon-pink serosanguinous fluid soaking the midline dressing, with separation of the fascial edges. What is the diagnosis and immediate management?",
+      "clue": "A gush of salmon-colored fluid 5–7 days post-op after straining signals fascial separation.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Wound dehiscence requiring moist sterile saline dressings and urgent surgical repair",
+        "Superficial keloid formation treated with triamcinolone",
+        "Normal primary intention healing treated with dry gauze"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute fascial wound dehiscence (typically POD 5–8 after coughing/straining; obesity, DM, steroids, infection) classically presents with a gush of salmon-pink serosanguinous fluid; cover with sterile saline-moistened gauze and call surgery emergently.<br>Distractor exclusion: Keloids develop over months; dry gauze adheres to and injures exposed bowel/fascia.",
+      "secondOrderClue": "POD 5–8 + cough + salmon-pink fluid = fascial dehiscence -> moist sterile gauze + surgery.",
+      "phase1Pearl": "Inadequate fascial closure or impaired collagen tensile strength fails under ↑ intra-abdominal pressure.",
+      "phase2Hallmark": "Separated fascial edges with peritoneal serosanguinous fluid.",
+      "phase3Secret": "NPO, IV fluids, broad-spectrum antibiotics, sterile saline-moistened dressings, and urgent OR re-closure.",
+      "dossierBullets": {
+        "p1": [
+          "Risks: obesity, DM, steroids, infection, malnutrition, cough",
+          "Occurs typically POD 5–8 before strong collagen cross-linking"
+        ],
+        "p2": [
+          "Pathognomonic gush of salmon-pink serosanguinous fluid",
+          "Evisceration = bowel protruding through wound"
+        ],
+        "p3": [
+          "Cover with sterile saline-moistened dressings",
+          "Emergent surgical evaluation"
+        ]
+      }
+    },
+    {
+      "id": "GP05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Chronic & Wound Healing",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Vitamin_C_Scurvy",
+        "Collagen_Hydroxylation",
+        "Perifollicular_Hemorrhage"
+      ],
+      "shortAnswer": "Vitamin C deficiency (scurvy)",
+      "stem": "A 60-year-old man who eats only canned soup and crackers presents with bleeding gums, corkscrew hairs, perifollicular hemorrhages, and poor healing of a leg ulcer. What is the diagnosis and biochemical defect?",
+      "clue": "Defective prolyl/lysyl hydroxylation weakens both vascular basement membranes and wound collagen.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Vitamin C deficiency (scurvy)",
+        "Zinc deficiency (acrodermatitis enteropathica)",
+        "Vitamin K deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vitamin C is an essential cofactor for prolyl and lysyl hydroxylases (stabilizing the collagen triple helix); deficiency causes scurvy (fragile capillaries -> bleeding gums, perifollicular hemorrhage, corkscrew hairs, poor wound healing).<br>Distractor exclusion: Zinc causes perioral/acral rash and ↓ MMP remodeling without corkscrew hairs; Vit K causes ↑ PT/aPTT.",
+      "secondOrderClue": "Tea/toast diet + corkscrew hairs + perifollicular hemorrhage + gum bleeding = scurvy (Vit C).",
+      "phase1Pearl": "↓ Vitamin C -> unhydroxylated procollagen -> unstable triple helix -> fragile vessels & weak scars.",
+      "phase2Hallmark": "Perifollicular petechiae, coiled corkscrew hairs, swollen bleeding gingiva.",
+      "phase3Secret": "Oral ascorbic acid (vitamin C) supplementation rapidly reverses symptoms.",
+      "dossierBullets": {
+        "p1": [
+          "Vit C cofactor for prolyl/lysyl hydroxylase",
+          "Also enhances gut Fe2+ absorption & dopamine β-hydroxylase"
+        ],
+        "p2": [
+          "Corkscrew hairs + perifollicular hemorrhage + bleeding gums",
+          "Normal PT/aPTT/platelets (vascular fragility)"
+        ],
+        "p3": [
+          "Oral vitamin C supplementation",
+          "Always check diet in elderly/alcoholic patients"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Hemodynamics & Shock",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Light_Criteria_Exudate",
+        "Starling_Forces",
+        "Pleural_Effusion"
+      ],
+      "shortAnswer": "Exudative effusion from increased vascular permeability",
+      "stem": "A 54-year-old man with pneumonia has a right pleural effusion. Thoracentesis shows pleural fluid protein 4.2 g/dL (serum 6.4 g/dL) and pleural LDH 280 U/L (serum 300 U/L, ULN 200). Which mechanism explains this fluid?",
+      "clue": "Pleural/serum protein >0.5 and pleural/serum LDH >0.6 reflect inflammatory capillary leak rather than Starling hydrostatic imbalance.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Pleural",
+          "name": "Fluid/Serum Protein & LDH",
+          "value": "0.66 / 0.93",
+          "ref": "<0.5 / <0.6",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Exudative effusion from increased vascular permeability",
+        "Transudative effusion from elevated hydrostatic pressure",
+        "Transudative effusion from low plasma oncotic pressure"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: By Light's criteria (protein ratio >0.5, LDH ratio >0.6, or LDH >2/3 serum ULN), this is an exudate caused by inflammatory cytokine/endothelial gap formation allowing protein-rich fluid and leukocytes to leak out.<br>Distractor exclusion: CHF (↑ hydrostatic) and cirrhosis/nephrotic (↓ oncotic) produce protein-poor transudates.",
+      "secondOrderClue": "Protein ratio >0.5 or LDH ratio >0.6 = exudate (↑ vascular permeability).",
+      "phase1Pearl": "TNF/IL-1/histamine contract endothelial cells -> protein- and cell-rich exudate.",
+      "phase2Hallmark": "Cloudy high-protein, high-LDH fluid with neutrophils or lymphocytes.",
+      "phase3Secret": "Treat underlying pneumonia/empyema (chest tube if pH <7.20 or frank pus).",
+      "dossierBullets": {
+        "p1": [
+          "Transudate: ↑ hydrostatic (CHF) or ↓ oncotic (cirrhosis/nephrotic)",
+          "Exudate: ↑ vascular permeability (infection, cancer, PE)"
+        ],
+        "p2": [
+          "Light exudate: fluid/serum protein >0.5 OR LDH >0.6 OR >2/3 ULN",
+          "Specific gravity >1.020 in exudate"
+        ],
+        "p3": [
+          "Treat underlying infection/malignancy",
+          "Thoracostomy tube if complicated parapneumonic/empyema"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Hemodynamics & Shock",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Lines_of_Zahn",
+        "Antemortem_Thrombus",
+        "Virchow_Triad"
+      ],
+      "shortAnswer": "Antemortem thrombus with alternating Lines of Zahn",
+      "stem": "At autopsy, a 66-year-old man who died suddenly has a firm, vessel-wall-adherent saddle mass at the pulmonary artery bifurcation showing alternating pale pink (platelet/fibrin) and dark red (RBC) laminations. What does this histology confirm?",
+      "clue": "Alternating platelet/fibrin and RBC layers form ONLY in flowing blood before death.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Antemortem thrombus with alternating Lines of Zahn",
+        "Postmortem 'chicken-fat' blood clot",
+        "Fat embolism from a femur fracture"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lines of Zahn are alternating pale layers of platelets/fibrin and dark layers of RBCs formed by pulsatile flowing blood, proving an antemortem thrombus rather than a non-adherent postmortem clot.<br>Distractor exclusion: Postmortem clots are gelatinous ('currant jelly' / 'chicken fat'), non-adherent, and lack Lines of Zahn.",
+      "secondOrderClue": "Firm, adherent + alternating pale/dark Lines of Zahn = antemortem thrombus.",
+      "phase1Pearl": "Flowing blood deposits sequential layers of platelets/fibrin and trapped erythrocytes.",
+      "phase2Hallmark": "Alternating pale (platelet/fibrin) and dark red (RBC) bands ('Lines of Zahn').",
+      "phase3Secret": "Prevent hospital-acquired DVT/PE with early ambulation and prophylactic LMWH/UFH.",
+      "dossierBullets": {
+        "p1": [
+          "Virchow triad: endothelial injury, stasis/turbulence, hypercoagulability",
+          "Form ONLY in flowing blood (antemortem)"
+        ],
+        "p2": [
+          "Lines of Zahn = alternating platelet/fibrin & RBC layers",
+          "Postmortem clot = gelatinous, non-adherent, no Lines of Zahn"
+        ],
+        "p3": [
+          "Saddle PE causes sudden obstructive shock/PEA",
+          "DVT prophylaxis in hospitalized patients"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Hemodynamics & Shock",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Shock_Profiles",
+        "Distributive_Septic_Shock",
+        "SVR_PCWP_CO"
+      ],
+      "shortAnswer": "Decreased SVR, increased cardiac output, and decreased/normal PCWP",
+      "stem": "A 70-year-old woman with urosepsis has BP 78/42 mmHg, HR 122/min, warm flushed extremities, and bounding pulses. What is her expected hemodynamic profile?",
+      "clue": "Early warm septic (distributive) shock differs fundamentally from cold cardiogenic or hypovolemic shock.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Decreased SVR, increased cardiac output, and decreased/normal PCWP",
+        "Increased SVR, decreased cardiac output, and elevated PCWP",
+        "Increased SVR, decreased cardiac output, and decreased PCWP"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Early distributive (septic) shock features cytokine/NO-mediated peripheral vasodilation (↓↓ SVR, warm extremities), compensatory ↑ CO, and ↓/normal PCWP/CVP (with ↑ mixed venous O2 saturation).<br>Distractor exclusion: ↑ SVR + ↓ CO + ↑ PCWP is cardiogenic shock; ↑ SVR + ↓ CO + ↓ PCWP is hypovolemic shock.",
+      "secondOrderClue": "Warm septic shock = ↓ SVR + ↑ CO + ↓/normal PCWP; Cardiogenic = ↑ SVR + ↓ CO + ↑ PCWP.",
+      "phase1Pearl": "LPS/cytokines induce iNOS -> massive NO vasodilation -> ↓ SVR and impaired tissue O2 extraction.",
+      "phase2Hallmark": "Warm flushed skin early; elevated lactate and leukocytosis.",
+      "phase3Secret": "30 mL/kg IV crystalloid + broad-spectrum antibiotics within 1h + norepinephrine first-line vasopressor.",
+      "dossierBullets": {
+        "p1": [
+          "Distributive: ↓ SVR (NO vasodilation), ↑ CO (early), ↓ PCWP",
+          "Hypovolemic: ↑ SVR, ↓ CO, ↓ PCWP; Cardiogenic: ↑ SVR, ↓ CO, ↑ PCWP"
+        ],
+        "p2": [
+          "Neurogenic shock = ↓ SVR + bradycardia (lost T1–T4 SNS)",
+          "Elevated SvO2 in sepsis (impaired O2 extraction)"
+        ],
+        "p3": [
+          "30 mL/kg crystalloid + broad-spectrum abx",
+          "Norepinephrine is first-line vasopressor"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Hemodynamics & Shock",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Red_vs_Pale_Infarct",
+        "Dual_Blood_Supply",
+        "Hemorrhagic_Infarct"
+      ],
+      "shortAnswer": "Dual blood supply or loose necrotic tissue",
+      "stem": "A 60-year-old man with a subsegmental pulmonary embolism develops a wedge-shaped, dark-red hemorrhagic pleural-based infarct. Why do lung and intestinal infarcts appear red rather than pale?",
+      "clue": "Contrast solid end-arterial organs (heart, kidney, spleen) with loose, spongy, or dual-perfused tissues.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Dual blood supply or loose tissue allowing blood re-entry into necrotic parenchyma",
+        "Complete absence of collateral vessels in a dense solid organ",
+        "Massive amyloid deposition staining tissue red"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Red (hemorrhagic) infarcts occur in tissues with dual blood supply (lung: pulmonary + bronchial arteries; liver), extensive collaterals (small intestine), loose spongy parenchyma (lung), or venous occlusion (testis/ovary torsion).<br>Distractor exclusion: Solid end-arterial organs (heart, kidney, spleen) undergo pale (white) infarcts.",
+      "secondOrderClue": "Red infarct = dual supply/collaterals/loose tissue/venous (lung, gut, testis); Pale = heart, kidney, spleen.",
+      "phase1Pearl": "Collateral bronchial/mesenteric blood oozes into ischemic necrotic capillaries -> hemorrhagic appearance.",
+      "phase2Hallmark": "Wedge-shaped hemorrhagic infarct with RBCs filling alveoli and coagulative necrosis of septa.",
+      "phase3Secret": "Anticoagulation for PE after ruling out contraindications.",
+      "dossierBullets": {
+        "p1": [
+          "Red infarcts: lung, intestine, liver, testis/ovary",
+          "Pale infarcts: heart, kidney, spleen (solid, end-arterial)"
+        ],
+        "p2": [
+          "Wedge-shaped hemorrhagic pleural-based opacity (Hampton hump)",
+          "Reperfusion of arterial infarct also turns pale -> red"
+        ],
+        "p3": [
+          "CTPA confirms PE",
+          "Therapeutic anticoagulation (LMWH/DOAC/UFH)"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Hemodynamics & Shock",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Factor_V_Leiden",
+        "APC_Resistance",
+        "Hypercoagulable"
+      ],
+      "shortAnswer": "Factor V Leiden (activated protein C resistance)",
+      "stem": "A 26-year-old woman develops a DVT 2 months after starting combined oral contraceptives. Coagulation testing reveals a Factor V Arg506Gln mutation resistant to cleavage by activated protein C. What is the diagnosis?",
+      "clue": "The most common inherited thrombophilia in Caucasians prevents inactivation of a key prothrombinase cofactor.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Factor V Leiden (activated protein C resistance)",
+        "Prothrombin G20210A mutation",
+        "Antithrombin III deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Factor V Leiden (Arg506Gln) mutates the activated protein C (APC) cleavage site on Factor Va, causing uninhibited thrombin generation and venous thromboembolism (synergistic with estrogen/OCPs).<br>Distractor exclusion: Prothrombin G20210A increases prothrombin levels; AT-III deficiency causes heparin resistance.",
+      "secondOrderClue": "Most common inherited thrombophilia + OCP DVT = Factor V Leiden (APC resistance).",
+      "phase1Pearl": "Arg506Gln prevents APC from cleaving Factor Va -> persistent prothrombinase activity.",
+      "phase2Hallmark": "Positive APC resistance assay / PCR for Factor V Leiden; normal PT/aPTT.",
+      "phase3Secret": "Anticoagulation for acute VTE and discontinue estrogen-containing OCPs (use progestin-only/copper IUD).",
+      "dossierBullets": {
+        "p1": [
+          "#1 inherited thrombophilia (Factor V Arg506Gln)",
+          "Estrogen/OCPs markedly amplify VTE risk"
+        ],
+        "p2": [
+          "Resistant to cleavage by activated protein C",
+          "Prothrombin G20210A = ↑ prothrombin levels"
+        ],
+        "p3": [
+          "Treat acute VTE with DOAC/LMWH/warfarin",
+          "Stop estrogen-containing contraception"
+        ]
+      }
+    },
+    {
+      "id": "GP06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Hemodynamics & Shock",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cardiogenic_Shock",
+        "Cold_Wet_Shock",
+        "Dobutamine_Norepi"
+      ],
+      "shortAnswer": "Cardiogenic shock (high SVR, low CO, high PCWP)",
+      "stem": "A 72-year-old man 24 hours after a large anterior STEMI becomes hypotensive (BP 76/50 mmHg) with cool clammy skin, JVD, bibasilar crackles, and SvO2 44%. Pulmonary artery catheter shows CI 1.6 L/min/m2, SVR 1,900 dyn·s/cm5, and PCWP 26 mmHg. What is the diagnosis?",
+      "clue": "Pump failure causes cold extremities (high SVR), elevated filling pressures (high PCWP), and high O2 extraction (low SvO2).",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Hemodynamics",
+          "name": "CI / PCWP / SVR",
+          "value": "1.6 / 26 / 1,900",
+          "ref": "2.5-4.0 / 6-12 / 800-1200",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Cardiogenic shock (high SVR, low CO, high PCWP)",
+        "Distributive septic shock (low SVR, high CO)",
+        "Hypovolemic shock (high SVR, low PCWP)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cardiogenic shock combines low cardiac index (<2.2), high PCWP (>18 mmHg, pulmonary edema/JVD), high compensatory SVR, and low mixed venous O2 saturation.<br>Distractor exclusion: Septic shock has low SVR and normal/low PCWP; hypovolemic shock has low PCWP and flat neck veins.",
+      "secondOrderClue": "Post-STEMI + cold clammy + JVD + crackles + ↑ SVR + ↑ PCWP = cardiogenic shock.",
+      "phase1Pearl": "Extensive LV infarction drops stroke volume -> baroreceptor ↑ SVR + backward pulmonary congestion.",
+      "phase2Hallmark": "Low CO/CI, ↑ PCWP (>18), ↑ SVR, ↓ SvO2 (<60%).",
+      "phase3Secret": "Urgent coronary revascularization + norepinephrine/dobutamine (or mechanical circulatory support); avoid large fluid boluses.",
+      "dossierBullets": {
+        "p1": [
+          "Pump failure -> ↓ CO -> ↑ SVR + ↑ PCWP",
+          "Low SvO2 from maximal peripheral O2 extraction"
+        ],
+        "p2": [
+          "Cool extremities, JVD, crackles, PCWP >18 mmHg",
+          "Hypovolemic has flat JVD and ↓ PCWP"
+        ],
+        "p3": [
+          "Urgent PCI + inotrope/vasopressor (dobutamine/norepi)",
+          "Avoid aggressive IV fluid boluses"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Amyloid & Storage",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Amyloidosis_Congo_Red",
+        "Apple_Green_Birefringence",
+        "AL_Amyloid"
+      ],
+      "shortAnswer": "AL amyloidosis (monoclonal immunoglobulin light chains)",
+      "stem": "A 64-year-old man with multiple myeloma develops macroglossia, periorbital purpura, nephrotic-range proteinuria, and restrictive cardiomyopathy. Abdominal fat pad biopsy shows extracellular eosinophilic deposits with apple-green birefringence under polarized Congo red stain. What is the diagnosis?",
+      "clue": "Plasma cell dyscrasia + macroglossia + nephrotic syndrome + restrictive heart + Congo red apple-green birefringence.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Pathology",
+          "name": "Congo Red Polarized",
+          "value": "Apple-green birefringence",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "AL amyloidosis (monoclonal immunoglobulin light chains)",
+        "AA amyloidosis (serum amyloid A)",
+        "Dialysis-related β2-microglobulin amyloidosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Primary (AL) amyloidosis is caused by misfolded monoclonal Ig light chains (λ > κ) from plasma cell dyscrasias forming β-pleated sheets; Congo red stain yields apple-green birefringence under polarized light.<br>Distractor exclusion: AA amyloid follows chronic inflammation (RA, IBD, FMF); β2-microglobulin occurs in long-term dialysis.",
+      "secondOrderClue": "Myeloma + macroglossia + nephrotic + restrictive CM + Congo red = AL amyloidosis.",
+      "phase1Pearl": "Misfolded monoclonal Ig light chains form insoluble β-pleated sheet fibrils.",
+      "phase2Hallmark": "Extracellular amorphous pink deposits; Congo red apple-green birefringence; low-voltage ECG.",
+      "phase3Secret": "Bortezomib-based plasma cell therapy + daratumumab (or autologous HSCT).",
+      "dossierBullets": {
+        "p1": [
+          "AL (Ig light chain) vs. AA (SAA) vs. ATTR (transthyretin)",
+          "β-pleated sheet conformation resists proteolysis"
+        ],
+        "p2": [
+          "Congo red: apple-green birefringence under polarized light",
+          "Abdominal fat pad or rectal biopsy is sensitive/safe"
+        ],
+        "p3": [
+          "AL: treat plasma cell clone (daratumumab + CyBorD)",
+          "ATTR: tafamidis stabilizes transthyretin tetramers"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Amyloid & Storage",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Gaucher_Disease",
+        "Glucocerebrosidase",
+        "Crumpled_Tissue_Paper"
+      ],
+      "shortAnswer": "Gaucher disease (glucocerebrosidase deficiency)",
+      "stem": "A 19-year-old Ashkenazi Jewish man has massive hepatosplenomegaly, pancytopenia, and distal femur aseptic necrosis ('Erlenmeyer flask' deformity). Marrow biopsy shows enlarged macrophages with fibrillary cytoplasm resembling 'crumpled tissue paper.' What is the diagnosis?",
+      "clue": "The most common lysosomal storage disease features bone crises, hepatosplenomegaly, and crumpled tissue-paper macrophages.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Gaucher disease (glucocerebrosidase deficiency)",
+        "Niemann-Pick disease (sphingomyelinase deficiency)",
+        "Tay-Sachs disease (hexosaminidase A deficiency)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gaucher disease (AR β-glucocerebrosidase deficiency) accumulates glucocerebroside in macrophages ('Gaucher cells' = crumpled tissue paper), causing hepatosplenomegaly, cytopenias, and Erlenmeyer flask femur.<br>Distractor exclusion: Niemann-Pick has foamy macrophages and cherry-red macula; Tay-Sachs has onion-skin lysosomes without HSM.",
+      "secondOrderClue": "HSM + bone pain/Erlenmeyer femur + crumpled tissue-paper macrophages = Gaucher.",
+      "phase1Pearl": "AR glucocerebrosidase deficiency -> glucocerebroside buildup in reticuloendothelial macrophages.",
+      "phase2Hallmark": "PAS+ Gaucher macrophages with crinkled 'tissue-paper' cytoplasm.",
+      "phase3Secret": "Recombinant enzyme replacement (imiglucerase) or substrate reduction (eliglustat).",
+      "dossierBullets": {
+        "p1": [
+          "AR β-glucocerebrosidase deficiency (#1 LSD)",
+          "Accumulates glucocerebroside in macrophages"
+        ],
+        "p2": [
+          "'Crumpled tissue paper' Gaucher cells",
+          "Erlenmeyer flask distal femur + avascular necrosis"
+        ],
+        "p3": [
+          "Enzyme replacement therapy (imiglucerase)",
+          "Type 1 spares CNS; Types 2/3 are neuronopathic"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Amyloid & Storage",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Tay_Sachs_vs_Niemann_Pick",
+        "Hexosaminidase_A",
+        "Cherry_Red_Macula"
+      ],
+      "shortAnswer": "Hexosaminidase A deficiency (neuronal GM2 ganglioside)",
+      "stem": "A 6-month-old infant of Ashkenazi Jewish descent develops progressive hypotonia, developmental regression, hyperacusis, and a cherry-red spot on the macula, WITHOUT hepatosplenomegaly. Electron microscopy shows 'onion-skin' lysosomes. What is the defect?",
+      "clue": "Cherry-red macula + hyperacusis + onion-skin lysosomes WITHOUT hepatosplenomegaly.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Hexosaminidase A deficiency accumulating GM2 ganglioside in neuronal lysosomes",
+        "Sphingomyelinase deficiency accumulating sphingomyelin in liver and spleen",
+        "α-galactosidase A deficiency accumulating ceramide trihexoside"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tay-Sachs disease (AR *HEXA* deficiency) accumulates GM2 ganglioside in CNS/retinal neurons, causing regression, exaggerated startle (hyperacusis), cherry-red macula, onion-skin lysosomes, and NO hepatosplenomegaly.<br>Distractor exclusion: Niemann-Pick has prominent hepatosplenomegaly and foamy cells; Fabry (X-linked α-gal A) has angiokeratomas and acroparesthesias.",
+      "secondOrderClue": "Cherry-red macula + hyperacusis + NO HSM = Tay-Sachs (Hex A); WITH HSM = Niemann-Pick.",
+      "phase1Pearl": "AR Hexosaminidase A deficiency -> GM2 ganglioside accumulates in neuronal lysosomes.",
+      "phase2Hallmark": "Onion-skin (whorled) lysosomes on EM; cherry-red macula; absent hepatosplenomegaly.",
+      "phase3Secret": "Supportive care and carrier screening (fatal in early childhood).",
+      "dossierBullets": {
+        "p1": [
+          "AR Hexosaminidase A deficiency -> GM2 ganglioside",
+          "Selective neuronal/retinal buildup (no HSM)"
+        ],
+        "p2": [
+          "Cherry-red macula + 'onion-skin' lysosomes",
+          "Niemann-Pick = foamy cells + HSM + cherry-red macula"
+        ],
+        "p3": [
+          "Supportive care; Ashkenazi carrier screening",
+          "Fabry = X-linked α-gal A (angiokeratomas, renal/CV)"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Amyloid & Storage",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Von_Gierke_GSD_I",
+        "G6Pase_Deficiency",
+        "Fasting_Hypoglycemia"
+      ],
+      "shortAnswer": "Glucose-6-phosphatase deficiency (lactic acidosis and hypertriglyceridemia)",
+      "stem": "A 4-month-old infant presents with severe fasting hypoglycemia, hepatomegaly, lactic acidosis, hyperuricemia, and hypertriglyceridemia. Blood glucose fails to rise after glucagon administration. What is the enzymatic defect?",
+      "clue": "Inability to release free glucose from either glycogenolysis or gluconeogenesis causes severe fasting hypoglycemia and lactic acidosis.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Metabolic",
+          "name": "Glucose / Lactate / Uric Acid",
+          "value": "28 / 7.8 / 10.2",
+          "ref": "70-100 / <2 / 3-7",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Glucose-6-phosphatase deficiency trapping G6P and shunting to lactate and triglycerides",
+        "Lysosomal acid α-glucosidase deficiency causing cardiomegaly",
+        "Muscle glycogen phosphorylase deficiency causing second-wind cramps"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Von Gierke disease (GSD Type Ia, AR glucose-6-phosphatase deficiency) prevents the final step of both glycogenolysis and gluconeogenesis, trapping G6P in liver/kidney -> severe fasting hypoglycemia, lactic acidosis, hyperuricemia, hyperlipidemia, and doll-like facies.<br>Distractor exclusion: Pompe (acid maltase) causes fatal cardiomegaly without hypoglycemia; McArdle (muscle phosphorylase) causes exercise cramps/myoglobinuria.",
+      "secondOrderClue": "Severe fasting hypoglycemia + ↑ lactate + ↑ uric acid + ↑ TGs + hepatomegaly = Von Gierke (G6Pase).",
+      "phase1Pearl": "G6Pase deficiency blocks hepatic glucose release -> G6P shunts into glycolysis (lactate) & lipogenesis.",
+      "phase2Hallmark": "Marked hepatomegaly and renomegaly with abundant cytoplasmic glycogen.",
+      "phase3Secret": "Frequent uncooked cornstarch feeds (slow-release glucose) and allopurinol for hyperuricemia.",
+      "dossierBullets": {
+        "p1": [
+          "AR glucose-6-phosphatase deficiency (GSD I)",
+          "Blocks BOTH glycogenolysis and gluconeogenesis"
+        ],
+        "p2": [
+          "Severe fasting hypoglycemia + lactic acidosis + ↑ uric acid + ↑ TG",
+          "Failed glucose rise after glucagon"
+        ],
+        "p3": [
+          "Uncooked cornstarch feeds + avoid fructose/galactose",
+          "Pompe (II) = Trash the pump (cardiomegaly); McArdle (V) = Muscle"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Amyloid & Storage",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "AA_Amyloidosis",
+        "Chronic_Inflammation_SAA",
+        "FMF_Rheumatoid"
+      ],
+      "shortAnswer": "Secondary (AA) amyloidosis from serum amyloid A",
+      "stem": "A 48-year-old man with 20 years of poorly controlled rheumatoid arthritis develops nephrotic-range proteinuria and hepatomegaly. Renal biopsy shows Congo red-positive glomerular deposits sensitive to potassium permanganate. What is the diagnosis?",
+      "clue": "Long-standing chronic inflammation (RA, IBD, bronchiectasis, FMF) drives hepatic overproduction of an acute-phase protein that misfolds.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Secondary (AA) amyloidosis from chronic serum amyloid A elevation",
+        "Primary AL amyloidosis from multiple myeloma",
+        "Senile systemic ATTR amyloidosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic inflammatory states elevate IL-6/IL-1 -> sustained hepatic serum amyloid A (SAA) synthesis -> cleavage and deposition as AA amyloid fibrils in kidneys, liver, and spleen.<br>Distractor exclusion: AL is from monoclonal light chains; ATTR is wild-type or mutant transthyretin.",
+      "secondOrderClue": "20y RA/IBD/FMF + nephrotic syndrome + Congo red+ = AA amyloidosis (SAA).",
+      "phase1Pearl": "Chronic IL-6 drives hepatic SAA overproduction -> misfolded AA fibrils.",
+      "phase2Hallmark": "Glomerular mesangial Congo red+ apple-green deposits.",
+      "phase3Secret": "Aggressively control underlying inflammation (e.g., biologics for RA/IBD, colchicine for FMF).",
+      "dossierBullets": {
+        "p1": [
+          "Chronic inflammation (RA, IBD, TB, FMF) -> ↑ IL-6 -> ↑ SAA",
+          "SAA cleaved into insoluble AA amyloid"
+        ],
+        "p2": [
+          "Congo red+ glomerular deposits -> nephrotic syndrome",
+          "FMF = AR pyrin (MEFV) mutation"
+        ],
+        "p3": [
+          "Control underlying inflammatory disease",
+          "Colchicine prevents AA amyloidosis in FMF"
+        ]
+      }
+    },
+    {
+      "id": "GP07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Amyloid & Storage",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Pompe_Disease_GSDII",
+        "Acid_Maltase",
+        "Cardiomegaly_Hypotonia"
+      ],
+      "shortAnswer": "Pompe disease (GSD II, lysosomal acid α-glucosidase deficiency)",
+      "stem": "A 3-month-old infant presents with profound hypotonia ('floppy baby'), macroglossia, feeding difficulty, massive cardiomegaly on CXR, and short PR interval with giant QRS complexes on ECG. Serum glucose is normal. What is the diagnosis and treatment?",
+      "clue": "'Pompe trashes the pump'—glycogen-filled lysosomes destroy cardiac and skeletal muscle while sparing hepatic glucose release.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Pompe disease (GSD II, lysosomal acid α-glucosidase deficiency)",
+        "Von Gierke disease (GSD I, glucose-6-phosphatase deficiency)",
+        "McArdle disease (GSD V, muscle phosphorylase deficiency)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pompe disease (GSD II) is an AR deficiency of lysosomal acid α-1,4-glucosidase (acid maltase), causing glycogen accumulation inside muscle/cardiac lysosomes -> massive hypertrophic cardiomyopathy, hypotonia, and macroglossia with normal glucose; treat with alglucosidase alfa ERT.<br>Distractor exclusion: Von Gierke causes severe fasting hypoglycemia without cardiomegaly; McArdle presents in adolescents/adults with exercise cramps.",
+      "secondOrderClue": "Infant hypotonia + massive cardiomegaly + normal glucose = Pompe (acid α-glucosidase -> ERT).",
+      "phase1Pearl": "Defective lysosomal acid maltase traps glycogen inside autophagic lysosomes in heart/skeletal muscle.",
+      "phase2Hallmark": "PAS+ glycogen-laden vacuoles within myocytes; massive biventricular hypertrophy.",
+      "phase3Secret": "Recombinant enzyme replacement therapy (alglucosidase alfa).",
+      "dossierBullets": {
+        "p1": [
+          "AR lysosomal acid α-glucosidase deficiency (GSD II)",
+          "Glycogen accumulates in heart and skeletal muscle lysosomes"
+        ],
+        "p2": [
+          "Massive cardiomegaly + hypotonia + macroglossia",
+          "Normal blood glucose (unlike Von Gierke/Cori)"
+        ],
+        "p3": [
+          "Alglucosidase alfa enzyme replacement",
+          "Mnemonic: Pompe trashes the pump"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Acid-Base & General OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Winter_Formula",
+        "Delta_Delta_Gap",
+        "Mixed_Acid_Base"
+      ],
+      "shortAnswer": "High AG metabolic acidosis plus respiratory acidosis",
+      "stem": "A 55-year-old man with pneumonia and sepsis has Na+ 138 mEq/L, Cl- 102 mEq/L, HCO3- 12 mEq/L, pH 7.18, and PCO2 38 mmHg. Using Winter's formula, what is the complete acid-base diagnosis?",
+      "clue": "Calculate both the anion gap and expected respiratory compensation (1.5 × HCO3 + 8 +/- 2).",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "ABG/BMP",
+          "name": "pH / PCO2 / HCO3 / AG",
+          "value": "7.18 / 38 / 12 / 24",
+          "ref": "7.40 / 40 / 24 / <12",
+          "status": "low"
+        }
+      ],
+      "choices": [
+        "High anion gap metabolic acidosis with concurrent respiratory acidosis",
+        "Pure high anion gap metabolic acidosis with appropriate compensation",
+        "Non-anion gap metabolic acidosis with respiratory alkalosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: AG = 138 - (102 + 12) = 24 (high anion gap metabolic acidosis). Winter's formula: expected PCO2 = 1.5(12) + 8 +/- 2 = 24–28 mmHg. Actual PCO2 (38 mmHg) is higher than expected -> concurrent respiratory acidosis.<br>Distractor exclusion: Appropriate compensation would be PCO2 24–28; AG 24 rules out pure NAGMA.",
+      "secondOrderClue": "AG = 24; Winter's 1.5(12)+8 = 26 +/- 2; actual PCO2 38 -> concurrent respiratory acidosis.",
+      "phase1Pearl": "Lactic acidosis consumes HCO3-; concurrent pneumonia hypoventilation retains CO2.",
+      "phase2Hallmark": "Anion gap >12 and PCO2 above Winter's predicted range.",
+      "phase3Secret": "Support ventilation, give antibiotics, and resuscitate sepsis.",
+      "dossierBullets": {
+        "p1": [
+          "AG = Na - (Cl + HCO3); normal ~8–12",
+          "Winter's: expected PCO2 = 1.5(HCO3) + 8 +/- 2"
+        ],
+        "p2": [
+          "Actual PCO2 > expected -> concurrent resp acidosis",
+          "Actual PCO2 < expected -> concurrent resp alkalosis"
+        ],
+        "p3": [
+          "Treat underlying sepsis and ventilatory failure",
+          "Check Delta-Delta: (AG-12)/(24-HCO3) for hidden NAGMA/alkalosis"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Acid-Base & General OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Ethylene_Glycol_Fomepizole",
+        "Osmolar_Gap",
+        "Oxalate_Crystals"
+      ],
+      "shortAnswer": "Ethylene glycol poisoning (give fomepizole and hemodialysis)",
+      "stem": "A 40-year-old man found unconscious near a garage has pH 7.12, HCO3- 9 mEq/L, anion gap 28, measured serum osmolality 345 mOsm/kg (calculated 290), Cr 2.4 mg/dL, and envelope-shaped crystals in his urine. What is the diagnosis and antidote?",
+      "clue": "High anion gap metabolic acidosis + osmolar gap >10 + AKI + envelope calcium oxalate crystals.",
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Toxicology",
+          "name": "AG / Osmolar Gap",
+          "value": "28 / 55 mOsm/kg",
+          "ref": "<12 / <10",
+          "status": "high"
+        }
+      ],
+      "choices": [
+        "Ethylene glycol poisoning (give fomepizole and hemodialysis)",
+        "Methanol poisoning (give naloxone)",
+        "Isopropyl alcohol poisoning (give sodium bicarbonate)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ethylene glycol (antifreeze) raises the osmolar gap early (>10), then alcohol dehydrogenase converts it into glycolic and oxalic acids (high AG acidosis + calcium oxalate envelope crystals causing ATN); treat immediately with fomepizole (ADH inhibitor) + hemodialysis.<br>Distractor exclusion: Methanol causes visual/retinal toxicity without oxalate crystals; isopropanol causes ketosis WITHOUT acidosis.",
+      "secondOrderClue": "High AG + osmolar gap + AKI + envelope crystals = ethylene glycol -> fomepizole + HD.",
+      "phase1Pearl": "Alcohol dehydrogenase converts ethylene glycol -> glycolic/oxalic acids -> Ca-oxalate tubular necrosis.",
+      "phase2Hallmark": "Calcium oxalate envelope/dumbbell crystals in urine; osmolar gap >10.",
+      "phase3Secret": "Fomepizole (or ethanol if unavailable) to block ADH + hemodialysis for severe acidosis/AKI.",
+      "dossierBullets": {
+        "p1": [
+          "ADH converts ethylene glycol -> oxalic acid",
+          "Methanol -> formic acid (optic disc hyperemia/blindness)"
+        ],
+        "p2": [
+          "Osmolar gap >10 + high AG acidosis + envelope crystals",
+          "Isopropanol -> acetone (↑ osmolar gap, normal AG/pH)"
+        ],
+        "p3": [
+          "Fomepizole + hemodialysis",
+          "Add pyridoxine + thiamine for ethylene glycol; folate for methanol"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Acid-Base & General OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Salicylate_Toxicity",
+        "Mixed_Acid_Base_ASA",
+        "NaHCO3_Ion_Trapping"
+      ],
+      "shortAnswer": "Direct medullary respiratory stimulation plus uncoupled oxidative phosphorylation",
+      "stem": "Two hours after an intentional aspirin overdose, a 22-year-old woman has tinnitus, tachypnea, pH 7.45, PCO2 22 mmHg, HCO3- 15 mEq/L, and anion gap 22. Which dual mechanism creates this mixed acid-base picture?",
+      "clue": "Primary respiratory alkalosis AND primary high anion gap metabolic acidosis coexist simultaneously (normal/near-normal pH with very low PCO2 and HCO3-).",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Direct medullary respiratory stimulation plus uncoupled oxidative phosphorylation",
+        "Central respiratory depression plus renal bicarbonate wasting",
+        "Aldosterone excess plus loop diuretic use"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Salicylates directly stimulate the medullary respiratory center (causing primary respiratory alkalosis) AND uncouple mitochondrial oxidative phosphorylation (generating lactate/ketoacids -> primary high AG metabolic acidosis).<br>Distractor exclusion: Respiratory depression causes respiratory acidosis; aldosterone causes metabolic alkalosis.",
+      "secondOrderClue": "Tinnitus + pH ~7.45 + ↓ PCO2 + ↓ HCO3- + ↑ AG = aspirin (mixed resp alkalosis + AG acidosis).",
+      "phase1Pearl": "Medullary hyperventilation + uncoupled oxidative phosphorylation -> heat + lactate + ketones.",
+      "phase2Hallmark": "Mixed primary respiratory alkalosis + primary high AG metabolic acidosis.",
+      "phase3Secret": "IV sodium bicarbonate (alkalinizes urine to pH 7.5–8.0 for ion trapping AND prevents CNS acid-trapping) + hemodialysis if severe.",
+      "dossierBullets": {
+        "p1": [
+          "Direct medullary stimulation -> primary respiratory alkalosis",
+          "Uncoupled OXPHOS -> primary high AG metabolic acidosis"
+        ],
+        "p2": [
+          "Tinnitus, hyperthermia, tachypnea",
+          "Avoid intubation/hypoventilation unless failing (acidemia drives ASA into brain!)"
+        ],
+        "p3": [
+          "IV NaHCO3 for urinary alkalinization (ion trapping)",
+          "Hemodialysis for pulmonary/cerebral edema or level >100"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Acid-Base & General OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Delta_Delta_Gap",
+        "Concomitant_NAGMA",
+        "Diabetic_Diarrhea"
+      ],
+      "shortAnswer": "Concurrent non-anion gap (hyperchloremic) metabolic acidosis",
+      "stem": "A 30-year-old man with DKA and severe diarrhea has Na+ 136 mEq/L, Cl- 110 mEq/L, and HCO3- 8 mEq/L. Calculating his Delta-Delta shows ΔAG = 6 (18 - 12) while ΔHCO3 = 16 (24 - 8). What hidden disorder is revealed?",
+      "clue": "Bicarbonate fell by 16 mEq/L even though the anion gap only rose by 6 mEq/L.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Concurrent non-anion gap (hyperchloremic) metabolic acidosis",
+        "Concurrent metabolic alkalosis",
+        "Pure respiratory alkalosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because ΔHCO3 (16) is much larger than ΔAG (6) (Delta-Delta ratio <0.8–1.0), extra bicarbonate was lost without raising the anion gap—indicating a concurrent non-anion gap (hyperchloremic) metabolic acidosis (e.g., diarrhea or RTA).<br>Distractor exclusion: Concurrent metabolic alkalosis occurs when ΔAG >> ΔHCO3 (Delta-Delta >2).",
+      "secondOrderClue": "ΔAG < ΔHCO3 (ratio <0.8) = concurrent NAGMA; ΔAG > ΔHCO3 (ratio >2) = concurrent metabolic alkalosis.",
+      "phase1Pearl": "Each mEq of unmeasured acid lowers HCO3- by 1 mEq; excess HCO3- drop reflects Cl-exchange loss.",
+      "phase2Hallmark": "Elevated Cl- (110) with ΔHCO3 (16) exceeding ΔAG (6).",
+      "phase3Secret": "Treat DKA and replace GI/renal bicarbonate and volume losses.",
+      "dossierBullets": {
+        "p1": [
+          "ΔAG = AG - 12; ΔHCO3 = 24 - HCO3",
+          "Normal 1:1 stoichiometry for pure AGMA"
+        ],
+        "p2": [
+          "ΔAG / ΔHCO3 < 0.8 -> concurrent NAGMA (diarrhea, RTA, NS)",
+          "ΔAG / ΔHCO3 > 2.0 -> concurrent metabolic alkalosis (vomiting)"
+        ],
+        "p3": [
+          "Always compute AG, Winter's, and Delta-Delta together",
+          "Switch DKA fluids appropriately as Cl- rises"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Acid-Base & General OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HARDUP_NAGMA",
+        "Type_1_RTA",
+        "Urine_Anion_Gap"
+      ],
+      "shortAnswer": "Distal (Type 1) RTA (oral sodium bicarbonate/citrate)",
+      "stem": "A 34-year-old woman with Sjögren syndrome has K+ 2.9 mEq/L, Cl- 113 mEq/L, HCO3- 15 mEq/L, anion gap 10, urine pH 6.4, positive urine anion gap, and bilateral nephrocalcinosis. What is the diagnosis and treatment?",
+      "clue": "Hyperchloremic NAGMA + hypokalemia + alkaline urine (pH >5.5) + positive urine anion gap + calcium phosphate stones.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Distal (Type 1) renal tubular acidosis (treat with oral sodium bicarbonate/potassium citrate)",
+        "Type 4 RTA (treat with fludrocortisone)",
+        "Proximal (Type 2) RTA (treat with high-dose loop diuretics)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Distal (Type 1) RTA (associated with Sjögren, SLE, amphotericin B) impairs α-intercalated-cell H+ secretion, causing hypokalemic NAGMA, inability to acidify urine (pH >5.5), positive urine AG (↓ NH4+), and calcium phosphate nephrolithiasis; treat with oral alkali (K-citrate/NaHCO3).<br>Distractor exclusion: Type 4 RTA causes hyperkalemia and urine pH <5.5; Type 2 RTA causes Fanconi syndrome and urine pH <5.5 once HCO3- is below threshold.",
+      "secondOrderClue": "Sjögren + NAGMA + ↓ K+ + urine pH >5.5 + nephrocalcinosis = Type 1 distal RTA -> oral alkali.",
+      "phase1Pearl": "Distal α-intercalated cells fail to secrete H+ -> urine pH >5.5 + ↓ citrate -> Ca-PO4 stones.",
+      "phase2Hallmark": "Positive urine anion gap (Na + K - Cl > 0) confirms impaired renal NH4+ excretion (vs. negative UAG in diarrhea).",
+      "phase3Secret": "Oral potassium citrate / sodium bicarbonate (restores citrate and corrects acidosis/hypokalemia).",
+      "dossierBullets": {
+        "p1": [
+          "Type 1 (distal): ↓ H+ secretion -> urine pH >5.5 + ↓ K+ + stones",
+          "Type 2 (proximal): ↓ HCO3- reabsorption -> Fanconi"
+        ],
+        "p2": [
+          "Type 4: ↓ aldosterone -> ↑ K+ + urine pH <5.5",
+          "Positive UAG = RTA; Negative UAG = GI diarrhea"
+        ],
+        "p3": [
+          "Oral K-citrate / NaHCO3 prevents stones",
+          "Screen for Sjögren/SLE in adult Type 1 RTA"
+        ]
+      }
+    },
+    {
+      "id": "GP08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Acid-Base & General OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "General_OMT_Contraindications",
+        "Absolute_CI_HVLA",
+        "Gentle_MFR"
+      ],
+      "shortAnswer": "Gentle indirect MFR/BLT; defer HVLA and pumps",
+      "stem": "A 68-year-old hospitalized man with acute pneumonia, fever (38.8°C), and severe osteoporosis (T-score -3.2) has somatic rib and thoracic spine tightness. Which OMT plan is safe and appropriate?",
+      "clue": "Fever/acute infection, severe osteoporosis, and fracture risk dictate which OMT techniques must be deferred versus safely applied.",
+      "hasLabs": false,
+      "labs": [],
+      "choices": [
+        "Use gentle indirect MFR/BLT and defer HVLA and lymphatic pumps",
+        "Perform thoracic HVLA to mobilize ribs and clear pneumonia",
+        "Apply vigorous pedal and thoracic lymphatic pumps during high fever"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Severe osteoporosis is an absolute contraindication to HVLA, and high fever/acute sepsis/uncontrolled bacteremia contraindicates aggressive lymphatic pumps; gentle indirect MFR/BLT, OA/AA suboccipital release, and gentle rib raising (as tolerated) are safe.<br>Distractor exclusion: Thoracic HVLA risks vertebral/rib fracture; vigorous pumps during sepsis risk bacterial dissemination.",
+      "secondOrderClue": "Osteoporosis + fever/sepsis = NO HVLA & defer aggressive pumps -> gentle indirect MFR/BLT.",
+      "phase1Pearl": "Trabecular fragility increases fracture risk; high fever/bacteremia risks septic dissemination with pumps.",
+      "phase2Hallmark": "Screen red flags: fracture, osteoporosis, DVT, VBI, malignancy, cord compression, unstable vitals.",
+      "phase3Secret": "Use indirect MFR/BLT or gentle rib raising once hemodynamically stable; defer HVLA.",
+      "dossierBullets": {
+        "p1": [
+          "Absolute HVLA CIs: osteoporosis, bone mets, RA AA instability, VBI, fx",
+          "Defer lymphatic pumps in active sepsis, DVT, active cancer"
+        ],
+        "p2": [
+          "Screen vitals, labs, and bone density before OMT",
+          "Gentle indirect MFR/BLT has minimal mechanical stress"
+        ],
+        "p3": [
+          "Gentle OA/AA/C2 + thoracic inlet MFR when stable",
+          "Always respect patient comfort and red flags"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>
