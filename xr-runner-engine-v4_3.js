@@ -66,6 +66,7 @@
   let timeRemaining = CFG.timerSeconds || 85;
   let timerIntervalId = null;
   let metaFadeTimeoutId = null;
+  let keyFadeTimeoutId = null;
   let phaseFilter = 'all';
   let codexTag = 'all';
   let lastFrameTime = 0;
@@ -150,17 +151,28 @@
 
   const bgmNodes = { masterGain: null, droneOsc1: null, droneOsc2: null, noteIntervalId: null };
 
-  const PARALLAX_PARTICLES = Array.from({ length: 150 }, (_, idx) => {
-    const theta = idx * 2.399963229728653;
-    const radiusBias = 0.08 + Math.sqrt(((idx * 0.754877666) % 1)) * 1.15;
-    return {
-      dx: Math.cos(theta) * radiusBias,
-      dy: Math.sin(theta) * radiusBias * 0.72 - 0.16,
-      z: 0.04 + ((idx + 0.5) / 150) * 0.96,
-      speed: 0.085 + (idx % 7) * 0.018,
-      baseSize: 1.4 + (idx % 4) * 1.25
-    };
-  });
+  // Background & Tron Cycles (matching 02. Cardio Viruses - Set 1.html)
+  const ROYGBIV = ['#ff2d2d', '#ff8c00', '#ffe04a', '#00e676', '#2979ff', '#4b0082', '#b388ff'];
+  const TRON_COLORS = ['#00ffcc', '#ff2d78', '#ffe04a', '#2979ff'];
+  const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy: -1 }];
+
+  const PARTICLES = Array.from({ length: 225 }, (_, i) => ({
+    dx: Math.cos(i * 2.39996) * (0.08 + Math.sqrt((i * 0.7548) % 1) * 1.15),
+    dy: Math.sin(i * 2.39996) * (0.08 + Math.sqrt((i * 0.7548) % 1) * 1.15) * 0.72 - 0.16,
+    z: 0.04 + ((i + 0.5) / 225) * 0.96,
+    speed: (0.085 + (i % 7) * 0.018) * 1.25,
+    baseSize: 1.4 + (i % 4) * 1.25,
+    color: ROYGBIV[i % ROYGBIV.length]
+  }));
+
+  let LIGHT_WALLS = [];
+  const BURSTS = [];
+  const COLS = 64, ROWS = 48;
+  const CYCLES = Array.from({ length: 4 }, (_, id) => ({
+    id, gx: id % 2 === 0 ? 12 : 52, gy: id < 2 ? 14 : 36, dir: id % 2 === 0 ? 0 : 2,
+    speed: 14 + id * 1.5, color: TRON_COLORS[id % TRON_COLORS.length],
+    turnCd: 0.5 + Math.random(), sx: id % 2 === 0 ? 12 : 52, sy: id < 2 ? 14 : 36
+  }));
 
   function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
 
@@ -445,6 +457,16 @@
     metaFadeTimeoutId = setTimeout(() => metaRow.classList.add('is-faded'), CFG.metaFadeMs);
   }
 
+  function scheduleKeyLabelsAutoHide() {
+    const labels = document.querySelectorAll('.lane-key-label');
+    if (!labels.length) return;
+    clearTimeout(keyFadeTimeoutId);
+    labels.forEach((el) => el.classList.remove('is-faded'));
+    keyFadeTimeoutId = setTimeout(() => {
+      labels.forEach((el) => el.classList.add('is-faded'));
+    }, CFG.keyFadeMs || 5000);
+  }
+
   function updateLaneHighlight() {
     for (let i = 0; i < 3; i++) {
       document.getElementById(`lane-${i}-card`)?.classList.toggle('is-targeted', i === currentLane);
@@ -475,6 +497,7 @@
     }
     updateLaneHighlight();
     scheduleMetadataAutoHide();
+    scheduleKeyLabelsAutoHide();
     gateStartTimeMs = performance.now();
   }
 
@@ -746,46 +769,125 @@
     if (portalFlareTimer > 0) portalFlareTimer = Math.max(0, portalFlareTimer - dt);
     if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive) {
       gateDistance = Math.max(CFG.stopDistanceMeters, gateDistance - CFG.gateApproachSpeed * dt);
-      trackScrollOffset = (trackScrollOffset + dt * (gateDistance > CFG.stopDistanceMeters ? 2.1 : 0.35)) % 1;
+      trackScrollOffset = (trackScrollOffset + dt * 0.45) % 1;
     }
     craftVisualLane += (currentLane - craftVisualLane) * Math.min(1, dt * 14);
     const q = getCurrentQuestion();
-    const theme = getThemeForLo(q.lo);
     const isLight = document.documentElement.classList.contains('is-inverted');
     const isPhone = w <= 600;
     const horizonY = h * (isPhone ? 0.50 : 0.57);
     const vpX = w * 0.5, floorH = h - horizonY;
+
     ctx.save(); ctx.scale(dpr, dpr);
-    ctx.fillStyle = isLight ? '#f1f5f9' : '#090915'; ctx.fillRect(0, 0, w, h);
-    const rgb = isLight ? '100,116,139' : (theme.gridRgb || '112,96,168');
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, isLight ? '#e2e8f0' : '#070710');
+    bg.addColorStop(0.55, isLight ? '#f1f5f9' : '#090915');
+    bg.addColorStop(1, isLight ? '#e2e8f0' : '#0d0d1c');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    const rgb = isLight ? '100,116,139' : '112,96,168';
     ctx.save(); ctx.beginPath(); ctx.rect(0, horizonY, w, floorH); ctx.clip();
     for (let i = 0; i < 16; i++) {
-      const p = Math.pow((i + trackScrollOffset) / 16, 2.35);
-      ctx.strokeStyle = `rgba(${rgb},${(0.05 + p * 0.32).toFixed(2)})`;
-      ctx.beginPath(); ctx.moveTo(0, horizonY + p * floorH); ctx.lineTo(w, horizonY + p * floorH); ctx.stroke();
+      const persp = Math.pow((i + trackScrollOffset) / 16, 2.35);
+      const y = horizonY + persp * floorH;
+      ctx.strokeStyle = `rgba(${rgb},${(0.05 + persp * 0.28).toFixed(2)})`;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
     }
-    for (let c = -22; c <= 22; c++) {
-      ctx.strokeStyle = `rgba(${rgb},0.22)`;
+    for (let c = -18; c <= 18; c++) {
+      ctx.strokeStyle = `rgba(${rgb},${isLight ? 0.2 : 0.26})`;
       ctx.beginPath(); ctx.moveTo(vpX + c * w * 0.005, horizonY); ctx.lineTo(vpX + c * w * 0.11, h); ctx.stroke();
     }
     ctx.restore();
-    ctx.fillStyle = theme.particleColor || '#f5dc62';
-    for (let i = 0; i < PARALLAX_PARTICLES.length; i++) {
-      const p = PARALLAX_PARTICLES[i];
+
+    for (let i = 0; i < PARTICLES.length; i++) {
+      const p = PARTICLES[i];
       if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive) { p.z -= p.speed * dt; if (p.z <= 0.03) p.z = 1; }
       const inv = 1 / (p.z + 0.14), d = 1 - p.z;
-      const px = vpX + p.dx * w * 0.58 * inv * 0.22, py = horizonY + p.dy * h * 0.64 * inv * 0.24;
-      const sz = Math.max(1.2, p.baseSize * (0.28 + Math.pow(d, 2.2) * 1.9));
+      const px = vpX + p.dx * w * 0.58 * inv * 0.22;
+      const py = horizonY + p.dy * h * 0.64 * inv * 0.24;
+      if (px < -10 || px > w + 10 || py < -10 || py > h + 10) continue;
+      const sz = Math.max(1.4, p.baseSize * (0.28 + Math.pow(d, 2.2) * 1.9));
       ctx.globalAlpha = Math.min(0.88, Math.pow(d, 0.7) * 0.85 + 0.08);
-      ctx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
+      ctx.fillStyle = p.color; ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
     }
     ctx.globalAlpha = 1;
+
+    const proj = (gx, gy) => {
+      const v = Math.max(0.02, Math.min(1, gy / ROWS)), p = Math.pow(v, 2.15);
+      return { x: vpX + ((gx / COLS) * 2 - 1) * (w * 0.14 + p * w * 0.6), y: horizonY + p * floorH, s: 0.2 + p * 0.9 };
+    };
+    if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive) {
+      CYCLES.forEach((c) => {
+        c.turnCd -= dt;
+        if (c.turnCd <= 0 || c.gx < 3 || c.gx > COLS - 3 || c.gy < 3 || c.gy > ROWS - 3) {
+          LIGHT_WALLS.push({ x1: c.sx, y1: c.sy, x2: c.gx, y2: c.gy, color: c.color, owner: c.id });
+          if (LIGHT_WALLS.length > 200) LIGHT_WALLS.shift();
+          c.sx = c.gx; c.sy = c.gy;
+          c.dir = (c.dir + (Math.random() > 0.5 ? 1 : 3)) % 4;
+          c.turnCd = 0.5 + Math.random() * 1.1;
+        }
+        c.gx += DIRS[c.dir].dx * c.speed * dt; c.gy += DIRS[c.dir].dy * c.speed * dt;
+        if (c.gx <= 0.6 || c.gx >= COLS - 0.6 || c.gy <= 0.6 || c.gy >= ROWS - 0.6) {
+          const pt = proj(Math.max(1, Math.min(COLS - 1, c.gx)), Math.max(1, Math.min(ROWS - 1, c.gy)));
+          for (let k = 0; k < 14; k++) {
+            const a = (Math.PI * 2 * k) / 14;
+            BURSTS.push({ x: pt.x, y: pt.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 0.5, color: c.color });
+          }
+          LIGHT_WALLS = LIGHT_WALLS.filter((wl) => wl.owner !== c.id);
+          c.gx = 8 + Math.random() * (COLS - 16); c.gy = 8 + Math.random() * (ROWS - 16);
+          c.sx = c.gx; c.sy = c.gy; c.dir = Math.floor(Math.random() * 4);
+        }
+      });
+    }
+    LIGHT_WALLS.forEach((wl) => {
+      const p1 = proj(wl.x1, wl.y1), p2 = proj(wl.x2, wl.y2);
+      ctx.strokeStyle = wl.color; ctx.lineWidth = Math.max(1.4, 3 * ((p1.s + p2.s) / 2)); ctx.globalAlpha = 0.72;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    });
+    CYCLES.forEach((c) => {
+      const p1 = proj(c.sx, c.sy), p2 = proj(c.gx, c.gy);
+      ctx.strokeStyle = c.color; ctx.lineWidth = Math.max(1.5, 3.6 * p2.s); ctx.globalAlpha = 0.92;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(p2.x, p2.y, 4 * p2.s + 1.2, 0, Math.PI * 2); ctx.fill();
+    });
+    for (let i = BURSTS.length - 1; i >= 0; i--) {
+      const b = BURSTS[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.life <= 0) { BURSTS.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, b.life * 2); ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, 4, 4);
+    }
+    ctx.globalAlpha = 1;
+
+    // 3 Teal Perspective Rails
     const bx = isPhone ? [vpX - w * 0.44, vpX, vpX + w * 0.44] : [vpX - w * 0.27, vpX, vpX + w * 0.27];
     for (let l = 0; l < 3; l++) {
-      ctx.strokeStyle = isLight ? '#0d9488' : (theme.railColor || '#34a88f');
-      ctx.lineWidth = l === currentLane ? 3.2 : 2.1;
-      ctx.beginPath(); ctx.moveTo(vpX + (l - 1) * 28, horizonY); ctx.lineTo(bx[l], h); ctx.stroke();
+      const lit = l === currentLane;
+      ctx.fillStyle = isLight ? (lit ? '#0d9488' : 'rgba(13,148,136,0.35)') : (lit ? '#00ffcc' : 'rgba(52,168,143,0.65)');
+      ctx.beginPath();
+      ctx.moveTo(vpX + (l - 1) * 28 - (lit ? 1.5 : 0.9), horizonY);
+      ctx.lineTo(vpX + (l - 1) * 28 + (lit ? 1.5 : 0.9), horizonY);
+      ctx.lineTo(bx[l] + (lit ? 5 : 3.4), h);
+      ctx.lineTo(bx[l] - (lit ? 5 : 3.4), h);
+      ctx.closePath(); ctx.fill();
     }
+
+    // Swept-Wing Tron Light-Jet (Hidden on Mobile Phones cssW <= 600)
+    if (!isPhone) {
+      const cy = h * 0.92, t = Math.max(0, Math.min(1, (cy - horizonY) / Math.max(1, floorH)));
+      const cx = (vpX + (craftVisualLane - 1) * 28) + ((vpX + (craftVisualLane - 1) * w * 0.27) - (vpX + (craftVisualLane - 1) * 28)) * t;
+      ctx.save();
+      ctx.translate(cx, cy + Math.sin(particleTime * 4.5) * 2);
+      ctx.rotate((currentLane - craftVisualLane) * 0.14);
+      ctx.fillStyle = isLight ? '#1e293b' : '#0b1526';
+      ctx.strokeStyle = isLight ? '#0d9488' : '#00ffcc';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -44); ctx.lineTo(44, 16); ctx.lineTo(14, 18); ctx.lineTo(0, 12); ctx.lineTo(-14, 18); ctx.lineTo(-44, 16);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isLight ? '#0d9488' : '#00ffcc';
+      ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(6, -2); ctx.lineTo(0, 10); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
     portalHitboxes = [];
     const rect = canvas.getBoundingClientRect();
     for (let l = 0; l < 3; l++) {
