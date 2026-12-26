@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>01. GI Genetics &amp; Biochemistry — XR 3-Lane Diagnostic Runner (v4.3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/45</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">USMLE STEP 1 / COMLEX-USA // GI GENETICS &amp; BIOCHEM v4.3</span>
+        <h1 class="brand-title" id="drawer-title">01. GI Genetics &amp; Biochemistry — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex (15 Objectives)</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">Run Summary — GI Genetics v4.3</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "01. GI Genetics & Biochemistry — XR 3-Lane Diagnostic Runner (v4.3)",
+    "kicker": "USMLE STEP 1 / COMLEX-USA // GI GENETICS & BIOCHEM v4.3",
+    "lectureTag": "01_GI_Genetics_Biochemistry_v4_3",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000,
+    "keyFadeMs": 5000,
+    "holdToFlagMs": 2000,
+    "postHoldReviewDelayMs": 500
+  },
+  "themes": {
+    "1": {
+      "tag": "SECTOR I • FRUCTOSE CONDUIT",
+      "gridRgb": "255, 45, 120",
+      "particleColor": "#ff2d78",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "SECTOR I • GALACTITOL VAULT",
+      "gridRgb": "0, 255, 204",
+      "particleColor": "#00ffcc",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "SECTOR I • AMMONIA REACTOR",
+      "gridRgb": "255, 224, 74",
+      "particleColor": "#ffe04a",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "SECTOR II • GILBERT UGT1A1",
+      "gridRgb": "179, 136, 255",
+      "particleColor": "#b388ff",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "SECTOR II • KERNICTERUS RIDGE",
+      "gridRgb": "255, 45, 120",
+      "particleColor": "#ff2d78",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "SECTOR II • MRP2 CANALICULUS",
+      "gridRgb": "0, 255, 204",
+      "particleColor": "#00ffcc",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "SECTOR III • COPPER FOUNDRY",
+      "gridRgb": "255, 224, 74",
+      "particleColor": "#ffe04a",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "SECTOR III • IRON VAULT",
+      "gridRgb": "255, 45, 120",
+      "particleColor": "#ff2d78",
+      "railColor": "#34a88f"
+    },
+    "9": {
+      "tag": "SECTOR III • ER FOLDING GATE",
+      "gridRgb": "0, 255, 204",
+      "particleColor": "#00ffcc",
+      "railColor": "#34a88f"
+    },
+    "10": {
+      "tag": "SECTOR IV • WNT SPIRE",
+      "gridRgb": "179, 136, 255",
+      "particleColor": "#b388ff",
+      "railColor": "#34a88f"
+    },
+    "11": {
+      "tag": "SECTOR IV • MISMATCH HELIX",
+      "gridRgb": "0, 255, 204",
+      "particleColor": "#00ffcc",
+      "railColor": "#34a88f"
+    },
+    "12": {
+      "tag": "SECTOR IV • HAMARTOMA RIDGE",
+      "gridRgb": "255, 224, 74",
+      "particleColor": "#ffe04a",
+      "railColor": "#34a88f"
+    },
+    "13": {
+      "tag": "SECTOR V • CHYLOMICRON DOCK",
+      "gridRgb": "255, 45, 120",
+      "particleColor": "#ff2d78",
+      "railColor": "#34a88f"
+    },
+    "14": {
+      "tag": "SECTOR V • CHLORIDE GATE",
+      "gridRgb": "0, 255, 204",
+      "particleColor": "#00ffcc",
+      "railColor": "#34a88f"
+    },
+    "15": {
+      "tag": "SECTOR V • BRUSH BORDER",
+      "gridRgb": "179, 136, 255",
+      "particleColor": "#b388ff",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "S1",
+      "entity": "Hereditary Fructose Intolerance",
+      "badgeMeta": "Sector I • Aldolase B",
+      "etiology": "Aldolase B deficiency (AR); triggered after weaning onto fruit, juice, honey, or sucrose.",
+      "pathogenesis": "Fructose-1-P traps intracellular phosphate -> ↓ ATP, blocks glycogenolysis & gluconeogenesis.",
+      "hallmarks": "Urine reducing sugars (+), glucose dipstick (-); postprandial hypoglycemia, lactic acidosis, hepatomegaly.",
+      "clinical": "Infant with vomiting, severe hypoglycemia, jaundice, hepatomegaly after starting fruit juice, honey, or sucrose.",
+      "management": "Eliminate fructose, sucrose (glucose+fructose), and sorbitol; contrast with benign essential fructosuria (fructokinase def.)."
+    },
+    {
+      "lo": 2,
+      "tag": "S1",
+      "entity": "Classic Galactosemia",
+      "badgeMeta": "Sector I • GALT",
+      "etiology": "Galactose-1-phosphate uridyltransferase (GALT, AR) deficiency; triggered by breast milk or cow's milk formula.",
+      "pathogenesis": "Accumulation of Galactose-1-P (liver/brain/kidney injury) and galactitol (via aldose reductase -> osmotic lens swelling).",
+      "hallmarks": "↑ reducing sugars in urine, negative glucose oxidase, ↓ RBC GALT activity; bilateral infantile cataracts.",
+      "clinical": "Neonate fed breast milk/formula develops vomiting, jaundice, hepatomegaly, infantile cataracts, failure to thrive; E. coli neonatal sepsis risk.",
+      "management": "Exclude galactose and lactose (soy formula — never lactase-treated dairy); contrast with milder galactokinase deficiency (cataracts only)."
+    },
+    {
+      "lo": 3,
+      "tag": "S1",
+      "entity": "Urea Cycle Disorders (OTC vs CPS1)",
+      "badgeMeta": "Sector I • Hyperammonemia",
+      "etiology": "Ornithine transcarbamylase (OTC, X-linked recessive) vs Carbamoyl phosphate synthetase I (CPS1, AR).",
+      "pathogenesis": "OTC: ↑ carbamoyl phosphate shunted to de novo pyrimidine synthesis -> ↑ orotic acid in blood/urine, ↑ NH3, ↓ BUN, no megaloblastic anemia.",
+      "hallmarks": "OTC: ↑↑ NH3 + ↑ orotic acid + ↓ BUN without megaloblastic anemia. CPS1: ↑↑ NH3 WITHOUT ↑ orotic acid.",
+      "clinical": "Neonate or stressed child with hyperammonemic encephalopathy: lethargy, vomiting, asterixis, flapping tremor, cerebral edema.",
+      "management": "Limit protein; give sodium phenylbutyrate (scavenges glutamine) / benzoate (scavenges glycine) + lactulose + arginine; avoid valproate."
+    },
+    {
+      "lo": 4,
+      "tag": "S2",
+      "entity": "Gilbert Syndrome",
+      "badgeMeta": "Sector II • UGT1A1 Promoter",
+      "etiology": "UGT1A1 promoter TA-repeat polymorphism (AR) causing mildly reduced UDP-glucuronosyltransferase (~30% normal).",
+      "pathogenesis": "Mildly impaired hepatic glucuronidation of unconjugated (indirect) bilirubin during fasting, stress, illness, or dehydration.",
+      "hallmarks": "Mild unconjugated hyperbilirubinemia (<3 mg/dL); normal LFTs, normal reticulocytes/LDH, negative urine bilirubin (\"acholuric\").",
+      "clinical": "Young adult with recurrent mild scleral icterus triggered by fasting, illness, exam stress, or dehydration.",
+      "management": "Benign condition requiring reassurance only; avoid irinotecan toxicity (SN-38 cleared by UGT1A1)."
+    },
+    {
+      "lo": 5,
+      "tag": "S2",
+      "entity": "Crigler-Najjar Syndrome (Type I & II)",
+      "badgeMeta": "Sector II • Severe UGT1A1",
+      "etiology": "UGT1A1 absent (Type I, AR) vs markedly reduced (~10%, Type II).",
+      "pathogenesis": "Severe unconjugated hyperbilirubinemia; lipid-soluble UCB crosses blood-brain barrier -> basal ganglia deposition (kernicterus).",
+      "hallmarks": "Type I: severe UCB (>20–30 mg/dL), no response to phenobarbital. Type II: UCB 6–20 mg/dL, >25–30% drop with phenobarbital.",
+      "clinical": "Neonate with intense jaundice, opisthotonos, hypotonia, seizures (Type I); Type II is milder and presents later.",
+      "management": "Type I: blue-light phototherapy (photoisomerizes UCB to water-soluble lumirubin), plasmapheresis, curative liver transplant. Type II: phenobarbital."
+    },
+    {
+      "lo": 6,
+      "tag": "S2",
+      "entity": "Dubin-Johnson & Rotor Syndromes",
+      "badgeMeta": "Sector II • Direct Bilirubin",
+      "etiology": "Dubin-Johnson: MRP2 (ABCC2) canalicular defect (AR). Rotor: OATP1B1/1B3 hepatic uptake/storage defect (AR).",
+      "pathogenesis": "Both cause benign conjugated (direct) hyperbilirubinemia and bilirubinuria; Dubin-Johnson retains epinephrine metabolites in lysosomes.",
+      "hallmarks": "Dubin-Johnson: grossly black (\"dark\") liver + >80% urinary coproporphyrin I. Rotor: normal (\"regular\") liver histology.",
+      "clinical": "Asymptomatic direct hyperbilirubinemia often unmasked by pregnancy or estrogen-containing oral contraceptives; normal AST/ALT/ALP.",
+      "management": "Both benign (AR); reassurance only; no biopsy or drug treatment needed."
+    },
+    {
+      "lo": 7,
+      "tag": "S3",
+      "entity": "Wilson Disease",
+      "badgeMeta": "Sector III • ATP7B Copper",
+      "etiology": "ATP7B copper-transporting ATPase mutation (Chr 13, AR) impairing biliary copper export and apoceruloplasmin loading.",
+      "pathogenesis": "Free copper generates hydroxyl free radicals -> hepatocyte necrosis/cirrhosis, spilling copper into basal ganglia, cornea, and renal tubules.",
+      "hallmarks": "↓ serum ceruloplasmin, ↑ 24-hr urine copper, ↑ hepatic copper (>250 µg/g, rhodanine+), Kayser-Fleischer rings in Descemet membrane, Fanconi syndrome.",
+      "clinical": "Age <40 with cirrhosis, neuropsychiatric findings (dysarthria, dystonia, parkinsonism), Kayser-Fleischer rings, Coombs-negative hemolytic anemia.",
+      "management": "Copper chelators (trientine or D-penicillamine + vitamin B6) and oral zinc (induces enterocyte metallothionein to block copper absorption)."
+    },
+    {
+      "lo": 8,
+      "tag": "S3",
+      "entity": "Hereditary Hemochromatosis",
+      "badgeMeta": "Sector III • HFE C282Y",
+      "etiology": "HFE C282Y/H63D mutation (Chr 6, AR) -> inappropriately low hepatic hepcidin synthesis.",
+      "pathogenesis": "Low hepcidin leaves basolateral ferroportin unchecked on enterocytes/macrophages -> chronic dietary iron overload (>20 g).",
+      "hallmarks": "↑ serum iron, ↑ ferritin, ↑ transferrin saturation (>45–50%), ↓ TIBC; Prussian blue (+) hemosiderin granules in hepatocytes.",
+      "clinical": "Middle-aged male (later in females due to menses) with cirrhosis + \"bronze\" diabetes + hyperpigmentation, cardiomyopathy, 2nd/3rd MCP CPPD pseudogout.",
+      "management": "Serial therapeutic phlebotomy (or deferoxamine); screen q6mo for HCC (leading cause of death); avoid raw shellfish (Vibrio vulnificus) and Vit C."
+    },
+    {
+      "lo": 9,
+      "tag": "S3",
+      "entity": "Alpha-1 Antitrypsin (AAT) Deficiency",
+      "badgeMeta": "Sector III • SERPINA1 PiZZ",
+      "etiology": "SERPINA1 (PiZZ codominant, Chr 14) -> misfolded AAT protein.",
+      "pathogenesis": "Polymerized AAT trapped in hepatocyte rough ER (toxic gain-of-function -> cirrhosis) + unopposed alveolar neutrophil elastase (loss-of-function -> emphysema).",
+      "hallmarks": "PAS-positive, diastase-resistant pink globules in periportal hepatocytes; flat α1-globulin band on SPEP; low serum AAT.",
+      "clinical": "Young nonsmoker with panacinar emphysema (lower lobes) plus neonatal cholestasis or adult cirrhosis/HCC.",
+      "management": "Smoking cessation, pooled human AAT IV augmentation (protects lungs only; does not clear liver ER polymers); liver transplant cures liver."
+    },
+    {
+      "lo": 10,
+      "tag": "S4",
+      "entity": "FAP & Variants (Gardner, Turcot)",
+      "badgeMeta": "Sector IV • APC 5q21",
+      "etiology": "APC tumor suppressor mutation (Chr 5q21, AD, Knudson 2-hit hypothesis).",
+      "pathogenesis": "Loss of APC destruction complex -> unopposed β-catenin/WNT signaling -> adenoma-carcinoma sequence (APC -> KRAS -> TP53/DCC + COX-2).",
+      "hallmarks": "Hundreds to thousands of pancolonic adenomatous polyps after puberty (always involves rectum). Gardner: osteomas, desmoids, CHRPE. Turcot: CNS tumor.",
+      "clinical": "100% lifetime CRC risk by age 40; duodenal/periampullary carcinoma is 2nd leading cause of cancer death.",
+      "management": "Annual screening starting age 10–12; prophylactic total proctocolectomy with IPAA; NSAIDs/celecoxib as adjunct only."
+    },
+    {
+      "lo": 11,
+      "tag": "S4",
+      "entity": "Lynch Syndrome (HNPCC)",
+      "badgeMeta": "Sector IV • DNA Mismatch Repair",
+      "etiology": "Germline DNA mismatch repair mutation (MLH1, MSH2, MSH6, PMS2; AD).",
+      "pathogenesis": "Defective repair of tandem-repeat slippage -> microsatellite instability (MSI-high) and accelerated tumorigenesis without dense polyposis.",
+      "hallmarks": "MSI-high on PCR, IHC loss of MMR proteins, proximal (right-sided) mucinous/medullary colon histology with tumor-infiltrating lymphocytes.",
+      "clinical": "Early-onset right-sided colon cancer (occult iron-deficiency anemia) + endometrial, ovarian, and sebaceous skin (Muir-Torre) cancers.",
+      "management": "Colonoscopy q1–2 years starting age 20–25 + endometrial screening; MSI-H tumors respond to PD-1 checkpoint inhibitors (pembrolizumab)."
+    },
+    {
+      "lo": 12,
+      "tag": "S4",
+      "entity": "Peutz-Jeghers & Juvenile Polyposis",
+      "badgeMeta": "Sector IV • Hamartomatous Polyps",
+      "etiology": "Peutz-Jeghers: STK11/LKB1 (Chr 19, AD). Juvenile Polyposis: SMAD4 / BMPR1A (TGF-β pathway, AD).",
+      "pathogenesis": "Peutz-Jeghers: hamartomatous polyps with smooth muscle arborization (\"tree-branching\"). Juvenile: dilated cystic mucus-filled glands.",
+      "hallmarks": "Peutz-Jeghers: dark mucocutaneous macules on lips, oral mucosa, palms/soles + jejunal intussusception. Juvenile: ≥5 polyps (vs benign solitary rectal polyp <5y).",
+      "clinical": "Small-bowel intussusception and elevated risk of GI, breast, pancreatic, and gonadal (SCTAT / Sertoli) cancers.",
+      "management": "Endoscopic/capsule surveillance and polypectomy to prevent intussusception and malignancy; screen breast, pancreas, and GYN."
+    },
+    {
+      "lo": 13,
+      "tag": "S5",
+      "entity": "Abetalipoproteinemia",
+      "badgeMeta": "Sector V • MTTP / ApoB",
+      "etiology": "MTTP (microsomal triglyceride transfer protein, AR) mutation.",
+      "pathogenesis": "Absent ApoB-48 (chylomicrons) & ApoB-100 (VLDL/LDL) -> triglycerides trapped inside enterocytes -> severe steatorrhea and ADEK malabsorption.",
+      "hallmarks": "Very low serum triglycerides & cholesterol (<50 mg/dL); lipid-laden clear enterocytes on biopsy; acanthocytes (spur cells) on smear.",
+      "clinical": "Infant with steatorrhea and failure to thrive; later spinocerebellar ataxia (vit E def.) and retinitis pigmentosa (vit A/E def.).",
+      "management": "Low long-chain fat diet + medium-chain triglycerides (MCTs absorbed directly into portal blood) + high-dose fat-soluble vitamins (A, D, E, K)."
+    },
+    {
+      "lo": 14,
+      "tag": "S5",
+      "entity": "Cystic Fibrosis GI Manifestations",
+      "badgeMeta": "Sector V • CFTR ΔF508",
+      "etiology": "CFTR ΔF508 (Chr 7, AR) — misfolded ATP-gated Cl- channel retained/degraded in ER.",
+      "pathogenesis": "↓ apical Cl-/HCO3- secretion + ↑ ENaC Na+/H2O absorption dehydrates pancreatic/intestinal mucus; sweat glands fail to reabsorb Cl-.",
+      "hallmarks": "↑ sweat Cl- (>60 mEq/L), ↑ immunoreactive trypsinogen (newborn screen), ↓ fecal elastase, normal D-xylose test.",
+      "clinical": "Neonate with meconium ileus (bilious vomiting, failure to pass meconium); child with steatorrhea, failure to thrive, focal biliary cirrhosis, rectal prolapse.",
+      "management": "Pancreatic enzyme replacement (pancrelipase — watch fibrosing colonopathy) + ADEK vitamins + elexacaftor/tezacaftor/ivacaftor."
+    },
+    {
+      "lo": 15,
+      "tag": "S5",
+      "entity": "Lactase Deficiency & Celiac Genetics",
+      "badgeMeta": "Sector V • Brush Border & HLA-DQ",
+      "etiology": "Lactase non-persistence (LCT downregulation or 2° rotavirus injury) vs Celiac disease (HLA-DQ2 / HLA-DQ8 autoimmune reaction to gliadin).",
+      "pathogenesis": "Lactase: unabsorbed lactose draws osmotic water & ferments to H2/acids. Celiac: tTG deamidates gliadin -> CD4+ IFN-γ destruction of distal duodenal/jejunal villi.",
+      "hallmarks": "Lactase: normal villi, stool osmotic gap >50, stool pH <5.5, (+) H2 breath test. Celiac: flat villi, crypt hyperplasia, (+) IgA anti-tTG, dermatitis herpetiformis.",
+      "clinical": "Bloating/diarrhea after dairy (lactase) vs chronic steatorrhea, iron/folate deficiency, and pruritic extensor vesicles (celiac).",
+      "management": "Lactase: dairy avoidance or lactase tablets. Celiac: strict lifelong gluten-free diet (avoid wheat, barley, rye; rice/corn OK); check total IgA first."
+    }
+  ],
+  "questions": [
+    {
+      "id": "G01",
+      "lo": 1,
+      "loTitle": "LO 1: Hereditary Fructose Intolerance",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Fructose-1-phosphate",
+      "stem": "A 7-month-old infant develops severe vomiting, lethargy, and hypoglycemia shortly after being introduced to apple juice and pureed pears. Deficiency of aldolase B causes intracellular accumulation of which toxic metabolite that depletes hepatic ATP?",
+      "clue": "Hexokinase or fructokinase traps the sugar at carbon 1, and aldolase B fails to cleave it into DHAP and glyceraldehyde.",
+      "choices": [
+        "Fructose-1-phosphate",
+        "Fructose-6-phosphate",
+        "Galactose-1-phosphate"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aldolase B normally cleaves fructose-1-phosphate into dihydroxyacetone phosphate (DHAP) and glyceraldehyde. In Hereditary Fructose Intolerance (AR), fructose-1-P accumulates and sequesters inorganic phosphate (Pi). Phosphate depletion impairs ATP regeneration and inhibits both glycogenolysis (glycogen phosphorylase) and gluconeogenesis. Distractor exclusion: Trap: Essential fructosuria (fructokinase deficiency) is benign and asymptomatic because fructose is not trapped in hepatocytes. Contrast with Classic Galactosemia, which presents earlier during neonatal breast milk/formula feeding.",
+      "secondOrderClue": "Symptoms begin ONLY after weaning from breast milk onto fruit, juice, honey, or sucrose-containing foods. Classic presentation includes postprandial hypoglycemia, vomiting, jaundice, hepatomegaly, and seizures.",
+      "phase1Pearl": "Aldolase B normally cleaves fructose-1-phosphate into dihydroxyacetone phosphate (DHAP) and glyceraldehyde. In Hereditary Fructose Intolerance (AR), fructose-1-P accumulates and sequesters inorganic phosphate (Pi). Phosphate depletion impairs ATP regeneration and inhibits both glycogenolysis (glycogen phosphorylase) and gluconeogenesis.",
+      "phase2Hallmark": "Urine dipstick (glucose oxidase) is negative, whereas nonspecific urine reducing-sugar tests are positive. Liver enzymes (AST/ALT) rise, and prolonged exposure leads to steatosis and cirrhosis.",
+      "phase3Secret": "Strict lifelong dietary elimination of fructose, sucrose (glucose + fructose), and sorbitol (metabolized to fructose). Avoid IV fructose-containing infusions; monitor hepatic transaminases and growth.",
+      "dossierBullets": {
+        "p1": [
+          "Enzyme: Aldolase B",
+          "Substrate: Fructose-1-P"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Recessive",
+          "Pathway: Fructoseolysis"
+        ],
+        "p3": [
+          "Triggers: Fruit, juice, honey",
+          "Key effect: ↓ Pi → hypoglycemia"
+        ]
+      }
+    },
+    {
+      "id": "G02",
+      "lo": 1,
+      "loTitle": "LO 1: Hereditary Fructose Intolerance",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Absent hepatic aldolase B",
+      "stem": "Two infants present with reducing sugars in the urine. Infant A has asymptomatic fructosuria and normal blood glucose; Infant B has post-prandial hypoglycemia, lactic acidosis, and hepatomegaly after eating honey. Which laboratory enzyme assay distinguishes Infant B from Infant A?",
+      "clue": "Fructokinase deficiency is kinder (benign), while the downstream cleavage enzyme causes phosphate trapping.",
+      "choices": [
+        "Absent hepatic aldolase B activity",
+        "Absent hepatic fructokinase activity",
+        "Elevated urine glucose oxidase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Infant A has essential fructosuria (fructokinase deficiency); Infant B has Hereditary Fructose Intolerance (aldolase B deficiency). Without aldolase B, fructose-1-P builds up and inhibits gluconeogenesis, causing lactic acidosis and hypoglycemia. Distractor exclusion: Trap: Do not confuse fructose-1,6-bisphosphatase deficiency (fasting hypoglycemia) with HFI (post-fructose hypoglycemia).",
+      "secondOrderClue": "Honey contains abundant free fructose and sucrose, precipitating acute metabolic crises in Infant B.",
+      "phase1Pearl": "Infant A has essential fructosuria (fructokinase deficiency); Infant B has Hereditary Fructose Intolerance (aldolase B deficiency). Without aldolase B, fructose-1-P builds up and inhibits gluconeogenesis, causing lactic acidosis and hypoglycemia.",
+      "phase2Hallmark": "Urine reducing substances (+) with negative glucose dipstick occurs in both fructose and galactose disorders. Molecular genetic testing for ALDOB mutations or hepatic aldolase B assay confirms HFI.",
+      "phase3Secret": "Immediate cessation of sucrose, fructose, and sorbitol reverses liver dysfunction and hypoglycemia.",
+      "dossierBullets": {
+        "p1": [
+          "HFI: Aldolase B (-)",
+          "Benign: Fructokinase (-)"
+        ],
+        "p2": [
+          "Inheritance: AR (ALDOB)",
+          "Urine: Reducing sugar (+)"
+        ],
+        "p3": [
+          "Fructokinase is \"kinder\"",
+          "Dipstick glucose: Negative"
+        ]
+      }
+    },
+    {
+      "id": "G03",
+      "lo": 1,
+      "loTitle": "LO 1: Hereditary Fructose Intolerance",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Sorbitol and sucrose",
+      "stem": "A 9-month-old diagnosed with hereditary fructose intolerance is admitted with dehydration. Which dietary or pharmacologic agent must be strictly excluded from the child's nutrition and medication formulations?",
+      "clue": "Sorbitol dehydrogenase converts one sugar alcohol directly into fructose, and table sugar is a disaccharide containing fructose.",
+      "choices": [
+        "Sorbitol and sucrose",
+        "Lactose and galactose",
+        "Medium-chain triglycerides"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sucrose is a disaccharide of glucose + fructose; sorbitol is converted to fructose by sorbitol dehydrogenase in the liver. Distractor exclusion: Trap: Lactose (glucose + galactose) is completely safe in HFI and is only restricted in galactosemia or lactase deficiency.",
+      "secondOrderClue": "Liquid pediatric medications frequently use sorbitol or sucrose as sweeteners, risking iatrogenic liver failure.",
+      "phase1Pearl": "Sucrose is a disaccharide of glucose + fructose; sorbitol is converted to fructose by sorbitol dehydrogenase in the liver.",
+      "phase2Hallmark": "Monitor serum glucose, phosphorus, bicarbonate, and hepatic transaminases during acute illness.",
+      "phase3Secret": "Educate caregivers to read food/medication labels for high-fructose corn syrup, sucrose, invert sugar, and sorbitol.",
+      "dossierBullets": {
+        "p1": [
+          "Avoid: Fructose, sucrose, sorbitol",
+          "Safe sugar: Glucose, lactose"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Recessive",
+          "Organ: Liver & renal tubules"
+        ],
+        "p3": [
+          "Sorbitol → Fructose",
+          "Sucrose = Glu + Fru"
+        ]
+      }
+    },
+    {
+      "id": "G04",
+      "lo": 2,
+      "loTitle": "LO 2: Classic Galactosemia",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Galactitol",
+      "stem": "A 6-day-old full-term neonate develops persistent jaundice, hepatomegaly, and bilateral lens opacities after initiating breastfeeding. Excess galactose is converted by aldose reductase into which osmotically active compound responsible for cataracts?",
+      "clue": "Lens cells express aldose reductase and lack the ability to clear this sugar alcohol, drawing water into lens fibers.",
+      "choices": [
+        "Galactitol",
+        "Sorbitol",
+        "Mannitol"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Classic galactosemia is caused by autosomal recessive deficiency of galactose-1-phosphate uridyltransferase (GALT). Galactose-1-P damages liver, kidney, and brain; excess galactose is reduced by aldose reductase (using NADPH) to galactitol. Distractor exclusion: Trap: Galactokinase deficiency also causes galactitol accumulation and infantile cataracts, but lacks hepatomegaly or intellectual disability.",
+      "secondOrderClue": "Presents within days of starting breast milk or cow's-milk formula with vomiting, jaundice, hepatomegaly, and failure to thrive.",
+      "phase1Pearl": "Classic galactosemia is caused by autosomal recessive deficiency of galactose-1-phosphate uridyltransferase (GALT). Galactose-1-P damages liver, kidney, and brain; excess galactose is reduced by aldose reductase (using NADPH) to galactitol.",
+      "phase2Hallmark": "Infantile cataracts arise from osmotic swelling of lens fibers due to galactitol accumulation.",
+      "phase3Secret": "Discontinue breast milk/lactose formula immediately and switch to soy-based formula.",
+      "dossierBullets": {
+        "p1": [
+          "Enzyme: GALT (AR)",
+          "Toxin: Galactose-1-P & Galactitol"
+        ],
+        "p2": [
+          "Pathway: Leloir pathway",
+          "Cofactor: NADPH (aldose red.)"
+        ],
+        "p3": [
+          "Neonatal cataracts",
+          "Triggers: Breast milk / formula"
+        ]
+      }
+    },
+    {
+      "id": "G05",
+      "lo": 2,
+      "loTitle": "LO 2: Classic Galactosemia",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Escherichia coli",
+      "stem": "A newborn with untreated classic galactosemia develops fever, hypotension, and bulging fontanelles on day 8 of life. Blood cultures are drawn. This metabolic disorder specifically predisposes neonates to sepsis from which organism?",
+      "clue": "Gram-negative enteric rod whose neonatal sepsis incidence is classically linked to untreated GALT deficiency.",
+      "choices": [
+        "Escherichia coli",
+        "Listeria monocytogenes",
+        "Streptococcus agalactiae"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Accumulated galactose-1-phosphate impairs neutrophil bactericidal function, markedly increasing susceptibility to Gram-negative sepsis. Distractor exclusion: Trap: Group B Strep and Listeria are common causes of neonatal sepsis overall, but E. coli is the board-classic association for galactosemia.",
+      "secondOrderClue": "Neonates with galactosemia may present with E. coli sepsis even before jaundice or cataracts are recognized.",
+      "phase1Pearl": "Accumulated galactose-1-phosphate impairs neutrophil bactericidal function, markedly increasing susceptibility to Gram-negative sepsis.",
+      "phase2Hallmark": "Labs show ↑ total/direct bilirubin, ↑ AST/ALT, positive urine reducing substances with negative glucose dipstick, and ↓ RBC GALT activity.",
+      "phase3Secret": "Empiric ampicillin + gentamicin (or cefotaxime) for sepsis plus immediate elimination of dietary lactose/galactose.",
+      "dossierBullets": {
+        "p1": [
+          "Deficiency: GALT",
+          "Pathogen: E. coli sepsis"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Recessive",
+          "Screen: Newborn RBC GALT"
+        ],
+        "p3": [
+          "Galactosemia → E. coli",
+          "Reducing sugar (+)"
+        ]
+      }
+    },
+    {
+      "id": "G06",
+      "lo": 2,
+      "loTitle": "LO 2: Classic Galactosemia",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Soy-protein formula",
+      "stem": "A newborn screen flags markedly decreased GALT enzyme activity. While awaiting confirmatory testing, which feeding regimen should be initiated immediately to prevent liver failure and kernicterus?",
+      "clue": "Lactase splits lactose into glucose + galactose, so pre-digested dairy milk STILL delivers the toxic monosaccharide.",
+      "choices": [
+        "Soy-protein infant formula",
+        "Breast milk fortified with lactase",
+        "Standard cow's milk formula"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lactose is hydrolyzed by intestinal lactase into glucose and galactose; therefore lactase-treated milk still supplies galactose. Distractor exclusion: Trap: Lactose-free cow's milk treated with lactase (e.g., Lactaid) contains free galactose and is contraindicated in galactosemia.",
+      "secondOrderClue": "Early dietary exclusion prevents hepatotoxicity, E. coli sepsis, and progressive intellectual disability.",
+      "phase1Pearl": "Lactose is hydrolyzed by intestinal lactase into glucose and galactose; therefore lactase-treated milk still supplies galactose.",
+      "phase2Hallmark": "Monitor developmental milestones and red blood cell galactose-1-phosphate levels longitudinally.",
+      "phase3Secret": "Use soy-based or elemental galactose-free formula indefinitely; avoid dairy products throughout life.",
+      "dossierBullets": {
+        "p1": [
+          "Tx: Soy formula",
+          "Avoid: Lactose & Galactose"
+        ],
+        "p2": [
+          "Inheritance: AR",
+          "Lactose = Glu + Gal"
+        ],
+        "p3": [
+          "NO breast milk",
+          "NO lactase-treated milk"
+        ]
+      }
+    },
+    {
+      "id": "G07",
+      "lo": 3,
+      "loTitle": "LO 3: Urea Cycle Disorders (OTC vs CPS1)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Pyrimidine synthesis",
+      "stem": "A 3-day-old male neonate becomes somnolent, refuses feeds, and develops hyperventilation and cerebral edema. Labs show severe hyperammonemia, low BUN, and markedly elevated urinary orotic acid. Excess mitochondrial carbamoyl phosphate is shunted into which pathway?",
+      "clue": "Ornithine transcarbamylase deficiency leaves carbamoyl phosphate unused in mitochondria, so it leaks to the cytosol.",
+      "choices": [
+        "De novo pyrimidine synthesis",
+        "Purine salvage pathway",
+        "Ketogenesis pathway"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ornithine transcarbamylase (OTC) deficiency is the most common urea cycle disorder and is X-linked recessive. Distractor exclusion: Trap: Hereditary orotic aciduria (UMPS deficiency) ALSO has ↑ orotic acid, but causes megaloblastic anemia and normal NH3.",
+      "secondOrderClue": "Excess mitochondrial carbamoyl phosphate enters the cytosol and feeds aspartate transcarbamoylase in pyrimidine synthesis, generating excess orotic acid.",
+      "phase1Pearl": "Ornithine transcarbamylase (OTC) deficiency is the most common urea cycle disorder and is X-linked recessive.",
+      "phase2Hallmark": "Labs: ↑↑ NH3, ↑ orotic acid in blood/urine, ↓ BUN, respiratory alkalosis early from central hyperventilation.",
+      "phase3Secret": "Stop protein intake, administer IV dextrose, nitrogen scavengers (sodium benzoate/phenylbutyrate), and arginine.",
+      "dossierBullets": {
+        "p1": [
+          "Enzyme: OTC (X-linked)",
+          "Shunt: Pyrimidine synthesis"
+        ],
+        "p2": [
+          "Inheritance: X-linked Recessive",
+          "Other UCDs: AR"
+        ],
+        "p3": [
+          "↑ NH3 + ↑ Orotic acid",
+          "NO megaloblastic anemia"
+        ]
+      }
+    },
+    {
+      "id": "G08",
+      "lo": 3,
+      "loTitle": "LO 3: Urea Cycle Disorders (OTC vs CPS1)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Carbamoyl phosphate synthetase I",
+      "stem": "A neonate presents at 48 hours of life with severe hyperammonemia (NH3 > 900 µmol/L), hypothermia, and seizures. Unlike OTC deficiency, urinary orotic acid levels are undetectable. Deficiency of which enzyme explains this pattern?",
+      "clue": "Blockade occurs at the very first mitochondrial step of the urea cycle, before carbamoyl phosphate is even made.",
+      "choices": [
+        "Carbamoyl phosphate synthetase I",
+        "Argininosuccinate synthetase",
+        "Orotate phosphoribosyltransferase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: CPS1 catalyzes the rate-limiting first step: NH3 + CO2 + 2 ATP → carbamoyl phosphate (requires N-acetylglutamate as allosteric activator). Distractor exclusion: Trap: N-acetylglutamate synthase (NAGS) deficiency mimics CPS1 deficiency clinically and biochemically; treatable with carglumic acid.",
+      "secondOrderClue": "Without carbamoyl phosphate production, ammonia rises precipitously without any substrate overflow into pyrimidine synthesis.",
+      "phase1Pearl": "CPS1 catalyzes the rate-limiting first step: NH3 + CO2 + 2 ATP → carbamoyl phosphate (requires N-acetylglutamate as allosteric activator).",
+      "phase2Hallmark": "Labs: ↑↑ NH3, ↓ citrulline, ↓ BUN, and normal/low urinary orotic acid.",
+      "phase3Secret": "Emergent hemodialysis if NH3 > 500 µmol/L, nitrogen-scavenging therapy, and strict protein restriction.",
+      "dossierBullets": {
+        "p1": [
+          "Enzyme: CPS1 (Mitochondrial)",
+          "Activator: N-acetylglutamate"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Recessive",
+          "Orotic acid: Normal/Low"
+        ],
+        "p3": [
+          "↑ NH3 WITHOUT orotic acid",
+          "First step of urea cycle"
+        ]
+      }
+    },
+    {
+      "id": "G09",
+      "lo": 3,
+      "loTitle": "LO 3: Urea Cycle Disorders (OTC vs CPS1)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Glutamine",
+      "stem": "A boy with OTC deficiency is stabilized on a low-protein diet and nitrogen-scavenging medications that conjugate amino acids for renal excretion. Sodium phenylbutyrate lowers serum ammonia primarily by promoting the urinary excretion of which amino acid?",
+      "clue": "Phenylbutyrate is oxidized to phenylacetate, which binds a 2-nitrogen amino acid carrier to form phenylacetylglutamine.",
+      "choices": [
+        "Glutamine",
+        "Glycine",
+        "Citrulline"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ammonia is scavenged into glutamine (via glutamine synthetase); phenylacetate conjugates with glutamine → phenylacetylglutamine, excreted in urine. Distractor exclusion: Trap: Valproic acid inhibits CPS1/NAGS and precipitates fatal hyperammonemia in patients with occult OTC carrier status.",
+      "secondOrderClue": "Sodium benzoate conjugates with glycine → hippurate (excreted in urine), providing an alternative nitrogen sink.",
+      "phase1Pearl": "Ammonia is scavenged into glutamine (via glutamine synthetase); phenylacetate conjugates with glutamine → phenylacetylglutamine, excreted in urine.",
+      "phase2Hallmark": "Supplement L-arginine (or L-citrulline in proximal defects) because arginine becomes an essential amino acid when the urea cycle is blocked.",
+      "phase3Secret": "Long-term management: low-protein diet, phenylbutyrate/benzoate, citrulline supplementation, and liver transplantation for severe disease.",
+      "dossierBullets": {
+        "p1": [
+          "Phenylbutyrate → Glutamine",
+          "Benzoate → Glycine"
+        ],
+        "p2": [
+          "Essential AA: Arginine",
+          "Avoid: Valproate"
+        ],
+        "p3": [
+          "Alternate nitrogen sink",
+          "Phenylacetylglutamine"
+        ]
+      }
+    },
+    {
+      "id": "G10",
+      "lo": 4,
+      "loTitle": "LO 4: Gilbert Syndrome",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Hepatic glucuronidation",
+      "stem": "A 22-year-old medical student notices mild yellowing of his sclerae during final exam week after skipping meals for 24 hours. He has a promoter polymorphism in UGT1A1 causing mildly reduced enzyme transcription. Which biochemical process is partially impaired?",
+      "clue": "UDP-glucuronosyltransferase attaches polar glucuronide groups inside the hepatocyte smooth ER.",
+      "choices": [
+        "Hepatic conjugation of bilirubin with glucuronic acid",
+        "Canalicular export of conjugated bilirubin",
+        "Uptake of unconjugated bilirubin by hepatocytes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gilbert syndrome results from an extra TA repeat in the UGT1A1 promoter (A(TA)7TAA), reducing UDP-glucuronosyltransferase activity to ~30% of normal. Distractor exclusion: Trap: Do not misdiagnose as hemolytic anemia; normal hemoglobin, LDH, haptoglobin, and reticulocyte count exclude hemolysis.",
+      "secondOrderClue": "Fasting, dehydration, intercurrent viral illness, or physical stress triggers mild transient jaundice.",
+      "phase1Pearl": "Gilbert syndrome results from an extra TA repeat in the UGT1A1 promoter (A(TA)7TAA), reducing UDP-glucuronosyltransferase activity to ~30% of normal.",
+      "phase2Hallmark": "Unconjugated (indirect) bilirubin mildly increases (typically < 3 mg/dL); AST, ALT, ALP, and reticulocytes remain completely normal.",
+      "phase3Secret": "Reassure patient of benign prognosis; avoid prolonged fasting and warn about irinotecan toxicity (metabolized by UGT1A1).",
+      "dossierBullets": {
+        "p1": [
+          "Gene: UGT1A1 promoter",
+          "Activity: ~30% normal"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Recessive",
+          "Type: Unconjugated"
+        ],
+        "p3": [
+          "Fasting/stress jaundice",
+          "Normal LFTs & retic"
+        ]
+      }
+    },
+    {
+      "id": "G11",
+      "lo": 4,
+      "loTitle": "LO 4: Gilbert Syndrome",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "UCB is albumin-bound",
+      "stem": "A 19-year-old woman presents with mild scleral icterus after a viral URI. Total bilirubin is 2.6 mg/dL, direct bilirubin is 0.2 mg/dL, AST 18 U/L, ALT 16 U/L, hemoglobin 13.8 g/dL, and reticulocytes 1.1%. Urinalysis is negative for bilirubin because:",
+      "clue": "Only water-soluble conjugated bilirubin can pass through the glomerular filtration barrier into urine.",
+      "choices": [
+        "Unconjugated bilirubin is albumin-bound and water-insoluble",
+        "Renal tubules reabsorb all conjugated bilirubin",
+        "Urobilinogen is absent from the enterohepatic circulation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Unconjugated bilirubin (UCB) is lipid-soluble and tightly bound to serum albumin, so it cannot be filtered at the glomerulus. Distractor exclusion: Trap: Dark urine occurs in conjugated hyperbilirubinemia (Dubin-Johnson, biliary obstruction) or hemolysis (↑ urine urobilinogen, NOT bilirubin).",
+      "secondOrderClue": "Patients with Gilbert syndrome have clear/normal urine (\"acholuric jaundice\") despite visible scleral icterus.",
+      "phase1Pearl": "Unconjugated bilirubin (UCB) is lipid-soluble and tightly bound to serum albumin, so it cannot be filtered at the glomerulus.",
+      "phase2Hallmark": "Indirect hyperbilirubinemia (>80% unconjugated) + normal CBC/retics/haptoglobin + normal transaminases confirms Gilbert.",
+      "phase3Secret": "No pharmacotherapy or liver biopsy is indicated.",
+      "dossierBullets": {
+        "p1": [
+          "Enzyme: ↓ UGT1A1",
+          "Bilirubin: Indirect (UCB)"
+        ],
+        "p2": [
+          "Urine bilirubin: Negative",
+          "Solubility: Lipid-soluble"
+        ],
+        "p3": [
+          "Acholuric jaundice",
+          "Albumin-bound UCB"
+        ]
+      }
+    },
+    {
+      "id": "G12",
+      "lo": 4,
+      "loTitle": "LO 4: Gilbert Syndrome",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Irinotecan",
+      "stem": "A 34-year-old man with incidentally diagnosed Gilbert syndrome requires systemic chemotherapy for metastatic colorectal adenocarcinoma. Which chemotherapeutic prodrug requires dose caution due to severe neutropenia and diarrhea in UGT1A1*28 homozygotes?",
+      "clue": "Its active topoisomerase I inhibitor metabolite (SN-38) is inactivated by glucuronidation via UGT1A1.",
+      "choices": [
+        "Irinotecan",
+        "5-Fluorouracil",
+        "Oxaliplatin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Irinotecan is converted to active SN-38, which must be glucuronidated by UGT1A1 for biliary excretion. Distractor exclusion: Trap: Gilbert syndrome itself needs no treatment; only avoid UGT1A1-cleared drugs like irinotecan and atazanavir (causes cosmetic jaundice).",
+      "secondOrderClue": "Patients with Gilbert syndrome (UGT1A1*28) accumulate SN-38, causing life-threatening myelosuppression and delayed diarrhea.",
+      "phase1Pearl": "Irinotecan is converted to active SN-38, which must be glucuronidated by UGT1A1 for biliary excretion.",
+      "phase2Hallmark": "Screen for UGT1A1*28 polymorphism prior to high-dose irinotecan regimens.",
+      "phase3Secret": "Reduce starting dose of irinotecan in homozygous UGT1A1*28 patients; otherwise provide reassurance.",
+      "dossierBullets": {
+        "p1": [
+          "Drug: Irinotecan (SN-38)",
+          "Enzyme: UGT1A1"
+        ],
+        "p2": [
+          "Toxicity: Neutropenia/diarrhea",
+          "Routine Tx: Reassurance"
+        ],
+        "p3": [
+          "UGT1A1*28 pharmacogenomics",
+          "Benign condition"
+        ]
+      }
+    },
+    {
+      "id": "G13",
+      "lo": 5,
+      "loTitle": "LO 5: Crigler-Najjar Syndrome (Type I & II)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Basal ganglia",
+      "stem": "A 4-day-old neonate develops severe jaundice (total bilirubin 28 mg/dL, direct 0.4 mg/dL), lethargy, high-pitched cry, and opisthotonos. Complete absence of UGT1A1 permits unconjugated bilirubin to deposit in which CNS structure?",
+      "clue": "Yellow staining of deep gray nuclei produces kernicterus with choreoathetosis and sensorineural deafness.",
+      "choices": [
+        "Basal ganglia",
+        "Cerebellar vermis",
+        "Substantia nigra only"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Crigler-Najjar Type I results from complete absence of UGT1A1 activity (AR); severe unconjugated bilirubin exceeds albumin binding capacity. Distractor exclusion: Trap: Type I does NOT respond to phenobarbital because zero functional UGT1A1 protein can be induced.",
+      "secondOrderClue": "Lipid-soluble free UCB crosses the immature blood-brain barrier and deposits in the basal ganglia and brainstem nuclei (kernicterus).",
+      "phase1Pearl": "Crigler-Najjar Type I results from complete absence of UGT1A1 activity (AR); severe unconjugated bilirubin exceeds albumin binding capacity.",
+      "phase2Hallmark": "Total bilirubin often > 20–30 mg/dL with > 95% unconjugated fraction; absent bilirubin glucuronides in bile.",
+      "phase3Secret": "Emergent exchange transfusion + intensive blue-light phototherapy; liver transplantation is the only curative therapy.",
+      "dossierBullets": {
+        "p1": [
+          "Type I: Absent UGT1A1",
+          "Target: Basal ganglia"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Recessive",
+          "Complication: Kernicterus"
+        ],
+        "p3": [
+          "Phenobarbital: NO response",
+          "Curative: Liver transplant"
+        ]
+      }
+    },
+    {
+      "id": "G14",
+      "lo": 5,
+      "loTitle": "LO 5: Crigler-Najjar Syndrome (Type I & II)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Crigler-Najjar Type II",
+      "stem": "A 6-year-old boy with lifelong persistent unconjugated hyperbilirubinemia (10–14 mg/dL) and no neurologic deficits receives a 2-week trial of phenobarbital, and his serum bilirubin drops by 60%. What does this therapeutic response confirm?",
+      "clue": "Phenobarbital induces hepatic microsomal enzyme transcription, which works only if some functional UGT1A1 exists.",
+      "choices": [
+        "Crigler-Najjar syndrome Type II (residual UGT1A1)",
+        "Crigler-Najjar syndrome Type I (absent UGT1A1)",
+        "Dubin-Johnson syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Crigler-Najjar Type II (Arias syndrome) has markedly reduced (~10%) rather than absent UGT1A1 activity. Distractor exclusion: Trap: Gilbert syndrome has UCB usually < 3 mg/dL; Type II ranges 6–20 mg/dL and responds dramatically to phenobarbital.",
+      "secondOrderClue": "Kernicterus is rare in Type II, and patients typically survive into adulthood with moderate jaundice.",
+      "phase1Pearl": "Crigler-Najjar Type II (Arias syndrome) has markedly reduced (~10%) rather than absent UGT1A1 activity.",
+      "phase2Hallmark": "Diagnostic hallmark: serum UCB drops > 25–30% following phenobarbital administration, and bile contains small amounts of bilirubin monoglucuronides.",
+      "phase3Secret": "Chronic low-dose phenobarbital maintains safe bilirubin levels and avoids phototherapy dependence.",
+      "dossierBullets": {
+        "p1": [
+          "Type II: ~10% UGT1A1",
+          "Response: Phenobarbital (+)"
+        ],
+        "p2": [
+          "Bilirubin: 6–20 mg/dL UCB",
+          "Bile: Monoglucuronides"
+        ],
+        "p3": [
+          "Phenobarbital inducible",
+          "Rare kernicterus"
+        ]
+      }
+    },
+    {
+      "id": "G15",
+      "lo": 5,
+      "loTitle": "LO 5: Crigler-Najjar Syndrome (Type I & II)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Photoisomerization of UCB",
+      "stem": "In Crigler-Najjar Type I, daily blue-light phototherapy (450–475 nm) reduces neurologic injury risk until liver transplantation. Phototherapy lowers serum bilirubin primarily by:",
+      "clue": "Phototherapy does NOT conjugate bilirubin; it alters its 3D configuration so it dissolves in water without glucuronidation.",
+      "choices": [
+        "Photoisomerizing UCB into water-soluble isomers for biliary/renal excretion",
+        "Stimulating hepatic UGT1A1 conjugation",
+        "Binding free bilirubin in the intestinal lumen"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Blue light converts insoluble 4Z,15Z-unconjugated bilirubin in skin capillaries into polar configurational/structural isomers (lumirubin). Distractor exclusion: Trap: Phototherapy does NOT increase UGT1A1 activity; high-yield board distinction!",
+      "secondOrderClue": "Water-soluble lumirubin is excreted directly into bile and urine without needing hepatic UGT1A1 conjugation.",
+      "phase1Pearl": "Blue light converts insoluble 4Z,15Z-unconjugated bilirubin in skin capillaries into polar configurational/structural isomers (lumirubin).",
+      "phase2Hallmark": "Combine with plasmapheresis or exchange transfusion during acute hyperbilirubinemic crises.",
+      "phase3Secret": "Bridge with 10–12 hr/day phototherapy and calcium phosphate supplementation until orthotopic liver transplantation.",
+      "dossierBullets": {
+        "p1": [
+          "Product: Lumirubin",
+          "Mechanism: Photoisomerization"
+        ],
+        "p2": [
+          "Wavelength: ~460 nm blue",
+          "Definitive Tx: Liver transplant"
+        ],
+        "p3": [
+          "Increases polarity",
+          "No conjugation needed"
+        ]
+      }
+    },
+    {
+      "id": "G16",
+      "lo": 6,
+      "loTitle": "LO 6: Dubin-Johnson & Rotor Syndromes",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "MRP2 canalicular defect",
+      "stem": "A 26-year-old woman develops asymptomatic jaundice while taking oral contraceptives. Labs show total bilirubin 4.2 mg/dL and direct bilirubin 3.1 mg/dL with normal AST/ALT/ALP. Defect in which canalicular transporter causes Dubin-Johnson syndrome?",
+      "clue": "Conjugated bilirubin is successfully made in the ER but cannot be pumped across the canalicular membrane into bile.",
+      "choices": [
+        "MRP2 (ABCC2) apical bilirubin exporter",
+        "OATP1B1/1B3 sinusoidal uptake transporter",
+        "BSEP bile salt export pump"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Dubin-Johnson syndrome is an autosomal recessive defect in the MRP2 (ABCC2) canalicular multispecific organic anion transporter. Distractor exclusion: Trap: Rotor syndrome is caused by biallelic mutations in OATP1B1 and OATP1B3 (impaired hepatic reuptake/storage), NOT MRP2.",
+      "secondOrderClue": "Estrogens/OCPs and pregnancy inhibit biliary transport and frequently unmask mild conjugated hyperbilirubinemia.",
+      "phase1Pearl": "Dubin-Johnson syndrome is an autosomal recessive defect in the MRP2 (ABCC2) canalicular multispecific organic anion transporter.",
+      "phase2Hallmark": "Predominantly conjugated (direct) hyperbilirubinemia (> 50%) with normal transaminases, normal ALP, and bilirubinuria.",
+      "phase3Secret": "Reassure patient; benign condition with normal life expectancy; discontinue estrogen-containing OCPs if cosmetic jaundice bothersome.",
+      "dossierBullets": {
+        "p1": [
+          "Gene: ABCC2 (MRP2)",
+          "Rotor: SLCO1B1/1B3"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Recessive",
+          "Type: Conjugated (Direct)"
+        ],
+        "p3": [
+          "Unmasked by OCPs/pregnancy",
+          "Normal AST/ALT/ALP"
+        ]
+      }
+    },
+    {
+      "id": "G17",
+      "lo": 6,
+      "loTitle": "LO 6: Dubin-Johnson & Rotor Syndromes",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Epinephrine metabolite pigment",
+      "stem": "During an unrelated laparoscopic cholecystectomy on a patient with Dubin-Johnson syndrome, the surgeon observes a striking, uniformly jet-black liver. Histopathology reveals coarse dark brown-black lysosomal granules in centrilobular hepatocytes due to:",
+      "clue": "Dark pigment is a melanin-like polymer of catecholamine byproducts trapped inside centrilobular lysosomes.",
+      "choices": [
+        "Impaired biliary excretion of epinephrine metabolites",
+        "Hemosiderin accumulation from iron overload",
+        "Lipofuscin wear-and-tear pigment from aging"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: MRP2 deficiency impairs canalicular excretion of epinephrine/catecholamine metabolites, which polymerize into dark lysosomal pigment. Distractor exclusion: Trap: Do not confuse Dubin-Johnson centrilobular pigment with hemochromatosis (Prussian blue positive) or Wilson copper (rhodanine positive).",
+      "secondOrderClue": "Gross appearance: \"Dark\" (black) liver — Dubin-Johnson = Dark; Rotor = Regular (normal liver color).",
+      "phase1Pearl": "MRP2 deficiency impairs canalicular excretion of epinephrine/catecholamine metabolites, which polymerize into dark lysosomal pigment.",
+      "phase2Hallmark": "Urinary coproporphyrin I accounts for > 80% of total urinary coproporphyrins in Dubin-Johnson (vs mild total increase in Rotor).",
+      "phase3Secret": "No biopsy is required if Dubin-Johnson is suspected noninvasively; entirely benign course.",
+      "dossierBullets": {
+        "p1": [
+          "Gross: Black / Dark liver",
+          "Pigment: Epinephrine metab."
+        ],
+        "p2": [
+          "Urine: >80% Coproporphyrin I",
+          "Rotor: Normal (\"Regular\") liver"
+        ],
+        "p3": [
+          "Dubin = Dark",
+          "Centrilobular granules"
+        ]
+      }
+    },
+    {
+      "id": "G18",
+      "lo": 6,
+      "loTitle": "LO 6: Dubin-Johnson & Rotor Syndromes",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Rotor syndrome; reassurance",
+      "stem": "A 21-year-old man has asymptomatic conjugated hyperbilirubinemia (direct bilirubin 2.8 mg/dL), normal AST/ALT/ALP, and bilirubinuria. A liver biopsy shows completely normal hepatocyte architecture without black pigment. What is the diagnosis and appropriate management?",
+      "clue": "Phenotypically identical to Dubin-Johnson clinically, except the liver lacks melanin-like discoloration (\"Regular\" liver).",
+      "choices": [
+        "Rotor syndrome; reassurance with no treatment",
+        "Dubin-Johnson syndrome; phenobarbital therapy",
+        "Primary biliary cholangitis; ursodeoxycholic acid"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rotor syndrome results from defective OATP1B1 and OATP1B3 transporters causing impaired hepatic storage/reuptake of conjugated bilirubin. Distractor exclusion: Trap: Cholestatic diseases (PBC, PSC) elevate alkaline phosphatase and GGT, whereas Rotor and Dubin-Johnson have normal ALP/GGT.",
+      "secondOrderClue": "Presents with fluctuating benign direct hyperbilirubinemia and bilirubinuria.",
+      "phase1Pearl": "Rotor syndrome results from defective OATP1B1 and OATP1B3 transporters causing impaired hepatic storage/reuptake of conjugated bilirubin.",
+      "phase2Hallmark": "Liver biopsy is completely normal (no black pigment); total urinary coproporphyrins are elevated without the > 80% isomer I predominance.",
+      "phase3Secret": "Reassure patient; no dietary changes, drugs, or surveillance required.",
+      "dossierBullets": {
+        "p1": [
+          "Defect: OATP1B1 / OATP1B3",
+          "Liver: Normal (\"Regular\")"
+        ],
+        "p2": [
+          "Inheritance: AR (digenic)",
+          "ALP / GGT: Normal"
+        ],
+        "p3": [
+          "Rotor = Regular liver",
+          "Direct hyperbilirubinemia"
+        ]
+      }
+    },
+    {
+      "id": "G19",
+      "lo": 7,
+      "loTitle": "LO 7: Wilson Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Biliary excretion & ceruloplasmin",
+      "stem": "A 17-year-old boy presents with acute hepatitis, hemolytic anemia, and new-onset dysarthria and resting tremor. Mutations in ATP7B on chromosome 13 cause copper accumulation primarily because hepatocytes fail to:",
+      "clue": "ATP7B is a Golgi/canalicular P-type ATPase responsible for both loading ceruloplasmin and exporting excess copper into bile.",
+      "choices": [
+        "Incorporate copper into apoceruloplasmin and excrete copper into bile",
+        "Absorb dietary copper across the duodenal brush border",
+        "Synthesize metallothionein inside enterocytes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ATP7B mutation (Chr 13, AR) blocks copper incorporation into apoceruloplasmin and prevents vesicular copper excretion into bile. Distractor exclusion: Trap: Serum total copper may actually be LOW or normal due to low ceruloplasmin, while FREE serum copper and URINE copper are high.",
+      "secondOrderClue": "Free copper generates hydroxyl radicals in hepatocytes → hepatitis/cirrhosis, then spills into blood → brain (basal ganglia), cornea, kidneys.",
+      "phase1Pearl": "ATP7B mutation (Chr 13, AR) blocks copper incorporation into apoceruloplasmin and prevents vesicular copper excretion into bile.",
+      "phase2Hallmark": "Low serum ceruloplasmin, elevated 24-hr urinary copper, Coombs-negative hemolytic anemia, and elevated hepatic copper content (> 250 µg/g).",
+      "phase3Secret": "Lifelong copper chelation (trientine or D-penicillamine) and/or zinc therapy; screen all first-degree relatives.",
+      "dossierBullets": {
+        "p1": [
+          "Gene: ATP7B (Chr 13)",
+          "Defects: Bile export + ceruloplasmin"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Recessive",
+          "Injury: Hydroxyl free radicals"
+        ],
+        "p3": [
+          "↓ Ceruloplasmin",
+          "↑ Urine copper"
+        ]
+      }
+    },
+    {
+      "id": "G20",
+      "lo": 7,
+      "loTitle": "LO 7: Wilson Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Descemet membrane; Fanconi",
+      "stem": "Slit-lamp examination of a 23-year-old woman with unexplained cirrhosis and dystonia reveals golden-brown rings encircling the peripheral cornea. In which corneal layer is copper deposited, and what associated renal tubular defect may occur?",
+      "clue": "Think \"D\" for Descemet membrane (Kayser-Fleischer) and proximal renal tubular wasting of glucose, amino acids, and phosphate.",
+      "choices": [
+        "Descemet membrane; Fanconi syndrome",
+        "Bowman layer; nephrogenic diabetes insipidus",
+        "Corneal stroma; Alport glomerulonephritis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Copper deposits in Descemet membrane of the peripheral cornea (Kayser-Fleischer rings), seen in > 95% of patients with neurologic Wilson disease. Distractor exclusion: Trap: Kayser-Fleischer rings may be absent in purely hepatic presentations (~50%), so absence does not rule out Wilson disease.",
+      "secondOrderClue": "Basal ganglia (lentiform nucleus: putamen & globus pallidus) degeneration causes dysarthria, tremor, parkinsonism, chorea, and psychiatric symptoms.",
+      "phase1Pearl": "Copper deposits in Descemet membrane of the peripheral cornea (Kayser-Fleischer rings), seen in > 95% of patients with neurologic Wilson disease.",
+      "phase2Hallmark": "Proximal tubular copper toxicity produces Fanconi syndrome (glycosuria, phosphaturia, aminoaciduria, type 2 RTA).",
+      "phase3Secret": "Liver biopsy with rhodanine or rubeanic acid stain demonstrates copper; quantitative hepatic copper is the gold standard.",
+      "dossierBullets": {
+        "p1": [
+          "Cornea: Descemet membrane",
+          "Brain: Basal ganglia (putamen)"
+        ],
+        "p2": [
+          "Renal: Fanconi syndrome",
+          "Stain: Rhodanine"
+        ],
+        "p3": [
+          "Kayser-Fleischer rings",
+          "Sunflower cataracts"
+        ]
+      }
+    },
+    {
+      "id": "G21",
+      "lo": 7,
+      "loTitle": "LO 7: Wilson Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Induces enterocyte metallothionein",
+      "stem": "A 19-year-old man is diagnosed with Wilson disease. He is started on oral zinc acetate alongside a copper chelator. How does oral zinc reduce systemic copper burden?",
+      "clue": "Metallothionein binds copper with higher affinity than zinc, sloughing trapped copper into the stool as enterocytes turn over.",
+      "choices": [
+        "Induces enterocyte metallothionein to trap copper and block intestinal absorption",
+        "Directly chelates free copper in the portal vein for renal excretion",
+        "Upregulates biliary MRP2 copper excretion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Zinc induces metallothionein synthesis in intestinal enterocytes; metallothionein sequesters dietary copper until enterocytes shed into feces. Distractor exclusion: Trap: Give vitamin B6 (pyridoxine) with D-penicillamine because penicillamine inactivates pyridoxal phosphate.",
+      "secondOrderClue": "D-penicillamine and trientine chelate systemic copper and promote urinary copper excretion (trientine has fewer side effects).",
+      "phase1Pearl": "Zinc induces metallothionein synthesis in intestinal enterocytes; metallothionein sequesters dietary copper until enterocytes shed into feces.",
+      "phase2Hallmark": "Monitor 24-hour urinary copper excretion and CBC/urinalysis (penicillamine can cause nephrotic syndrome, SLE-like rash, or marrow suppression).",
+      "phase3Secret": "Use chelators + zinc for symptomatic patients; zinc monotherapy suffices for presymptomatic siblings or maintenance. Acute fulminant Wilson requires liver transplant.",
+      "dossierBullets": {
+        "p1": [
+          "Zinc: ↑ Metallothionein",
+          "Chelators: Penicillamine/Trientine"
+        ],
+        "p2": [
+          "Cofactor with penicillamine: B6",
+          "Diet: Avoid shellfish/liver/nuts"
+        ],
+        "p3": [
+          "Enterocyte sloughing",
+          "Fulminant → Transplant"
+        ]
+      }
+    },
+    {
+      "id": "G22",
+      "lo": 8,
+      "loTitle": "LO 8: Hereditary Hemochromatosis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "↓ Hepcidin → ↑ Ferroportin",
+      "stem": "A 52-year-old man presents with fatigue, hyperpigmented skin, diabetes mellitus, and hepatomegaly. Homozygous C282Y mutation in the HFE gene on chromosome 6 leads to iron overload primarily due to:",
+      "clue": "Hepcidin is the master iron-blocking hormone; without it, duodenal basolateral iron export runs nonstop.",
+      "choices": [
+        "Decreased hepatic hepcidin synthesis and unchecked ferroportin-mediated iron absorption",
+        "Increased transferrin receptor degradation in hepatocytes",
+        "Impaired renal excretion of unbound serum iron"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Mutant HFE protein fails to sense transferrin saturation, causing inappropriately low hepatic hepcidin production. Distractor exclusion: Trap: Women present later (post-menopause) because physiologic menstruation provides regular iron loss.",
+      "secondOrderClue": "Low hepcidin leaves ferroportin active on duodenal enterocytes and macrophages, driving excessive intestinal iron absorption.",
+      "phase1Pearl": "Mutant HFE protein fails to sense transferrin saturation, causing inappropriately low hepatic hepcidin production.",
+      "phase2Hallmark": "Classic triad: cirrhosis + secondary diabetes mellitus + bronze skin pigmentation (\"bronze diabetes\") after > 20 g total body iron.",
+      "phase3Secret": "Screen first-degree relatives with transferrin saturation, ferritin, and HFE genotyping.",
+      "dossierBullets": {
+        "p1": [
+          "Gene: HFE C282Y (Chr 6)",
+          "Hormone: ↓ Hepcidin"
+        ],
+        "p2": [
+          "Transporter: ↑ Ferroportin",
+          "Inheritance: AR (low penetrance)"
+        ],
+        "p3": [
+          "\"Bronze diabetes\"",
+          "Men > Women (menses)"
+        ]
+      }
+    },
+    {
+      "id": "G23",
+      "lo": 8,
+      "loTitle": "LO 8: Hereditary Hemochromatosis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "↑ Ferritin, ↑ Fe, ↑ Sat, ↓ TIBC",
+      "stem": "A 54-year-old man with bronze skin and second/third MCP joint arthropathy undergoes liver biopsy. Histopathology shows golden-brown hepatocellular granules that stain intensely blue with Prussian blue. Which serum iron panel matches this diagnosis?",
+      "clue": "Total iron-binding capacity reflects unbound transferrin capacity, which drops when transferrin is heavily saturated.",
+      "choices": [
+        "↑ Ferritin, ↑ serum iron, ↑ transferrin saturation, ↓ TIBC",
+        "↓ Ferritin, ↓ serum iron, ↓ transferrin saturation, ↑ TIBC",
+        "↑ Ferritin, ↓ serum iron, ↓ transferrin saturation, ↓ TIBC"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Prussian blue stain differentiates iron/hemosiderin (bright blue) from brown lipofuscin (\"wear-and-tear\" lipid pigment). Distractor exclusion: Trap: Secondary hemochromatosis (repeated transfusions in β-thalassemia major) shows iron first in macrophages (Kupffer cells), whereas HFE starts in hepatocytes.",
+      "secondOrderClue": "Extrahepatic deposition causes restrictive or dilated cardiomyopathy, hypogonadism (pituitary/testicular), and calcium pyrophosphate (CPPD) pseudogout of MCP joints.",
+      "phase1Pearl": "Prussian blue stain differentiates iron/hemosiderin (bright blue) from brown lipofuscin (\"wear-and-tear\" lipid pigment).",
+      "phase2Hallmark": "Transferrin saturation > 45–50% is the earliest sensitive screening marker; ferritin > 1000 ng/mL predicts cirrhosis.",
+      "phase3Secret": "Screen cirrhotic patients every 6 months with liver ultrasound + AFP for hepatocellular carcinoma (leading cause of death).",
+      "dossierBullets": {
+        "p1": [
+          "Stain: Prussian blue (+)",
+          "Arthropathy: 2nd/3rd MCP (CPPD)"
+        ],
+        "p2": [
+          "Labs: ↑ Fe, ↑ Ferritin, ↓ TIBC",
+          "Heart: Dilated/restrictive CM"
+        ],
+        "p3": [
+          "HCC risk (↑ mortality)",
+          "Vibrio vulnificus risk"
+        ]
+      }
+    },
+    {
+      "id": "G24",
+      "lo": 8,
+      "loTitle": "LO 8: Hereditary Hemochromatosis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Therapeutic phlebotomy",
+      "stem": "A 49-year-old man with asymptomatic hereditary hemochromatosis has serum ferritin of 850 ng/mL and transferrin saturation of 78%. What is the first-line treatment to prevent progression to cirrhosis and cardiomyopathy?",
+      "clue": "Removing 500 mL of whole blood weekly directly depletes RBC hemoglobin iron stores safely and cheaply.",
+      "choices": [
+        "Scheduled therapeutic phlebotomy",
+        "Oral deferasirox chelation as first-line",
+        "Oral zinc supplementation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Each 500 mL unit of blood removes ~200–250 mg of iron, mobilizing hepatic iron stores for erythropoiesis. Distractor exclusion: Trap: Iron chelators (deferoxamine, deferasirox) are reserved for patients who cannot tolerate phlebotomy (e.g., severe anemia in β-thalassemia).",
+      "secondOrderClue": "Phlebotomy reverses early fibrosis, improves cardiac function and skin bronzing, though established cirrhosis and arthropathy often persist.",
+      "phase1Pearl": "Each 500 mL unit of blood removes ~200–250 mg of iron, mobilizing hepatic iron stores for erythropoiesis.",
+      "phase2Hallmark": "Target serum ferritin of 50–100 ng/mL during induction, followed by maintenance phlebotomy 2–4 times/year.",
+      "phase3Secret": "Advise avoiding raw shellfish (Vibrio vulnificus thrives in iron-rich serum), vitamin C supplements (↑ iron absorption), and alcohol.",
+      "dossierBullets": {
+        "p1": [
+          "1st-line Tx: Phlebotomy",
+          "2nd-line: Deferoxamine"
+        ],
+        "p2": [
+          "Target ferritin: 50–100",
+          "Avoid: Raw shellfish & Vit C"
+        ],
+        "p3": [
+          "Reverses early cardiac/skin",
+          "Screen for HCC"
+        ]
+      }
+    },
+    {
+      "id": "G25",
+      "lo": 9,
+      "loTitle": "LO 9: Alpha-1 Antitrypsin (AAT) Deficiency",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Misfolded AAT trapped in ER",
+      "stem": "A 35-year-old lifelong nonsmoker develops progressive dyspnea and elevated liver transaminases. He has the PiZZ genotype of SERPINA1. Why does liver cirrhosis occur in this condition even though lung injury is driven by enzyme deficiency?",
+      "clue": "Liver disease is a \"toxic gain-of-function\" retention defect, whereas lung disease is a \"loss-of-function\" protease imbalance.",
+      "choices": [
+        "Misfolded AAT protein polymerizes and aggregates inside hepatocyte endoplasmic reticulum",
+        "Unopposed neutrophil elastase digests hepatic sinusoidal endothelium",
+        "Excess AAT forms amyloid fibrils in the space of Disse"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The Z allele (Glu342Lys) causes conformational misfolding of AAT, preventing export from hepatocyte rough ER to the Golgi. Distractor exclusion: Trap: Null alleles produce NO AAT protein — they cause severe emphysema WITHOUT liver disease because nothing aggregates in the ER!",
+      "secondOrderClue": "Retained polymers trigger ER stress, hepatocyte apoptosis, neonatal cholestasis, and adult cirrhosis/HCC.",
+      "phase1Pearl": "The Z allele (Glu342Lys) causes conformational misfolding of AAT, preventing export from hepatocyte rough ER to the Golgi.",
+      "phase2Hallmark": "In alveoli, lack of circulating AAT leaves neutrophil elastase uninhibited, destroying alveolar walls → panacinar emphysema (predominantly lower lobes).",
+      "phase3Secret": "Strict smoking cessation is critical (tobacco smoke oxidizes residual AAT and recruits neutrophils).",
+      "dossierBullets": {
+        "p1": [
+          "Gene: SERPINA1 (Chr 14)",
+          "Genotype: PiZZ (codominant)"
+        ],
+        "p2": [
+          "Liver: ER polymerization",
+          "Lung: Unopposed elastase"
+        ],
+        "p3": [
+          "Panacinar emphysema (base)",
+          "Toxic gain vs loss of function"
+        ]
+      }
+    },
+    {
+      "id": "G26",
+      "lo": 9,
+      "loTitle": "LO 9: Alpha-1 Antitrypsin (AAT) Deficiency",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "PAS(+), diastase-resistant",
+      "stem": "A liver biopsy from a 4-month-old infant with prolonged conjugated hyperbilirubinemia and hepatomegaly reveals round, eosinophilic intracytoplasmic inclusions in periportal hepatocytes. Which special stain confirms alpha-1 antitrypsin deficiency?",
+      "clue": "Diastase digests glycogen, leaving behind the glycoprotein polymers stuck inside the ER.",
+      "choices": [
+        "PAS-positive, diastase-resistant globules",
+        "PAS-positive, diastase-sensitive glycogen",
+        "Congo red with apple-green birefringence"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: AAT is a glycoprotein, so retained ER polymers stain intensely magenta with Periodic acid-Schiff (PAS) and resist diastase digestion. Distractor exclusion: Trap: Glycogen storage diseases are PAS-positive and diastase-SENSITIVE.",
+      "secondOrderClue": "Presents in infancy as prolonged neonatal cholestasis/hepatitis or in young adults as cryptogenic cirrhosis.",
+      "phase1Pearl": "AAT is a glycoprotein, so retained ER polymers stain intensely magenta with Periodic acid-Schiff (PAS) and resist diastase digestion.",
+      "phase2Hallmark": "Serum protein electrophoresis (SPEP) shows a flat or absent α1-globulin peak; confirm with serum AAT level and Pi phenotype/genotyping.",
+      "phase3Secret": "Avoid alcohol and hepatotoxins; monitor for portal hypertension and hepatocellular carcinoma.",
+      "dossierBullets": {
+        "p1": [
+          "Biopsy: PAS(+) diastase-resist.",
+          "SPEP: ↓ α1-globulin band"
+        ],
+        "p2": [
+          "Location: Periportal hepatocytes",
+          "Inheritance: Codominant"
+        ],
+        "p3": [
+          "Pink ER globules",
+          "Nonsmoker emphysema + liver"
+        ]
+      }
+    },
+    {
+      "id": "G27",
+      "lo": 9,
+      "loTitle": "LO 9: Alpha-1 Antitrypsin (AAT) Deficiency",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Protects lungs, not liver",
+      "stem": "A 38-year-old PiZZ patient with severe panacinar emphysema (FEV1 42% predicted) and compensated cirrhosis asks about IV pooled human alpha-1 antitrypsin augmentation therapy. What is the clinical effect of IV AAT augmentation?",
+      "clue": "Adding exogenous circulating protein restores antiprotease defense in alveoli, but cannot extract trapped polymers from hepatocytes.",
+      "choices": [
+        "Slows progression of pulmonary emphysema, but does NOT treat liver disease",
+        "Clears misfolded AAT polymers from hepatocyte ER",
+        "Reverses established hepatic cirrhosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Exogenous IV AAT restores serum antiprotease levels (> 11 µM) to protect alveolar elastin from neutrophil elastase. Distractor exclusion: Trap: Only orthotopic liver transplantation cures the hepatic defect (and restores normal PiMM circulating AAT).",
+      "secondOrderClue": "Liver injury is driven by intracellular polymer retention, so circulating AAT infusion has zero benefit on hepatic fibrosis.",
+      "phase1Pearl": "Exogenous IV AAT restores serum antiprotease levels (> 11 µM) to protect alveolar elastin from neutrophil elastase.",
+      "phase2Hallmark": "Baseline PFTs, HRCT chest (basilar hyperlucency), and hepatic elastography/ultrasound guide care.",
+      "phase3Secret": "Offer smoking cessation, bronchodilators, hepatitis A/B vaccination, and IV AAT augmentation for qualifying emphysema.",
+      "dossierBullets": {
+        "p1": [
+          "IV AAT: Lung benefit only",
+          "Liver cure: Transplant"
+        ],
+        "p2": [
+          "Genotype: PiZZ",
+          "Prophylaxis: Hep A/B vaccines"
+        ],
+        "p3": [
+          "Does NOT clear ER globules",
+          "Smoking abstinence mandatory"
+        ]
+      }
+    },
+    {
+      "id": "G28",
+      "lo": 10,
+      "loTitle": "LO 10: FAP & Variants (Gardner, Turcot)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "β-catenin / WNT activation",
+      "stem": "A 19-year-old man undergoes colonoscopy after his father died of colon cancer at age 38 and is found to have > 1,000 colonic adenomas. Germline loss of one APC allele on chromosome 5q21 followed by somatic loss of the second allele triggers colorectal tumorigenesis via:",
+      "clue": "APC normally forms a destruction complex that phosphorylates and degrades β-catenin.",
+      "choices": [
+        "Constitutive β-catenin / WNT pathway activation",
+        "Loss of DNA mismatch repair enzymes",
+        "Constitutive RAS-MAPK activation alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: APC is a tumor suppressor gene on Chr 5q21-q22; two-hit inactivation prevents degradation of β-catenin. Distractor exclusion: Trap: Remember \"AK-53\" — APC first, KRAS second, TP53 last (with COX-2 upregulation).",
+      "secondOrderClue": "Accumulated β-catenin translocates to the nucleus, driving MYC and cyclin D1 transcription and adenoma proliferation.",
+      "phase1Pearl": "APC is a tumor suppressor gene on Chr 5q21-q22; two-hit inactivation prevents degradation of β-catenin.",
+      "phase2Hallmark": "Classic adenoma-carcinoma sequence: Loss of APC (colon at risk) → KRAS mutation (adenoma) → TP53 / DCC/SMAD4 loss + COX-2 overexpression (carcinoma).",
+      "phase3Secret": "Prophylactic total proctocolectomy is required because nearly 100% progress to colorectal cancer by age 40.",
+      "dossierBullets": {
+        "p1": [
+          "Gene: APC (Chr 5q21)",
+          "Pathway: β-catenin / WNT"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Dominant",
+          "Model: Knudson 2-hit"
+        ],
+        "p3": [
+          ">100–1,000 polyps (rectum+)",
+          "100% CRC without colectomy"
+        ]
+      }
+    },
+    {
+      "id": "G29",
+      "lo": 10,
+      "loTitle": "LO 10: FAP & Variants (Gardner, Turcot)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Gardner syndrome",
+      "stem": "A 22-year-old man with hundreds of colonic adenomatous polyps presents with a painless hard bony mass on the mandible, impacted supernumerary teeth, a retroperitoneal desmoid tumor, and congenital hypertrophy of the retinal pigment epithelium (CHRPE). Which syndrome is this?",
+      "clue": "Same APC gene mutation as FAP, plus benign skull/jaw osteomas and aggressive fibromatosis.",
+      "choices": [
+        "Gardner syndrome",
+        "Turcot syndrome",
+        "Peutz-Jeghers syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gardner syndrome is an allelic variant of FAP (APC mutation on 5q21) with prominent extracolonic mesenchymal and ocular findings. Distractor exclusion: Trap: Desmoid tumors are histologically benign myofibroblastic proliferations, yet locally invasive and a leading cause of morbidity post-colectomy.",
+      "secondOrderClue": "Key findings: skull/mandible osteomas, epidermal cysts, supernumerary teeth, retroperitoneal desmoid tumors (fibromatosis), and CHRPE.",
+      "phase1Pearl": "Gardner syndrome is an allelic variant of FAP (APC mutation on 5q21) with prominent extracolonic mesenchymal and ocular findings.",
+      "phase2Hallmark": "Turcot syndrome combines FAP (or Lynch) with malignant CNS tumors (\"Turcot = Turban\"): medulloblastoma in FAP, glioblastoma in Lynch.",
+      "phase3Secret": "Upper GI surveillance (EGD) is also required due to high risk of duodenal/ampullary adenocarcinomas (2nd leading cause of cancer death in FAP).",
+      "dossierBullets": {
+        "p1": [
+          "Gardner: FAP + Osteomas/Desmoids",
+          "Turcot: FAP + CNS tumor"
+        ],
+        "p2": [
+          "Eye finding: CHRPE",
+          "Gene: APC (5q21)"
+        ],
+        "p3": [
+          "Mandibular osteomas",
+          "Supernumerary teeth"
+        ]
+      }
+    },
+    {
+      "id": "G30",
+      "lo": 10,
+      "loTitle": "LO 10: FAP & Variants (Gardner, Turcot)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Screen age 10–12; colectomy",
+      "stem": "Genetic testing confirms a pathogenic APC mutation in an asymptomatic 12-year-old girl whose mother has FAP. What is the recommended surveillance and definitive surgical strategy?",
+      "clue": "Polyps emerge around puberty and always involve the rectum, progressing inexorably to carcinoma by age 40.",
+      "choices": [
+        "Annual flexible sigmoidoscopy/colonoscopy starting age 10–12; prophylactic colectomy",
+        "Colonoscopy starting at age 40; segmentectomy if cancer develops",
+        "Capsule endoscopy only; NSAID monotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because FAP produces hundreds to thousands of adenomas pancolonically (including rectum) after puberty, endoscopic polypectomy cannot keep pace. Distractor exclusion: Trap: Celecoxib/sulindac/aspirin reduce polyp number, but NEVER replace prophylactic colectomy.",
+      "secondOrderClue": "Without surgery, ~100% of patients develop colorectal adenocarcinoma by age 35–40.",
+      "phase1Pearl": "Because FAP produces hundreds to thousands of adenomas pancolonically (including rectum) after puberty, endoscopic polypectomy cannot keep pace.",
+      "phase2Hallmark": "Perform annual screening starting at age 10–12; once dense polyposis appears, proceed to total proctocolectomy with ileal pouch-anal anastomosis (IPAA).",
+      "phase3Secret": "Continue post-colectomy upper EGD surveillance for duodenal/periampullary polyps and monitor thyroid.",
+      "dossierBullets": {
+        "p1": [
+          "Screen: Age 10–12 (annual)",
+          "Definitive: Proctocolectomy"
+        ],
+        "p2": [
+          "CRC risk: ~100% by age 40",
+          "2nd malignancy: Duodenal/ampullary"
+        ],
+        "p3": [
+          "Always involves rectum",
+          "NSAIDs = adjunct only"
+        ]
+      }
+    },
+    {
+      "id": "G31",
+      "lo": 11,
+      "loTitle": "LO 11: Lynch Syndrome (HNPCC)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "DNA mismatch repair (MMR)",
+      "stem": "A 39-year-old woman is diagnosed with cecal adenocarcinoma; her mother had endometrial cancer at age 46. Tumor DNA reveals insertion/deletion length variations in noncoding dinucleotide repeats. Mutation in which DNA repair pathway underlies Lynch syndrome?",
+      "clue": "Defective proofreading of slippage errors in short tandem repeats creates microsatellite instability (MSI-high).",
+      "choices": [
+        "DNA mismatch repair (MLH1, MSH2, MSH6, PMS2)",
+        "Nucleotide excision repair (XP genes)",
+        "Base excision repair (MUTYH)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lynch syndrome (HNPCC) is an autosomal dominant disorder caused by germline mutations in DNA mismatch repair genes (most commonly MLH1 or MSH2). Distractor exclusion: Trap: MUTYH-associated polyposis is autosomal RECESSIVE base-excision repair deficiency causing multiple polyps; Lynch is AD with few/no polyps.",
+      "secondOrderClue": "Microsatellites are short repeating noncoding DNA sequences; MMR loss causes microsatellite instability (MSI) and rapid adenoma-to-carcinoma progression.",
+      "phase1Pearl": "Lynch syndrome (HNPCC) is an autosomal dominant disorder caused by germline mutations in DNA mismatch repair genes (most commonly MLH1 or MSH2).",
+      "phase2Hallmark": "~80% lifetime risk of CRC, classically right-sided (proximal colon: cecum/ascending) without extensive polyposis.",
+      "phase3Secret": "Perform universal tumor testing (MMR IHC or MSI PCR) on all newly diagnosed colorectal and endometrial cancers.",
+      "dossierBullets": {
+        "p1": [
+          "Genes: MLH1, MSH2, MSH6, PMS2",
+          "Hallmark: MSI-high"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Dominant",
+          "Site: Proximal (right) colon"
+        ],
+        "p3": [
+          "\"Merrill Lynch has CEOs\"",
+          "De novo / rapid progression"
+        ]
+      }
+    },
+    {
+      "id": "G32",
+      "lo": 11,
+      "loTitle": "LO 11: Lynch Syndrome (HNPCC)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Endometrial, ovarian, skin",
+      "stem": "A 44-year-old man with right-sided colon cancer has a family history meeting Amsterdam II criteria. Besides colorectal carcinoma, patients with Lynch syndrome carry the highest extracolonic risk for which malignancies?",
+      "clue": "Use the classic mnemonic: \"Merrill Lynch has CEOs\" — Colon, Endometrial, Ovarian, Skin (Muir-Torre).",
+      "choices": [
+        "Endometrial, ovarian, and sebaceous skin cancers",
+        "Medulloblastoma and mandibular osteomas",
+        "Thyroid medullary carcinoma and pheochromocytoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Loss of MMR proteins increases mutation rates in hormone-responsive epithelia (endometrium, ovary) and GI/urothelial tracts. Distractor exclusion: Trap: Right-sided colon cancer presents with occult bleeding and iron-deficiency anemia (not left-sided \"apple-core\" obstruction).",
+      "secondOrderClue": "Endometrial cancer is the most common extracolonic malignancy in women with Lynch syndrome (~40–60% lifetime risk).",
+      "phase1Pearl": "Loss of MMR proteins increases mutation rates in hormone-responsive epithelia (endometrium, ovary) and GI/urothelial tracts.",
+      "phase2Hallmark": "Histology of Lynch CRCs often shows mucinous, signet-ring, or medullary patterns with prominent tumor-infiltrating lymphocytes (\"Crohn-like\" reaction).",
+      "phase3Secret": "Muir-Torre variant features sebaceous adenomas/carcinomas and keratoacanthomas alongside visceral Lynch tumors.",
+      "dossierBullets": {
+        "p1": [
+          "Extracolonic: Endometrial, Ovarian",
+          "Variant: Muir-Torre (sebaceous)"
+        ],
+        "p2": [
+          "Presentation: Fe-def. anemia",
+          "Histology: Mucinous + TILs"
+        ],
+        "p3": [
+          "Proximal colon always involved",
+          "Amsterdam II / Bethesda"
+        ]
+      }
+    },
+    {
+      "id": "G33",
+      "lo": 11,
+      "loTitle": "LO 11: Lynch Syndrome (HNPCC)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "q1–2 yr colonoscopy; PD-1 inhibitors",
+      "stem": "A 24-year-old woman tests positive for a familial MSH2 mutation. Which surveillance schedule and targeted systemic therapy (if metastatic MSI-H cancer develops) are indicated?",
+      "clue": "MSI-high tumors accumulate massive neoantigen loads, making them highly immunogenic to pembrolizumab/nivolumab.",
+      "choices": [
+        "Colonoscopy every 1–2 years starting age 20–25; PD-1 checkpoint inhibitors",
+        "Colonoscopy every 10 years starting age 45; anti-EGFR alone",
+        "Prophylactic total colectomy at age 15; methotrexate"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because carcinomas develop rapidly from flat/serrated lesions in Lynch syndrome, standard 10-year intervals miss interval cancers. Distractor exclusion: Trap: Unlike FAP, routine prophylactic colectomy before cancer develops is NOT standard in Lynch syndrome if surveillance is feasible.",
+      "secondOrderClue": "MSI-H tumors express abundant frameshift neoantigens and attract CD8+ T cells, predicting robust response to PD-1 blockade (pembrolizumab).",
+      "phase1Pearl": "Because carcinomas develop rapidly from flat/serrated lesions in Lynch syndrome, standard 10-year intervals miss interval cancers.",
+      "phase2Hallmark": "Screen with colonoscopy every 1–2 years starting age 20–25 (or 2–5 years before youngest affected relative) + consider prophylactic hysterectomy/BSO after childbearing.",
+      "phase3Secret": "Daily aspirin chemoprevention (CAPP2) reduces CRC incidence in Lynch carriers.",
+      "dossierBullets": {
+        "p1": [
+          "Scope: q1–2 yr @ age 20–25",
+          "Targeted: Pembrolizumab (PD-1)"
+        ],
+        "p2": [
+          "GYN: Hysterectomy/BSO option",
+          "Chemoprev: Aspirin"
+        ],
+        "p3": [
+          "High neoantigen load",
+          "NO mandatory colectomy"
+        ]
+      }
+    },
+    {
+      "id": "G34",
+      "lo": 12,
+      "loTitle": "LO 12: Peutz-Jeghers & Juvenile Polyposis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "STK11 (LKB1) on Chr 19",
+      "stem": "A 14-year-old boy presents with colicky abdominal pain from jejunal intussusception and dark bluish-black macules on his lips and buccal mucosa. Resected polyps demonstrate branching bundles of smooth muscle (\"arborization\"). Which gene is mutated?",
+      "clue": "Tumor suppressor kinase regulating AMPK and mTOR polarity; causes hamartomatous GI polyps throughout the entire tract.",
+      "choices": [
+        "STK11 (LKB1) serine/threonine kinase on chromosome 19",
+        "SMAD4 / BMPR1A in the TGF-β pathway",
+        "APC tumor suppressor on chromosome 5"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Peutz-Jeghers syndrome is an autosomal dominant mutation in STK11 (LKB1) on chromosome 19p13.3. Distractor exclusion: Trap: Although individual Peutz-Jeghers polyps are benign hamartomas, patients have markedly ↑ lifetime risk of GI, breast, pancreatic, and gonadal cancers.",
+      "secondOrderClue": "Characterized by multiple hamartomatous polyps throughout the GI tract (small bowel > colon > stomach) and hyperpigmented mucocutaneous macules.",
+      "phase1Pearl": "Peutz-Jeghers syndrome is an autosomal dominant mutation in STK11 (LKB1) on chromosome 19p13.3.",
+      "phase2Hallmark": "Histology shows classic arborizing smooth muscle core (\"tree-branching\") derived from muscularis mucosae extending into normal-appearing epithelium.",
+      "phase3Secret": "Screen with upper/lower endoscopy and video capsule endoscopy/MR enterography to remove large polyps before intussusception.",
+      "dossierBullets": {
+        "p1": [
+          "Gene: STK11 / LKB1 (Chr 19)",
+          "Histology: Smooth muscle arborization"
+        ],
+        "p2": [
+          "Inheritance: Autosomal Dominant",
+          "Site: Small bowel (jejunum)"
+        ],
+        "p3": [
+          "Lip/buccal freckling",
+          "Intussusception lead point"
+        ]
+      }
+    },
+    {
+      "id": "G35",
+      "lo": 12,
+      "loTitle": "LO 12: Peutz-Jeghers & Juvenile Polyposis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Sporadic juvenile polyp",
+      "stem": "A 4-year-old boy presents with painless bright red rectal bleeding and a prolapsing polypoid mass. Histology shows a solitary pedunculated polyp with dilated, mucus-filled cystic glands and an inflamed edematous lamina propria without smooth muscle arborization. What is this lesion?",
+      "clue": "A solitary retention polyp in a child < 5 years old has no malignant potential, unlike Juvenile Polyposis Syndrome.",
+      "choices": [
+        "Sporadic juvenile retention polyp (hamartoma)",
+        "Tubulovillous adenoma",
+        "Hyperplastic serrated polyp"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Solitary juvenile polyps are sporadic hamartomas arising in children < 5 years, most commonly in the rectum (~80%). Distractor exclusion: Trap: A single sporadic juvenile polyp is benign, whereas Juvenile Polyposis Syndrome (SMAD4/BMPR1A) is premalignant and may coexist with HHT.",
+      "secondOrderClue": "Juvenile Polyposis Syndrome (AD; SMAD4 or BMPR1A mutations in TGF-β signaling) features ≥ 5 juvenile polyps throughout GI tract and carries high CRC risk.",
+      "phase1Pearl": "Solitary juvenile polyps are sporadic hamartomas arising in children < 5 years, most commonly in the rectum (~80%).",
+      "phase2Hallmark": "Microscopy: cystically dilated mucus-filled glands (\"retention cysts\") surrounded by edematous, inflamed lamina propria.",
+      "phase3Secret": "Perform complete colonoscopy if > 1 juvenile polyp is found or if family history suggests Juvenile Polyposis Syndrome.",
+      "dossierBullets": {
+        "p1": [
+          "Syndrome genes: SMAD4 / BMPR1A",
+          "Pathway: TGF-β signaling"
+        ],
+        "p2": [
+          "Sporadic: Solitary rectal (<5 yo)",
+          "Histology: Cystic mucus glands"
+        ],
+        "p3": [
+          "No muscle arborization",
+          "SMAD4 → HHT overlap"
+        ]
+      }
+    },
+    {
+      "id": "G36",
+      "lo": 12,
+      "loTitle": "LO 12: Peutz-Jeghers & Juvenile Polyposis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Breast, pancreas, GYN screening",
+      "stem": "A 21-year-old woman with confirmed Peutz-Jeghers syndrome has her small bowel polyps resected. Beyond colorectal and gastric screening, which extraintestinal cancer surveillance is essential due to STK11 loss?",
+      "clue": "Remember the associated ovarian sex cord tumors with annular tubules (SCTAT) and Sertoli cell tumors in males.",
+      "choices": [
+        "Breast, pancreatic, and gynecologic (ovarian/cervical) screening",
+        "Medullary thyroid and parathyroid screening",
+        "Renal cell carcinoma and cerebellar hemangioblastoma screening"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: STK11 loss predisposes to epithelial malignancies outside the GI tract: breast (up to 50%), pancreas (11–36%), and gynecologic organs. Distractor exclusion: Trap: Do not confuse Peutz-Jeghers with MEN2 (medullary thyroid/pheo) or VHL (RCC/hemangioblastoma).",
+      "secondOrderClue": "Females develop ovarian sex cord tumors with annular tubules (SCTAT) and adenoma malignum of cervix; males develop calcifying Sertoli cell tumors.",
+      "phase1Pearl": "STK11 loss predisposes to epithelial malignancies outside the GI tract: breast (up to 50%), pancreas (11–36%), and gynecologic organs.",
+      "phase2Hallmark": "Lip/oral pigmentation often fades after puberty, whereas genital/palmar macules and GI polyp risk persist.",
+      "phase3Secret": "Perform annual clinical breast exam/MRI, regular EGD/colonoscopy + capsule endoscopy, and pelvic/pancreatic surveillance.",
+      "dossierBullets": {
+        "p1": [
+          "Cancers: Breast, Pancreas, CRC",
+          "Gonadal: SCTAT / Sertoli"
+        ],
+        "p2": [
+          "GI Tx: Polypectomy > 1–1.5 cm",
+          "Pigment: Lips/oral/digits"
+        ],
+        "p3": [
+          "Pigment fades with age",
+          "High pancreatic cancer risk"
+        ]
+      }
+    },
+    {
+      "id": "G37",
+      "lo": 13,
+      "loTitle": "LO 13: Abetalipoproteinemia",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "ApoB-48 and ApoB-100",
+      "stem": "A 4-month-old infant presents with foul-smelling greasy stools and failure to thrive. Mutations in MTTP (microsomal triglyceride transfer protein) prevent assembly and secretion of lipoproteins containing which apolipoproteins?",
+      "clue": "MTTP loads triglycerides onto nascent chylomicrons in enterocytes and nascent VLDL in hepatocytes.",
+      "choices": [
+        "ApoB-48 and ApoB-100",
+        "ApoA-I and ApoC-II",
+        "ApoE and ApoB-100 only"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Abetalipoproteinemia (Bassen-Kornzweig syndrome, AR) is caused by MTTP mutation, blocking lipidation of ApoB-48 (enterocytes) and ApoB-100 (liver). Distractor exclusion: Trap: Familial hypercholesterolemia involves defective LDL receptors (↑↑ LDL), whereas abetalipoproteinemia has virtually ZERO LDL/VLDL/chylomicrons.",
+      "secondOrderClue": "Unlipidated ApoB undergoes rapid degradation, resulting in absent chylomicrons, VLDL, and LDL in plasma.",
+      "phase1Pearl": "Abetalipoproteinemia (Bassen-Kornzweig syndrome, AR) is caused by MTTP mutation, blocking lipidation of ApoB-48 (enterocytes) and ApoB-100 (liver).",
+      "phase2Hallmark": "Long-chain dietary fatty acids cannot exit enterocytes into lacteals, causing severe steatorrhea and malabsorption of vitamins A, D, E, and K.",
+      "phase3Secret": "Restrict long-chain fats and supplement medium-chain triglycerides (MCTs) + massive doses of vitamin E and ADEK.",
+      "dossierBullets": {
+        "p1": [
+          "Gene: MTTP (AR)",
+          "Missing: ApoB-48 & ApoB-100"
+        ],
+        "p2": [
+          "Absent: Chylomicrons, VLDL, LDL",
+          "Serum TG/Chol: Extremely low"
+        ],
+        "p3": [
+          "Severe fat malabsorption",
+          "Vit E deficiency → neuro"
+        ]
+      }
+    },
+    {
+      "id": "G38",
+      "lo": 13,
+      "loTitle": "LO 13: Abetalipoproteinemia",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Lipid-laden enterocytes + acanthocytes",
+      "stem": "An endoscopic duodenal biopsy and peripheral blood smear are obtained in an infant with abetalipoproteinemia. Which classic combination of histologic and hematologic findings will be observed?",
+      "clue": "Triglycerides stay trapped inside absorptive epithelial cells, while altered membrane cholesterol/phospholipid ratios give RBCs spiky projections.",
+      "choices": [
+        "Lipid-laden clear enterocytes and acanthocytes (thorny RBCs)",
+        "PAS-positive foamy macrophages and target cells",
+        "Villous atrophy with intraepithelial lymphocytes and Howell-Jolly bodies"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Enterocytes absorb monoglycerides and free fatty acids normally, re-esterify them to triglycerides, but cannot package chylomicrons → foamy/clear cytoplasm. Distractor exclusion: Trap: Whipple disease shows PAS-positive foamy MACROPHAGES in the lamina propria, whereas abetalipoproteinemia shows lipid-filled ENTEROCYTES.",
+      "secondOrderClue": "Abnormal plasma lipid composition alters erythrocyte membrane fluidity, creating acanthocytes (\"spur cells\" with irregular thorny projections).",
+      "phase1Pearl": "Enterocytes absorb monoglycerides and free fatty acids normally, re-esterify them to triglycerides, but cannot package chylomicrons → foamy/clear cytoplasm.",
+      "phase2Hallmark": "Serum cholesterol < 50 mg/dL, undetectable triglycerides, prolonged PT/INR (vit K deficiency), and low vitamin E levels.",
+      "phase3Secret": "Early vitamin E supplementation prevents irreversible posterior column/spinocerebellar demyelination.",
+      "dossierBullets": {
+        "p1": [
+          "Biopsy: Clear lipid enterocytes",
+          "Smear: Acanthocytes"
+        ],
+        "p2": [
+          "Labs: ↓↓ Cholesterol & TG",
+          "Vitamins: ↓↓ A, D, E, K"
+        ],
+        "p3": [
+          "Spur cells",
+          "Normal villous architecture"
+        ]
+      }
+    },
+    {
+      "id": "G39",
+      "lo": 13,
+      "loTitle": "LO 13: Abetalipoproteinemia",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "MCTs + high-dose ADEK",
+      "stem": "An adolescent with untreated abetalipoproteinemia develops progressive spinocerebellar ataxia, loss of proprioception, and night blindness with pigmentary retinopathy. Which dietary fat and vitamin regimen prevents these sequelae?",
+      "clue": "Medium-chain fatty acids bypass chylomicron packaging and enter the portal venous system directly bound to albumin.",
+      "choices": [
+        "Medium-chain triglycerides (MCTs) + high-dose vitamins E, A, D, and K",
+        "High long-chain polyunsaturated fat diet + vitamin B12",
+        "Strict gluten-free diet + pancreatic enzymes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vitamin E deficiency causes oxidative free-radical damage to spinocerebellar tracts, dorsal columns, and peripheral nerves (mimics Friedreich ataxia). Distractor exclusion: Trap: High-dose oral vitamin E (100–300 mg/kg/day) can still be partially absorbed via portal/non-chylomicron routes and halts neurologic progression.",
+      "secondOrderClue": "Combined vitamin A and E deficiency induces progressive atypical retinitis pigmentosa leading to night blindness and vision loss.",
+      "phase1Pearl": "Vitamin E deficiency causes oxidative free-radical damage to spinocerebellar tracts, dorsal columns, and peripheral nerves (mimics Friedreich ataxia).",
+      "phase2Hallmark": "MCTs (6–12 carbons) diffuse directly from enterocytes into portal capillaries without requiring MTTP or chylomicrons.",
+      "phase3Secret": "Implement low long-chain fat diet, MCT oil supplementation, and lifelong high-dose ADEK monitoring.",
+      "dossierBullets": {
+        "p1": [
+          "Fat source: MCTs (portal blood)",
+          "Key neuro vitamin: Vitamin E"
+        ],
+        "p2": [
+          "Eye: Retinitis pigmentosa (A/E)",
+          "Cord: Spinocerebellar + dorsal"
+        ],
+        "p3": [
+          "Mimics Friedreich ataxia",
+          "Bypasses lymphatics"
+        ]
+      }
+    },
+    {
+      "id": "G40",
+      "lo": 14,
+      "loTitle": "LO 14: Cystic Fibrosis GI Manifestations",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Misfolded CFTR fails trafficking",
+      "stem": "A newborn with cystic fibrosis fails to pass meconium within 48 hours and develops bilious vomiting and abdominal distension. The ΔF508 mutation in CFTR on chromosome 7 causes thick inspissated GI secretions because:",
+      "clue": "Phe508 deletion prevents proper protein folding in the ER, leading to proteasomal degradation before reaching the cell membrane.",
+      "choices": [
+        "Misfolded CFTR fails ER quality-control trafficking, reducing apical Cl- and H2O secretion",
+        "Hyperactive CFTR pumps excess bicarbonate into the pancreatic duct",
+        "Defective ENaC channels block sodium absorption in the colon"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: CFTR (Chr 7, AR) encodes an ATP-gated Cl- channel. ΔF508 causes protein misfolding → ER retention/degradation → absent apical CFTR. Distractor exclusion: Trap: CFTR is an ion channel misfolding defect in ΔF508 (Class II), not a primary structural enzyme defect.",
+      "secondOrderClue": "In airway/GI/pancreatic ducts, ↓ Cl- & HCO3- secretion + compensatory ↑ ENaC Na+ and H2O reabsorption dehydrates mucus.",
+      "phase1Pearl": "CFTR (Chr 7, AR) encodes an ATP-gated Cl- channel. ΔF508 causes protein misfolding → ER retention/degradation → absent apical CFTR.",
+      "phase2Hallmark": "In sweat glands (opposite direction), CFTR fails to reabsorb luminal Cl- → elevated sweat Cl- (> 60 mEq/L).",
+      "phase3Secret": "Use hyperosmolar contrast enema (Gastrografin) to relieve uncomplicated meconium ileus; correct electrolytes.",
+      "dossierBullets": {
+        "p1": [
+          "Gene: CFTR ΔF508 (Chr 7)",
+          "Defect: Misfolding/ER retention"
+        ],
+        "p2": [
+          "GI/Lung: ↓ Cl- secretion",
+          "Sweat: ↓ Cl- reabsorption"
+        ],
+        "p3": [
+          "Meconium ileus in neonate",
+          "↑ ENaC → dehydrated mucus"
+        ]
+      }
+    },
+    {
+      "id": "G41",
+      "lo": 14,
+      "loTitle": "LO 14: Cystic Fibrosis GI Manifestations",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "↑ IRT, ↓ elastase, sweat Cl- >60",
+      "stem": "A 2-year-old boy with recurrent sinopulmonary infections and bulky, foul-smelling floating stools undergoes evaluation. Which combination of newborn screen, stool marker, and sweat test confirms CF pancreatic insufficiency?",
+      "clue": "Plugged pancreatic ducts leak trypsinogen into neonatal blood early, while chronic autodigestion destroys exocrine acini later.",
+      "choices": [
+        "↑ Immunoreactive trypsinogen (IRT), ↓ fecal elastase, sweat Cl- > 60 mEq/L",
+        "↓ IRT, ↑ fecal elastase, sweat Cl- < 30 mEq/L",
+        "↑ Anti-tTG IgA, normal fecal elastase, ↑ H2 breath test"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Thick mucus plugs pancreatic ducts early in life, causing back-leak of immunoreactive trypsinogen (IRT) into blood (newborn screen). Distractor exclusion: Trap: D-xylose absorption test is NORMAL in pancreatic insufficiency (intact intestinal mucosa), whereas it is ABNORMAL in celiac disease.",
+      "secondOrderClue": "Ongoing acinar atrophy and fibrosis cause exocrine pancreatic insufficiency (steatorrhea, failure to thrive, ADEK deficiency, rectal prolapse).",
+      "phase1Pearl": "Thick mucus plugs pancreatic ducts early in life, causing back-leak of immunoreactive trypsinogen (IRT) into blood (newborn screen).",
+      "phase2Hallmark": "Plugged intrahepatic bile canaliculi can also cause focal biliary cirrhosis and cholesterol gallstones.",
+      "phase3Secret": "Confirm positive IRT newborn screen with pilocarpine iontophoresis sweat chloride test (> 60 mmol/L) and CFTR gene panel.",
+      "dossierBullets": {
+        "p1": [
+          "NBS: ↑ IRT",
+          "Stool: ↓ Fecal elastase"
+        ],
+        "p2": [
+          "Gold std: Sweat Cl- > 60",
+          "D-xylose test: Normal"
+        ],
+        "p3": [
+          "Autodigestion & fibrosis",
+          "Focal biliary cirrhosis"
+        ]
+      }
+    },
+    {
+      "id": "G42",
+      "lo": 14,
+      "loTitle": "LO 14: Cystic Fibrosis GI Manifestations",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Rescue folding + open channel",
+      "stem": "A 14-year-old girl homozygous for ΔF508 CFTR takes pancreatic enzyme replacement (pancrelipase) with meals and fat-soluble vitamins. She is started on elexacaftor/tezacaftor/ivacaftor. How do correctors (elexacaftor/tezacaftor) and potentiators (ivacaftor) work together?",
+      "clue": "\"CaFToRs\" restore CFTR movement to the cell surface (correctors) and hold the Cl- gate open (potentiator).",
+      "choices": [
+        "Correctors rescue ΔF508 folding/trafficking to membrane; ivacaftor increases channel open probability",
+        "Correctors inhibit ENaC; ivacaftor dissolves pancreatic stones",
+        "Both drugs stimulate cystic fibrosis gene transcription via cAMP"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tezacaftor and elexacaftor are CFTR correctors that stabilize ΔF508 folding so the channel traffics to the apical plasma membrane. Distractor exclusion: Trap: Excessive pancrelipase dosing (> 10,000 U lipase/kg/day) can cause fibrosing colonopathy (colonic strictures).",
+      "secondOrderClue": "Ivacaftor is a CFTR potentiator that increases the open-probability (gating) of CFTR channels once on the surface.",
+      "phase1Pearl": "Tezacaftor and elexacaftor are CFTR correctors that stabilize ΔF508 folding so the channel traffics to the apical plasma membrane.",
+      "phase2Hallmark": "Administer pancreatic enzyme replacement (lipase, protease, amylase) with every meal/snack + high-calorie diet + ADEK vitamins.",
+      "phase3Secret": "Add ursodeoxycholic acid if CF-associated cholestatic liver disease develops; screen for CF-related diabetes starting age 10.",
+      "dossierBullets": {
+        "p1": [
+          "Correctors: Teza/Elexacaftor",
+          "Potentiator: Ivacaftor"
+        ],
+        "p2": [
+          "GI Tx: Pancrelipase + ADEK",
+          "Side effect: Fibrosing colonopathy"
+        ],
+        "p3": [
+          "\"CaFToR\" moves to surface",
+          "High-calorie, high-fat diet"
+        ]
+      }
+    },
+    {
+      "id": "G43",
+      "lo": 15,
+      "loTitle": "LO 15: Lactase Deficiency & Celiac Genetics",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Osmotic load + bacterial gas",
+      "stem": "A 25-year-old woman of East Asian descent develops crampy abdominal pain, flatulence, and watery diarrhea within 1 hour of drinking milk. Primary lactase non-persistence involves an age-dependent decline in brush-border lactase, resulting in:",
+      "clue": "Undigested disaccharide draws water into the gut lumen and is fermented by colonic flora.",
+      "choices": [
+        "Intraluminal osmotic water retention and colonic bacterial fermentation to H2 and short-chain fatty acids",
+        "Autoimmune CD8+ destruction of jejunal villous tips",
+        "Defective SGLT1 sodium-glucose cotransport"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Primary lactase deficiency stems from programmed downregulation of LCT gene transcription after childhood (absence of lactase-persistence allele). Distractor exclusion: Trap: Intestinal biopsy reveals completely NORMAL villous mucosa in primary lactase deficiency (unlike celiac disease).",
+      "secondOrderClue": "Undigested lactose creates an osmotic diarrhea (stool osmotic gap > 50 mOsm/kg) and is fermented by colonic bacteria → H2, CO2, methane, and acidic stool (↓ pH).",
+      "phase1Pearl": "Primary lactase deficiency stems from programmed downregulation of LCT gene transcription after childhood (absence of lactase-persistence allele).",
+      "phase2Hallmark": "Secondary lactase deficiency occurs transiently after viral gastroenteritis (rotavirus) or celiac injury because lactase sits at the fragile villous tip.",
+      "phase3Secret": "Manage with lactose avoidance, yogurt (contains bacterial lactase), lactose-free milk, or oral lactase enzyme tablets.",
+      "dossierBullets": {
+        "p1": [
+          "Enzyme: Brush-border lactase",
+          "Biopsy: Normal villi"
+        ],
+        "p2": [
+          "Stool: ↓ pH, osmotic gap >50",
+          "Breath test: ↑ H2 (>20 ppm)"
+        ],
+        "p3": [
+          "Age-dependent LCT decline",
+          "Rotavirus → 2° deficiency"
+        ]
+      }
+    },
+    {
+      "id": "G44",
+      "lo": 15,
+      "loTitle": "LO 15: Lactase Deficiency & Celiac Genetics",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "HLA-DQ2/8; tTG IgA; flat villi",
+      "stem": "A 28-year-old man of Northern European ancestry presents with chronic steatorrhea, iron-deficiency anemia, and pruritic vesicles on his elbows and knees. Which HLA alleles, serologic test, and duodenal biopsy findings confirm celiac disease?",
+      "clue": "\"I ate (8) too (2) much gluten at Dairy Queen\" — tissue transglutaminase deamidates gliadin before MHC II presentation.",
+      "choices": [
+        "HLA-DQ2/DQ8; (+) IgA anti-tTG; villous atrophy, crypt hyperplasia, intraepithelial lymphocytes",
+        "HLA-B27; (+) ASCA; transmural granulomas",
+        "HLA-DR3; (+) anti-mitochondrial Ab; florid duct lesions"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gliadin (alcohol-soluble fraction of gluten in wheat, barley, rye) is deamidated by tissue transglutaminase (tTG) and presented on HLA-DQ2 or HLA-DQ8. Distractor exclusion: Trap: Celiac patients have increased incidence of selective IgA deficiency! Always check total serum IgA (order IgG anti-tTG/DGP if IgA-deficient).",
+      "secondOrderClue": "CD4+ T cells drive IFN-γ/IL-21 inflammation primarily in the distal duodenum and proximal jejunum → malabsorption, Fe/folate deficiency, osteopenia.",
+      "phase1Pearl": "Gliadin (alcohol-soluble fraction of gluten in wheat, barley, rye) is deamidated by tissue transglutaminase (tTG) and presented on HLA-DQ2 or HLA-DQ8.",
+      "phase2Hallmark": "Dermatitis herpetiformis is caused by IgA deposition at dermal papillae tips. Serology: IgA anti-tTG (best initial), anti-endomysial, anti-deamidated gliadin.",
+      "phase3Secret": "Abnormal D-xylose test confirms mucosal malabsorption; long-term untreated celiac increases risk of enteropathy-associated T-cell lymphoma (EATL).",
+      "dossierBullets": {
+        "p1": [
+          "HLA: DQ2 / DQ8",
+          "Serology: IgA anti-tTG"
+        ],
+        "p2": [
+          "Biopsy: Flat villi + crypts",
+          "Skin: Dermatitis herpetiformis"
+        ],
+        "p3": [
+          "Check total IgA!",
+          "T-cell lymphoma risk"
+        ]
+      }
+    },
+    {
+      "id": "G45",
+      "lo": 15,
+      "loTitle": "LO 15: Lactase Deficiency & Celiac Genetics",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Avoid wheat/barley/rye; rice/corn OK",
+      "stem": "A patient newly diagnosed with celiac disease asks which grains are safe to consume on a lifelong gluten-free diet and how to monitor treatment response. Which guidance is correct?",
+      "clue": "Remember \"BROW\" — Barley, Rye, (cross-contaminated Oats), Wheat — while corn/maize, rice, and quinoa lack gliadin.",
+      "choices": [
+        "Avoid wheat, barley, and rye; rice, corn, and pure oats are safe; follow anti-tTG titers",
+        "Avoid rice, corn, and dairy; wheat and barley are safe if cooked",
+        "Treat with oral mesalamine and steroids; gluten restriction is optional"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Strict avoidance of wheat, barley, and rye (and uncertified oats due to cross-contamination) halts immune activation. Distractor exclusion: Trap: Tropical sprue mimics celiac histology/symptoms but responds to antibiotics (tetracycline + folate) rather than a gluten-free diet.",
+      "secondOrderClue": "Both GI symptoms and dermatitis herpetiformis resolve with gluten withdrawal (dapsone can provide rapid acute relief for dermatitis herpetiformis).",
+      "phase1Pearl": "Strict avoidance of wheat, barley, and rye (and uncertified oats due to cross-contamination) halts immune activation.",
+      "phase2Hallmark": "Monitor adherence with serial IgA anti-tTG titers (normalize over 6–12 months) and replete iron, folate, vitamin D, and calcium.",
+      "phase3Secret": "Refer to a registered dietitian; investigate refractory symptoms for inadvertent gluten exposure or EATL.",
+      "dossierBullets": {
+        "p1": [
+          "Avoid: Wheat, barley, rye",
+          "Safe: Rice, corn, pure oats"
+        ],
+        "p2": [
+          "Skin acute Tx: Dapsone",
+          "Follow-up: Serial anti-tTG"
+        ],
+        "p3": [
+          "Lifelong gluten-free diet",
+          "Replete Fe, folate, Vit D"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>
+
+
+
+

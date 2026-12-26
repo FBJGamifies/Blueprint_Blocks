@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>07. Neuro Genetics &amp; Biochemistry — XR 3-Lane Diagnostic Runner (v4.3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/45</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">COMLEX-USA CP-4 + DOMAIN 1 OMT // NEURO GENETICS v4.3</span>
+        <h1 class="brand-title" id="drawer-title">07. Neuro Genetics &amp; Biochemistry — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex (15 Objectives)</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">Run Summary — Neuro Genetics v4.3</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "07. Neuro Genetics & Biochemistry — XR 3-Lane Diagnostic Runner (v4.3)",
+    "kicker": "COMLEX-USA CP-4 + DOMAIN 1 OMT // NEURO GENETICS v4.3",
+    "lectureTag": "07_Neuro_Genetics_Biochemistry_v4_3",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000,
+    "keyFadeMs": 5000,
+    "holdToFlagMs": 2000,
+    "postHoldReviewDelayMs": 500
+  },
+  "themes": {
+    "1": {
+      "tag": "S1 · STRIATUM CAG CORRIDOR",
+      "particleColor": "#ff2d78",
+      "gridRgb": "112, 96, 168",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "S1 · METHYLATION & CTG VAULT",
+      "particleColor": "#00ffcc",
+      "gridRgb": "92, 108, 174",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "S1 · FRATAXIN IRON TUNNEL",
+      "particleColor": "#ffe04a",
+      "gridRgb": "108, 92, 172",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "S2 · MACULAR GANGLIOSIDE BAY",
+      "particleColor": "#ff2d78",
+      "gridRgb": "122, 82, 160",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "S2 · LYSOSOMAL SPHINGO GRID",
+      "particleColor": "#00ffcc",
+      "gridRgb": "86, 114, 168",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "S2 · MYELIN GLOBOID ARCH",
+      "particleColor": "#b388ff",
+      "gridRgb": "118, 92, 184",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "S3 · RAS-MERLIN NEURAL CREST",
+      "particleColor": "#00ffcc",
+      "gridRgb": "132, 78, 148",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "S3 · mTOR HAMARTOMA CORE",
+      "particleColor": "#ffe04a",
+      "gridRgb": "112, 96, 168",
+      "railColor": "#34a88f"
+    },
+    "9": {
+      "tag": "S3 · GNAQ ANGIOMA CONDUIT",
+      "particleColor": "#ff2d78",
+      "gridRgb": "92, 108, 174",
+      "railColor": "#34a88f"
+    },
+    "10": {
+      "tag": "S4 · AROMATIC & BRANCHED PATH",
+      "particleColor": "#00ffcc",
+      "gridRgb": "108, 92, 172",
+      "railColor": "#34a88f"
+    },
+    "11": {
+      "tag": "S4 · COPPER ATPASE BRIDGE",
+      "particleColor": "#ffe04a",
+      "gridRgb": "122, 82, 160",
+      "railColor": "#34a88f"
+    },
+    "12": {
+      "tag": "S4 · CYSTATHIONINE VECTOR",
+      "particleColor": "#b388ff",
+      "gridRgb": "86, 114, 168",
+      "railColor": "#34a88f"
+    },
+    "13": {
+      "tag": "S5 · ACID MALTASE PUMP BAY",
+      "particleColor": "#ff2d78",
+      "gridRgb": "118, 92, 184",
+      "railColor": "#34a88f"
+    },
+    "14": {
+      "tag": "S5 · MITO OXPHOS RIFT",
+      "particleColor": "#00ffcc",
+      "gridRgb": "132, 78, 148",
+      "railColor": "#34a88f"
+    },
+    "15": {
+      "tag": "S5 · SBS CRANIAL PRM NEXUS",
+      "particleColor": "#b388ff",
+      "gridRgb": "92, 108, 174",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Huntington Disease",
+      "badgeMeta": "AD • Chr 4 • (CAG)n",
+      "etiology": "Autosomal dominant CAG trinucleotide repeat expansion (>40 repeats) in HTT gene on chromosome 4p with paternal spermatogenic anticipation.",
+      "pathogenesis": "Toxic gain-of-function polyglutamine huntingtin aggregates kill striatal GABAergic and ACh neurons via NMDA glutamate excitotoxicity.",
+      "hallmarks": "Atrophy of caudate nucleus head and putamen producing boxcar frontal horns and ex vacuo ventriculomegaly on MRI/CT.",
+      "clinical": "Adult-onset (age 30–50) choreiform movements, athetosis, irritability, aggression, depression, and progressive dementia.",
+      "management": "VMAT2 inhibitors (tetrabenazine, deutetrabenazine) or D2 blockers for chorea; SSRIs and close suicide surveillance."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Fragile X & Myotonic Dystrophy",
+      "badgeMeta": "XD (FMR1) • AD (DMPK)",
+      "etiology": "Fragile X: X-linked dominant FMR1 CGG repeat (>200) on Xq27.3 with maternal oogenesis anticipation. Myotonic: AD DMPK CTG repeat on Chr 19.",
+      "pathogenesis": "Fragile X: CpG promoter hypermethylation silences FMRP synthesis. Myotonic: toxic CUG RNA hairpins sequester MBNL1 splicing proteins.",
+      "hallmarks": "Fragile X: postpubertal macroorchidism, long face, large jaw, everted ears, immature dendritic spines. Myotonic: selective type 1 muscle fiber atrophy + central nuclei.",
+      "clinical": "Fragile X: most common inherited intellectual disability, autism, MVP. Myotonic: grip myotonia, posterior subcapsular cataracts, frontal balding, testicular atrophy, arrhythmias.",
+      "management": "Behavioral/speech therapy + MVP monitoring (Fragile X); annual ECG for conduction block + mexiletine for myotonia (Myotonic); premutation carriers (50–200 CGG) risk FXTAS/POI."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Friedreich Ataxia",
+      "badgeMeta": "AR • Chr 9 • (GAA)n",
+      "etiology": "Autosomal recessive GAA trinucleotide repeat expansion in intron 1 of FXN gene on chromosome 9 (only major AR trinucleotide repeat disorder).",
+      "pathogenesis": "Decreased frataxin (mitochondrial iron-binding protein) impairs Fe-S cluster assembly, causing mitochondrial iron overload and Fenton ROS damage.",
+      "hallmarks": "Degeneration of dorsal columns, spinocerebellar tracts, lateral corticospinal tracts, and DRGs; concentric LV hypertrophy on echo.",
+      "clinical": "Childhood (<20y) staggering ataxia, absent DTRs, positive Babinski sign, loss of vibration/proprioception, pes cavus, kyphoscoliosis, diabetes mellitus.",
+      "management": "Baseline and annual ECG, echocardiography, and HbA1c; omaveloxolone (Nrf2 activator) and physical therapy; hypertrophic cardiomyopathy is #1 cause of death."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_1",
+      "entity": "Tay-Sachs vs Niemann-Pick",
+      "badgeMeta": "AR • HEXA vs SMPD1",
+      "etiology": "Autosomal recessive HEXA (hexosaminidase A) deficiency vs SMPD1 (acid sphingomyelinase) deficiency, both enriched in Ashkenazi Jewish populations.",
+      "pathogenesis": "Tay-Sachs: GM2 ganglioside accumulates exclusively in neuronal lysosomes. Niemann-Pick: sphingomyelin and cholesterol accumulate in brain and reticuloendothelial macrophages.",
+      "hallmarks": "Both show macular cherry-red spot. Tay-Sachs: EM onion-skin lysosomes, NO hepatosplenomegaly. Niemann-Pick: foamy lipid-laden macrophages (\"foam cells\"), EM zebra bodies, YES hepatosplenomegaly.",
+      "clinical": "Progressive infantile neurodegeneration, hypotonia, hyperreflexia, blindness; Tay-Sachs features hyperacusis (startle response) without organomegaly.",
+      "management": "Supportive airway/nutrition care and carrier screening; olipudase alfa enzyme replacement treats non-CNS visceral manifestations in Niemann-Pick Type B."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_1",
+      "entity": "Gaucher & Fabry Disease",
+      "badgeMeta": "AR (GBA) • XR (GLA)",
+      "etiology": "Gaucher: AR glucocerebrosidase (GBA) deficiency (most common lysosomal storage disease). Fabry: X-linked recessive alpha-galactosidase A (GLA) deficiency.",
+      "pathogenesis": "Gaucher: glucocerebroside accumulates in macrophages. Fabry: ceramide trihexoside (globotriaosylceramide) deposits in vascular endothelium, DRGs, podocytes, and heart.",
+      "hallmarks": "Gaucher: crumpled-tissue-paper macrophages, Erlenmeyer flask distal femur. Fabry: angiokeratomas, cornea verticillata, urinary Maltese cross lipid globules.",
+      "clinical": "Gaucher: hepatosplenomegaly, pancytopenia, osteoporosis, femoral head AVN, bone crises. Fabry: burning acroparesthesias, hypohidrosis, angiokeratomas → early CKD/LVH/stroke.",
+      "management": "Recombinant glucocerebrosidase (imiglucerase) or eliglustat (Gaucher Type 1); recombinant agalsidase beta or migalastat chaperone therapy (Fabry)."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_1",
+      "entity": "Krabbe & Metachromatic Leukodystrophy",
+      "badgeMeta": "AR • GALC vs ARSA",
+      "etiology": "Krabbe: AR galactocerebrosidase (GALC) deficiency. Metachromatic Leukodystrophy: AR arylsulfatase A (ARSA) deficiency (most common leukodystrophy).",
+      "pathogenesis": "Krabbe: galactocerebroside and cytotoxic psychosine destroy oligodendrocytes and Schwann cells. MLD: cerebroside sulfate (sulfatide) destabilizes CNS and PNS myelin.",
+      "hallmarks": "Krabbe: PAS+ multinucleated perivascular globoid cells + optic nerve atrophy. MLD: metachromatic (brown-yellow on toluidine blue) sulfatide granules + tigroid MRI white matter.",
+      "clinical": "Krabbe: infantile irritability, hypertonia, opisthotonos, blindness, peripheral neuropathy. MLD: toddler gait ataxia, dementia, slowed nerve conduction velocities.",
+      "management": "Pre-symptomatic HSCT in Krabbe; leukocyte ARSA assay + urinary sulfatides for MLD diagnosis, with gene therapy/HSCT considered prior to symptom onset."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_2",
+      "entity": "Neurofibromatosis Type 1 & 2",
+      "badgeMeta": "AD • Chr 17 vs Chr 22",
+      "etiology": "NF1: AD mutation (100% penetrance) in NF1 on Chr 17q. NF2: AD mutation in NF2 on Chr 22q (\"2 ears, 2 eyes\").",
+      "pathogenesis": "NF1: loss of neurofibromin (Ras-GAP negative regulator) locks Ras-GTP active. NF2: loss of merlin (schwannomin) impairs contact-mediated growth inhibition.",
+      "hallmarks": "NF1: ≥6 cafe-au-lait spots, axillary/inguinal freckling, Lisch nodules (iris hamartomas), neurofibromas. NF2: bilateral CN VIII vestibular schwannomas (S-100+, Antoni A/B, Verocay bodies).",
+      "clinical": "NF1: optic pathway glioma, pheochromocytoma, sphenoid wing dysplasia. NF2: progressive bilateral tinnitus, sensorineural hearing loss, meningiomas, spinal ependymomas, juvenile cataracts.",
+      "management": "Selumetinib (MEK inhibitor) for inoperable plexiform neurofibromas + annual BP/eye exams (NF1); serial audiometry/MRI, hearing-sparing surgery/radiosurgery/bevacizumab (NF2)."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_2",
+      "entity": "Tuberous Sclerosis Complex",
+      "badgeMeta": "AD • Chr 9 (TSC1) / Chr 16 (TSC2)",
+      "etiology": "Autosomal dominant loss-of-function mutation in TSC1 (Chr 9, hamartin) or TSC2 (Chr 16, \"twoberin\").",
+      "pathogenesis": "Loss of hamartin-tuberin GAP complex derepresses Rheb-GTP, causing constitutive mTORC1 activation and widespread hamartomas.",
+      "hallmarks": "Cortical tubers, calcified subependymal nodules, subependymal giant cell astrocytoma (SEGA) at foramen of Monro, ash-leaf macules (Wood's lamp), shagreen patches.",
+      "clinical": "Infantile spasms (West syndrome / hypsarrhythmia), intellectual disability, facial angiofibromas, ungual fibromas, fetal cardiac rhabdomyoma, renal angiomyolipoma.",
+      "management": "Vigabatrin first-line for TSC infantile spasms; everolimus (mTOR inhibitor) shrinks SEGAs and renal angiomyolipomas; serial brain MRI for hydrocephalus."
+    },
+    {
+      "lo": 9,
+      "tag": "cat_2",
+      "entity": "Sturge-Weber Syndrome",
+      "badgeMeta": "Nonhereditary • Somatic GNAQ",
+      "etiology": "Sporadic, nonhereditary post-zygotic somatic mosaic activating mutation (p.R183Q) in GNAQ affecting embryonic neural crest angioblasts.",
+      "pathogenesis": "Constitutive G-alpha-q signaling produces persistent capillary-venous malformations of face, eye, and pia, causing venous stasis and chronic cortical hypoxia.",
+      "hallmarks": "Port-wine stain (nevus flammeus) in CN V1/V2 distribution; ipsilateral leptomeningeal angioma with parallel gyriform \"tram-track\" cortical calcifications on CT.",
+      "clinical": "Early-onset contralateral focal motor seizures, intellectual disability, contralateral hemiparesis, and ipsilateral episcleral hemangioma causing glaucoma/buphthalmos.",
+      "management": "Reassure parents of negligible sibling recurrence risk; aggressive antiseizure therapy, early IOP glaucoma control, and pulsed-dye laser for facial lesion."
+    },
+    {
+      "lo": 10,
+      "tag": "cat_3",
+      "entity": "Phenylketonuria & MSUD",
+      "badgeMeta": "AR • PAH/BH4 vs BCKDH",
+      "etiology": "PKU: AR phenylalanine hydroxylase (PAH) or BH4 cofactor deficiency. MSUD: AR branched-chain alpha-ketoacid dehydrogenase (BCKDH, uses thiamine B1) deficiency.",
+      "pathogenesis": "PKU: Phe cannot convert to tyrosine (tyrosine becomes essential); phenylacetate causes musty odor. MSUD: Ile, Leu, Val and alpha-ketoacids accumulate; leucine causes cerebral edema.",
+      "hallmarks": "PKU: serum Phe >20 mg/dL, urinary phenylketones, fair skin/hair. MSUD: elevated plasma alloisoleucine + sweet burnt-sugar/maple syrup odor in urine and cerumen.",
+      "clinical": "PKU: intellectual disability, microcephaly, eczema, musty odor. MSUD: neonatal poor feeding, vomiting, opisthotonos, lethargy, seizures.",
+      "management": "Restrict Phe, supplement tyrosine, avoid aspartame + give BH4/L-dopa/5-HTP if BH4-deficient (PKU); restrict BCAAs + high-dose thiamine B1 (MSUD)."
+    },
+    {
+      "lo": 11,
+      "tag": "cat_3",
+      "entity": "Wilson & Menkes Disease",
+      "badgeMeta": "AR Chr 13 (ATP7B) vs XR (ATP7A)",
+      "etiology": "Wilson: AR ATP7B mutation (copper Buildup). Menkes: X-linked recessive ATP7A mutation (Absent copper absorption).",
+      "pathogenesis": "Wilson: impaired hepatocyte biliary copper excretion and ceruloplasmin incorporation → Fenton ROS injury. Menkes: copper trapped in enterocytes → systemic failure of lysyl oxidase & cuproenzymes.",
+      "hallmarks": "Wilson: Kayser-Fleischer rings (Descemet membrane), ↓ serum ceruloplasmin, ↑ 24h urinary copper, liver biopsy >250 mcg/g. Menkes: pili torti (\"kinky\" hair), ↓ serum Cu AND ↓ ceruloplasmin.",
+      "clinical": "Wilson: adolescent hepatitis/cirrhosis, wing-beating tremor, dysarthria, psychosis, Coombs-negative hemolysis. Menkes: infantile hypotonia, seizures, hypothermia, arterial aneurysms.",
+      "management": "D-penicillamine (+ vitamin B6) or trientine + oral zinc; liver transplant if fulminant (Wilson); early neonatal parenteral copper-histidine (Menkes)."
+    },
+    {
+      "lo": 12,
+      "tag": "cat_3",
+      "entity": "Homocystinuria",
+      "badgeMeta": "AR • Cystathionine Beta-Synthase",
+      "etiology": "Autosomal recessive cystathionine beta-synthase (CBS, requires vitamin B6) deficiency, or homocysteine remethylation defects.",
+      "pathogenesis": "Homocysteine cannot condense with serine into cystathionine (cysteine becomes essential); excess homocysteine damages endothelium, activates platelets, and disrupts fibrillin-1.",
+      "hallmarks": "Elevated plasma homocysteine AND methionine, low cysteine, positive urine cyanide-nitroprusside test, downward & nasal (inferomedial) ectopia lentis.",
+      "clinical": "Marfanoid habitus, intellectual disability, osteoporosis, inferomedial lens dislocation, and premature DVT, PE, stroke, or MI (#1 cause of death).",
+      "management": "High-dose pyridoxine (vitamin B6), folate, vitamin B12, betaine, and low-methionine diet; avoid nitrous oxide anesthesia (inactivates B12)."
+    },
+    {
+      "lo": 13,
+      "tag": "cat_3",
+      "entity": "Pompe Disease (GSD Type II)",
+      "badgeMeta": "AR • GAA (Acid Maltase)",
+      "etiology": "Autosomal recessive GAA mutation causing deficiency of lysosomal acid alpha-1,4-glucosidase (acid maltase).",
+      "pathogenesis": "Only classic lysosomal GSD: autophagocytosed glycogen cannot be degraded inside lysosomes of heart, tongue, liver, and muscle; cytosolic glucose regulation remains intact.",
+      "hallmarks": "Massive cardiomegaly (\"globular heart\"), short PR interval, giant QRS voltages on ECG, PAS-positive diastase-digestible lysosomal vacuoles, NORMAL fasting glucose/lactate.",
+      "clinical": "Infantile hypotonia (\"floppy baby\"), macroglossia, hepatomegaly, feeding difficulty, and cardiorespiratory failure by age 2 (\"Pompe trashes the Pump\").",
+      "management": "Early IV enzyme replacement therapy with alglucosidase alfa / avalglucosidase (check CRIM status first) and respiratory support."
+    },
+    {
+      "lo": 14,
+      "tag": "cat_3",
+      "entity": "MELAS & Leigh Syndrome",
+      "badgeMeta": "Mitochondrial Maternal • Heteroplasmy",
+      "etiology": "Maternally inherited mitochondrial mutations (e.g., MT-TL1 m.3243A>G in MELAS; Complex I/IV/V or PDH mutations in Leigh syndrome) with heteroplasmy.",
+      "pathogenesis": "Impaired oxidative phosphorylation collapses ATP in high-energy brain/retina/muscle tissues and shifts pyruvate to lactic acidosis.",
+      "hallmarks": "MELAS: non-vascular-territory cortical DWI/FLAIR lesions + \"ragged red fibers\" on Gomori trichrome. Leigh: bilateral symmetric basal ganglia & brainstem T2 hyperintensities.",
+      "clinical": "MELAS: mitochondrial encephalomyopathy, lactic acidosis, stroke-like episodes, maternal deafness/diabetes. Leigh: infantile regression, hypotonia, brainstem apnea/dysphagia.",
+      "management": "IV L-arginine during acute MELAS stroke-like episodes; strictly avoid mitochondrial toxins (valproate, propofol); trial CoQ10, thiamine, and biotin."
+    },
+    {
+      "lo": 15,
+      "tag": "cat_3",
+      "entity": "Cranial Osteopathy & SBS OMT",
+      "badgeMeta": "COMLEX Dim 1 • PRM & CV4",
+      "etiology": "Primary Respiratory Mechanism (PRM): CNS motility, CSF fluctuation, reciprocal tension membranes (falx/tentorium), cranial suture mobility, involuntary sacral motion via FM–C2/3–S2 core link.",
+      "pathogenesis": "Cranial flexion elevates SBS, widens transverse diameter via external rotation of paired bones, and draws sacral base posteriorly (counternutation).",
+      "hallmarks": "Torsion: 1 AP axis, opposite sphenoid/occiput rotation, named for high greater wing. Lateral/vertical strain: named for basisphenoid deviation. Normal CRI = 10–14 cycles/min.",
+      "clinical": "SBS strains, tension/congestive headaches, post-concussion autonomic imbalance, and edematous states responsive to CV4 still point.",
+      "management": "Balanced membranous tension (BMT) for SBS strains; CV4 (medial to occipitomastoid sutures) to calm sympathetics — CONTRAINDICATED in acute ICH, skull fracture, or raised ICP."
+    }
+  ],
+  "questions": [
+    {
+      "id": "LO01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Huntington Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Huntington disease",
+      "stem": "A 41-year-old man presents with progressive involuntary choreiform movements, irritability, and executive decline. His father died at age 52 with similar symptoms and depression, and his paternal grandfather developed chorea at age 64. Which diagnosis best explains this presentation?",
+      "clue": "Adult-onset chorea with psychiatric decline and earlier onset across paternal generations.",
+      "choices": [
+        "Huntington disease",
+        "Friedreich ataxia",
+        "Wilson disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Autosomal dominant CAG trinucleotide expansion in HTT causes adult-onset chorea, behavioral changes, and dementia with paternal anticipation. Distractor exclusion: Friedreich ataxia is autosomal recessive with childhood gait ataxia and absent reflexes; Wilson disease presents earlier with Kayser-Fleischer rings and cirrhosis.",
+      "secondOrderClue": "Earlier symptom onset in successive generations through the father indicates spermatogenic CAG repeat expansion.",
+      "phase1Pearl": "Expanded CAG polyglutamine tract in HTT on chromosome 4p causes toxic gain of function.",
+      "phase2Hallmark": "Bilateral atrophy of the caudate nucleus and putamen causes ex vacuo ventriculomegaly.",
+      "phase3Secret": "Guild Master's Secret: Tetrabenazine or deutetrabenazine (VMAT2 inhibitors) reduce chorea; screen closely for suicide risk.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal dominant HTT gene on chromosome 4",
+          "Polyglutamine (CAG)n expansion amplifies in spermatogenesis"
+        ],
+        "p2": [
+          "Loss of striatal GABAergic and cholinergic neurons",
+          "Boxcar frontal horns on MRI from caudate atrophy"
+        ],
+        "p3": [
+          "Triad: chorea/athetosis, psychiatric decline, dementia",
+          "Suicide is a leading cause of mortality"
+        ]
+      }
+    },
+    {
+      "id": "LO01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Huntington Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "NMDA glutamate excitotoxicity",
+      "stem": "A 39-year-old woman with genetically confirmed CAG repeat expansion in the HTT gene develops worsening writhing limb movements and cognitive slowing. Which cellular mechanism drives the selective degeneration of medium spiny neurons in her striatum?",
+      "clue": "Think of excessive excitatory neurotransmitter receptor activation causing calcium-mediated neuronal apoptosis.",
+      "choices": [
+        "NMDA glutamate excitotoxicity",
+        "Lysosomal sulfatide accumulation",
+        "Alpha-synuclein Lewy aggregation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Mutant huntingtin enhances NMDA receptor sensitivity, causing glutamate excitotoxicity and calcium-triggered death of striatal GABA/ACh neurons. Distractor exclusion: Sulfatide accumulation characterizes metachromatic leukodystrophy; alpha-synuclein Lewy bodies occur in Parkinson disease.",
+      "secondOrderClue": "Loss of striatal GABA and ACh leads to relative dopamine excess and hyperkinetic chorea.",
+      "phase1Pearl": "NMDA receptor hyperactivation causes intracellular Ca2+ overload and mitochondrial apoptosis.",
+      "phase2Hallmark": "Severe gliosis and neuronal loss localized to the caudate head and putamen.",
+      "phase3Secret": "Guild Master's Secret: Dopamine-depleting VMAT2 inhibitors counter the relative striatal dopaminergic overactivity.",
+      "dossierBullets": {
+        "p1": [
+          "Toxic gain-of-function huntingtin aggregates",
+          "Potentiated NMDA glutamate excitotoxicity"
+        ],
+        "p2": [
+          "Decreased brain GABA and acetylcholine levels",
+          "Striatal shrinkage on axial neuroimaging"
+        ],
+        "p3": [
+          "Hyperkinetic chorea worsens with stress",
+          "Genetic counseling is vital for at-risk offspring"
+        ]
+      }
+    },
+    {
+      "id": "LO01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Huntington Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Caudate atrophy with ex vacuo ventriculomegaly",
+      "stem": "Brain MRI of a 44-year-old man with progressive chorea, dysarthria, and worsening depression shows prominent widening of the frontal horns of the lateral ventricles without elevated intracranial pressure. What structural change accounts for this finding?",
+      "clue": "Which basal ganglia structure forms the lateral wall of the anterior horn of the lateral ventricle?",
+      "choices": [
+        "Caudate atrophy with ex vacuo ventriculomegaly",
+        "Aqueductal stenosis with triventricular hydrocephalus",
+        "Cerebellar vermis agenesis with posterior cyst"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Degeneration of the caudate head flattens the lateral wall of the frontal horn, producing compensatory ex vacuo ventricular enlargement. Distractor exclusion: Aqueductal stenosis causes obstructive high-pressure hydrocephalus; vermis agenesis describes Dandy-Walker malformation.",
+      "secondOrderClue": "Ex vacuo ventriculomegaly reflects tissue loss rather than impaired CSF outflow.",
+      "phase1Pearl": "Striatal GABAergic medium spiny neurons are the primary vulnerable population.",
+      "phase2Hallmark": "Flattened caudate contour gives lateral ventricles a classic \"boxcar\" appearance.",
+      "phase3Secret": "Guild Master's Secret: Normal CSF opening pressure differentiates ex vacuo dilation from communicating or NPH hydrocephalus.",
+      "dossierBullets": {
+        "p1": [
+          "CAG repeat length >40 confers full penetrance",
+          "Intracellular ubiquitin-positive nuclear inclusions"
+        ],
+        "p2": [
+          "Bilateral caudate and putamen volume loss",
+          "Compensatory CSF space expansion (normal pressure)"
+        ],
+        "p3": [
+          "VMAT2 inhibition or atypical antipsychotics manage chorea",
+          "SSRIs treat comorbid depression"
+        ]
+      }
+    },
+    {
+      "id": "LO02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Fragile X & Myotonic Dystrophy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Fragile X syndrome",
+      "stem": "A 15-year-old boy is evaluated for intellectual disability, social anxiety with hand-flapping, and a mid-systolic click. Physical exam reveals a long face, prominent jaw, large everted ears, joint hypermobility, and enlarged testes. What is the most likely diagnosis?",
+      "clue": "Most common inherited cause of intellectual disability with postpubertal macroorchidism and MVP.",
+      "choices": [
+        "Fragile X syndrome",
+        "Klinefelter syndrome",
+        "Marfan syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fragile X syndrome (FMR1 CGG repeat) presents with intellectual disability, autism-spectrum traits, long jaw/ears, mitral valve prolapse, and postpubertal macroorchidism. Distractor exclusion: Klinefelter causes small firm testes; Marfan causes lens dislocation and aortic root dilation without intellectual disability.",
+      "secondOrderClue": "Contrast enlarged testes in Fragile X with testicular atrophy in Myotonic Dystrophy and Klinefelter syndrome.",
+      "phase1Pearl": "Full mutation (>200 CGG repeats in 5' UTR of FMR1) triggers promoter CpG hypermethylation.",
+      "phase2Hallmark": "X-linked dominant inheritance with macroorchidism and connective tissue laxity (MVP).",
+      "phase3Secret": "Guild Master's Secret: Premutation carriers (50–200 repeats) risk primary ovarian insufficiency and late-onset tremor-ataxia (FXTAS).",
+      "dossierBullets": {
+        "p1": [
+          "CGG expansion occurs during maternal oogenesis",
+          "Loss of FMRP impairs synaptic mRNA translation"
+        ],
+        "p2": [
+          "Postpubertal macroorchidism + long face + everted ears",
+          "Mitral valve prolapse and hyperextensible joints"
+        ],
+        "p3": [
+          "Most common inherited cause of intellectual disability",
+          "Behavioral therapy and cardiac monitoring for MVP"
+        ]
+      }
+    },
+    {
+      "id": "LO02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Fragile X & Myotonic Dystrophy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "FMR1 cytosine hypermethylation",
+      "stem": "Genetic analysis of a boy with autism, macroorchidism, and a protruding jaw reveals 340 CGG repeats in the 5' untranslated region of a gene on Xq27.3. Which epigenetic mechanism directly silences transcription of this locus?",
+      "clue": "Over 200 CGG repeats trigger covalent silencing of the CpG island promoter.",
+      "choices": [
+        "FMR1 cytosine hypermethylation",
+        "Ubiquitin-proteasome DMPK cleavage",
+        "Histone acetylation of HTT exon 1"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Expansion past 200 CGG repeats induces CpG island hypermethylation of the FMR1 promoter, silencing FMRP synthesis. Distractor exclusion: DMPK causes myotonic dystrophy via toxic RNA hairpins; HTT exon 1 CAG expansion causes Huntington disease via polyglutamine toxicity.",
+      "secondOrderClue": "Silencing FMRP removes translational repression at neuronal dendrites, causing immature dendritic spines.",
+      "phase1Pearl": "CpG hypermethylation shuts down FMR1 transcription; premutations (50–200) remain unmethylated and overtranscribed.",
+      "phase2Hallmark": "Long, thin, immature dendritic spines on cortical histology.",
+      "phase3Secret": "Guild Master's Secret: PCR plus Southern blot methylation analysis confirms full mutation status.",
+      "dossierBullets": {
+        "p1": [
+          ">200 CGG repeats -> promoter methylation -> zero FMRP",
+          "Premutation (50–200) causes RNA toxicity (FXTAS/FXPOI)"
+        ],
+        "p2": [
+          "Fragile site visible on folate-deficient karyotype",
+          "Immature dendritic spine morphology"
+        ],
+        "p3": [
+          "Screen mothers for premutation carrier status",
+          "Anticipation occurs through maternal transmission"
+        ]
+      }
+    },
+    {
+      "id": "LO02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Fragile X & Myotonic Dystrophy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Myotonic dystrophy (DMPK CTG)",
+      "stem": "A 32-year-old man complains of difficulty releasing his grip after shaking hands and progressive weakness of his distal forearms. Exam reveals frontal balding, bilateral posterior subcapsular cataracts, and testicular atrophy. Muscle biopsy shows selective type 1 fiber atrophy and central nuclei. What is the diagnosis?",
+      "clue": "Mnemonic: Cataracts, Toupee (early balding), Gonadal atrophy — caused by CTG expansion in DMPK.",
+      "choices": [
+        "Myotonic dystrophy (DMPK CTG)",
+        "Duchenne muscular dystrophy",
+        "Becker muscular dystrophy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Myotonic dystrophy (AD CTG repeat in DMPK) causes grip myotonia, cataracts, early frontal balding, gonadal atrophy, and selective type 1 fiber atrophy. Distractor exclusion: Duchenne and Becker present in young boys with proximal pelvic girdle weakness, calf pseudohypertrophy, and X-linked dystrophin mutations.",
+      "secondOrderClue": "Look for cardiac conduction defects (PR prolongation, AV block) requiring routine ECG surveillance.",
+      "phase1Pearl": "CTG repeat expansion in DMPK (Chr 19) forms toxic CUG RNA hairpins that sequester splicing factors.",
+      "phase2Hallmark": "Muscle biopsy shows selective type 1 muscle fiber atrophy, ring fibers, and internalized central nuclei.",
+      "phase3Secret": "Guild Master's Secret: Obtain annual ECGs for conduction block; mexiletine helps refractory myotonia.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal dominant (CTG)n repeat in DMPK gene",
+          "Mutant RNA traps MBNL1 splicing proteins"
+        ],
+        "p2": [
+          "Type 1 fiber atrophy + central sarcoplasmic nuclei",
+          "Bilateral iridescent/subcapsular cataracts"
+        ],
+        "p3": [
+          "Action & percussion myotonia + distal weakness",
+          "Sudden cardiac death risk from conduction disease"
+        ]
+      }
+    },
+    {
+      "id": "LO03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Friedreich Ataxia",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Friedreich ataxia",
+      "stem": "A 13-year-old boy develops progressive staggering gait, frequent falls, dysarthria, and severe kyphoscoliosis. Exam shows high-arched feet (pes cavus), loss of vibration and proprioception in the toes, absent ankle reflexes, and bilateral upgoing plantar responses. Echocardiography reveals concentric left ventricular hypertrophy. What is the diagnosis?",
+      "clue": "Childhood ataxia + pes cavus + kyphoscoliosis + absent DTRs + Babinski (+) + hypertrophic cardiomyopathy.",
+      "choices": [
+        "Friedreich ataxia",
+        "Guillain-Barre syndrome",
+        "Subacute combined degeneration"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Friedreich ataxia (AR GAA repeat in FXN) damages spinocerebellar, dorsal column, corticospinal, and dorsal root ganglion pathways while causing hypertrophic cardiomyopathy and pes cavus. Distractor exclusion: GBS causes acute ascending flaccid paralysis without Babinski or cardiomyopathy; B12 deficiency lacks childhood kyphoscoliosis and HCM.",
+      "secondOrderClue": "Combined absent DTRs (DRG loss) and positive Babinski (corticospinal tract loss) is classic for Friedreich ataxia.",
+      "phase1Pearl": "GAA repeat expansion in intron 1 of FXN on chromosome 9 reduces frataxin expression.",
+      "phase2Hallmark": "Degeneration of dorsal columns, spinocerebellar tracts, lateral corticospinal tracts, and myocardium.",
+      "phase3Secret": "Guild Master's Secret: Hypertrophic cardiomyopathy (arrhythmia/HF) is the leading cause of death; screen for diabetes mellitus.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal recessive GAA repeat on chromosome 9",
+          "Loss of frataxin disrupts mitochondrial iron handling"
+        ],
+        "p2": [
+          "Combined dorsal column + spinocerebellar + CST loss",
+          "Concentric myocardial hypertrophy with fibrosis"
+        ],
+        "p3": [
+          "Presents before age 20 with staggering gait and falls",
+          "Monitor ECG/echo and fasting glucose regularly"
+        ]
+      }
+    },
+    {
+      "id": "LO03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Friedreich Ataxia",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Mitochondrial iron-induced ROS",
+      "stem": "A 12-year-old girl with kyphoscoliosis, hammer toes, and worsening limb ataxia has an autosomal recessive GAA trinucleotide expansion in the FXN gene. Which biochemical defect directly injures her cerebellar neurons and cardiomyocytes?",
+      "clue": "Frataxin regulates iron-sulfur cluster assembly inside mitochondria.",
+      "choices": [
+        "Mitochondrial iron-induced ROS",
+        "Peroxisomal VLCFA accumulation",
+        "Defective copper export via ATP7B"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Frataxin deficiency impairs mitochondrial iron-sulfur cluster synthesis, causing intramitochondrial iron accumulation and Fenton free-radical oxidative damage. Distractor exclusion: VLCFA buildup occurs in X-linked adrenoleukodystrophy; ATP7B mutation causes Wilson disease.",
+      "secondOrderClue": "High-energy tissues (heart, pancreas, spinal tracts) fail first under mitochondrial oxidative stress.",
+      "phase1Pearl": "Excess mitochondrial free iron generates hydroxyl radicals that destroy respiratory chain complexes.",
+      "phase2Hallmark": "Cardiomyocyte hypertrophy with iron-positive staining and interstitial fibrosis.",
+      "phase3Secret": "Guild Master's Secret: Avoid iron supplementation unless true iron-deficiency anemia is documented; treat with omaveloxolone (Nrf2 activator) or supportive care.",
+      "dossierBullets": {
+        "p1": [
+          "Frataxin binds mitochondrial iron for Fe-S clusters",
+          "Iron overload -> Fenton reaction -> oxidative apoptosis"
+        ],
+        "p2": [
+          "Loss of large myelinated DRG sensory fibers",
+          "Progressive spinal cord tract atrophy"
+        ],
+        "p3": [
+          "Diabetes mellitus develops in ~10–30% of patients",
+          "Wheelchair dependence often occurs in teens/20s"
+        ]
+      }
+    },
+    {
+      "id": "LO03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Friedreich Ataxia",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Hypertrophic cardiomyopathy",
+      "stem": "A 16-year-old girl diagnosed with Friedreich ataxia presents for routine surveillance with mild exertional dyspnea and presyncope. Which life-threatening complication is the most common cause of premature mortality in this disorder and requires serial echocardiography?",
+      "clue": "What cardiac structural abnormality shares a fatal endpoint in Friedreich ataxia?",
+      "choices": [
+        "Hypertrophic cardiomyopathy",
+        "Supravalvular aortic stenosis",
+        "Cardiac rhabdomyoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hypertrophic cardiomyopathy causing heart failure or ventricular arrhythmias is the leading cause of death in Friedreich ataxia. Distractor exclusion: Supravalvular aortic stenosis is linked to Williams syndrome (7q11 elastin deletion); cardiac rhabdomyoma is a hallmark of tuberous sclerosis.",
+      "secondOrderClue": "Screen every Friedreich ataxia patient with baseline and annual ECG, echocardiogram, and HbA1c.",
+      "phase1Pearl": "Mitochondrial ATP depletion and ROS trigger compensatory concentric myocardial hypertrophy.",
+      "phase2Hallmark": "Thickened interventricular septum and left ventricular wall with myofibrillar disarray.",
+      "phase3Secret": "Guild Master's Secret: Beta-blockers or ICD evaluation for arrhythmias, alongside physical therapy for scoliosis/pes cavus.",
+      "dossierBullets": {
+        "p1": [
+          "Cardiomyocytes depend heavily on mitochondrial OXPHOS",
+          "Frataxin loss triggers myocyte hypertrophy and fibrosis"
+        ],
+        "p2": [
+          "ECG often shows deep T-wave inversions",
+          "Echo confirms concentric LV thickening"
+        ],
+        "p3": [
+          "Primary cause of death: HF and arrhythmia",
+          "Regular cardiology follow-up is mandatory"
+        ]
+      }
+    },
+    {
+      "id": "LO04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Tay-Sachs vs Niemann-Pick",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Tay-Sachs disease",
+      "stem": "A 7-month-old boy of Ashkenazi Jewish descent loses his ability to sit unsupported, develops an exaggerated startle response to loud noises, and shows diffuse hypotonia with hyperreflexia. Fundoscopy reveals a cherry-red macula. Abdominal exam shows no liver or spleen enlargement. Which enzyme is deficient?",
+      "clue": "Cherry-red macula + hyperacusis + NO hepatosplenomegaly points directly away from Niemann-Pick.",
+      "choices": [
+        "Hexosaminidase A",
+        "Sphingomyelinase",
+        "Glucocerebrosidase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tay-Sachs disease is caused by autosomal recessive hexosaminidase A (HEXA) deficiency, presenting with neurodegeneration, hyperacusis, cherry-red macula, and absent hepatosplenomegaly. Distractor exclusion: Niemann-Pick (sphingomyelinase) presents with marked hepatosplenomegaly; Gaucher (glucocerebrosidase) lacks the cherry-red macula.",
+      "secondOrderClue": "The absence of hepatosplenomegaly is the key clinical differentiator separating Tay-Sachs from Niemann-Pick.",
+      "phase1Pearl": "Hexosaminidase A deficiency blocks degradation of GM2 ganglioside inside neuronal lysosomes.",
+      "phase2Hallmark": "Macular ganglion cells turn pale with lipid, revealing the normal red foveal choroid (\"cherry-red spot\").",
+      "phase3Secret": "Guild Master's Secret: Supportive care only; carrier screening in high-risk populations prevents recurrence.",
+      "dossierBullets": {
+        "p1": [
+          "AR HEXA mutation -> GM2 ganglioside accumulation",
+          "Neurons exclusively affected (no visceral storage)"
+        ],
+        "p2": [
+          "Cherry-red spot on macula + onion-skin lysosomes",
+          "Normal liver and spleen size"
+        ],
+        "p3": [
+          "Exaggerated startle (hyperacusis) + motor regression",
+          "Fatal in early childhood"
+        ]
+      }
+    },
+    {
+      "id": "LO04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Tay-Sachs vs Niemann-Pick",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Sphingomyelin & cholesterol buildup",
+      "stem": "A 9-month-old infant presents with developmental regression, hypotonia, massive hepatosplenomegaly, and a cherry-red macular spot. Bone marrow aspirate reveals large lipid-laden macrophages. Accumulation of which primary substrate inside lysosomes drives this infant's visceromegaly?",
+      "clue": "This infant has Niemann-Pick disease (SMPD1 deficiency).",
+      "choices": [
+        "Sphingomyelin and cholesterol",
+        "GM2 ganglioside",
+        "Ceramide trihexoside"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Niemann-Pick disease results from sphingomyelinase (SMPD1) deficiency, causing lysosomal accumulation of sphingomyelin and cholesterol in brain, liver, spleen, and marrow. Distractor exclusion: GM2 ganglioside accumulates in Tay-Sachs (no hepatosplenomegaly); ceramide trihexoside accumulates in X-linked Fabry disease.",
+      "secondOrderClue": "Think \"No man picks his nose with his spleen\" — Niemann-Pick has massive hepatosplenomegaly plus a cherry-red spot.",
+      "phase1Pearl": "Deficient acid sphingomyelinase prevents hydrolysis of sphingomyelin into ceramide and phosphocholine.",
+      "phase2Hallmark": "Foamy lipid-laden macrophages (\"foam cells\") and EM concentric lamellated zebra bodies.",
+      "phase3Secret": "Guild Master's Secret: Type A presents in infancy with rapid neurodegeneration; Type B spares the CNS with visceral disease.",
+      "dossierBullets": {
+        "p1": [
+          "AR SMPD1 mutation -> acid sphingomyelinase deficiency",
+          "Sphingomyelin + cholesterol overload macrophages"
+        ],
+        "p2": [
+          "Foam cells in marrow/spleen + zebra bodies on EM",
+          "Cherry-red macula + hepatosplenomegaly"
+        ],
+        "p3": [
+          "Type A fatal by age 3; olipudase alfa treats non-CNS manifestations",
+          "Carrier testing for Ashkenazi Jewish couples"
+        ]
+      }
+    },
+    {
+      "id": "LO04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Tay-Sachs vs Niemann-Pick",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Onion-skin lysosomes (Tay-Sachs)",
+      "stem": "Electron microscopy of a cortical neuron from an infant who died after progressive regression, hyperacusis, and a cherry-red macula without organomegaly demonstrates concentric, whorled membranous cytoplasmic bodies resembling sliced onions. Which substrate accumulates inside these organelles?",
+      "clue": "\"Onion-skin\" lysosomes without hepatosplenomegaly = Tay-Sachs.",
+      "choices": [
+        "GM2 ganglioside",
+        "Galactocerebroside",
+        "Cerebroside sulfate"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Concentric onion-skin lysosomes containing GM2 ganglioside are pathognomonic for Tay-Sachs disease (HEXA deficiency). Distractor exclusion: Galactocerebroside forms globoid cells in Krabbe disease; cerebroside sulfate stains metachromatically in arylsulfatase A deficiency.",
+      "secondOrderClue": "Match EM ultrastructure: onion-skin bodies = Tay-Sachs; foam cells/zebra bodies = Niemann-Pick.",
+      "phase1Pearl": "GM2 ganglioside cannot be cleaved by beta-hexosaminidase A.",
+      "phase2Hallmark": "Whorled \"onion-skin\" membranous cytoplasmic bodies within swollen ganglion cells.",
+      "phase3Secret": "Guild Master's Secret: Confirm diagnosis via leukocyte hexosaminidase A enzyme assay and HEXA sequencing.",
+      "dossierBullets": {
+        "p1": [
+          "GM2 ganglioside enriches neuronal plasma membranes",
+          "Lysosomal engorgement triggers axonal degeneration"
+        ],
+        "p2": [
+          "EM: onion-skin lysosomes; Fundus: cherry-red spot",
+          "Zero visceral foam cells"
+        ],
+        "p3": [
+          "Assay serum/WBC hexosaminidase A activity",
+          "No curative therapy; supportive airway/nutrition care"
+        ]
+      }
+    },
+    {
+      "id": "LO05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Gaucher & Fabry Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Gaucher disease (GBA)",
+      "stem": "A 24-year-old man presents with chronic fatigue, easy bruising, severe left hip pain from avascular necrosis of the femoral head, and massive splenomegaly. Labs show anemia and thrombocytopenia. Bone marrow biopsy demonstrates large macrophages with fibrillary cytoplasm resembling crumpled tissue paper. What is the diagnosis?",
+      "clue": "Pancytopenia + hepatosplenomegaly + femur AVN + \"crumpled tissue paper\" macrophages.",
+      "choices": [
+        "Gaucher disease",
+        "Fabry disease",
+        "Niemann-Pick disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gaucher disease (most common lysosomal storage disease) results from glucocerebrosidase (GBA) deficiency, causing hepatosplenomegaly, pancytopenia, bone crises/AVN, and crumpled-tissue-paper macrophages. Distractor exclusion: Fabry causes angiokeratomas and painful neuropathy; Niemann-Pick causes foam cells and cherry-red macula.",
+      "secondOrderClue": "Femoral head avascular necrosis and Erlenmeyer flask distal femur deformity are high-yield Gaucher clues.",
+      "phase1Pearl": "Autosomal recessive glucocerebrosidase (beta-glucosidase) deficiency causes glucocerebroside accumulation.",
+      "phase2Hallmark": "Gaucher cells: macrophages with eccentric nuclei and wrinkled \"crumpled tissue paper\" cytoplasm.",
+      "phase3Secret": "Guild Master's Secret: Treat Type 1 Gaucher with recombinant glucocerebrosidase (imiglucerase) or substrate reduction therapy.",
+      "dossierBullets": {
+        "p1": [
+          "AR GBA deficiency -> glucocerebroside accumulates in macrophages",
+          "Most common lysosomal storage disorder"
+        ],
+        "p2": [
+          "Crumpled tissue paper macrophages (Gaucher cells)",
+          "Erlenmeyer flask femur deformity + osteopenia"
+        ],
+        "p3": [
+          "Hepatosplenomegaly, pancytopenia, bone crises/AVN",
+          "Enzyme replacement therapy reverses visceral disease"
+        ]
+      }
+    },
+    {
+      "id": "LO05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Gaucher & Fabry Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Alpha-galactosidase A deficiency",
+      "stem": "A 14-year-old boy experiences burning pain in his hands and feet triggered by exercise and fever, decreased sweating, and clusters of dark-red nonblanching papules around his umbilicus and thighs. His maternal uncle developed end-stage renal disease at age 38. Deficiency of which enzyme explains his syndrome?",
+      "clue": "Only X-linked recessive sphingolipidosis: triad of neuropathy, angiokeratomas, and hypohidrosis.",
+      "choices": [
+        "Alpha-galactosidase A",
+        "Arylsulfatase A",
+        "Iduronate-2-sulfatase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fabry disease is an X-linked recessive deficiency of alpha-galactosidase A (GLA), causing ceramide trihexoside deposition in nerves, skin (angiokeratomas), sweat glands, kidneys, and heart. Distractor exclusion: Arylsulfatase A causes AR metachromatic leukodystrophy; iduronate-2-sulfatase causes X-linked Hunter MPS.",
+      "secondOrderClue": "Maternal uncle with early renal failure + burning acroparesthesias + angiokeratomas confirms X-linked Fabry.",
+      "phase1Pearl": "Loss of alpha-galactosidase A accumulates globotriaosylceramide (ceramide trihexoside) in vascular endothelium.",
+      "phase2Hallmark": "Birefringent \"Maltese cross\" lipid globules in urine sediment and zebra-like podocyte inclusions.",
+      "phase3Secret": "Guild Master's Secret: Treat early with recombinant agalsidase beta (or migalastat chaperone) before irreversible CKD/stroke.",
+      "dossierBullets": {
+        "p1": [
+          "X-linked recessive GLA mutation",
+          "Ceramide trihexoside injures dorsal root ganglia & endothelium"
+        ],
+        "p2": [
+          "Angiokeratomas in bathing-trunk distribution",
+          "Cornea verticillata (whorl-like corneal opacities)"
+        ],
+        "p3": [
+          "Early triad: neuropathy, angiokeratomas, hypohidrosis",
+          "Late: progressive renal failure, LVH, stroke"
+        ]
+      }
+    },
+    {
+      "id": "LO05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Gaucher & Fabry Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Recombinant glucocerebrosidase",
+      "stem": "A 28-year-old woman with type 1 Gaucher disease has worsening thrombocytopenia, splenomegaly, and bone pain crises. What targeted therapy directly corrects the underlying reticuloendothelial substrate accumulation?",
+      "clue": "Enzyme replacement therapy targets macrophage mannose receptors.",
+      "choices": [
+        "Recombinant glucocerebrosidase",
+        "D-penicillamine chelation",
+        "High-dose pyridoxine (B6)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Recombinant glucocerebrosidase (imiglucerase/velaglucerase) restores lysosomal breakdown of glucocerebroside in macrophages, shrinking liver/spleen volume and normalizing platelet counts. Distractor exclusion: D-penicillamine chelates copper in Wilson disease; pyridoxine treats homocystinuria.",
+      "secondOrderClue": "Type 1 Gaucher spares the CNS, making IV enzyme replacement highly effective across the body.",
+      "phase1Pearl": "Macrophage-targeted mannose-terminated enzyme enters lysosomes via receptor-mediated endocytosis.",
+      "phase2Hallmark": "Decreases chitotriosidase biomarker and marrow Gaucher cell infiltration.",
+      "phase3Secret": "Guild Master's Secret: Oral eliglustat (glucosylceramide synthase inhibitor) is an alternative substrate-reduction option.",
+      "dossierBullets": {
+        "p1": [
+          "Exogenous beta-glucosidase degrades glucocerebroside",
+          "Does not cross blood-brain barrier (treats Type 1)"
+        ],
+        "p2": [
+          "Improves hemoglobin, platelets, and bone mineral density",
+          "Prevents recurrent femoral AVN"
+        ],
+        "p3": [
+          "Monitor spleen volume and skeletal MRI",
+          "Avoid splenectomy when ERT is available"
+        ]
+      }
+    },
+    {
+      "id": "LO06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Krabbe & Metachromatic Leukodystrophy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Krabbe disease (GALC)",
+      "stem": "A 5-month-old infant presents with extreme irritability, spasticity, developmental regression, peripheral neuropathy, and optic nerve atrophy. Brain pathology reveals severe demyelination accompanied by large, multinucleated macrophages clustered around blood vessels. Which diagnosis fits best?",
+      "clue": "Optic atrophy + destruction of oligodendrocytes + multinucleated \"globoid cells.\"",
+      "choices": [
+        "Krabbe disease",
+        "Metachromatic leukodystrophy",
+        "Adrenoleukodystrophy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Krabbe disease (galactocerebrosidase deficiency) destroys oligodendrocytes via toxic psychosine, producing optic atrophy, peripheral neuropathy, and multinucleated globoid cells. Distractor exclusion: Metachromatic leukodystrophy shows arylsulfatase A loss without globoid cells; adrenoleukodystrophy is X-linked with adrenal insufficiency.",
+      "secondOrderClue": "Mnemonic: \"Krabbe = Globoid cells + Galactocerebrosidase + Optic (CN II) atrophy.\"",
+      "phase1Pearl": "Deficient galactocerebrosidase accumulates galactocerebroside and cytotoxic psychosine in white matter.",
+      "phase2Hallmark": "PAS-positive multinucleated globoid cells (macrophages engorged with galactocerebroside).",
+      "phase3Secret": "Guild Master's Secret: Pre-symptomatic hematopoietic stem cell transplantation can slow neurodegeneration if detected by newborn screening.",
+      "dossierBullets": {
+        "p1": [
+          "AR GALC deficiency -> toxic psychosine kills oligodendrocytes",
+          "Affects both CNS and PNS myelin"
+        ],
+        "p2": [
+          "Multinucleated perivascular globoid cells",
+          "Elevated CSF protein + optic nerve atrophy"
+        ],
+        "p3": [
+          "Presents with hypertonia, opisthotonos, blindness",
+          "Early HSCT before symptoms may preserve myelination"
+        ]
+      }
+    },
+    {
+      "id": "LO06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Krabbe & Metachromatic Leukodystrophy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Arylsulfatase A deficiency",
+      "stem": "A 3-year-old boy develops progressive gait ataxia, loss of speech, hypotonia followed by spasticity, and slowed nerve conduction velocities. Sural nerve biopsy shows metachromatic granules inside Schwann cells that stain brown-yellow with toluidine blue. Deficiency of which enzyme causes this leukodystrophy?",
+      "clue": "Most common leukodystrophy; accumulates cerebroside sulfate (sulfatide).",
+      "choices": [
+        "Arylsulfatase A",
+        "Galactocerebrosidase",
+        "Alpha-L-iduronidase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Metachromatic leukodystrophy is caused by autosomal recessive arylsulfatase A (ARSA) deficiency, leading to lysosomal cerebroside sulfate accumulation in oligodendrocytes and Schwann cells. Distractor exclusion: Galactocerebrosidase causes Krabbe disease; alpha-L-iduronidase causes Hurler syndrome.",
+      "secondOrderClue": "Both central (ataxia, dementia) and peripheral (nerve conduction slowing) demyelination occur together.",
+      "phase1Pearl": "Sulfatides cannot be desulfated in lysosomes, destabilizing central and peripheral myelin sheaths.",
+      "phase2Hallmark": "Metachromatic (color-shifting) sulfatide granules in oligodendrocytes, Schwann cells, and urine sediment.",
+      "phase3Secret": "Guild Master's Secret: Confirmatory testing measures leukocyte arylsulfatase A activity and urinary sulfatide excretion.",
+      "dossierBullets": {
+        "p1": [
+          "AR ARSA mutation -> cerebroside sulfate (sulfatide) buildup",
+          "Most common hereditary leukodystrophy"
+        ],
+        "p2": [
+          "Symmetric periventricular white matter demyelination on MRI",
+          "Metachromatic granules in nerve biopsy and renal tubules"
+        ],
+        "p3": [
+          "Combined CNS dementia/ataxia + PNS neuropathy",
+          "Gene therapy / HSCT considered pre-symptomatically"
+        ]
+      }
+    },
+    {
+      "id": "LO06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Krabbe & Metachromatic Leukodystrophy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Central and peripheral demyelination",
+      "stem": "Brain MRI of a toddler with arylsulfatase A deficiency demonstrates symmetric, confluent T2 hyperintensity throughout the periventricular cerebral white matter with \"tigroid\" sparing of perivascular fibers. Why do nerve conduction studies simultaneously show marked slowing?",
+      "clue": "Arylsulfatase A maintains myelin in both oligodendrocytes and Schwann cells.",
+      "choices": [
+        "Schwann cell sulfatide demyelination",
+        "Anterior horn motor neuron loss",
+        "Neuromuscular junction AChR blockade"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sulfatide accumulation destroys both CNS oligodendrocytes and PNS Schwann cells, causing concurrent central leukodystrophy and peripheral demyelinating neuropathy. Distractor exclusion: Anterior horn loss occurs in SMA/polio; NMJ blockade causes myasthenia gravis.",
+      "secondOrderClue": "Leukodystrophies cause demyelination with early axonal preservation, slowing conduction velocity.",
+      "phase1Pearl": "Schwann cell lysosomes accumulate sulfatides, disrupting peripheral compact myelin.",
+      "phase2Hallmark": "Tigroid white-matter pattern on brain MRI + reduced peripheral nerve conduction velocity.",
+      "phase3Secret": "Guild Master's Secret: Do not mistake late-infantile MLD gait decline for benign orthopedic clumsiness; check NCS + MRI.",
+      "dossierBullets": {
+        "p1": [
+          "Dual oligodendrocyte + Schwann cell involvement",
+          "Elevated CSF protein reflects nerve root demyelination"
+        ],
+        "p2": [
+          "Symmetric \"butterfly\" or tigroid white matter MRI",
+          "Absent DTRs despite spastic pyramidal signs"
+        ],
+        "p3": [
+          "Gallbladder wall thickening/polyps from sulfatide bile",
+          "Multidisciplinary spasticity and dysphagia care"
+        ]
+      }
+    },
+    {
+      "id": "LO07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Neurofibromatosis Type 1 & 2",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Neurofibromatosis type 1",
+      "stem": "A 9-year-old girl has 8 well-circumscribed hyperpigmented macules >5 mm on her trunk, axillary freckling, and small pigmented hamartomas on her irises seen on slit-lamp exam. Brain MRI shows an enlarged optic nerve. What is the diagnosis?",
+      "clue": "Cafe-au-lait spots + axillary freckling + Lisch nodules + optic glioma.",
+      "choices": [
+        "Neurofibromatosis type 1",
+        "Neurofibromatosis type 2",
+        "Tuberous sclerosis complex"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: NF1 (von Recklinghausen disease, Chr 17) presents with >=6 cafe-au-lait spots, axillary/inguinal freckling, Lisch nodules, cutaneous neurofibromas, and optic pathway gliomas. Distractor exclusion: NF2 presents with bilateral vestibular schwannomas; TSC presents with ash-leaf hypopigmented macules and cortical tubers.",
+      "secondOrderClue": "Lisch nodules (iris hamartomas) and cafe-au-lait macules point to NF1; juvenile cataracts point to NF2.",
+      "phase1Pearl": "NF1 encodes neurofibromin, a Ras-GTPase-activating protein (Ras-GAP) tumor suppressor on Chr 17.",
+      "phase2Hallmark": "Iris Lisch nodules on slit-lamp exam + pilocytic astrocytoma of the optic nerve.",
+      "phase3Secret": "Guild Master's Secret: Screen NF1 patients annually for hypertension (pheochromocytoma or renal artery stenosis) and visual decline.",
+      "dossierBullets": {
+        "p1": [
+          "AD, 100% penetrance, Chr 17 (NF1 = 17 letters in von Recklinghausen)",
+          "Loss of neurofibromin -> hyperactive Ras-MAPK signaling"
+        ],
+        "p2": [
+          ">=6 cafe-au-lait spots + Lisch nodules + neurofibromas",
+          "Sphenoid wing dysplasia and tibial pseudoarthrosis"
+        ],
+        "p3": [
+          "High risk of optic glioma, MPNST, pheochromocytoma",
+          "Selumetinib (MEK inhibitor) for inoperable plexiform neurofibromas"
+        ]
+      }
+    },
+    {
+      "id": "LO07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Neurofibromatosis Type 1 & 2",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Loss of neurofibromin Ras-GAP",
+      "stem": "A 14-year-old boy with multiple soft, flesh-colored cutaneous nodules and scoliosis develops a rapidly enlarging plexiform mass on his thigh. Loss of which tumor-suppressor mechanism on chromosome 17q drives abnormal Schwann cell and fibroblast proliferation in this syndrome?",
+      "clue": "Neurofibromin accelerates hydrolysis of active Ras-GTP to inactive Ras-GDP.",
+      "choices": [
+        "Loss of neurofibromin Ras-GAP inhibition",
+        "Loss of merlin cytoskeletal signaling",
+        "Loss of VHL HIF-1alpha ubiquitination"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: NF1 loss removes neurofibromin's Ras-GAP activity, locking Ras in its active GTP-bound state and driving MAPK/PI3K proliferation. Distractor exclusion: Merlin is lost in NF2 (Chr 22); VHL ubiquitinates HIF-1alpha in von Hippel-Lindau disease (Chr 3p).",
+      "secondOrderClue": "Because Ras is constitutively active downstream, MEK inhibitors (selumetinib) can shrink plexiform neurofibromas.",
+      "phase1Pearl": "Neurofibromin acts as a negative regulator of the RAS proto-oncogene.",
+      "phase2Hallmark": "Cutaneous and plexiform neurofibromas containing S-100+ Schwann cells and fibroblasts.",
+      "phase3Secret": "Guild Master's Secret: Rapid growth or pain in a plexiform neurofibroma warrants biopsy/PET to exclude MPNST transformation.",
+      "dossierBullets": {
+        "p1": [
+          "Neurofibromin promotes Ras-GTP -> Ras-GDP inactivation",
+          "Two-hit somatic loss drives neurofibroma formation"
+        ],
+        "p2": [
+          "S-100 positive neural crest-derived spindle cells",
+          "Cafe-au-lait spots show giant melanosomes"
+        ],
+        "p3": [
+          "Monitor blood pressure for pheochromocytoma",
+          "Annual ophthalmology exam during childhood for optic glioma"
+        ]
+      }
+    },
+    {
+      "id": "LO07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Neurofibromatosis Type 1 & 2",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Bilateral vestibular schwannomas (NF2)",
+      "stem": "A 22-year-old woman presents with progressive bilateral tinnitus, sensorineural hearing loss, and unsteady gait. Brain MRI with gadolinium reveals enhancing masses in both cerebellopontine angles plus a convexity dural-based mass. Mutation of which chromosome 22 tumor suppressor explains her findings?",
+      "clue": "\"NF2 affects 2 ears and 2 eyes\" — merlin gene on Chr 22.",
+      "choices": [
+        "NF2 (merlin) tumor suppressor",
+        "NF1 (neurofibromin) gene",
+        "TSC2 (tuberin) gene"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: NF2 results from autosomal dominant mutation of the NF2 gene (merlin/schwannomin) on chromosome 22, causing bilateral vestibular schwannomas (CN VIII), meningiomas, ependymomas, and juvenile cataracts. Distractor exclusion: NF1 lacks bilateral acoustic neuromas; TSC2 causes tuberous sclerosis.",
+      "secondOrderClue": "Cerebellopontine angle tumors compress CN VII and CN VIII; histology shows Antoni A/B areas and Verocay bodies.",
+      "phase1Pearl": "Merlin links actin cytoskeleton to membrane proteins to enforce contact inhibition of growth.",
+      "phase2Hallmark": "Bilateral CN VIII schwannomas with Verocay bodies (palisading spindle nuclei) and S-100 positivity.",
+      "phase3Secret": "Guild Master's Secret: Regular audiometry, brain/spine MRI, and ophthalmologic screening for juvenile posterior subcapsular cataracts.",
+      "dossierBullets": {
+        "p1": [
+          "AD NF2 gene on chromosome 22 encoding merlin",
+          "Loss of contact-mediated growth arrest"
+        ],
+        "p2": [
+          "Bilateral CPA masses + meningiomas + spinal ependymomas",
+          "S-100 positive schwannoma with Antoni A/B zones"
+        ],
+        "p3": [
+          "Hearing preservation surgery / stereotactic radiosurgery / bevacizumab",
+          "Avoid misdiagnosing bilateral hearing loss as isolated presbycusis"
+        ]
+      }
+    },
+    {
+      "id": "LO08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Tuberous Sclerosis Complex",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Tuberous sclerosis complex",
+      "stem": "An 8-month-old infant presents with clusters of sudden flexor spasms and hypsarrhythmia on EEG. Wood's lamp exam shows multiple hypopigmented leaf-shaped macules on the trunk. Fetal echocardiography had previously noted an echogenic intracardiac mass. What is the diagnosis?",
+      "clue": "Infantile spasms + ash-leaf spots + fetal cardiac rhabdomyoma.",
+      "choices": [
+        "Tuberous sclerosis complex",
+        "Sturge-Weber syndrome",
+        "von Hippel-Lindau disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tuberous sclerosis complex (TSC1/TSC2) causes infantile spasms (West syndrome), hypopigmented ash-leaf spots, cardiac rhabdomyomas, facial angiofibromas, and renal angiomyolipomas. Distractor exclusion: Sturge-Weber has a facial port-wine stain; VHL causes retinal/cerebellar hemangioblastomas and RCC.",
+      "secondOrderClue": "Vigabatrin is uniquely effective for infantile spasms specifically in Tuberous Sclerosis Complex.",
+      "phase1Pearl": "Mutations in TSC1 (Chr 9 hamartin) or TSC2 (Chr 16 tuberin) derepress mTORC1 signaling.",
+      "phase2Hallmark": "Ash-leaf hypopigmented macules, shagreen patches, ungual fibromas, and cardiac rhabdomyomas.",
+      "phase3Secret": "Guild Master's Secret: Treat infantile spasms in TSC with vigabatrin; cardiac rhabdomyomas often regress spontaneously.",
+      "dossierBullets": {
+        "p1": [
+          "AD TSC1 (Chr 9) or TSC2 (Chr 16, \"twoberin\")",
+          "Hamartin-tuberin complex inhibits Rheb/mTOR"
+        ],
+        "p2": [
+          "Cortical tubers + subependymal nodules + cardiac rhabdomyoma",
+          "Renal angiomyolipomas and facial angiofibromas"
+        ],
+        "p3": [
+          "Vigabatrin first-line for TSC infantile spasms",
+          "Monitor for obstructive hydrocephalus from SEGA"
+        ]
+      }
+    },
+    {
+      "id": "LO08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Tuberous Sclerosis Complex",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Constitutive mTOR overactivation",
+      "stem": "A 12-year-old girl with facial angiofibromas, a leathery lumbosacral plaque (shagreen patch), and bilateral renal angiomyolipomas develops headaches from a tumor near the foramen of Monro. Loss of the hamartin-tuberin complex leads to unrestrained activation of which intracellular kinase pathway?",
+      "clue": "Target of rapamycin / everolimus used to shrink SEGAs and angiomyolipomas.",
+      "choices": [
+        "mTOR signaling pathway",
+        "HIF-1alpha angiogenesis pathway",
+        "Sonic Hedgehog pathway"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hamartin (TSC1) and tuberin (TSC2) form a complex that inhibits Rheb; loss of either activates mTOR, promoting cell growth and hamartoma formation. Distractor exclusion: HIF-1alpha drives VHL tumors; Sonic Hedgehog drives medulloblastoma/basal cell carcinoma.",
+      "secondOrderClue": "Because mTOR is constitutively active, everolimus (mTOR inhibitor) shrinks SEGAs and renal angiomyolipomas.",
+      "phase1Pearl": "Loss of TSC1/TSC2 GAP activity leaves Rheb-GTP active, continuously phosphorylating mTORC1.",
+      "phase2Hallmark": "Subependymal giant cell astrocytoma (SEGA) obstructing CSF outflow at the foramen of Monro.",
+      "phase3Secret": "Guild Master's Secret: Everolimus reduces SEGA volume and angiomyolipoma bleeding risk without craniotomy.",
+      "dossierBullets": {
+        "p1": [
+          "Hamartin + tuberin suppress Rheb-mediated mTORC1 activation",
+          "Constitutive mTOR drives giant dysplastic cells"
+        ],
+        "p2": [
+          "SEGA arises near caudate/foramen of Monro",
+          "Renal AMLs contain fat, smooth muscle, and dysplastic vessels"
+        ],
+        "p3": [
+          "Everolimus (mTOR inhibitor) is targeted medical therapy",
+          "Embolize large AMLs (>3–4 cm) if bleeding risk"
+        ]
+      }
+    },
+    {
+      "id": "LO08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Tuberous Sclerosis Complex",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Subependymal giant cell astrocytoma",
+      "stem": "A 10-year-old boy with TSC2 mutation, ash-leaf macules, and mild intellectual disability develops morning vomiting and papilledema. Brain MRI reveals an enhancing intraventricular mass blocking the interventricular foramen of Monro, causing noncommunicating hydrocephalus. What is this lesion?",
+      "clue": "Pathognomonic intraventricular tumor of Tuberous Sclerosis arising near the foramen of Monro.",
+      "choices": [
+        "Subependymal giant cell astrocytoma",
+        "Choroid plexus papilloma",
+        "Craniopharyngioma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Subependymal giant cell astrocytoma (SEGA) is a WHO grade 1 hamartomatous lesion seen in ~10–15% of TSC patients that classically obstructs the foramen of Monro. Distractor exclusion: Choroid plexus papilloma causes CSF overproduction; craniopharyngioma is a calcified suprasellar Rathke pouch tumor.",
+      "secondOrderClue": "Serial brain MRIs every 1–3 years in TSC detect growing SEGAs before acute hydrocephalus develops.",
+      "phase1Pearl": "SEGAs arise from subependymal nodules via mTOR hyperactivation.",
+      "phase2Hallmark": "Large ganglioid/gemistocytic astrocytes with calcified subependymal \"candle-guttering\" nodules.",
+      "phase3Secret": "Guild Master's Secret: Treat symptomatic or growing SEGAs with mTOR inhibitor (everolimus) or surgical resection.",
+      "dossierBullets": {
+        "p1": [
+          "Second-hit inactivation of TSC1/TSC2 in subependymal cells",
+          "Mixed glial-neuronal differentiation"
+        ],
+        "p2": [
+          "Blocks foramen of Monro -> lateral ventricle dilation",
+          "Calcified subependymal nodules line lateral ventricles"
+        ],
+        "p3": [
+          "Urgent CSF shunting if acute herniation signs",
+          "Everolimus shrinks tumors and lowers seizure burden"
+        ]
+      }
+    },
+    {
+      "id": "LO09-Q1",
+      "lo": 9,
+      "loTitle": "LO 9: Sturge-Weber Syndrome",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Sturge-Weber syndrome",
+      "stem": "A 2-year-old boy has a unilateral violaceous vascular birthmark covering his right forehead and upper eyelid since birth. He presents with new left-sided focal motor seizures and elevated intraocular pressure in the right eye. What is the diagnosis?",
+      "clue": "Port-wine stain in CN V1/V2 distribution + contralateral focal seizures + ipsilateral glaucoma.",
+      "choices": [
+        "Sturge-Weber syndrome",
+        "Neurofibromatosis type 1",
+        "Osler-Weber-Rendu syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sturge-Weber syndrome (encephalotrigeminal angiomatosis) features a facial nevus flammeus (CN V1/V2), ipsilateral leptomeningeal angioma causing contralateral seizures, and episcleral hemangioma causing early-onset glaucoma. Distractor exclusion: NF1 presents with cafe-au-lait spots; HHT presents with mucosal telangiectasias and epistaxis.",
+      "secondOrderClue": "Always evaluate infants with a V1-distribution port-wine stain for ipsilateral glaucoma and brain angioma.",
+      "phase1Pearl": "Nonhereditary somatic mosaic activating mutation in GNAQ during embryonic neural crest development.",
+      "phase2Hallmark": "Ipsilateral leptomeningeal capillary-venous angioma with cortical \"tram-track\" calcifications.",
+      "phase3Secret": "Guild Master's Secret: Early intraocular pressure control prevents blindness; aggressive antiseizure therapy limits hypoxic cortical injury.",
+      "dossierBullets": {
+        "p1": [
+          "Sporadic post-zygotic somatic mosaic GNAQ mutation",
+          "Affects neural crest angioblasts of face, eye, and pia"
+        ],
+        "p2": [
+          "Nevus flammeus in ophthalmic (V1) +/- maxillary (V2) dermatome",
+          "Ipsilateral episcleral hemangioma -> buphthalmos/glaucoma"
+        ],
+        "p3": [
+          "Contralateral hemiparesis & focal epilepsy",
+          "Pulsed-dye laser lightens facial port-wine stain"
+        ]
+      }
+    },
+    {
+      "id": "LO09-Q2",
+      "lo": 9,
+      "loTitle": "LO 9: Sturge-Weber Syndrome",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Somatic mosaic GNAQ mutation",
+      "stem": "Parents of an infant with Sturge-Weber syndrome ask about the recurrence risk in future pregnancies, noting no family history of vascular birthmarks or epilepsy. Which genetic mechanism accounts for this sporadic disorder?",
+      "clue": "Unlike NF1, NF2, and TSC, Sturge-Weber is NOT inherited.",
+      "choices": [
+        "Somatic mosaic GNAQ activating mutation",
+        "Autosomal dominant germline deletion",
+        "Maternal mitochondrial heteroplasmy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sturge-Weber syndrome is caused by a sporadic post-zygotic somatic mosaic activating mutation in GNAQ (encoding G-alpha-q), carrying negligible recurrence risk in siblings. Distractor exclusion: NF1/NF2/TSC are autosomal dominant; MELAS is maternally inherited mitochondrial disease.",
+      "secondOrderClue": "Because the mutation arises post-zygotically in a subset of neural crest cells, germline inheritance does not occur.",
+      "phase1Pearl": "Constitutively active GNAQ hyperactivates MAPK/ERK signaling in developing capillary endothelial cells.",
+      "phase2Hallmark": "Venous stasis under the leptomeningeal angioma causes chronic cortical hypoxia and dystrophic calcification.",
+      "phase3Secret": "Guild Master's Secret: Reassure parents that recurrence risk is near baseline; consider low-dose aspirin in selected stroke-like cases.",
+      "dossierBullets": {
+        "p1": [
+          "Activating GNAQ (p.R183Q) somatic mosaicism",
+          "Nonhereditary congenital anomaly of neural crest derivatives"
+        ],
+        "p2": [
+          "Impaired cortical venous drainage -> laminar necrosis",
+          "Progressive ipsilateral cerebral hemiatrophy"
+        ],
+        "p3": [
+          "Zero Mendelian recurrence risk for siblings",
+          "Refractory epilepsy may require focal resection/hemispherectomy"
+        ]
+      }
+    },
+    {
+      "id": "LO09-Q3",
+      "lo": 9,
+      "loTitle": "LO 9: Sturge-Weber Syndrome",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Tram-track gyral calcifications",
+      "stem": "Non-contrast head CT of a 7-year-old girl with a left V1 port-wine stain, glaucoma, and right-sided focal seizures demonstrates parallel, curvilinear calcifications following the gyral contours of her left parieto-occipital cortex. What underlies this classic imaging sign?",
+      "clue": "Parallel cortical \"railroad\" or \"tram-track\" calcifications beneath a leptomeningeal angioma.",
+      "choices": [
+        "Dystrophic cortical calcification from venous stasis",
+        "Subependymal giant cell tumor calcification",
+        "Dural sinus thrombosis with hemorrhage"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic venous stasis and cortical hypoxia beneath the pial leptomeningeal angioma produce dystrophic calcium deposition in cortical layers, appearing as \"tram-track\" gyriform calcifications on CT/X-ray. Distractor exclusion: SEGAs calcify near the ventricles in TSC; venous sinus thrombosis causes lobar venous infarction.",
+      "secondOrderClue": "Gadolinium-enhanced MRI detects the leptomeningeal angioma in infancy before tram-track calcifications appear on CT.",
+      "phase1Pearl": "Sluggish pial venous outflow causes chronic ischemia, gliosis, and laminar calcium deposition.",
+      "phase2Hallmark": "Parallel gyriform \"tram-track\" calcifications ipsilateral to the facial nevus flammeus.",
+      "phase3Secret": "Guild Master's Secret: Use contrast-enhanced brain MRI in infants to confirm leptomeningeal enhancement without radiation.",
+      "dossierBullets": {
+        "p1": [
+          "Chronic hypoperfusion beneath pial vascular malformation",
+          "Dystrophic calcium precipitates in hypoxic cortex"
+        ],
+        "p2": [
+          "Gyriform tram-track calcifications on CT/skull film",
+          "Ipsilateral choroid plexus hypertrophy on MRI"
+        ],
+        "p3": [
+          "Aggressive seizure control prevents developmental decline",
+          "Lifelong glaucoma surveillance is essential"
+        ]
+      }
+    },
+    {
+      "id": "LO10-Q1",
+      "lo": 10,
+      "loTitle": "LO 10: Phenylketonuria & MSUD",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Phenylketonuria (PAH deficiency)",
+      "stem": "A 10-month-old boy adopted from abroad is evaluated for developmental delay, seizures, eczematous rash, and unusually fair skin and hair compared to his biological parents. His urine has a musty odor. Which amino acid becomes essential in this child's diet?",
+      "clue": "Musty odor + hypopigmentation + intellectual disability due to phenylalanine hydroxylase deficiency.",
+      "choices": [
+        "Tyrosine",
+        "Cysteine",
+        "Methionine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In PKU (defective phenylalanine hydroxylase or BH4), phenylalanine cannot be hydroxylated to tyrosine, making tyrosine an essential dietary amino acid and reducing melanin synthesis. Distractor exclusion: Cysteine becomes essential in homocystinuria; methionine accumulates in homocystinuria.",
+      "secondOrderClue": "Hypopigmentation and catecholamine depletion occur because tyrosine is the precursor for melanin and dopamine/NE.",
+      "phase1Pearl": "Accumulated phenylalanine converts to phenylacetate, phenyllactate, and phenylpyruvate (musty odor).",
+      "phase2Hallmark": "Elevated serum phenylalanine (>20 mg/dL in classic PKU) and urinary phenylketones.",
+      "phase3Secret": "Guild Master's Secret: Restrict dietary phenylalanine, supplement tyrosine, and strictly avoid aspartame (metabolized to Phe).",
+      "dossierBullets": {
+        "p1": [
+          "AR PAH deficiency (or BH4 cofactor defect)",
+          "Tyrosine becomes strictly essential"
+        ],
+        "p2": [
+          "Normal at birth due to maternal PAH; screen at 2–3 days",
+          "Musty odor from urinary phenylacetate"
+        ],
+        "p3": [
+          "Avoid aspartame artificial sweeteners",
+          "Strict maternal Phe control prevents fetal microcephaly/CHD"
+        ]
+      }
+    },
+    {
+      "id": "LO10-Q2",
+      "lo": 10,
+      "loTitle": "LO 10: Phenylketonuria & MSUD",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Branched-chain alpha-ketoacid dehydrogenase",
+      "stem": "A 5-day-old neonate develops poor feeding, vomiting, opisthotonos, and lethargy after starting breastmilk. His diaper smells distinctly sweet, like burnt sugar. Serum isoleucine, leucine, and valine are markedly elevated. Which enzyme complex is defective?",
+      "clue": "I Love Vermont maple syrup from maple trees (with Branches) — requires thiamine (B1).",
+      "choices": [
+        "Branched-chain alpha-ketoacid dehydrogenase",
+        "Phenylalanine hydroxylase",
+        "Homogentisate oxidase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Maple syrup urine disease (MSUD) is caused by autosomal recessive deficiency of branched-chain alpha-ketoacid dehydrogenase (BCKDH), leading to accumulation of leucine, isoleucine, valine, and neurotoxic alpha-ketoacids. Distractor exclusion: PAH causes PKU; homogentisate oxidase causes alkaptonuria (black urine/ochronosis).",
+      "secondOrderClue": "Leucine is the primary neurotoxin driving cerebral edema and CNS dysfunction in acute MSUD crises.",
+      "phase1Pearl": "BCKDH requires 5 cofactors (\"TLCFN\": Thiamine B1, Lipoate, CoA, FAD, NAD+), identical to PDH and alpha-KGDH.",
+      "phase2Hallmark": "Elevated plasma BCAAs, alloisoleucine, and sweet burnt-sugar odor in urine and cerumen.",
+      "phase3Secret": "Guild Master's Secret: Restrict dietary isoleucine, leucine, and valine; trial high-dose thiamine (vitamin B1) for cofactor-responsive variants.",
+      "dossierBullets": {
+        "p1": [
+          "AR BCKDH defect blocks degradation of Ile, Leu, Val",
+          "Alpha-ketoisocaproate (from leucine) causes cerebral edema"
+        ],
+        "p2": [
+          "Elevated plasma alloisoleucine is pathognomonic",
+          "Burnt-sugar/maple syrup smell in urine and earwax"
+        ],
+        "p3": [
+          "Acute crisis: stop protein, give IV dextrose + BCAA-free formula",
+          "Thiamine supplementation enhances residual enzyme activity"
+        ]
+      }
+    },
+    {
+      "id": "LO10-Q3",
+      "lo": 10,
+      "loTitle": "LO 10: Phenylketonuria & MSUD",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Tetrahydrobiopterin (BH4) deficiency",
+      "stem": "An infant diagnosed with hyperphenylalaninemia on newborn screening develops progressive truncal hypotonia, oculogyric crises, and seizures despite strict dietary restriction of phenylalanine and normal plasma phenylalanine levels. What cofactor deficiency explains this refractory course?",
+      "clue": "This cofactor is required by PAH, tyrosine hydroxylase, AND tryptophan hydroxylase.",
+      "choices": [
+        "Tetrahydrobiopterin (BH4) deficiency",
+        "Pyridoxal phosphate (B6) deficiency",
+        "Biotinidase deficiency"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: BH4 (tetrahydrobiopterin) is an essential cofactor for PAH, tyrosine hydroxylase (dopamine/NE), and tryptophan hydroxylase (serotonin); deficiency causes hyperphenylalaninemia plus neurotransmitter depletion refractory to Phe diet alone. Distractor exclusion: B6 treats homocystinuria; biotinidase affects carboxylases.",
+      "secondOrderClue": "Malignant PKU requires sapropterin (BH4) plus L-dopa/carbidopa and 5-hydroxytryptophan neurotransmitter replacement.",
+      "phase1Pearl": "Dihydropteridine reductase or GTP cyclohydrolase defects deplete BH4.",
+      "phase2Hallmark": "Low CSF homovanillic acid (HVA) and 5-HIAA alongside hyperphenylalaninemia.",
+      "phase3Secret": "Guild Master's Secret: Supplement BH4 (sapropterin) and neurotransmitter precursors (L-dopa, 5-HTP) in addition to Phe restriction.",
+      "dossierBullets": {
+        "p1": [
+          "BH4 is shared cofactor for Phe, Tyr, and Trp hydroxylases",
+          "Diet alone fixes serum Phe but not brain dopamine/serotonin"
+        ],
+        "p2": [
+          "Low CSF catecholamine and serotonin metabolites",
+          "Dystonia, oculogyric crises, autonomic instability"
+        ],
+        "p3": [
+          "Screen every hyperphenylalaninemic newborn for BH4 defects",
+          "Treat with BH4 + L-dopa + 5-HTP"
+        ]
+      }
+    },
+    {
+      "id": "LO11-Q1",
+      "lo": 11,
+      "loTitle": "LO 11: Wilson & Menkes Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Wilson disease (ATP7B)",
+      "stem": "A 19-year-old college student presents with new-onset wing-beating tremor, dysarthria, behavioral changes, and elevated AST/ALT. Slit-lamp examination reveals golden-brown rings in the peripheral cornea. What is the expected serum ceruloplasmin and urinary copper profile?",
+      "clue": "ATP7B defect traps copper in hepatocytes, impairing incorporation into apoceruloplasmin.",
+      "choices": [
+        "Low serum ceruloplasmin, high urinary copper",
+        "High serum ceruloplasmin, low urinary copper",
+        "Low serum ceruloplasmin, low urinary copper"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In Wilson disease (AR ATP7B mutation), copper cannot be incorporated into apoceruloplasmin or excreted into bile; unbound serum copper spills into urine (high) while serum ceruloplasmin is low. Distractor exclusion: Both serum copper and ceruloplasmin are low in Menkes disease without urinary copper overflow.",
+      "secondOrderClue": "Look for Coombs-negative hemolytic anemia and basal ganglia copper deposition (parkinsonism/chorea).",
+      "phase1Pearl": "ATP7B copper-transporting ATPase fails in hepatocyte trans-Golgi network and canalicular membrane.",
+      "phase2Hallmark": "Kayser-Fleischer rings in Descemet membrane + elevated hepatic copper on liver biopsy (>250 ug/g).",
+      "phase3Secret": "Guild Master's Secret: Chelate copper with D-penicillamine or trientine; oral zinc blocks intestinal copper absorption.",
+      "dossierBullets": {
+        "p1": [
+          "AR ATP7B on Chr 13 -> copper buildup -> hydroxyl radicals",
+          "Failure of biliary excretion and ceruloplasmin loading"
+        ],
+        "p2": [
+          "Kayser-Fleischer rings (slit lamp) + putaminal \"face of giant panda\" MRI",
+          "Low ceruloplasmin + high 24-hr urinary copper"
+        ],
+        "p3": [
+          "Presents with liver disease, basal ganglia signs, psychosis",
+          "Chelation (penicillamine/trientine) + zinc maintenance"
+        ]
+      }
+    },
+    {
+      "id": "LO11-Q2",
+      "lo": 11,
+      "loTitle": "LO 11: Wilson & Menkes Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Menkes disease (ATP7A / lysyl oxidase)",
+      "stem": "A 4-month-old boy presents with hypotonia, refractory seizures, failure to thrive, hypothermia, and brittle, depigmented hair that appears twisted under microscopy (pili torti). Serum copper and ceruloplasmin are profoundly low. Impaired activity of which copper-dependent enzyme explains his connective tissue fragility and vascular tortuosity?",
+      "clue": "ATP7A = Absent copper -> defective collagen and elastin cross-linking.",
+      "choices": [
+        "Lysyl oxidase",
+        "Prolyl hydroxylase",
+        "Tyrosine hydroxylase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Menkes disease (X-linked recessive ATP7A mutation) traps dietary copper in enterocytes, causing systemic copper deficiency and loss of copper-dependent lysyl oxidase, which impairs collagen/elastin cross-linking. Distractor exclusion: Prolyl hydroxylase uses vitamin C; tyrosine hydroxylase uses BH4/iron.",
+      "secondOrderClue": "Contrast ATP7A (Absent copper -> kinky hair, low lysyl oxidase) vs ATP7B (copper Buildup -> Wilson).",
+      "phase1Pearl": "Mutant ATP7A prevents basolateral copper efflux from intestinal enterocytes into portal blood.",
+      "phase2Hallmark": "Pili torti (\"kinky/steely\" hair), bladder diverticula, wormian skull bones, and tortuous cerebral arteries.",
+      "phase3Secret": "Guild Master's Secret: Early parenteral copper-histidine may modestly slow neurologic decline if started in the neonatal period.",
+      "dossierBullets": {
+        "p1": [
+          "X-linked recessive ATP7A defect traps copper in gut mucosa",
+          "Cuproenzyme failure: lysyl oxidase, tyrosinase, cytochrome c oxidase"
+        ],
+        "p2": [
+          "Kinky brittle hair (pili torti) + hypopigmentation",
+          "Cerebral arterial tortuosity and subdural hematomas"
+        ],
+        "p3": [
+          "Low serum copper AND low ceruloplasmin",
+          "Hypothermia, hypotonia, seizures, early mortality"
+        ]
+      }
+    },
+    {
+      "id": "LO11-Q3",
+      "lo": 11,
+      "loTitle": "LO 11: Wilson & Menkes Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "D-penicillamine or trientine",
+      "stem": "A 21-year-old man with chronic hepatitis, dysarthria, and Kayser-Fleischer rings has a hepatic copper concentration of 420 mcg/g dry weight. Which pharmacologic agent promotes urinary excretion of excess tissue copper?",
+      "clue": "Copper chelator used first-line in Wilson disease (trientine has fewer side effects).",
+      "choices": [
+        "D-penicillamine",
+        "Deferoxamine",
+        "Dimercaprol only for iron"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: D-penicillamine (and trientine) chelates copper to enhance renal excretion in Wilson disease, while oral zinc induces intestinal metallothionein to block copper uptake. Distractor exclusion: Deferoxamine chelates iron; dimercaprol treats arsenic/mercury/gold/lead.",
+      "secondOrderClue": "Give pyridoxine (B6) alongside D-penicillamine because penicillamine can antagonize vitamin B6.",
+      "phase1Pearl": "Chelation removes redox-active copper from hepatocytes and basal ganglia, halting free-radical injury.",
+      "phase2Hallmark": "Kayser-Fleischer rings gradually fade with successful long-term copper chelation.",
+      "phase3Secret": "Guild Master's Secret: Fulminant hepatic failure with Coombs-negative hemolysis requires urgent liver transplantation.",
+      "dossierBullets": {
+        "p1": [
+          "D-penicillamine and trientine mobilize tissue copper",
+          "Zinc induces enterocyte metallothionein (blocks uptake)"
+        ],
+        "p2": [
+          "Monitor 24-hr urinary copper and CBC/urinalysis on tx",
+          "Liver biopsy >250 mcg/g confirms copper overload"
+        ],
+        "p3": [
+          "Supplement vitamin B6 with penicillamine",
+          "Avoid high-copper foods (shellfish, liver, chocolate, nuts)"
+        ]
+      }
+    },
+    {
+      "id": "LO12-Q1",
+      "lo": 12,
+      "loTitle": "LO 12: Homocystinuria",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Homocystinuria (CBS deficiency)",
+      "stem": "A 15-year-old boy with tall stature, arachnodactyly, pectus excavatum, and intellectual disability presents to the ED with sudden left leg swelling and pleuritic chest pain from a pulmonary embolism. Slit-lamp exam reveals bilateral lenses dislocated downward and nasally. What is the most likely diagnosis?",
+      "clue": "Marfanoid habitus + intellectual disability + thrombosis + DOWNWARD & NASAL lens subluxation.",
+      "choices": [
+        "Homocystinuria",
+        "Marfan syndrome",
+        "Ehlers-Danlos syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Homocystinuria (cystathionine beta-synthase deficiency) causes marfanoid features, intellectual disability, premature arterial/venous thromboembolism, and inferomedial (downward and nasal) lens dislocation. Distractor exclusion: Marfan causes upward and temporal lens dislocation with normal intellect; Ehlers-Danlos causes hyperextensible skin without ectopia lentis.",
+      "secondOrderClue": "Thromboembolism (DVT, PE, stroke, MI) is the leading cause of death in untreated homocystinuria.",
+      "phase1Pearl": "Defective cystathionine beta-synthase elevates homocysteine and methionine while depleting cysteine.",
+      "phase2Hallmark": "Downward and inward (nasal) ectopia lentis + positive urine cyanide-nitroprusside test.",
+      "phase3Secret": "Guild Master's Secret: Treat with high-dose pyridoxine (vitamin B6), folate, B12, betaine, and low-methionine diet.",
+      "dossierBullets": {
+        "p1": [
+          "AR cystathionine beta-synthase deficiency (B6 cofactor)",
+          "Cysteine becomes essential in the diet"
+        ],
+        "p2": [
+          "Inferomedial (down/in) lens dislocation",
+          "Premature atherosclerosis and venous thrombosis"
+        ],
+        "p3": [
+          "High-dose vitamin B6 stimulates residual CBS in ~50%",
+          "Betaine remethylates homocysteine back to methionine"
+        ]
+      }
+    },
+    {
+      "id": "LO12-Q2",
+      "lo": 12,
+      "loTitle": "LO 12: Homocystinuria",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Cystathionine beta-synthase defect",
+      "stem": "A 12-year-old girl with developmental delay, osteoporosis, and inferomedial lens subluxation suffers an ischemic stroke. Plasma methionine and total homocysteine are markedly elevated, while plasma cysteine is low. Which enzymatic step is blocked?",
+      "clue": "Condensation of homocysteine + serine -> cystathionine requires vitamin B6.",
+      "choices": [
+        "Homocysteine to cystathionine (CBS)",
+        "Homocysteine to methionine (methionine synthase)",
+        "Methionine to S-adenosylmethionine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cystathionine beta-synthase (CBS) condenses homocysteine and serine into cystathionine using pyridoxal phosphate (B6); its blockade elevates both homocysteine and methionine while lowering cysteine. Distractor exclusion: Methionine synthase deficiency lowers methionine; MAT deficiency elevates methionine without homocystinuria.",
+      "secondOrderClue": "Elevated methionine + elevated homocysteine specifically distinguishes CBS deficiency from remethylation defects.",
+      "phase1Pearl": "Excess homocysteine damages vascular endothelium, activates platelets, and disrupts fibrillin disulfide bonds.",
+      "phase2Hallmark": "Elevated plasma methionine + homocysteine; low plasma cysteine.",
+      "phase3Secret": "Guild Master's Secret: Check B6 responsiveness via methionine/homocysteine reduction after pyridoxine challenge.",
+      "dossierBullets": {
+        "p1": [
+          "CBS uses PLP (vitamin B6) to form cystathionine",
+          "Homocysteine toxicity impairs fibrillin-1 zonular fibers"
+        ],
+        "p2": [
+          "High methionine differentiates CBS from MTHFR/B12 defects",
+          "Cyanide-nitroprusside urine screen turns magenta"
+        ],
+        "p3": [
+          "Supplement cysteine if methionine-restricted",
+          "Aspirin or anticoagulation if prior thromboembolism"
+        ]
+      }
+    },
+    {
+      "id": "LO12-Q3",
+      "lo": 12,
+      "loTitle": "LO 12: Homocystinuria",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Vitamin B6, B12, folate, betaine",
+      "stem": "A 9-year-old boy with newly diagnosed cystathionine beta-synthase deficiency is started on metabolic therapy to lower his serum homocysteine and prevent vascular thrombosis. Which vitamin acts directly as the obligate cofactor for residual cystathionine beta-synthase enzyme?",
+      "clue": "Used in high pharmacologic doses alongside folate and B12.",
+      "choices": [
+        "Pyridoxine (vitamin B6)",
+        "Thiamine (vitamin B1)",
+        "Ascorbic acid (vitamin C)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vitamin B6 (pyridoxine / PLP) is the direct cofactor for cystathionine beta-synthase, and high-dose B6 restores partial activity in B6-responsive patients, while folate and B12 support remethylation. Distractor exclusion: Thiamine is the cofactor for BCKDH in MSUD; vitamin C is required for collagen hydroxylation.",
+      "secondOrderClue": "Combine B6 (transsulfuration cofactor) with folate + B12 + betaine (remethylation) to maximally clear homocysteine.",
+      "phase1Pearl": "PLP stabilizes mutant CBS folding and boosts catalytic flux.",
+      "phase2Hallmark": "Lowering total plasma homocysteine correlates directly with reduced stroke/DVT risk.",
+      "phase3Secret": "Guild Master's Secret: Monitor for peripheral sensory neuropathy if chronic megadose pyridoxine exceeds safe thresholds.",
+      "dossierBullets": {
+        "p1": [
+          "B6 drives homocysteine -> cystathionine -> cysteine",
+          "Folate/B12/betaine drive homocysteine -> methionine"
+        ],
+        "p2": [
+          "Track fasting plasma homocysteine and methionine levels",
+          "DEXA scan monitors premature osteoporosis"
+        ],
+        "p3": [
+          "Ensure adequate hydration during surgery to prevent DVT",
+          "Avoid nitrous oxide anesthesia (inactivates B12)"
+        ]
+      }
+    },
+    {
+      "id": "LO13-Q1",
+      "lo": 13,
+      "loTitle": "LO 13: Pompe Disease (GSD Type II)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Pompe disease (GSD Type II)",
+      "stem": "A 3-month-old infant presents with severe generalized hypotonia (\"floppy baby\"), poor feeding, macroglossia, hepatomegaly, and massive cardiomegaly on chest X-ray. Fasting blood glucose and serum lactate are normal. Which diagnosis is most likely?",
+      "clue": "\"Pompe trashes the Pump\" — infantile cardiomegaly + hypotonia + macroglossia with normal glucose.",
+      "choices": [
+        "Pompe disease",
+        "Von Gierke disease",
+        "McArdle disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pompe disease (GSD Type II, lysosomal acid alpha-1,4-glucosidase deficiency) causes massive lysosomal glycogen accumulation in heart, tongue, liver, and skeletal muscle, producing severe cardiomegaly and hypotonia without hypoglycemia. Distractor exclusion: Von Gierke (GSD I) causes severe fasting hypoglycemia and lactic acidosis; McArdle (GSD V) causes exercise muscle cramps in young adults.",
+      "secondOrderClue": "Normal fasting blood glucose immediately distinguishes Pompe from cytosolic hepatic GSDs (Von Gierke and Cori).",
+      "phase1Pearl": "Autosomal recessive GAA mutation disables lysosomal acid maltase (alpha-1,4-glucosidase).",
+      "phase2Hallmark": "Massive cardiomegaly (\"globular heart\"), short PR interval/giant QRS voltages on ECG, and PAS+ lysosomal vacuoles.",
+      "phase3Secret": "Guild Master's Secret: Early IV enzyme replacement with alglucosidase alfa (or avalglucosidase) dramatically improves cardiac survival.",
+      "dossierBullets": {
+        "p1": [
+          "AR GAA deficiency -> lysosomal glycogen cannot be degraded",
+          "Cytosolic glycogenolysis remains intact (normal glucose)"
+        ],
+        "p2": [
+          "Huge QRS voltages + short PR interval on infant ECG",
+          "PAS-positive membrane-bound vacuoles on muscle biopsy"
+        ],
+        "p3": [
+          "Infantile form: cardiomegaly, macroglossia, hypotonia",
+          "Late-onset form: proximal weakness & diaphragmatic failure"
+        ]
+      }
+    },
+    {
+      "id": "LO13-Q2",
+      "lo": 13,
+      "loTitle": "LO 13: Pompe Disease (GSD Type II)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Lysosomal acid alpha-1,4-glucosidase",
+      "stem": "Muscle biopsy of a hypotonic 4-month-old infant with severe biventricular hypertrophy shows membrane-bound vacuoles filled with diastase-digestible, PAS-positive granules. Deficiency of which organelle-specific enzyme is responsible?",
+      "clue": "The ONLY classic glycogen storage disease localized to the lysosome.",
+      "choices": [
+        "Lysosomal acid alpha-1,4-glucosidase",
+        "Cytosolic glucose-6-phosphatase",
+        "Skeletal muscle glycogen phosphorylase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pompe disease is uniquely a lysosomal storage disorder caused by acid alpha-1,4-glucosidase (acid maltase) deficiency, trapping autophagocytosed glycogen inside lysosomes. Distractor exclusion: Glucose-6-phosphatase is in the ER (Von Gierke); myophosphorylase is cytosolic (McArdle).",
+      "secondOrderClue": "Because cytosolic glycogen phosphorylase and debranching enzymes work normally, blood glucose regulation is preserved.",
+      "phase1Pearl": "Acid maltase degrades ~1–3% of cellular glycogen delivered to lysosomes via autophagy.",
+      "phase2Hallmark": "Membrane-bound PAS-positive glycogen vacuoles disrupt myofibrillar architecture.",
+      "phase3Secret": "Guild Master's Secret: Newborn dried blood spot GAA enzyme assay enables urgent pre-symptomatic diagnosis.",
+      "dossierBullets": {
+        "p1": [
+          "Lysosomal autophagy traps undigested glycogen",
+          "Mechanical disruption of sarcomeres causes weakness & HF"
+        ],
+        "p2": [
+          "Elevated serum CK and AST/ALT from myonecrosis",
+          "Acid phosphatase-positive vacuolar myopathy"
+        ],
+        "p3": [
+          "Check CRIM status before ERT to prevent neutralizing antibodies",
+          "Respiratory support for diaphragm weakness"
+        ]
+      }
+    },
+    {
+      "id": "LO13-Q3",
+      "lo": 13,
+      "loTitle": "LO 13: Pompe Disease (GSD Type II)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Giant QRS & PAS+ vacuoles",
+      "stem": "A 3-month-old boy with macroglossia and hypotonia undergoes ECG and echocardiography prior to starting alglucosidase alfa. Which cardiac electrophysiologic and histologic combination is classic for infantile Pompe disease?",
+      "clue": "Glycogen infiltration of cardiomyocytes creates giant voltages and a short PR interval.",
+      "choices": [
+        "Short PR interval, giant QRS, PAS+ vacuoles",
+        "Prolonged QTc, U waves, ragged red fibers",
+        "Low QRS voltage, electrical alternans, Aschoff bodies"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Myocardial glycogen infiltration in infantile Pompe causes extreme biventricular hypertrophy with giant QRS complexes, a shortened PR interval, and PAS-positive lysosomal vacuoles. Distractor exclusion: Ragged red fibers occur in mitochondrial myopathies (MELAS/MERRF); Aschoff bodies occur in rheumatic fever.",
+      "secondOrderClue": "Do not confuse Pompe's hypertrophic cardiomyopathy with Friedreich ataxia (teenager with GAA repeat and ataxia).",
+      "phase1Pearl": "Glycogen-engorged cardiomyocytes increase ventricular mass and alter AV nodal conduction.",
+      "phase2Hallmark": "Massive cardiomegaly, short PR interval, giant QRS complexes, and PAS+ vacuoles.",
+      "phase3Secret": "Guild Master's Secret: Start recombinant alglucosidase alfa promptly; avoid aggressive beta-blockade if outflow obstruction/decompensation.",
+      "dossierBullets": {
+        "p1": [
+          "Vacuolar cardiomyocyte hypertrophy stiffens ventricles",
+          "Progressive left ventricular outflow obstruction"
+        ],
+        "p2": [
+          "Chest X-ray shows massive cardiothoracic ratio",
+          "PAS stain highlights glycogen; diastase clears it"
+        ],
+        "p3": [
+          "ERT improves cardiac hypertrophy and ventilator-free survival",
+          "Screen siblings with GAA enzyme/gene testing"
+        ]
+      }
+    },
+    {
+      "id": "LO14-Q1",
+      "lo": 14,
+      "loTitle": "LO 14: MELAS & Leigh Syndrome",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "MELAS syndrome",
+      "stem": "A 17-year-old boy presents with acute left hemianopsia, throbbing headache, and lactic acidosis. Brain MRI shows hyperintense cortical lesions spanning both right occipital and temporal lobes that do not conform to any single cerebral arterial territory. His mother and sister have migraine headaches and sensorineural hearing loss. What is the diagnosis?",
+      "clue": "Stroke-like episodes crossing vascular territories + lactic acidosis + maternal family history.",
+      "choices": [
+        "MELAS syndrome",
+        "Moyamoya disease",
+        "CADASIL"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: MELAS (Mitochondrial Encephalomyopathy, Lactic Acidosis, and Stroke-like episodes) is maternally inherited (commonly MT-TL1 m.3243A>G), causing non-territorial stroke-like lesions, lactic acidosis, and variable maternal family features. Distractor exclusion: Moyamoya and CADASIL follow vascular territories/watersheds and lack maternal mitochondrial inheritance.",
+      "secondOrderClue": "Stroke-like lesions that cross arterial boundaries in a young patient with elevated lactate point directly to MELAS.",
+      "phase1Pearl": "Mutation in mitochondrial tRNA-Leu (MT-TL1) impairs translation of mitochondrial electron transport chain subunits.",
+      "phase2Hallmark": "Non-vascular-territory cortical DWI/FLAIR lesions + \"ragged red fibers\" on Gomori trichrome muscle stain.",
+      "phase3Secret": "Guild Master's Secret: Give IV L-arginine during acute stroke-like episodes to boost nitric oxide vasodilation; avoid valproate (mitochondrial toxin).",
+      "dossierBullets": {
+        "p1": [
+          "Maternal mitochondrial inheritance (MT-TL1 m.3243A>G)",
+          "Impaired OXPHOS -> pyruvate shunts to lactate"
+        ],
+        "p2": [
+          "Elevated serum and CSF lactate + ragged red fibers",
+          "Stroke-like lesions favor parieto-occipital cortex"
+        ],
+        "p3": [
+          "Avoid valproic acid (worsens mitochondrial toxicity)",
+          "L-arginine infusion acutely and oral maintenance"
+        ]
+      }
+    },
+    {
+      "id": "LO14-Q2",
+      "lo": 14,
+      "loTitle": "LO 14: MELAS & Leigh Syndrome",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Mitochondrial heteroplasmy",
+      "stem": "A mother carrying a pathogenic MT-TL1 mitochondrial mutation has mild sensorineural deafness and diabetes, whereas one of her sons died of infantile encephalopathy and her daughter has recurrent stroke-like episodes. What genetic principle explains why offspring of the same mother exhibit widely varying disease severity?",
+      "clue": "Random partitioning of normal and mutant mtDNA molecules during oocyte division.",
+      "choices": [
+        "Mitochondrial heteroplasmy",
+        "Genomic imprinting",
+        "X-chromosome lyonization"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Heteroplasmy refers to the coexistence of wild-type and mutant mitochondrial DNA within cells; random segregation during oogenesis and cell division produces different mutant loads and clinical thresholds across siblings and tissues. Distractor exclusion: Genomic imprinting governs Prader-Willi/Angelman (Chr 15); lyonization affects X-linked traits.",
+      "secondOrderClue": "All children of an affected mother inherit her mtDNA, whereas affected fathers never transmit mitochondrial disorders.",
+      "phase1Pearl": "Once mutant mtDNA exceeds a tissue's bioenergetic threshold, ATP synthesis collapses.",
+      "phase2Hallmark": "Subsarcolemmal proliferation of abnormal mitochondria appears as ragged red fibers on modified Gomori trichrome.",
+      "phase3Secret": "Guild Master's Secret: Counsel families that maternal transmission is 100% in principle, but phenotype depends on heteroplasmy percentage.",
+      "dossierBullets": {
+        "p1": [
+          "Coexistence of mutant and normal mtDNA genomes",
+          "High-ATP tissues (CNS, retina, muscle) cross threshold first"
+        ],
+        "p2": [
+          "EM shows mitochondrial paracrystalline \"parking-lot\" inclusions",
+          "CSF lactate/pyruvate ratio is elevated"
+        ],
+        "p3": [
+          "Fathers do NOT transmit mtDNA disorders",
+          "Screen for maternal diabetes, deafness, and cardiomyopathy"
+        ]
+      }
+    },
+    {
+      "id": "LO14-Q3",
+      "lo": 14,
+      "loTitle": "LO 14: MELAS & Leigh Syndrome",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Leigh syndrome (necrotizing encephalomyelopathy)",
+      "stem": "A 10-month-old infant presents after a viral illness with developmental regression, hypotonia, brainstem respiratory irregularity, and severe lactic acidosis. Brain MRI shows symmetric bilateral T2 hyperintensities in the basal ganglia, thalamus, and periaqueductal brainstem. What is the diagnosis?",
+      "clue": "Subacute necrotizing encephalomyelopathy with symmetric deep gray matter and brainstem lesions.",
+      "choices": [
+        "Leigh syndrome",
+        "Reye syndrome",
+        "Tay-Sachs disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Leigh syndrome (subacute necrotizing encephalomyelopathy) arises from mitochondrial Complex I/IV/V or PDH defects, presenting in infancy with metabolic decompensation, lactic acidosis, and symmetric necrotic lesions in the basal ganglia and brainstem. Distractor exclusion: Reye causes hepatic steatosis and hyperammonemia; Tay-Sachs lacks symmetric necrotic brainstem lesions and lactic acidosis.",
+      "secondOrderClue": "Symmetric bilateral basal ganglia + brainstem T2 hyperintensities + lactic acidosis in an infant = Leigh syndrome.",
+      "phase1Pearl": "Defective mitochondrial ATP generation (e.g., SURF1 Complex IV or MT-ATP6) triggers symmetric gray matter necrosis.",
+      "phase2Hallmark": "Bilateral symmetric T2/FLAIR lesions in putamen, caudate, thalamus, and brainstem with MRS lactate peak.",
+      "phase3Secret": "Guild Master's Secret: Avoid fasting/catabolic stress and mitochondrial toxins (valproate, propofol); trial thiamine/coenzyme Q10/biotin.",
+      "dossierBullets": {
+        "p1": [
+          "Caused by >75 nuclear or mtDNA OXPHOS/PDH mutations",
+          "Viral illness precipitates acute ATP crisis"
+        ],
+        "p2": [
+          "Symmetric spongiform necrosis + capillary proliferation in basal ganglia",
+          "Elevated CSF lactate peak on MR spectroscopy"
+        ],
+        "p3": [
+          "Presents with ophthalmoplegia, dysphagia, apnea",
+          "Supportive metabolic cocktail and infection prevention"
+        ]
+      }
+    },
+    {
+      "id": "LO15-Q1",
+      "lo": 15,
+      "loTitle": "LO 15: Cranial Osteopathy & SBS OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Right torsion of SBS",
+      "stem": "During a cranial osteopathic structural exam using the vault hold, the physician palpates the right greater wing of the sphenoid superior (high) and the left greater wing inferior (low), while the occiput rotates in the opposite direction around an anteroposterior axis. How is this sphenobasilar synchondrosis (SBS) somatic dysfunction named?",
+      "clue": "Torsion strains rotate sphenoid and occiput in opposite directions around an AP axis and are named for the HIGHER greater wing.",
+      "choices": [
+        "Right torsion",
+        "Left torsion",
+        "Right lateral strain"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In an SBS torsion, the sphenoid and occiput rotate in opposite directions around one anteroposterior axis; the dysfunction is named for the side of the superior (high) greater wing of the sphenoid—here, a Right torsion. Distractor exclusion: Left torsion has the left greater wing high; lateral strain shifts basisphenoid laterally around two vertical axes.",
+      "secondOrderClue": "Torsion and sidebending-rotation are physiologic strains; vertical and lateral strains are nonphysiologic trauma strains.",
+      "phase1Pearl": "Reciprocal tension membranes (falx cerebri and tentorium cerebelli) coordinate sphenoid and occipital motion.",
+      "phase2Hallmark": "AP axis torsion: high right sphenoid greater wing + low right occiput = Right torsion.",
+      "phase3Secret": "Guild Master's Secret: Treat physiologic torsions directly or indirectly using balanced membranous tension (BMT) / disengagement.",
+      "dossierBullets": {
+        "p1": [
+          "5 components of PRM: CNS motility, CSF fluctuation, RTM, cranial mobility, sacral motion",
+          "SBS acts as the central cranial articulation"
+        ],
+        "p2": [
+          "Torsion: 1 AP axis, opposite sphenoid/occiput rotation",
+          "Named for the high greater wing of sphenoid"
+        ],
+        "p3": [
+          "Sidebending-rotation: 2 vertical + 1 AP axis, named for convexity",
+          "Vertical/lateral strains often follow birth or head trauma"
+        ]
+      }
+    },
+    {
+      "id": "LO15-Q2",
+      "lo": 15,
+      "loTitle": "LO 15: Cranial Osteopathy & SBS OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "External rotation of paired bones",
+      "stem": "During the flexion phase of the Primary Respiratory Mechanism (PRM), the sphenobasilar synchondrosis rises superiorly. What simultaneous motion occurs in the paired cranial bones (temporals, parietals) and the sacrum?",
+      "clue": "Cranial flexion widens the head transversely and draws the sacral base posteriorly (counternutation).",
+      "choices": [
+        "External rotation of paired bones; sacral base moves posterior",
+        "Internal rotation of paired bones; sacral base moves anterior",
+        "External rotation of paired bones; sacral base moves anterior"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: During PRM flexion, the midline SBS rises, decreasing AP cranial length while increasing transverse width via external rotation of paired bones; via the dural core link, the sacral base moves posteriorly (counternutation). Distractor exclusion: Internal rotation and anterior sacral base motion occur during cranial extension.",
+      "secondOrderClue": "Remember: Cranial Flexion = External rotation + Wider head + Sacral base Posterior (counternutation).",
+      "phase1Pearl": "Spinal dura attaches firmly at foramen magnum, C2–C3, and S2, transmitting cranial motion to the sacrum (\"core link\").",
+      "phase2Hallmark": "Midline bones (sphenoid, occiput, ethmoid, vomer) flex/extend; paired bones externally/internally rotate.",
+      "phase3Secret": "Guild Master's Secret: Assessing sacral motion at S2 confirms intact craniosacral core-link transmission.",
+      "dossierBullets": {
+        "p1": [
+          "Dural core link connects occiput/C2 to S2",
+          "Normal CRI rate is ~10–14 cycles/min"
+        ],
+        "p2": [
+          "Flexion: SBS rises, AP shortens, transverse widens",
+          "Paired bones externally rotate; sacral base moves posterior"
+        ],
+        "p3": [
+          "Extension: SBS drops, paired bones internally rotate",
+          "Sacral somatic dysfunction can restrict cranial PRM"
+        ]
+      }
+    },
+    {
+      "id": "LO15-Q3",
+      "lo": 15,
+      "loTitle": "LO 15: Cranial Osteopathy & SBS OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "CV4 (contraindicated in raised ICP)",
+      "stem": "An osteopathic physician considers performing Compression of the Fourth Ventricle (CV4) to augment CSF fluctuation and promote parasympathetic tone in a patient with tension headaches. Before initiating CV4, which condition must be ruled out as an absolute contraindication?",
+      "clue": "CV4 transiently increases intracranial fluid pressure wave amplitude—unsafe when ICP is already dangerous.",
+      "choices": [
+        "Acute intracranial hemorrhage or raised ICP",
+        "Chronic tension-type headache",
+        "Post-concussion autonomic dysfunction"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: CV4 is contraindicated in acute intracranial hemorrhage, skull fracture, or elevated intracranial pressure with herniation risk because compressing the occipital squama alters CSF pressure dynamics. Distractor exclusion: Tension headaches and chronic post-concussion symptoms are classic indications for CV4 and venous sinus drainage.",
+      "secondOrderClue": "In CV4, the thenar eminences cradle the occipital squama medial to the occipitomastoid sutures during extension until the still point.",
+      "phase1Pearl": "CV4 resists cranial flexion by holding the occiput in extension, quieting the CRI to a \"still point\" before rebound.",
+      "phase2Hallmark": "Hand placement: thumbs/thenars medial to the occipitomastoid sutures (avoiding lateral mastoid compression).",
+      "phase3Secret": "Guild Master's Secret: Pair venous sinus drainage (occipital release -> confluence -> transverse -> superior sagittal) before CV4 for congestive headaches.",
+      "dossierBullets": {
+        "p1": [
+          "CV4 enhances CSF fluctuation and balances autonomic tone",
+          "Still point represents temporary CRI quiescence"
+        ],
+        "p2": [
+          "Contraindicated in acute bleed, skull fx, aneurysm, high ICP",
+          "Keep pressure medial to occipitomastoid suture"
+        ],
+        "p3": [
+          "Useful for headaches, edema, labor augmentation, and stress",
+          "Always perform gentle cervical/OA myofascial release first"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
