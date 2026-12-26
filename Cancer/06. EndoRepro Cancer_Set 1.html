@@ -1,0 +1,2569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>06. Endocrine & Reproductive Cancer — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  "config": {
+    "title": "06. Endocrine & Reproductive Cancer — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-1 // Interactive XR Raid",
+    "lectureTag": "Block_06_Endocrine_Reproductive_Cancer_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": {
+    "cat_1": "Pathogenesis & Genetics",
+    "cat_2": "Histology & Biomarkers",
+    "cat_3": "Staging, Drugs & OMT"
+  },
+  "themes": {
+    "1": {
+      "title": "LO 1: Thyroid Carcinomas",
+      "accent": "#38bdf8",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "2": {
+      "title": "LO 2: Pituitary, MEN & Adrenal Tumors",
+      "accent": "#a78bfa",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "3": {
+      "title": "LO 3: Breast Carcinoma & Pre-Malignancy",
+      "accent": "#f472b6",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "4": {
+      "title": "LO 4: Cervical, Vaginal & Vulvar Neoplasia",
+      "accent": "#fb923c",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "5": {
+      "title": "LO 5: Endometrial CA & Uterine Sarcomas",
+      "accent": "#facc15",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "6": {
+      "title": "LO 6: Ovarian Tumors",
+      "accent": "#34d399",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "7": {
+      "title": "LO 7: Gestational Trophoblastic Disease",
+      "accent": "#f87171",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "8": {
+      "title": "LO 8: Screening, Targeted Tx & OMT Safety",
+      "accent": "#60a5fa",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "THYROID_CA",
+      "entity": "Thyroid Carcinomas (Papillary, Follicular, Medullary, Anaplastic)",
+      "badgeMeta": "LO 1 // Thyroid Oncology",
+      "etiology": "Papillary: childhood head/neck radiation, BRAF V600E, RET/PTC. Follicular: RAS, PAX8-PPARG. Medullary: RET (MEN2A/2B). Anaplastic: TP53.",
+      "pathogenesis": "Papillary spreads lymphatically; follicular invades capsule/blood vessels (hematogenous to bone/lung); medullary arises from parafollicular C cells.",
+      "hallmarks": "Papillary: Orphan Annie eye nuclei, nuclear grooves, psammoma bodies. Follicular: capsular/vascular invasion. Medullary: calcitonin + Congo red amyloid.",
+      "clinical": "Painless thyroid nodule; cervical LAD (papillary); diarrhea/flushing (medullary calcitonin); rapidly enlarging airway-compressing mass (anaplastic).",
+      "management": "TSH + thyroid US -> FNA (cannot distinguish follicular adenoma from carcinoma -> lobectomy). Total thyroidectomy + levothyroxine TSH suppression + RAI."
+    },
+    {
+      "lo": 2,
+      "tag": "PITUITARY_MEN_ADRENAL",
+      "entity": "Pituitary, Parathyroid & Adrenal Neoplasms",
+      "badgeMeta": "LO 2 // Neuroendocrine & MEN",
+      "etiology": "MEN1 (MEN1 menin, 11q13); MEN2A/2B (RET, 10q11); Craniopharyngioma (Rathke pouch ectoderm); Pheochromocytoma (VHL, RET, NF1, SDHx).",
+      "pathogenesis": "Loss of menin/RET activation drives parathyroid, pituitary, pancreatic, and chromaffin hyperplasia; pheo secretes epinephrine/norepinephrine.",
+      "hallmarks": "Craniopharyngioma: calcified suprasellar cyst, cholesterol 'motor-oil' fluid, wet keratin. Pheo: Zellballen nests, chromogranin+.",
+      "clinical": "Prolactinoma: galactorrhea/amenorrhea. Craniopharyngioma: bitemporal hemianopia. Pheo: episodic HTN, headache, diaphoresis, palpitations.",
+      "management": "Prolactinoma: cabergoline/bromocriptine. Pheo: plasma free metanephrines -> phenoxybenzamine (α-blockade) FIRST, then β-blocker -> adrenalectomy."
+    },
+    {
+      "lo": 3,
+      "tag": "BREAST_CA",
+      "entity": "Breast Carcinoma & Pre-Malignant Lesions",
+      "badgeMeta": "LO 3 // Breast Oncology",
+      "etiology": "Cumulative estrogen exposure (early menarche, late menopause, nulliparity), BRCA1/BRCA2, TP53 (Li-Fraumeni), CDH1 (lobular).",
+      "pathogenesis": "DCIS proliferates within ducts without basement membrane breach; IDC invades stroma; ILC loses E-cadherin (CDH1) causing single-file infiltration.",
+      "hallmarks": "DCIS: comedo necrosis + microcalcifications. IDC: desmoplastic stroma. ILC: single-file cells. Inflammatory: dermal lymphatic invasion (peau d'orange).",
+      "clinical": "Hard, immobile, painless upper-outer quadrant mass; bloody nipple discharge; eczematous nipple (Paget); erythematous swollen breast (inflammatory).",
+      "management": "Diagnostic mammogram + US -> core needle biopsy + ER/PR/HER2. BCS + XRT or mastectomy + SLNB; tamoxifen/AI (ER+), trastuzumab (HER2+)."
+    },
+    {
+      "lo": 4,
+      "tag": "CERVICAL_VAGINAL_VULVAR",
+      "entity": "Cervical, Vaginal & Vulvar Neoplasia",
+      "badgeMeta": "LO 4 // Lower Genital Tract",
+      "etiology": "High-risk HPV 16/18 (E6/E7); in utero DES exposure (clear cell vaginal adenocarcinoma); lichen sclerosus/TP53 (non-HPV vulvar SCC).",
+      "pathogenesis": "E6 degrades p53; E7 inhibits Rb -> E2F-driven S-phase entry and immortalization at the squamocolumnar transformation zone.",
+      "hallmarks": "CIN I-III: koilocytes (perinuclear halo + wrinkled 'raisinoid' nuclei). Cervical SCC: keratin pearls/intercellular bridges. Clear cell: hobnail glycogen cells.",
+      "clinical": "Postcoital vaginal bleeding, watery/foul discharge; hydronephrosis/renal failure (#1 cause of death in advanced cervical CA); chronic vulvar pruritus.",
+      "management": "Pap + HPV co-testing -> colposcopy + biopsy -> LEEP/cone for CIN II/III; radical hysterectomy vs cisplatin + radiation for invasive disease."
+    },
+    {
+      "lo": 5,
+      "tag": "ENDOMETRIAL_UTERINE",
+      "entity": "Endometrial Carcinoma & Uterine Sarcomas",
+      "badgeMeta": "LO 5 // Uterine Oncology",
+      "etiology": "Type I endometrioid: unopposed estrogen (obesity, PCOS, tamoxifen), PTEN, Lynch (MLH1/MSH2). Type II serous: TP53, older thin women.",
+      "pathogenesis": "Continuous estrogen without progesterone drives endometrial hyperplasia with atypia -> endometrioid adenocarcinoma; leiomyosarcoma arises de novo.",
+      "hallmarks": "Type I: crowded back-to-back glands without intervening stroma. Type II: papillary tufts + psammoma bodies. Leiomyosarcoma: necrosis + >10 mitoses/10 HPF.",
+      "clinical": "Postmenopausal vaginal bleeding (classic presentation for both endometrial CA and rapidly enlarging postmenopausal 'fibroid' -> leiomyosarcoma).",
+      "management": "Transvaginal US + endometrial biopsy (gold standard). Total hysterectomy + BSO + lymph node staging; screen Lynch syndrome with MSI/IHC."
+    },
+    {
+      "lo": 6,
+      "tag": "OVARIAN_CA",
+      "entity": "Ovarian Surface, Germ Cell & Sex Cord-Stromal Tumors",
+      "badgeMeta": "LO 6 // Ovarian Oncology",
+      "etiology": "Surface epithelial (BRCA1/2, Lynch, incessant ovulation); Germ cell (dysgerminoma, yolk sac, teratoma); Sex cord-stromal (granulosa cell, fibroma).",
+      "pathogenesis": "Fallopian tube fimbriae/surface epithelium transformation -> peritoneal carcinomatosis; granulosa cells secrete estrogen + inhibin.",
+      "hallmarks": "Serous: psammoma bodies. Yolk sac: Schiller-Duval bodies (↑ AFP). Dysgerminoma: fried-egg cells (↑ LDH). Granulosa: Call-Exner bodies (↑ inhibin).",
+      "clinical": "Bloating, early satiety, pelvic/abdominal pain, ascites (late); postmenopausal bleeding (granulosa cell); Meigs triad (fibroma + ascites + pleural effusion).",
+      "management": "Transvaginal US + CA-125 (postmenopausal) / AFP-LDH-hCG (young). Surgical staging + debulking + carboplatin/paclitaxel; BRCA -> PARP inhibitor."
+    },
+    {
+      "lo": 7,
+      "tag": "GTD",
+      "entity": "Gestational Trophoblastic Disease",
+      "badgeMeta": "LO 7 // Molar & Choriocarcinoma",
+      "etiology": "Complete mole: empty ovum + 1 sperm duplicated (46,XX). Partial mole: 2 sperm + 1 ovum (69,XXY). Choriocarcinoma: post-molar (50%), abortion, normal pregnancy.",
+      "pathogenesis": "Absent maternal chromosomes in complete mole cause diffuse trophoblastic hyperplasia and massive β-hCG -> TSH/LH cross-reactivity.",
+      "hallmarks": "Complete: swollen avascular villi ('cluster of grapes'), no fetal tissue. Partial: focal villous edema + fetal parts. Choriocarcinoma: NO chorionic villi.",
+      "clinical": "1st-trimester bleeding, uterus > dates, hyperemesis, theca-lutein cysts, preeclampsia <20 weeks, 'snowstorm' US; hemoptysis from lung mets (choriocarcinoma).",
+      "management": "Suction curettage + serial quantitative β-hCG + contraception x 6-12 mo. Methotrexate (single-agent) or EMA-CO for gestational choriocarcinoma."
+    },
+    {
+      "lo": 8,
+      "tag": "SCREENING_TX_OMT",
+      "entity": "Endocrine/Repro Oncology Screening, Targeted Tx & OMT",
+      "badgeMeta": "LO 8 // Integration & Safety",
+      "etiology": "USPSTF/ACS screening guidelines; ER/PR/HER2 & BRCA targets; viscerosomatic autonomic levels (T1-T4, T10-L1, T12-L2, S2-S4).",
+      "pathogenesis": "Tamoxifen: ER antagonist in breast, agonist in bone/endometrium; AI blocks peripheral aromatase; trastuzumab blocks HER2 dimerization.",
+      "hallmarks": "Endometrial thickening on tamoxifen; reversible LV dysfunction on trastuzumab; osteopenia on anastrozole; paraspinal tissue texture changes.",
+      "clinical": "Abnormal uterine bleeding on tamoxifen; dyspnea/edema on trastuzumab; bone pain from vertebral mets; post-mastectomy lymphedema.",
+      "management": "Pap 21-65; mammogram 40-74; avoid HVLA over bone mets and lymphatic pumps in active cancer; gentle indirect myofascial release in palliation."
+    }
+  ],
+  "questions": [
+    {
+      "id": "ERC-01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Thyroid Carcinomas",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Papillary_Thyroid",
+        "Orphan_Annie_Nuclei",
+        "Psammoma_Bodies"
+      ],
+      "shortAnswer": "Papillary thyroid carcinoma",
+      "stem": "A 32-year-old woman with a history of childhood neck radiation presents with a painless, firm 2.1 cm right thyroid nodule and palpable ipsilateral cervical lymphadenopathy. FNA cytology demonstrates optically clear 'Orphan Annie eye' nuclei, intranuclear grooves, and concentric calcified psammoma bodies. What is the most likely diagnosis?",
+      "clue": "Childhood radiation + cervical lymph node spread + Orphan Annie eye nuclei + psammoma bodies.",
+      "choices": [
+        "Papillary thyroid carcinoma",
+        "Follicular thyroid carcinoma",
+        "Anaplastic thyroid carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Papillary thyroid carcinoma is the most common thyroid malignancy, strongly associated with childhood ionizing radiation and BRAF V600E or RET/PTC rearrangements, spreading via lymphatics and showing Orphan Annie eye nuclei and psammoma bodies.<br>Distractor exclusion: Follicular carcinoma spreads hematogenously and lacks Orphan Annie nuclei/psammoma bodies; anaplastic carcinoma presents as a rapidly enlarging, fixed mass in older adults.",
+      "secondOrderClue": "Papillary thyroid CA = most common, radiation risk, lymphatic spread, Orphan Annie nuclei + psammoma bodies.",
+      "phase1Pearl": "BRAF V600E point mutation or RET/PTC chromosomal rearrangement drives MAPK pathway activation.",
+      "phase2Hallmark": "Empty-appearing 'Orphan Annie eye' nuclei, nuclear pseudoinclusions/grooves, and psammoma bodies.",
+      "phase3Secret": "Total thyroidectomy with TSH-suppressive levothyroxine and radioactive iodine (I-131) ablation if high risk.",
+      "dossierBullets": {
+        "p1": [
+          "Childhood head/neck radiation is classic risk factor",
+          "BRAF V600E / RET-PTC activates MAPK signaling",
+          "Spreads primarily via cervical lymphatics"
+        ],
+        "p2": [
+          "Orphan Annie eye (optically clear) nuclei",
+          "Intranuclear grooves and pseudoinclusions",
+          "Concentric lamellated psammoma bodies"
+        ],
+        "p3": [
+          "TSH + thyroid ultrasound -> FNA biopsy",
+          "Thyroidectomy + levothyroxine TSH suppression",
+          "Follow serum thyroglobulin for recurrence"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "Serum TSH",
+          "value": "1.6 mIU/L",
+          "ref": "0.4-4.0 mIU/L",
+          "status": "normal"
+        },
+        {
+          "category": "Endocrine",
+          "name": "Serum Calcitonin",
+          "value": "4 pg/mL",
+          "ref": "<10 pg/mL",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "ERC-01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Thyroid Carcinomas",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Follicular_Thyroid",
+        "FNA_Limitation",
+        "Surgical_Excision"
+      ],
+      "shortAnswer": "Surgical lobectomy/excision to assess capsular or vascular invasion",
+      "stem": "A 49-year-old woman presents with a solitary 2.8 cm painless left thyroid nodule and a suppressed-normal TSH of 1.2 mIU/L. Fine-needle aspiration demonstrates monotonous sheets of uniform thyroid follicles without nuclear grooves or psammoma bodies (Bethesda IV follicular neoplasm). What is the necessary next step to distinguish a benign adenoma from carcinoma?",
+      "clue": "FNA samples cells, not the surrounding fibrous capsule or blood vessels.",
+      "choices": [
+        "Surgical lobectomy to evaluate for capsular or vascular invasion",
+        "Repeat FNA with BRAF V600E testing",
+        "Immediate radioactive iodine (I-131) ablation without surgery"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Follicular thyroid carcinoma cannot be distinguished from a benign follicular adenoma on FNA because both show identical uniform follicular cells; surgical lobectomy/excision is required to inspect the capsule and blood vessels for invasion.<br>Distractor exclusion: BRAF V600E is characteristic of papillary carcinoma rather than follicular neoplasms (which harbor RAS or PAX8-PPARG); RAI cannot be given before tissue-confirmed malignancy and thyroidectomy.",
+      "secondOrderClue": "FNA cannot diagnose follicular thyroid carcinoma; surgical excision is required to see capsular/vascular invasion.",
+      "phase1Pearl": "Driven by RAS mutations or PAX8-PPARG translocations, spreading hematogenously to bone and lung.",
+      "phase2Hallmark": "Uniform follicles invading through the fibrous capsule or into capsular blood vessels.",
+      "phase3Secret": "Perform surgical lobectomy (completion thyroidectomy if carcinoma is confirmed on pathology).",
+      "dossierBullets": {
+        "p1": [
+          "RAS mutation or PAX8-PPARG fusion",
+          "Hematogenous spread (bone, lungs) rather than lymphatic",
+          "Identical cytology to benign follicular adenoma"
+        ],
+        "p2": [
+          "Capsular invasion defines follicular carcinoma",
+          "Vascular invasion into capsular vessels",
+          "Lacks Orphan Annie nuclei and psammoma bodies"
+        ],
+        "p3": [
+          "Surgical lobectomy is required for diagnosis",
+          "Completion thyroidectomy if invasion present",
+          "TSH suppression + RAI post-thyroidectomy"
+        ]
+      }
+    },
+    {
+      "id": "ERC-01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Thyroid Carcinomas",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Medullary_Thyroid",
+        "RET_Protooncogene",
+        "MEN2"
+      ],
+      "shortAnswer": "Gain-of-function RET proto-oncogene mutation (parafollicular C cells)",
+      "stem": "A 26-year-old man presents with a firm thyroid nodule, chronic watery diarrhea, and facial flushing. Biopsy reveals nests of polygonal cells within an eosinophilic stroma that exhibits apple-green birefringence under polarized Congo red light, and serum calcitonin is 840 pg/mL. Which molecular alteration most commonly underlies the hereditary form of this tumor?",
+      "clue": "Parafollicular C-cell tumor + calcitonin + amyloid stroma -> think MEN2A/2B.",
+      "choices": [
+        "Gain-of-function mutation in the RET proto-oncogene",
+        "Loss-of-function mutation in the VHL tumor suppressor",
+        "BRAF V600E activating point mutation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Medullary thyroid carcinoma arises from calcitonin-secreting parafollicular C cells and is associated with autosomal dominant gain-of-function RET proto-oncogene mutations in MEN2A and MEN2B.<br>Distractor exclusion: VHL mutations cause renal cell carcinoma, hemangioblastomas, and pheochromocytoma (without MTC); BRAF V600E drives papillary thyroid carcinoma.",
+      "secondOrderClue": "Medullary thyroid CA (C cells) = calcitonin + amyloid stroma; hereditary MEN2 = RET gain-of-function.",
+      "phase1Pearl": "RET encodes a receptor tyrosine kinase; constitutive activation drives C-cell hyperplasia -> MTC.",
+      "phase2Hallmark": "Sheets of neuroendocrine cells in Congo red-positive amyloid stroma (calcitonin fibrils).",
+      "phase3Secret": "Screen for pheochromocytoma BEFORE thyroidectomy; offer prophylactic thyroidectomy in RET carriers.",
+      "dossierBullets": {
+        "p1": [
+          "Arises from neural crest parafollicular C cells",
+          "RET gain-of-function (10q11) in MEN2A/2B",
+          "Calcitonin secretion causes diarrhea and flushing"
+        ],
+        "p2": [
+          "Congo red apple-green birefringence (amyloid)",
+          "Elevated serum calcitonin and CEA",
+          "C-cell hyperplasia precedes invasive MTC"
+        ],
+        "p3": [
+          "Rule out pheochromocytoma before any neck surgery",
+          "Total thyroidectomy + central neck dissection",
+          "Prophylactic thyroidectomy in childhood for RET+"
+        ]
+      }
+    },
+    {
+      "id": "ERC-01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Thyroid Carcinomas",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Anaplastic_Thyroid",
+        "TP53_Loss",
+        "Undifferentiated"
+      ],
+      "shortAnswer": "Anaplastic thyroid carcinoma (TP53 loss)",
+      "stem": "A 74-year-old man with a long-standing multinodular goiter develops a rock-hard, fixed anterior neck mass that doubles in size over 4 weeks, causing hoarseness, dysphagia, and inspiratory stridor. Biopsy shows pleomorphic giant cells and spindle cells with extensive necrosis. Which genetic event is most characteristic of this tumor's dedifferentiation?",
+      "clue": "Rapidly enlarging fixed neck mass in an elderly patient compressing trachea/esophagus -> undifferentiated thyroid cancer.",
+      "choices": [
+        "Inactivating mutation of the TP53 tumor suppressor",
+        "PAX8-PPARG chromosomal translocation",
+        "Germline RET codon 634 mutation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Anaplastic (undifferentiated) thyroid carcinoma typically arises in older adults (often from a prior well-differentiated tumor) via TP53 loss, producing rapid local invasion of the trachea/esophagus and dismal prognosis.<br>Distractor exclusion: PAX8-PPARG characterizes follicular thyroid carcinoma; germline RET causes medullary thyroid carcinoma.",
+      "secondOrderClue": "Rapidly enlarging fixed neck mass + stridor in elderly = anaplastic thyroid CA (TP53 loss).",
+      "phase1Pearl": "TP53 loss causes severe genomic instability and complete loss of thyroid follicular differentiation.",
+      "phase2Hallmark": "Pleomorphic spindle cells, osteoclast-like giant cells, and geographic necrosis.",
+      "phase3Secret": "Immediate airway protection (tracheostomy if needed) and palliative chemoradiation/BRAF-MEK if BRAF+.",
+      "dossierBullets": {
+        "p1": [
+          "Often dedifferentiates from papillary/follicular CA",
+          "TP53 inactivation drives rapid mitotic growth",
+          "Direct invasion into trachea, esophagus, RLN"
+        ],
+        "p2": [
+          "Pleomorphic giant and spindle cells",
+          "Extensive necrosis and high Ki-67",
+          "Does NOT take up radioactive iodine (loss of NIS)"
+        ],
+        "p3": [
+          "Urgent airway assessment and protection",
+          "Palliative external beam radiation/chemotherapy",
+          "Poor 1-year survival (<20%)"
+        ]
+      }
+    },
+    {
+      "id": "ERC-01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Thyroid Carcinomas",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Medullary_Thyroid",
+        "Amyloid_Calcitonin",
+        "Congo_Red"
+      ],
+      "shortAnswer": "Calcitonin-derived amyloid deposits (Congo red apple-green birefringence)",
+      "stem": "During pathologic evaluation of a resected thyroid mass from a patient with MEN2A, immunohistochemistry is strongly positive for calcitonin and chromogranin, and the extracellular stroma stains positive with Congo red. What is the composition of this extracellular stromal material?",
+      "clue": "Parafollicular C cells secrete a peptide hormone that misfolds into β-pleated sheets locally.",
+      "choices": [
+        "Amyloid fibrils formed from misfolded calcitonin",
+        "Psammomatous dystrophic calcium phosphate",
+        "Thyroglobulin-rich colloid lakes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In medullary thyroid carcinoma, excess calcitonin secreted by malignant parafollicular C cells aggregates locally into β-pleated amyloid fibrils that stain with Congo red.<br>Distractor exclusion: Psammoma bodies are concentric calcifications seen in papillary thyroid carcinoma; colloid lakes are characteristic of benign goiter or follicular lesions.",
+      "secondOrderClue": "Medullary thyroid carcinoma amyloid stroma is composed of misfolded calcitonin fibrils.",
+      "phase1Pearl": "Local overproduction of calcitonin exceeds folding capacity, depositing as AL-like localized amyloid.",
+      "phase2Hallmark": "Acellular eosinophilic stroma with apple-green birefringence under polarized light.",
+      "phase3Secret": "Use serum calcitonin and CEA as tumor markers for post-operative surveillance.",
+      "dossierBullets": {
+        "p1": [
+          "Parafollicular C cells secrete calcitonin",
+          "Misfolded calcitonin forms β-pleated amyloid",
+          "Associated with MEN2A and MEN2B"
+        ],
+        "p2": [
+          "Congo red apple-green birefringence",
+          "Positive calcitonin and chromogranin IHC",
+          "Absent thyroid follicles/colloid"
+        ],
+        "p3": [
+          "Monitor serial calcitonin and CEA post-op",
+          "Screen family members for RET mutations",
+          "Vandetanib/cabozantinib (TKIs) for metastatic MTC"
+        ]
+      }
+    },
+    {
+      "id": "ERC-01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Thyroid Carcinomas",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Papillary_Thyroid",
+        "PostOp_Surveillance",
+        "Thyroglobulin"
+      ],
+      "shortAnswer": "Serial serum thyroglobulin levels + neck ultrasound (with levothyroxine TSH suppression)",
+      "stem": "A 36-year-old woman undergoes total thyroidectomy and radioactive iodine ablation for a 3.0 cm papillary thyroid carcinoma with two positive central lymph nodes. She is started on suppressive-dose levothyroxine. Which serum biomarker is most useful to monitor for tumor recurrence during follow-up?",
+      "clue": "Well-differentiated follicular-derived thyroid tissue is the sole source of this protein.",
+      "choices": [
+        "Serum thyroglobulin (along with neck ultrasound)",
+        "Serum calcitonin",
+        "Serum chromogranin A"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because normal and well-differentiated malignant thyroid follicular cells are the only source of thyroglobulin, undetectable thyroglobulin post-ablation indicates remission, whereas rising levels signal recurrence.<br>Distractor exclusion: Calcitonin monitors medullary thyroid carcinoma (C-cell origin); chromogranin A is a general neuroendocrine marker.",
+      "secondOrderClue": "Monitor differentiated (papillary/follicular) thyroid CA post-thyroidectomy with serum thyroglobulin + neck US.",
+      "phase1Pearl": "TSH stimulates residual follicular-derived tumor cells, so levothyroxine suppresses TSH.",
+      "phase2Hallmark": "Well-differentiated tumor cells retain thyroglobulin synthesis and sodium-iodide symporter expression.",
+      "phase3Secret": "Check thyroglobulin and anti-thyroglobulin antibodies (which can falsely lower thyroglobulin assays).",
+      "dossierBullets": {
+        "p1": [
+          "Follicular cells synthesize thyroglobulin",
+          "TSH drives growth of differentiated thyroid CA",
+          "Levothyroxine suppresses endogenous TSH"
+        ],
+        "p2": [
+          "Anti-thyroglobulin antibodies must be checked concurrently",
+          "Rising thyroglobulin indicates residual/recurrent tumor",
+          "I-131 whole-body scan localizes avid recurrence"
+        ],
+        "p3": [
+          "Maintain suppressed TSH per risk stratification",
+          "Serial neck US + serum thyroglobulin",
+          "I-131 ablation for residual/metastatic disease"
+        ]
+      }
+    },
+    {
+      "id": "ERC-02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Pituitary, MEN & Adrenal Tumors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Prolactinoma",
+        "Dopamine_Agonist",
+        "Cabergoline"
+      ],
+      "shortAnswer": "Oral cabergoline (dopamine D2 receptor agonist)",
+      "stem": "A 28-year-old woman presents with 8 months of secondary amenorrhea, bilateral galactorrhea, and mild frontal headaches. Pregnancy test is negative, TSH is normal, and brain MRI reveals a 1.4 cm pituitary macroadenoma. What is the first-line treatment?",
+      "clue": "Most common pituitary adenoma responds medically to mimicking hypothalamic inhibition.",
+      "choices": [
+        "Oral cabergoline (D2 receptor agonist)",
+        "Immediate transsphenoidal surgical resection",
+        "Oral octreotide (somatostatin analog)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Prolactinomas are treated first-line with dopamine D2 receptor agonists (cabergoline preferred over bromocriptine), which inhibit lactotroph prolactin secretion and shrink even macroadenomas.<br>Distractor exclusion: Surgery is reserved for dopamine-agonist resistance or acute visual compromise/apoplexy; octreotide treats GH-secreting somatotroph adenomas.",
+      "secondOrderClue": "Prolactinoma (even macroadenoma) = cabergoline/bromocriptine FIRST-LINE, not surgery.",
+      "phase1Pearl": "Hypothalamic dopamine tonically inhibits lactotrophs via Gi-coupled D2 receptors (↓ cAMP).",
+      "phase2Hallmark": "Chromophobic/acidophilic adenoma; prolactin >200 ng/mL strongly favors prolactinoma over stalk effect.",
+      "phase3Secret": "Use cabergoline to shrink tumor and restore ovulation; monitor visual fields if macroadenoma.",
+      "dossierBullets": {
+        "p1": [
+          "Lactotrophs are tonically inhibited by dopamine",
+          "Hyperprolactinemia suppresses GnRH -> ↓ LH/FSH",
+          "Stalk effect raises prolactin mildly (<100-150)"
+        ],
+        "p2": [
+          "Prolactin >200 ng/mL confirms prolactinoma",
+          "MRI pituitary with gadolinium",
+          "Rule out pregnancy, hypothyroidism, antipsychotics"
+        ],
+        "p3": [
+          "Cabergoline is preferred D2 agonist (better tolerated)",
+          "Bromocriptine preferred in pregnancy",
+          "Transsphenoidal surgery only if refractory/apoplexy"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "Serum Prolactin",
+          "value": "340 ng/mL",
+          "ref": "<25 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Endocrine",
+          "name": "Urine β-hCG",
+          "value": "Negative",
+          "ref": "Negative",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "ERC-02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Pituitary, MEN & Adrenal Tumors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Craniopharyngioma",
+        "Rathke_Pouch",
+        "Motor_Oil_Fluid"
+      ],
+      "shortAnswer": "Craniopharyngioma (Rathke pouch ectodermal remnant)",
+      "stem": "A 10-year-old boy is evaluated for short stature, polyuria, and bumping into doorways laterally. Brain MRI reveals a calcified suprasellar cystic mass containing cholesterol-rich 'motor-oil' fluid, and histology shows squamous epithelium with wet keratin. From what embryologic structure does this tumor arise?",
+      "clue": "Child + bitemporal hemianopia + calcified suprasellar cyst + motor-oil fluid + wet keratin.",
+      "choices": [
+        "Rathke pouch (oral ectoderm remnant)",
+        "Neuroectoderm of the infundibulum",
+        "Pineal gland parenchymal cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Craniopharyngioma is a benign but locally aggressive suprasellar tumor derived from Rathke pouch remnants (oral ectoderm), classically presenting in children with bitemporal hemianopia, growth failure, and calcified 'motor-oil' cysts with wet keratin.<br>Distractor exclusion: Neuroectoderm forms the posterior pituitary/pituicytoma; pineal tumors cause Parinaud syndrome (upward gaze palsy).",
+      "secondOrderClue": "Craniopharyngioma = Rathke pouch remnant, calcified suprasellar cyst, motor-oil fluid, wet keratin.",
+      "phase1Pearl": "Failure of Rathke pouch stalk involution leaves adamantinomatous epithelium above the sella.",
+      "phase2Hallmark": "Calcifications on CT/MRI, cholesterol crystals ('machinery/motor oil' fluid), wet keratin.",
+      "phase3Secret": "Surgical resection (high recurrence rate) + lifelong pituitary hormone replacement.",
+      "dossierBullets": {
+        "p1": [
+          "Rathke pouch = oral ectoderm forming anterior pituitary",
+          "Compresses optic chiasm -> bitemporal hemianopia",
+          "Compresses stalk/hypothalamus -> DI and GH deficiency"
+        ],
+        "p2": [
+          "Suprasellar calcifications on neuroimaging",
+          "Cholesterol-rich 'motor-oil' cyst fluid",
+          "Squamous nests with wet keratin"
+        ],
+        "p3": [
+          "Surgical resection +/- adjuvant radiation",
+          "Replace cortisol, thyroid, GH, ADH post-op",
+          "Monitor closely for local recurrence"
+        ]
+      }
+    },
+    {
+      "id": "ERC-02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Pituitary, MEN & Adrenal Tumors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "MEN1_Syndrome",
+        "Menin_Loss",
+        "Three_Ps"
+      ],
+      "shortAnswer": "Loss-of-function mutation in MEN1 (menin) on chromosome 11q13",
+      "stem": "A 38-year-old man presents with recurrent calcium oxalate kidney stones, fasting hypoglycemia with elevated C-peptide, and bitemporal hemianopia. Labs show serum calcium of 11.8 mg/dL, elevated PTH, and elevated prolactin. What is the underlying genetic mechanism of this syndrome?",
+      "clue": "Parathyroid + Pancreatic neuroendocrine (insulinoma/gastrinoma) + Pituitary = 3 Ps.",
+      "choices": [
+        "Autosomal dominant loss-of-function mutation in MEN1 (menin)",
+        "Autosomal dominant gain-of-function mutation in RET",
+        "Loss-of-function mutation in VHL on chromosome 3p"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Multiple Endocrine Neoplasia type 1 (MEN1) is caused by autosomal dominant loss-of-function mutations in the MEN1 tumor suppressor gene (menin, 11q13), causing Parathyroid hyperplasia, Pancreatic neuroendocrine tumors (gastrinoma/insulinoma), and Pituitary adenomas.<br>Distractor exclusion: RET mutations cause MEN2A/2B (MTC, pheo); VHL causes RCC, hemangioblastomas, and pheochromocytoma.",
+      "secondOrderClue": "MEN1 (3 Ps: Pituitary, Parathyroid, Pancreatic) = autosomal dominant MEN1 (menin) tumor suppressor loss.",
+      "phase1Pearl": "Menin regulates histone methylation and cell-cycle arrest; two-hit loss causes multiglandular hyperplasia.",
+      "phase2Hallmark": "Four-gland parathyroid hyperplasia (vs single adenoma in sporadic 1° hyperPTH).",
+      "phase3Secret": "Subtotal (3.5-gland) parathyroidectomy + screen for gastrinoma/insulinoma and pituitary tumors.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal dominant 11q13 MEN1 (menin) loss",
+          "Parathyroid hyperplasia is most common (>90%)",
+          "Gastrinoma (ZES) & insulinoma are top pancreatic tumors"
+        ],
+        "p2": [
+          "Multiglandular parathyroid hyperplasia",
+          "Elevated Ca2+ + elevated PTH",
+          "Elevated C-peptide + insulin during hypoglycemia"
+        ],
+        "p3": [
+          "Subtotal parathyroidectomy with thymectomy",
+          "PPIs for ZES; resection for insulinoma",
+          "Genetic counseling for first-degree relatives"
+        ]
+      }
+    },
+    {
+      "id": "ERC-02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Pituitary, MEN & Adrenal Tumors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Pheochromocytoma",
+        "Alpha_Before_Beta",
+        "Unopposed_Alpha"
+      ],
+      "shortAnswer": "Phenoxybenzamine (α-blocker) FIRST, followed by propranolol (β-blocker)",
+      "stem": "A 41-year-old man with episodic headaches, diaphoresis, palpitations, and paroxysmal hypertension (BP 210/118 mmHg) has markedly elevated plasma free metanephrines and a 4.2 cm right adrenal mass on CT. Which preoperative pharmacologic sequence prevents life-threatening hypertensive crisis?",
+      "clue": "Never block β2-mediated vasodilation before α1-mediated vasoconstriction is controlled.",
+      "choices": [
+        "Phenoxybenzamine (nonselective α-blocker) FIRST, then β-blocker",
+        "Propranolol (nonselective β-blocker) FIRST, then α-blocker",
+        "Immediate laparoscopic adrenalectomy without α-blockade"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In pheochromocytoma, α-adrenergic blockade (phenoxybenzamine) MUST be initiated first for 10–14 days before adding a β-blocker; giving a β-blocker first leaves α1 vasoconstriction unopposed and triggers severe hypertensive crisis.<br>Distractor exclusion: β-blockade first precipitates pulmonary edema/crisis; operating without α-blockade causes lethal intraoperative catecholamine surges.",
+      "secondOrderClue": "Pheochromocytoma pre-op rule: α-blocker (phenoxybenzamine) FIRST, then β-blocker + high-salt/fluid volume expansion.",
+      "phase1Pearl": "Tumor chromaffin cells secrete excess epinephrine/norepinephrine; α1 causes vasoconstriction, β2 causes vasodilation.",
+      "phase2Hallmark": "Polygonal chromaffin cells in 'Zellballen' (cell-ball) nests; chromogranin/synaptophysin+.",
+      "phase3Secret": "Remember the Rule of 10s (10% malignant, bilateral, extra-adrenal, pediatric, calcified) and check RET/VHL/NF1/SDHx.",
+      "dossierBullets": {
+        "p1": [
+          "Derived from neural crest chromaffin cells",
+          "Plasma free metanephrines = highest sensitivity",
+          "Unopposed α1 if β-blocked first -> severe HTN crisis"
+        ],
+        "p2": [
+          "Zellballen nesting pattern on histology",
+          "24h urine metanephrines and VMA",
+          "CT/MRI abdomen -> MIBG scan if extra-adrenal"
+        ],
+        "p3": [
+          "Phenoxybenzamine α-blockade 10-14 days pre-op",
+          "Add β-blocker ONLY after adequate α-blockade",
+          "Volume/salt load pre-op to prevent post-op hypotension"
+        ]
+      }
+    },
+    {
+      "id": "ERC-02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Pituitary, MEN & Adrenal Tumors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Adrenocortical_Carcinoma",
+        "Virilization_Cushing",
+        "Weiss_Criteria"
+      ],
+      "shortAnswer": "Adrenocortical carcinoma (high-grade pleomorphism, necrosis, >6 cm)",
+      "stem": "A 52-year-old woman presents with rapid-onset hirsutism, deepening of the voice, central obesity, and purple abdominal striae over 4 months. Abdominal CT shows a heterogeneous 8.5 cm left adrenal mass with central necrosis, and serum DHEA-S is markedly elevated. What is the most likely diagnosis?",
+      "clue": "Rapid virilization + Cushing features + large (>6 cm) necrotic adrenal mass.",
+      "choices": [
+        "Adrenocortical carcinoma",
+        "Benign adrenocortical adenoma",
+        "Pheochromocytoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Adrenocortical carcinoma is a rare, aggressive malignancy that classically presents as a large (>6 cm), necrotic adrenal mass co-secreting cortisol and adrenal androgens (DHEA-S -> rapid virilization).<br>Distractor exclusion: Benign adenomas are small (<4 cm), homogeneous, and rarely cause rapid virilization; pheochromocytoma arises from the medulla and secretes catecholamines rather than DHEA-S.",
+      "secondOrderClue": "Large (>6 cm) necrotic adrenal mass + rapid virilization + Cushing = adrenocortical carcinoma.",
+      "phase1Pearl": "Associated with TP53 (Li-Fraumeni) and IGF-2 overexpression (Beckwith-Wiedemann).",
+      "phase2Hallmark": "Invasive sheets of eosinophilic cells, atypical mitoses, venous invasion, and tumor necrosis.",
+      "phase3Secret": "En bloc open adrenalectomy (avoid capsule rupture) + adjuvant mitotane (adrenolytic).",
+      "dossierBullets": {
+        "p1": [
+          "Co-secretion of cortisol and androgens (DHEA-S)",
+          "TP53 and IGF-2 pathway alterations",
+          "Size >6 cm strongly predicts malignancy"
+        ],
+        "p2": [
+          "Heterogeneous necrotic mass on CT (>10 HU, low washout)",
+          "High mitotic rate and capsular/venous invasion",
+          "Elevated DHEA-S and 24h urine free cortisol"
+        ],
+        "p3": [
+          "Open en bloc surgical resection",
+          "Mitotane (selectively toxic to adrenal cortex)",
+          "Give glucocorticoid replacement if mitotane induces insufficiency"
+        ]
+      }
+    },
+    {
+      "id": "ERC-02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Pituitary, MEN & Adrenal Tumors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "MEN2B",
+        "Mucosal_Neuromas",
+        "Marfanoid_Habitus"
+      ],
+      "shortAnswer": "MEN2B (RET M918T; prophylactic thyroidectomy in infancy)",
+      "stem": "A 14-year-old tall, thin boy with arachnodactyly, pectus excavatum, and fleshy mucosal neuromas on his lips and anterior tongue is found to have a 1.5 cm thyroid nodule and elevated serum calcitonin. Which additional tumor is he at high risk of developing, and what is the genetic cause?",
+      "clue": "Marfanoid habitus + mucosal neuromas + MTC (NO hyperparathyroidism) = MEN2B.",
+      "choices": [
+        "Pheochromocytoma; gain-of-function RET mutation (MEN2B)",
+        "Parathyroid adenoma; MEN1 menin mutation",
+        "Pancreatic gastrinoma; VHL mutation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: MEN2B (RET M918T mutation) presents with medullary thyroid carcinoma, pheochromocytoma, Marfanoid habitus, and mucosal neuromas/intestinal ganglioneuromatosis, WITHOUT primary hyperparathyroidism.<br>Distractor exclusion: MEN2A has parathyroid hyperplasia rather than mucosal neuromas/Marfanoid habitus; MEN1 causes the 3 Ps without MTC or neuromas.",
+      "secondOrderClue": "MEN2B = MTC + Pheochromocytoma + Marfanoid habitus + Mucosal neuromas (NO hyperparathyroidism).",
+      "phase1Pearl": "Aggressive RET M918T kinase activation causes early-onset MTC (often in infancy).",
+      "phase2Hallmark": "Mucosal neuromas (hyperplastic nerve bundles) on lips/tongue + C-cell carcinoma.",
+      "phase3Secret": "Rule out pheochromocytoma first; perform early prophylactic total thyroidectomy (within 1st year of life if known carrier).",
+      "dossierBullets": {
+        "p1": [
+          "MEN2B = RET M918T (often de novo)",
+          "Lacks hyperparathyroidism (unlike MEN2A)",
+          "Marfanoid habitus without lens dislocation"
+        ],
+        "p2": [
+          "Mucosal neuromas on lips/tongue",
+          "Elevated calcitonin + normal serum Ca2+/PTH",
+          "Screen plasma metanephrines for pheo"
+        ],
+        "p3": [
+          "Prophylactic thyroidectomy in infancy for MEN2B",
+          "Always exclude pheochromocytoma before surgery",
+          "Annual catecholamine screening"
+        ]
+      }
+    },
+    {
+      "id": "ERC-03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Breast Carcinoma & Pre-Malignancy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "DCIS_Comedo",
+        "Intact_BM",
+        "Microcalcifications"
+      ],
+      "shortAnswer": "Ductal carcinoma in situ (DCIS), comedo subtype",
+      "stem": "Screening mammography in a 54-year-old asymptomatic woman reveals linear, branching microcalcifications in the upper outer quadrant of the left breast without a palpable mass. Core needle biopsy shows malignant epithelial cells distending ducts with central necrotic debris and calcification, while myoepithelial cells and the basement membrane remain intact. What is the diagnosis?",
+      "clue": "Pleomorphic microcalcifications + central necrosis inside ducts + intact basement membrane.",
+      "choices": [
+        "Ductal carcinoma in situ (DCIS), comedo subtype",
+        "Invasive ductal carcinoma (IDC)",
+        "Lobular carcinoma in situ (LCIS)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: DCIS (comedo subtype) is a pre-invasive proliferation of malignant ductal cells confined by an intact basement membrane, classically producing central necrosis that dystrophically calcifies on mammography.<br>Distractor exclusion: IDC breaches the basement membrane and lacks a myoepithelial layer; LCIS does not typically form masses or mammographic microcalcifications.",
+      "secondOrderClue": "DCIS = malignant ductal cells + intact basement membrane + mammographic microcalcifications (comedo necrosis).",
+      "phase1Pearl": "Precursor lesion to invasive ductal carcinoma; ER/PR status guides adjuvant endocrine therapy.",
+      "phase2Hallmark": "High-grade cells filling ducts with central 'comedo' necrosis and dystrophic calcifications; intact p63+ myoepithelial layer.",
+      "phase3Secret": "Breast-conserving surgery (lumpectomy) with negative margins + radiation therapy + tamoxifen if ER+.",
+      "dossierBullets": {
+        "p1": [
+          "Confined by intact ductal basement membrane",
+          "Comedo necrosis triggers dystrophic calcification",
+          "Precursor to invasive ductal carcinoma"
+        ],
+        "p2": [
+          "Linear/branching microcalcifications on mammogram",
+          "Intact myoepithelial cell layer (p63+)",
+          "Check ER status on DCIS specimen"
+        ],
+        "p3": [
+          "Lumpectomy + adjuvant radiation (or mastectomy if extensive)",
+          "Adjuvant tamoxifen if ER-positive",
+          "SLNB generally not needed for pure DCIS undergoing lumpectomy"
+        ]
+      }
+    },
+    {
+      "id": "ERC-03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Breast Carcinoma & Pre-Malignancy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Inflammatory_Breast_CA",
+        "Peau_dOrange",
+        "Dermal_Lymphatics"
+      ],
+      "shortAnswer": "Inflammatory breast carcinoma (dermal lymphatic tumor emboli)",
+      "stem": "A 51-year-old non-lactating woman presents with a rapidly swollen, erythematous, warm left breast with skin dimpling resembling an orange peel over 3 weeks. A 10-day course of cephalexin prescribed for presumed mastitis produced no improvement. Skin punch biopsy reveals malignant cells occluding dermal lymphatic channels. What is the diagnosis?",
+      "clue": "Non-lactating 'mastitis' failing antibiotics + peau d'orange -> dermal lymphatic obstruction.",
+      "choices": [
+        "Inflammatory breast carcinoma",
+        "Paget disease of the breast",
+        "Phyllodes tumor"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Inflammatory breast carcinoma is an aggressive locally advanced breast cancer (T4d) in which tumor emboli block dermal lymphatics, causing cutaneous edema (peau d'orange) and erythema that mimics mastitis.<br>Distractor exclusion: Paget disease causes an eczematous, crusted nipple/areola rash; phyllodes tumor is a bulky, leaf-like stromal mass without dermal lymphatic erythema.",
+      "secondOrderClue": "Erythematous breast + peau d'orange failing antibiotics = inflammatory breast CA (dermal lymphatic invasion).",
+      "phase1Pearl": "Tumor emboli obstruct subdermal lymphatics -> lymphedema tethered by Cooper ligaments and hair follicles.",
+      "phase2Hallmark": "Malignant ductal cells packing dermal lymphatic spaces; high rate of triple-negative or HER2+ biology.",
+      "phase3Secret": "Neoadjuvant chemotherapy FIRST -> modified radical mastectomy -> post-mastectomy radiation (never primary lumpectomy).",
+      "dossierBullets": {
+        "p1": [
+          "Mimics acute mastitis but lacks fever/lactation",
+          "Dermal lymphatic obstruction causes peau d'orange",
+          "High early metastatic potential (stage IIIB/IV)"
+        ],
+        "p2": [
+          "Skin punch biopsy confirms dermal lymphatic invasion",
+          "Diffuse erythema and edema >1/3 of breast",
+          "Often ER-/PR- and HER2+ or triple-negative"
+        ],
+        "p3": [
+          "Neoadjuvant systemic chemotherapy FIRST",
+          "Modified radical mastectomy + radiation",
+          "DO NOT delay biopsy with prolonged antibiotics"
+        ]
+      }
+    },
+    {
+      "id": "ERC-03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Breast Carcinoma & Pre-Malignancy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Invasive_Lobular_CA",
+        "CDH1_E_Cadherin",
+        "Single_File"
+      ],
+      "shortAnswer": "Loss-of-function mutation/silencing of CDH1 (E-cadherin)",
+      "stem": "A 58-year-old woman notices vague thickening in her right breast without a discrete mass on mammogram. Biopsy shows small, uniform tumor cells infiltrating the stroma in a 'single-file' linear pattern without tubule formation, and immunohistochemistry is negative for E-cadherin. Loss of which gene accounts for this histologic pattern?",
+      "clue": "Single-file cells + absent cell-cell adhesion + bilateral/multicentric tendency.",
+      "choices": [
+        "CDH1 (encoding E-cadherin)",
+        "HER2 (ERBB2) amplification",
+        "TP53 tumor suppressor"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Invasive lobular carcinoma (and LCIS) is characterized by biallelic loss of CDH1, which encodes the cell-adhesion molecule E-cadherin, causing cells to lose cohesion and infiltrate in single-file strands.<br>Distractor exclusion: HER2 amplification drives proliferative signaling in ~15-20% of IDC; TP53 loss occurs in high-grade/basal-like IDC.",
+      "secondOrderClue": "Invasive lobular CA = CDH1 (E-cadherin) loss -> single-file infiltration, often bilateral.",
+      "phase1Pearl": "Loss of E-cadherin eliminates adherens junctions, preventing gland/tubule formation.",
+      "phase2Hallmark": "Single-file 'Indian-file' cords of dyscohesive cells; negative E-cadherin IHC; usually ER+/PR+/HER2-.",
+      "phase3Secret": "Obtain breast MRI when planning surgery because ILC is frequently multifocal and bilateral.",
+      "dossierBullets": {
+        "p1": [
+          "CDH1 encodes calcium-dependent E-cadherin",
+          "Also mutated in hereditary diffuse gastric cancer",
+          "Lacks desmoplastic palpable mass early"
+        ],
+        "p2": [
+          "Single-file linear stromal infiltration",
+          "Negative E-cadherin on IHC",
+          "Typically ER+/PR+, HER2-"
+        ],
+        "p3": [
+          "Consider pre-op breast MRI (bilateral/multifocal)",
+          "Surgery + SLNB + endocrine therapy",
+          "Unique met sites: peritoneum, GI, ovaries"
+        ]
+      }
+    },
+    {
+      "id": "ERC-03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Breast Carcinoma & Pre-Malignancy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "BRCA1_BRCA2",
+        "Homologous_Recombination",
+        "PARP_Inhibitor"
+      ],
+      "shortAnswer": "Defective homologous recombination repair of double-stranded DNA breaks",
+      "stem": "A 34-year-old Ashkenazi Jewish woman develops triple-negative invasive ductal carcinoma of the breast; her mother had high-grade serous ovarian cancer at age 48. Genetic testing identifies a pathogenic BRCA1 mutation. What DNA repair mechanism is impaired by this mutation?",
+      "clue": "BRCA1/2 proteins repair double-strand DNA breaks using the sister chromatid template.",
+      "choices": [
+        "Homologous recombination repair of double-stranded DNA breaks",
+        "Nucleotide excision repair of pyrimidine dimers",
+        "Mismatch repair of microsatellite replication errors"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: BRCA1 and BRCA2 are tumor suppressors essential for error-free homologous recombination repair of double-stranded DNA breaks; deficiency confers sensitivity to PARP inhibitors (synthetic lethality).<br>Distractor exclusion: Nucleotide excision repair is defective in xeroderma pigmentosum; mismatch repair is defective in Lynch syndrome.",
+      "secondOrderClue": "BRCA1/2 = defective homologous recombination (dsDNA break repair) -> synthetic lethality with PARP inhibitors.",
+      "phase1Pearl": "Cells lacking BRCA rely on PARP-mediated base excision repair; blocking PARP causes lethal dsDNA breaks.",
+      "phase2Hallmark": "BRCA1 breast cancers are classically high-grade, triple-negative (ER-/PR-/HER2-), medullary-like.",
+      "phase3Secret": "Offer olaparib (PARP inhibitor), bilateral risk-reducing mastectomy, and RRSO after childbearing.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal dominant with incomplete penetrance",
+          "BRCA1: triple-negative breast + serous ovarian CA",
+          "BRCA2: male breast CA + pancreatic + prostate CA"
+        ],
+        "p2": [
+          "Double-strand DNA break accumulation",
+          "ER-/PR-/HER2- (triple-negative) in BRCA1",
+          "High mitotic index / pushing borders"
+        ],
+        "p3": [
+          "PARP inhibitors (olaparib) exploit synthetic lethality",
+          "Annual breast MRI + mammogram starting age 25-30",
+          "Risk-reducing salpingo-oophorectomy (RRSO)"
+        ]
+      }
+    },
+    {
+      "id": "ERC-03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Breast Carcinoma & Pre-Malignancy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "IDC_Biomarkers",
+        "Trastuzumab_HER2",
+        "Receptor_Testing"
+      ],
+      "shortAnswer": "Neoadjuvant/adjuvant chemotherapy + trastuzumab (anti-HER2 monoclonal antibody)",
+      "stem": "A 46-year-old woman has a 2.6 cm hard, irregular breast mass with desmoplastic stroma and tubule formation on core biopsy. Immunohistochemistry shows ER 0%, PR 0%, and HER2 3+ overexpression. Which targeted biologic agent must be included in her systemic regimen, and what organ requires baseline monitoring?",
+      "clue": "HER2/neu (ERBB2) receptor tyrosine kinase overexpression -> monitor cardiac function.",
+      "choices": [
+        "Trastuzumab; baseline and serial echocardiogram (LVEF)",
+        "Tamoxifen; baseline endometrial ultrasound",
+        "Letrozole; baseline DEXA bone density scan"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HER2-positive invasive breast cancer requires HER2-targeted therapy with trastuzumab (plus pertuzumab/chemotherapy), which carries a risk of reversible dilated cardiomyopathy requiring baseline and serial echocardiograms.<br>Distractor exclusion: Tamoxifen and letrozole are ineffective in ER-/PR- tumors and require ER expression.",
+      "secondOrderClue": "HER2+ breast CA = trastuzumab + chemo; monitor LVEF with echo (reversible cardiotoxicity).",
+      "phase1Pearl": "ERBB2 gene amplification drives constitutive ligand-independent receptor dimerization and proliferation.",
+      "phase2Hallmark": "3+ membranous HER2 staining on IHC or FISH amplification; invasive nests in desmoplastic stroma.",
+      "phase3Secret": "Never co-administer trastuzumab concurrently with doxorubicin (anthracycline) due to synergistic cardiotoxicity.",
+      "dossierBullets": {
+        "p1": [
+          "HER2 overexpression predicts aggressive growth",
+          "Trastuzumab blocks HER2 extracellular domain",
+          "Cardiac myocyte survival depends on HER2 signaling"
+        ],
+        "p2": [
+          "3+ complete membranous staining or FISH+",
+          "ER-/PR-/HER2+ biomarker profile",
+          "Reversible drop in LVEF (Type II cardiotoxicity)"
+        ],
+        "p3": [
+          "Trastuzumab + taxane/carboplatin regimen",
+          "Avoid concurrent anthracycline + trastuzumab",
+          "Serial TTE/MUGA every 3 months"
+        ]
+      }
+    },
+    {
+      "id": "ERC-03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Breast Carcinoma & Pre-Malignancy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Paget_Disease_Breast",
+        "Intraepidermal_Adenoca",
+        "Underlying_DCIS"
+      ],
+      "shortAnswer": "Biopsy the nipple-areola complex + diagnostic mammogram/MRI for underlying DCIS/IDC",
+      "stem": "A 63-year-old woman presents with 5 months of unilateral itching, crusting, and oozing erythema of the right nipple and areola that failed topical hydrocortisone. Skin biopsy shows large, pale, mucin-positive intraepidermal cells. What is the correct interpretation and next step?",
+      "clue": "Unilateral refractory 'eczema' of the nipple almost always signals an underlying ductal malignancy.",
+      "choices": [
+        "Paget disease of the breast; obtain breast imaging to locate underlying DCIS or IDC",
+        "Allergic contact dermatitis; switch to high-potency clobetasol",
+        "Extramammary Paget disease; reassure as purely benign"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Paget disease of the breast is caused by malignant ductal cells migrating up lactiferous ducts into the nipple epidermis and is associated with an underlying DCIS or invasive carcinoma in >95% of cases, requiring diagnostic breast imaging and surgical resection.<br>Distractor exclusion: Contact dermatitis responds to topical steroids and is usually bilateral; Paget disease of the breast almost always has underlying malignancy.",
+      "secondOrderClue": "Unilateral refractory eczematous nipple = Paget disease of the breast -> >95% have underlying DCIS/IDC.",
+      "phase1Pearl": "Ductal adenocarcinoma cells migrate upward through lactiferous sinuses into epidermis.",
+      "phase2Hallmark": "Large pale 'Paget cells' with halos and PAS+/mucin+ cytoplasm in the epidermis.",
+      "phase3Secret": "Perform diagnostic mammogram/MRI and treat the underlying breast carcinoma (mastectomy or central lumpectomy + XRT).",
+      "dossierBullets": {
+        "p1": [
+          "Nearly always associated with underlying DCIS/IDC",
+          "Migrates via lactiferous ducts to nipple skin",
+          "Mimics eczema/psoriasis clinically"
+        ],
+        "p2": [
+          "Large pale intraepidermal Paget cells",
+          "PAS+ / mucicarmine+ / CK7+ cytoplasm",
+          "No skin-barrier response to topical steroids"
+        ],
+        "p3": [
+          "Diagnostic mammogram +/- breast MRI",
+          "Biopsy any underlying mass/calcifications",
+          "Definitive surgery + SLNB if invasive"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Pathology",
+          "name": "Nipple Biopsy",
+          "value": "CK7+, PAS+ Paget cells",
+          "ref": "Normal epidermis",
+          "status": "high"
+        },
+        {
+          "category": "Biomarkers",
+          "name": "HER2 IHC",
+          "value": "3+ Positive",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "ERC-04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Cervical, Vaginal & Vulvar Neoplasia",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Cervical_CIN",
+        "Koilocytes",
+        "Transformation_Zone"
+      ],
+      "shortAnswer": "Squamocolumnar junction (transformation zone) of the cervix",
+      "stem": "A 29-year-old woman has an abnormal Pap test showing high-grade squamous intraepithelial lesion (HSIL). Colposcopy with acetic acid highlights acetowhite epithelium and mosaicism, and biopsy reveals koilocytes with perinuclear halos, wrinkled 'raisinoid' nuclei, and full-thickness basaloid atypia. Where on the cervix do these lesions preferentially arise?",
+      "clue": "Where metaplastic columnar epithelium transitions to stratified squamous epithelium.",
+      "choices": [
+        "Squamocolumnar junction (transformation zone)",
+        "Endocervical Nabothian glands deep to stroma",
+        "Posterior vaginal fornix"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: High-risk HPV preferentially infects basal cells at the squamocolumnar junction (transformation zone), where active squamous metaplasia predisposes to CIN and cervical cancer.<br>Distractor exclusion: Nabothian cysts are benign mucus-filled endocervical glands; the posterior fornix is not the primary site of cervical transformation.",
+      "secondOrderClue": "Cervical dysplasia (CIN) and SCC arise at the squamocolumnar junction (transformation zone).",
+      "phase1Pearl": "HPV infects exposed reserve/basal cells during physiologic squamous metaplasia.",
+      "phase2Hallmark": "Koilocytes (perinuclear clearing + hyperchromatic wrinkled nuclei); CIN III = full-thickness atypia.",
+      "phase3Secret": "Colposcopy-directed biopsy -> LEEP or cold-knife conization for CIN II/III.",
+      "dossierBullets": {
+        "p1": [
+          "HPV 16/18 account for ~70% of cervical cancers",
+          "Squamocolumnar junction is most vulnerable",
+          "Immunosuppression/smoking impair HPV clearance"
+        ],
+        "p2": [
+          "Koilocytes = pathognomonic of HPV infection",
+          "Acetowhite epithelium with punctation/mosaicism",
+          "CIN I (lower 1/3) -> CIN III (full thickness)"
+        ],
+        "p3": [
+          "CIN I: repeat cytology/HPV in 12 months",
+          "CIN II/III: excisional LEEP or cone biopsy",
+          "9-valent HPV vaccine prevents infection"
+        ]
+      }
+    },
+    {
+      "id": "ERC-04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Cervical, Vaginal & Vulvar Neoplasia",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cervical_SCC",
+        "Ureteral_Obstruction",
+        "Hydronephrosis"
+      ],
+      "shortAnswer": "Direct local parametrial invasion causing bilateral ureteral obstruction and renal failure",
+      "stem": "A 56-year-old woman who has never had a Pap test presents with postcoital vaginal bleeding, foul-smelling discharge, and flank pain. Pelvic exam shows an exophytic friable cervical mass extending to the pelvic sidewall, and serum creatinine is 3.4 mg/dL. What is the leading cause of death in patients with advanced disease?",
+      "clue": "The ureters pass directly beneath the uterine arteries ('water under the bridge') adjacent to the cervix.",
+      "choices": [
+        "Ureteral obstruction leading to hydronephrosis and renal failure",
+        "Brainstem herniation from cerebellar metastases",
+        "Pulmonary embolism from inferior vena cava invasion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Advanced cervical carcinoma spreads by direct local extension into the parametria, compressing the ureters ('water under the bridge') to cause hydronephrosis and uremia—the #1 cause of death.<br>Distractor exclusion: Brain metastases are rare in cervical cancer; local ureteral obstruction far exceeds IVC invasion as the cause of mortality.",
+      "secondOrderClue": "Advanced cervical CA spreads locally to compress the ureters -> hydronephrosis/renal failure (#1 cause of death).",
+      "phase1Pearl": "Anatomic proximity of ureters 1–2 cm lateral to the cervix in the cardinal ligament.",
+      "phase2Hallmark": "Invasive nests of squamous cell carcinoma with keratin pearls and intercellular bridges.",
+      "phase3Secret": "Treat locally advanced disease (stage IB3–IVA) with concurrent cisplatin + pelvic external beam radiation + brachytherapy.",
+      "dossierBullets": {
+        "p1": [
+          "Water (ureter) under the bridge (uterine artery)",
+          "Direct local spread precedes distant mets",
+          "Postcoital bleeding is classic early symptom"
+        ],
+        "p2": [
+          "Keratinizing or non-keratinizing SCC",
+          "p16 diffuse block positivity (surrogate for high-risk HPV)",
+          "Bilateral hydronephrosis on renal US/CT"
+        ],
+        "p3": [
+          "Renal decompression (nephrostomy/stent) if obstructed",
+          "Cisplatin-sensitized chemoradiation + brachytherapy",
+          "Radical hysterectomy only for early stage (IA2-IB2)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Renal",
+          "name": "Serum Creatinine",
+          "value": "3.4 mg/dL",
+          "ref": "0.6-1.1 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Imaging",
+          "name": "Renal Ultrasound",
+          "value": "Bilateral hydronephrosis",
+          "ref": "Normal",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "ERC-04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Cervical, Vaginal & Vulvar Neoplasia",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HPV_E6_E7",
+        "p53_Rb",
+        "Oncoproteins"
+      ],
+      "shortAnswer": "E6 promotes ubiquitin-mediated degradation of p53; E7 binds and inactivates Rb",
+      "stem": "A 35-year-old woman tests positive for HPV-16 on cervical screening and is found to have CIN III. Integration of viral DNA into the host genome disrupts the viral E2 repressor, leading to overexpression of two viral oncoproteins. How do these two oncoproteins drive malignant transformation?",
+      "clue": "Two classic tumor suppressors (p53 and Rb) are targeted by E6 and E7.",
+      "choices": [
+        "E6 degrades p53 (blocking apoptosis); E7 inhibits Rb (releasing E2F for S-phase)",
+        "E6 activates RAS; E7 inhibits BRCA1 homologous recombination",
+        "E6 inhibits telomerase; E7 upregulates E-cadherin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: High-risk HPV E6 binds E6-AP to ubiquitinate and degrade p53, while E7 binds hypophosphorylated Rb to release E2F transcription factors, driving uncontrolled G1->S progression.<br>Distractor exclusion: HPV does not act primarily via RAS/BRCA1, and E6 actually upregulates (not inhibits) telomerase.",
+      "secondOrderClue": "HPV E6 -> degrades p53; HPV E7 -> inhibits Rb (E2F release -> S-phase).",
+      "phase1Pearl": "Viral integration disrupts E2, derepressing E6 and E7 transcription; low-risk HPV 6/11 do not integrate.",
+      "phase2Hallmark": "Diffuse strong nuclear and cytoplasmic p16INK4a overexpression (feedback from Rb loss).",
+      "phase3Secret": "Prevent infection with 9-valent HPV vaccine (targets L1 capsid protein of types 6, 11, 16, 18, 31, 33, 45, 52, 58).",
+      "dossierBullets": {
+        "p1": [
+          "E6 degrades p53 -> loss of G1 arrest/apoptosis",
+          "E7 inhibits Rb -> constitutive E2F -> p16↑",
+          "Viral DNA integration is hallmark of high-risk HPV"
+        ],
+        "p2": [
+          "Diffuse p16 IHC positivity",
+          "Increased nuclear-to-cytoplasmic ratio",
+          "Atypical mitoses in upper epithelial layers"
+        ],
+        "p3": [
+          "9-valent HPV L1 VLP vaccine (ages 9-26/45)",
+          "Continue routine Pap screening even if vaccinated",
+          "LEEP/cone removes dysplastic transformation zone"
+        ]
+      }
+    },
+    {
+      "id": "ERC-04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Cervical, Vaginal & Vulvar Neoplasia",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Vaginal_Clear_Cell",
+        "DES_Exposure",
+        "Vaginal_Adenosis"
+      ],
+      "shortAnswer": "In utero exposure to diethylstilbestrol (DES) causing persistence of Müllerian columnar epithelium",
+      "stem": "A 24-year-old woman presents with painless intermenstrual vaginal spotting. Speculum exam reveals a friable, polypoid mass on the upper anterior vaginal wall, and biopsy shows papillary/tubulocystic glands lined by 'hobnail' cells with abundant clear glycogen-rich cytoplasm. Which prenatal exposure is strongly linked to this malignancy?",
+      "clue": "Young woman + upper anterior vaginal wall + clear hobnail cells + vaginal adenosis.",
+      "choices": [
+        "In utero maternal exposure to diethylstilbestrol (DES)",
+        "Maternal thalidomide use during the first trimester",
+        "Neonatal Group B Streptococcus infection"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clear cell adenocarcinoma of the vagina arises from vaginal adenosis (persistent Müllerian columnar epithelium in the upper third of the vagina) in daughters exposed in utero to diethylstilbestrol (DES).<br>Distractor exclusion: Thalidomide causes limb phocomelia; GBS causes neonatal sepsis/meningitis, not vaginal adenocarcinoma.",
+      "secondOrderClue": "Vaginal clear cell adenocarcinoma = in utero DES exposure -> vaginal adenosis -> clear hobnail cells.",
+      "phase1Pearl": "DES prevented normal replacement of Müllerian columnar epithelium by urogenital sinus squamous cells.",
+      "phase2Hallmark": "Clear glycogen-rich cytoplasm and 'hobnail' nuclei protruding into glandular lumina.",
+      "phase3Secret": "Perform radical vaginectomy/hysterectomy or radiation; also screen for T-shaped uterus and cervical incompetence.",
+      "dossierBullets": {
+        "p1": [
+          "DES prescribed 1940s-1970s to prevent miscarriage",
+          "Vaginal adenosis is the precursor lesion",
+          "Also causes T-shaped uterine cavity"
+        ],
+        "p2": [
+          "Upper anterior vaginal wall location",
+          "Hobnail cells with clear glycogen cytoplasm",
+          "Tubulocystic and papillary architecture"
+        ],
+        "p3": [
+          "Annual pelvic exam/cytology in DES daughters",
+          "Surgical resection for localized stage I",
+          "Counsel on preterm birth/ectopic risks"
+        ]
+      }
+    },
+    {
+      "id": "ERC-04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Cervical, Vaginal & Vulvar Neoplasia",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Vulvar_Carcinoma",
+        "Lichen_Sclerosus",
+        "Inguinal_Nodes"
+      ],
+      "shortAnswer": "Biopsy the lesion; non-HPV keratinizing vulvar SCC arising from lichen sclerosus (TP53 pathway)",
+      "stem": "A 72-year-old woman with a 10-year history of parchment-like, porcelain-white vulvar plaques and severe pruritus develops a firm, ulcerated 2.2 cm nodule on the right labium majus. What is the most appropriate diagnostic step and the underlying carcinogenic pathway?",
+      "clue": "Elderly woman + porcelain-white plaques (lichen sclerosus) -> non-HPV vulvar cancer.",
+      "choices": [
+        "Punch biopsy; non-HPV keratinizing SCC driven by TP53 mutations",
+        "Empiric oral fluconazole; Candida vulvovaginitis",
+        "Topical imiquimod without biopsy; HPV-6 condyloma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Any focal indurated, ulcerated, or non-healing vulvar lesion requires punch biopsy; in older women with lichen sclerosus, non-HPV differentiated VIN progresses via TP53 mutations to keratinizing vulvar SCC.<br>Distractor exclusion: Empiric antifungals or imiquimod delay cancer diagnosis in an ulcerated nodule; condyloma are soft verrucous papules.",
+      "secondOrderClue": "Ulcerated vulvar nodule on lichen sclerosus = punch biopsy -> non-HPV TP53-driven keratinizing SCC.",
+      "phase1Pearl": "Two pathways: older women (lichen sclerosus + TP53) vs younger women (HPV 16 + classic VIN).",
+      "phase2Hallmark": "Lichen sclerosus shows thinned epidermis + homogenized dermal collagen; SCC shows invasive keratin pearls.",
+      "phase3Secret": "Wide local excision or radical vulvectomy + inguinal-femoral lymphadenectomy (superficial inguinal nodes first).",
+      "dossierBullets": {
+        "p1": [
+          "Lichen sclerosus carries ~4-5% lifetime SCC risk",
+          "Two vulvar SCC pathways: TP53 vs HPV-16",
+          "Drains to superficial inguinal lymph nodes"
+        ],
+        "p2": [
+          "Thinned epidermis + band-like lymphocytic infiltrate",
+          "Invasive nests with keratin pearls",
+          "Superficial inguinal node assessment"
+        ],
+        "p3": [
+          "Always punch biopsy focal/ulcerated vulvar lesions",
+          "Wide local excision + SLNB/inguinal nodes",
+          "High-potency clobetasol treats lichen sclerosus"
+        ]
+      }
+    },
+    {
+      "id": "ERC-04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Cervical, Vaginal & Vulvar Neoplasia",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Sarcoma_Botryoides",
+        "Rhabdomyosarcoma",
+        "Desmin_MyoD1"
+      ],
+      "shortAnswer": "Embryonal rhabdomyosarcoma (sarcoma botryoides); vincristine/dactinomycin/cyclophosphamide + surgery",
+      "stem": "A 3-year-old girl presents with bloody vaginal discharge and a cluster of glistening, 'grape-like' polypoid masses protruding from the vaginal introitus. Biopsy shows small round blue cells in a cambium layer beneath the epithelium that stain positive for desmin and MyoD1. What is the diagnosis and standard management?",
+      "clue": "Girl <5 years + grape-like vaginal mass + desmin+/MyoD1+ cambium layer.",
+      "choices": [
+        "Embryonal rhabdomyosarcoma (sarcoma botryoides); multi-agent chemo + conservative surgery",
+        "Clear cell adenocarcinoma; radical vaginectomy",
+        "Condyloma acuminatum; topical podophyllin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sarcoma botryoides is an embryonal rhabdomyosarcoma presenting in girls <5 years as grape-like vaginal polyps with a subepithelial cambium layer and desmin/MyoD1 positivity; multimodal VAC chemotherapy plus organ-sparing surgery is curative in most cases.<br>Distractor exclusion: Clear cell adenocarcinoma occurs in older teens/young adults with DES exposure; condyloma lacks desmin/MyoD1+ rhabdomyoblasts.",
+      "secondOrderClue": "Child <5y + grape-like vaginal mass + desmin+/MyoD1+ = embryonal rhabdomyosarcoma (sarcoma botryoides).",
+      "phase1Pearl": "Malignant mesenchymal skeletal muscle progenitor tumor arising in hollow mucosal organs.",
+      "phase2Hallmark": "Subepithelial 'cambium layer' of spindle/round rhabdomyoblasts; cross-striations; desmin+/myogenin+/MyoD1+.",
+      "phase3Secret": "Multi-agent chemotherapy (vincristine, dactinomycin, cyclophosphamide) + conservative resection.",
+      "dossierBullets": {
+        "p1": [
+          "Most common soft tissue sarcoma of childhood",
+          "Occurs in vagina, bladder, or nasopharynx",
+          "Skeletal muscle differentiation (desmin/MyoD1)"
+        ],
+        "p2": [
+          "Polypoid 'grape-like' (botryoid) gross appearance",
+          "Dense subepithelial cambium layer",
+          "Desmin, myogenin, and MyoD1 IHC positive"
+        ],
+        "p3": [
+          "Biopsy -> VAC chemotherapy -> organ preservation",
+          "Avoid radical pelvic exenteration when possible",
+          "High cure rate (>80-90%) in localized disease"
+        ]
+      }
+    },
+    {
+      "id": "ERC-05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Endometrial CA & Uterine Sarcomas",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Endometrial_CA",
+        "Postmenopausal_Bleeding",
+        "Endometrial_Biopsy"
+      ],
+      "shortAnswer": "In-office endometrial biopsy (or D&C)",
+      "stem": "A 62-year-old obese woman (BMI 39 kg/m2) with hypertension and type 2 diabetes presents with 2 episodes of painless vaginal spotting 10 years after menopause. Pelvic exam is unremarkable, and transvaginal ultrasound shows an endometrial stripe thickness of 11 mm. What is the gold-standard next step to establish the diagnosis?",
+      "clue": "Postmenopausal bleeding + thickened endometrial stripe (>4 mm) requires tissue sampling.",
+      "choices": [
+        "Endometrial biopsy",
+        "Repeat transvaginal ultrasound in 6 months",
+        "Serum CA-125 alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Any postmenopausal bleeding with an endometrial stripe >4 mm requires prompt tissue sampling via in-office endometrial biopsy (or hysteroscopy/D&C) to rule out endometrial hyperplasia or carcinoma.<br>Distractor exclusion: Waiting 6 months risks progression of an occult carcinoma; CA-125 is neither sensitive nor specific for early endometrial cancer.",
+      "secondOrderClue": "Postmenopausal bleeding + stripe >4 mm = endometrial biopsy (Rule out Type I endometrioid CA).",
+      "phase1Pearl": "Adipose aromatase converts adrenal androstenedione to estrone -> unopposed endometrial proliferation.",
+      "phase2Hallmark": "Crowded, back-to-back endometrial glands with minimal intervening stroma (Type I endometrioid).",
+      "phase3Secret": "Total hysterectomy + bilateral salpingo-oophorectomy (TH/BSO) + lymph node assessment.",
+      "dossierBullets": {
+        "p1": [
+          "Obesity, PCOS, nulliparity, tamoxifen = estrogen excess",
+          "Type I endometrioid accounts for ~80% of cases",
+          "PTEN loss is earliest/most common mutation"
+        ],
+        "p2": [
+          "Endometrial stripe >4 mm on TVUS",
+          "Back-to-back glands without intervening stroma",
+          "Atypical hyperplasia precedes endometrioid CA"
+        ],
+        "p3": [
+          "In-office Pipelle endometrial biopsy",
+          "TH/BSO + sentinel/pelvic lymph node staging",
+          "Screen tumor for Lynch syndrome (MMR IHC)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Imaging",
+          "name": "TVUS Endometrial Stripe",
+          "value": "11 mm",
+          "ref": "<=4 mm (postmenopausal)",
+          "status": "high"
+        },
+        {
+          "category": "Metabolic",
+          "name": "HbA1c",
+          "value": "7.9%",
+          "ref": "<5.7%",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "ERC-05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Endometrial CA & Uterine Sarcomas",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Serous_Endometrial_CA",
+        "Type_II",
+        "TP53_Psammoma"
+      ],
+      "shortAnswer": "Type II uterine serous carcinoma (TP53 mutation)",
+      "stem": "A 74-year-old thin, multiparous woman with no history of hormone use presents with postmenopausal bleeding. Endometrial biopsy reveals papillary tufts of markedly pleomorphic cells arising in a background of atrophic endometrium, with concentric psammoma bodies and diffuse nuclear p53 overexpression. What is the diagnosis?",
+      "clue": "Older thin woman + atrophic endometrium + psammoma bodies + TP53 mutation.",
+      "choices": [
+        "Type II uterine serous carcinoma",
+        "Type I endometrioid adenocarcinoma",
+        "Benign endometrial polyp"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Type II endometrial carcinoma (most commonly uterine serous carcinoma) is estrogen-independent, arises in older thin women from atrophic endometrium via TP53 mutations, and shows papillary architecture with psammoma bodies.<br>Distractor exclusion: Type I endometrioid carcinoma is estrogen-driven in obese women and shows crowded glands with PTEN loss; polyps are benign.",
+      "secondOrderClue": "Thin elderly woman + atrophic endometrium + psammoma bodies + TP53 = Type II serous endometrial CA.",
+      "phase1Pearl": "Estrogen-independent pathway driven by TP53 inactivation in serous intraepithelial carcinoma.",
+      "phase2Hallmark": "Papillary tufts, high nuclear grade, psammoma bodies, and diffuse mutant p53 staining.",
+      "phase3Secret": "Aggressive surgical staging (TH/BSO + omentectomy + lymphadenectomy) + adjuvant platinum/taxane chemotherapy.",
+      "dossierBullets": {
+        "p1": [
+          "Estrogen-independent; worse prognosis than Type I",
+          "TP53 mutation is hallmark (vs PTEN in Type I)",
+          "High propensity for early peritoneal/lymphatic spread"
+        ],
+        "p2": [
+          "Atrophic background endometrium",
+          "Papillary architecture + psammoma bodies",
+          "Strong diffuse p53 (or null) IHC"
+        ],
+        "p3": [
+          "Comprehensive surgical staging including omentectomy",
+          "Adjuvant carboplatin/paclitaxel + brachytherapy",
+          "Consider HER2 testing in advanced serous CA"
+        ]
+      }
+    },
+    {
+      "id": "ERC-05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Endometrial CA & Uterine Sarcomas",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Lynch_Syndrome",
+        "MMR_Defect",
+        "MLH1_MSH2"
+      ],
+      "shortAnswer": "Autosomal dominant defect in DNA mismatch repair (MLH1, MSH2, MSH6, or PMS2)",
+      "stem": "A 44-year-old woman is diagnosed with endometrioid endometrial cancer. Family history reveals her father had right-sided colon cancer at age 47 and her sister had ovarian cancer at age 42. Immunohistochemistry of her tumor shows loss of MSH2 and MSH6 proteins. What is the underlying genetic mechanism?",
+      "clue": "Early-onset colon + endometrial + ovarian cancer + loss of MSH2/MSH6.",
+      "choices": [
+        "Defective DNA mismatch repair (Lynch syndrome / HNPCC)",
+        "Biallelic APC loss (Familial Adenomatous Polyposis)",
+        "PTEN germline mutation (Cowden syndrome)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lynch syndrome (hereditary nonpolyposis colorectal cancer) is caused by germline mutations in DNA mismatch repair genes (MLH1, MSH2, MSH6, PMS2), leading to microsatellite instability (MSI-H) and high lifetime risk of colon, endometrial, and ovarian cancers.<br>Distractor exclusion: FAP (APC) causes hundreds of colonic polyps without classic endometrial predominance; Cowden (PTEN) causes hamartomas and breast/thyroid/endometrial CA without MMR loss.",
+      "secondOrderClue": "Lynch syndrome = MMR defect (MLH1/MSH2/MSH6/PMS2) -> MSI-H -> colon + endometrial + ovarian CA.",
+      "phase1Pearl": "Inability to repair base-base mismatches and insertion-deletion loops in microsatellites.",
+      "phase2Hallmark": "Loss of MMR protein expression on IHC and high microsatellite instability (MSI-H) on PCR.",
+      "phase3Secret": "Recommend colonoscopy every 1–2 years starting age 20–25 and prophylactic TH/BSO after childbearing.",
+      "dossierBullets": {
+        "p1": [
+          "Endometrial CA is #1 extracolonic cancer in Lynch",
+          "Autosomal dominant germline MMR mutation",
+          "MSI-H tumors respond well to pembrolizumab (PD-1)"
+        ],
+        "p2": [
+          "Loss of MLH1/MSH2/MSH6/PMS2 on IHC",
+          "High tumor infiltrating lymphocytes",
+          "Microsatellite instability (MSI-H)"
+        ],
+        "p3": [
+          "Universal MMR/MSI testing on all endometrial/CRC",
+          "Colonoscopy q1-2y + prophylactic TH/BSO",
+          "Pembrolizumab for recurrent MSI-H disease"
+        ]
+      }
+    },
+    {
+      "id": "ERC-05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Endometrial CA & Uterine Sarcomas",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Endometrial_Hyperplasia",
+        "Unopposed_Estrogen",
+        "PTEN_Loss"
+      ],
+      "shortAnswer": "Unopposed estrogen stimulation driving PTEN-loss glandular proliferation without progestin opposition",
+      "stem": "A 33-year-old woman with polycystic ovary syndrome (PCOS), BMI 37 kg/m2, and chronic anovulation undergoes endometrial biopsy for irregular heavy bleeding, revealing complex atypical endometrial hyperplasia. What hormonal and molecular mechanism drives this pre-malignant state?",
+      "clue": "Anovulation -> no corpus luteum -> no progesterone to counterbalance follicular estrogen.",
+      "choices": [
+        "Unopposed estrogen stimulation combined with PTEN tumor suppressor loss",
+        "Excessive progesterone secretion causing stromal decidualization",
+        "Germline TP53 mutation in atrophic endometrium"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic anovulation in PCOS (and peripheral estrone conversion in obesity) exposes the endometrium to unopposed estrogen without luteal progesterone, driving hyperplasia and Type I carcinoma via PTEN inactivation.<br>Distractor exclusion: Progestins actually protect against and treat non-atypical hyperplasia; TP53/atrophy describes Type II serous carcinoma.",
+      "secondOrderClue": "PCOS/obesity anovulation = unopposed estrogen + PTEN loss -> atypical hyperplasia -> Type I endometrial CA.",
+      "phase1Pearl": "Progesterone normally downregulates ER and induces secretory differentiation/sloughing.",
+      "phase2Hallmark": "Crowded glands with nuclear atypia (rounding, prominent nucleoli, loss of polarity).",
+      "phase3Secret": "Total hysterectomy if childbearing complete; high-dose progestin (levonorgestrel IUD / megestrol) if fertility desired.",
+      "dossierBullets": {
+        "p1": [
+          "No ovulation = no corpus luteum = no progesterone",
+          "PTEN loss activates PI3K/AKT survival pathway",
+          "Atypia is the #1 predictor of progression to CA (~30%)"
+        ],
+        "p2": [
+          "Gland-to-stroma ratio >50%",
+          "Nuclear pleomorphism and loss of polarity",
+          "Coexists with invasive carcinoma in ~25-40%"
+        ],
+        "p3": [
+          "Hysterectomy preferred for atypical hyperplasia",
+          "High-dose progestin + serial biopsies if preserving fertility",
+          "Weight loss + cycle regulation"
+        ]
+      }
+    },
+    {
+      "id": "ERC-05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Endometrial CA & Uterine Sarcomas",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Leiomyosarcoma",
+        "Postmenopausal_Fibroid",
+        "Mitoses_Necrosis"
+      ],
+      "shortAnswer": "Uterine leiomyosarcoma (tumor necrosis, cytologic atypia, >10 mitoses/10 HPF)",
+      "stem": "A 64-year-old postmenopausal woman with a known 4 cm uterine fibroid experiences rapid uterine enlargement to 12 cm over 5 months with pelvic pain and vaginal bleeding. Hysterectomy reveals a solitary fleshy mass with hemorrhage, coagulative tumor necrosis, marked nuclear pleomorphism, and 18 mitotic figures per 10 HPF. What is the diagnosis?",
+      "clue": "Postmenopausal rapid enlargement of a 'fibroid' + necrosis + >10 mitoses/10 HPF.",
+      "choices": [
+        "Uterine leiomyosarcoma",
+        "Benign uterine leiomyoma with hyaline degeneration",
+        "Adenomyosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uterine leiomyosarcoma arises de novo (NOT from benign leiomyomas) and presents as a rapidly growing solitary mass in postmenopausal women with coagulative necrosis, nuclear atypia, and >10 mitoses/10 HPF.<br>Distractor exclusion: Benign leiomyomas shrink after menopause and have <5 mitoses/10 HPF without coagulative necrosis; adenomyosis is benign endometrial glands within myometrium.",
+      "secondOrderClue": "Rapidly enlarging 'fibroid' after menopause + necrosis + >10 mitoses/10 HPF = leiomyosarcoma.",
+      "phase1Pearl": "Arises de novo from myometrial smooth muscle (unlike leiomyomas which harbor MED12 mutations).",
+      "phase2Hallmark": "Coagulative tumor cell necrosis, cytologic atypia, and >10 mitoses/10 HPF; SMA/desmin+.",
+      "phase3Secret": "En bloc total hysterectomy (NEVER power-morcellate suspected sarcoma due to peritoneal seeding).",
+      "dossierBullets": {
+        "p1": [
+          "Arises de novo, NOT from benign leiomyomas",
+          "Hematogenous spread (especially to lungs)",
+          "Leiomyomas shrink after menopause"
+        ],
+        "p2": [
+          "Coagulative tumor necrosis + atypia",
+          ">10 mitotic figures per 10 HPF",
+          "Solitary large fleshy hemorrhagic mass"
+        ],
+        "p3": [
+          "Total abdominal hysterectomy (avoid morcellation)",
+          "Chest CT to stage for lung metastases",
+          "High recurrence rate even if stage I"
+        ]
+      }
+    },
+    {
+      "id": "ERC-05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Endometrial CA & Uterine Sarcomas",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Leiomyoma",
+        "Estrogen_Sensitive",
+        "Iron_Deficiency"
+      ],
+      "shortAnswer": "Benign uterine leiomyoma (fibroid); treat iron deficiency and use GnRH agonist/UAE/myomectomy",
+      "stem": "A 37-year-old Black woman presents with heavy menstrual bleeding, fatigue, and microcytic anemia (Hb 8.6 g/dL). Pelvic ultrasound shows three well-circumscribed, whorled intramural masses, and she plans to conceive in 2 years. What is the diagnosis and most appropriate fertility-preserving intervention if symptoms fail medical therapy?",
+      "clue": "Reproductive-age woman + multiple well-circumscribed whorled masses + menorrhagia.",
+      "choices": [
+        "Uterine leiomyomas; hysteroscopic/laparoscopic myomectomy",
+        "Uterine leiomyosarcoma; radical hysterectomy",
+        "Endometrial carcinoma; pelvic radiation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Uterine leiomyomas (fibroids) are benign, estrogen/progesterone-sensitive smooth muscle tumors common in reproductive-age Black women; myomectomy removes fibroids while preserving fertility.<br>Distractor exclusion: Leiomyosarcoma is rare, solitary, and postmenopausal; hysterectomy or pelvic radiation eliminates fertility.",
+      "secondOrderClue": "Reproductive-age + multiple whorled masses + menorrhagia = leiomyoma; myomectomy preserves fertility.",
+      "phase1Pearl": "MED12 mutations + estrogen/progesterone drive monoclonal smooth muscle proliferation.",
+      "phase2Hallmark": "Well-circumscribed, firm, white whorled bundles of smooth muscle without necrosis or high mitoses.",
+      "phase3Secret": "Treat anemia with oral iron; use OCPs/tranexamic acid/GnRH agonist short-term, or myomectomy for fertility.",
+      "dossierBullets": {
+        "p1": [
+          "Benign monoclonal smooth muscle tumor (MED12)",
+          "Grows during pregnancy (red degeneration pain)",
+          "Shrinks after menopause"
+        ],
+        "p2": [
+          "Whorled trabeculated cut surface",
+          "Well-demarcated pseudocapsule",
+          "Low mitotic index (<5/10 HPF)"
+        ],
+        "p3": [
+          "Oral iron + medical bleeding control first",
+          "Myomectomy preserves uterus for pregnancy",
+          "UAE contraindicated if future pregnancy desired"
+        ]
+      }
+    },
+    {
+      "id": "ERC-06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Ovarian Tumors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Yolk_Sac_Tumor",
+        "Schiller_Duval",
+        "AFP_Elevation"
+      ],
+      "shortAnswer": "Yolk sac (endodermal sinus) tumor",
+      "stem": "A 19-year-old woman presents with acute pelvic pain and a 9 cm complex right adnexal mass. Serum AFP is 2,400 ng/mL, while β-hCG and LDH are normal. Histopathology demonstrates glomeruloid structures composed of a central blood vessel surrounded by tumor cells within a cystic space (Schiller-Duval bodies). What is the diagnosis?",
+      "clue": "Young woman + markedly elevated AFP + glomeruloid Schiller-Duval bodies.",
+      "choices": [
+        "Yolk sac (endodermal sinus) tumor",
+        "Dysgerminoma",
+        "Mature cystic teratoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ovarian yolk sac tumor is an aggressive germ cell tumor in young women that secretes α-fetoprotein (AFP) and classically shows glomerulus-like Schiller-Duval bodies on histology.<br>Distractor exclusion: Dysgerminoma elevates LDH (and occasionally β-hCG) with 'fried-egg' cells; mature teratoma has benign 3-germ-layer tissue and normal AFP.",
+      "secondOrderClue": "Yolk sac tumor = ↑↑ AFP + Schiller-Duval bodies (glomerulus-like structures).",
+      "phase1Pearl": "Malignant differentiation toward extraembryonic yolk sac endoderm (which produces fetal AFP).",
+      "phase2Hallmark": "Schiller-Duval bodies + intracellular/extracellular PAS+ hyaline globules.",
+      "phase3Secret": "Unilateral salpingo-oophorectomy + BEP chemotherapy (bleomycin, etoposide, cisplatin) to preserve fertility.",
+      "dossierBullets": {
+        "p1": [
+          "Aggressive malignant germ cell tumor (<25y)",
+          "Recapitulates extraembryonic yolk sac",
+          "Also occurs in infant/young male testes"
+        ],
+        "p2": [
+          "Schiller-Duval bodies (central vessel + halo)",
+          "Markedly elevated serum AFP",
+          "PAS+ eosinophilic hyaline globules"
+        ],
+        "p3": [
+          "Fertility-sparing unilateral SO + staging",
+          "Adjuvant BEP chemotherapy",
+          "Follow serial AFP for response/relapse"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Tumor Markers",
+          "name": "Serum AFP",
+          "value": "2,400 ng/mL",
+          "ref": "<10 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Tumor Markers",
+          "name": "Serum β-hCG",
+          "value": "<2 mIU/mL",
+          "ref": "<5 mIU/mL",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "ERC-06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Ovarian Tumors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Granulosa_Cell_Tumor",
+        "Call_Exner",
+        "Inhibin"
+      ],
+      "shortAnswer": "Granulosa cell tumor (↑ inhibin, Call-Exner bodies)",
+      "stem": "A 59-year-old woman presents with postmenopausal vaginal bleeding and an 8 cm solid-cystic right ovarian mass. Endometrial biopsy shows simple hyperplasia without atypia, and ovarian resection reveals sheets of granulosa cells arranged around eosinophilic fluid-filled spaces resembling primordial follicles. Which serum marker is characteristically elevated?",
+      "clue": "Estrogen-secreting sex cord-stromal tumor + Call-Exner bodies -> postmenopausal bleeding.",
+      "choices": [
+        "Inhibin (granulosa cell tumor)",
+        "AFP (yolk sac tumor)",
+        "CEA (mucinous colon cancer)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Granulosa cell tumors are sex cord-stromal tumors that secrete estrogen (causing precocious puberty or postmenopausal endometrial hyperplasia/bleeding) and inhibin, showing pathognomonic Call-Exner bodies.<br>Distractor exclusion: AFP marks yolk sac tumor/HCC; CEA marks colorectal/mucinous GI tumors.",
+      "secondOrderClue": "Granulosa cell tumor = Call-Exner bodies + ↑ estrogen (precocious puberty/PMB) + ↑ inhibin.",
+      "phase1Pearl": "FOXL2 mutation drives autonomous granulosa cell proliferation and aromatase/inhibin production.",
+      "phase2Hallmark": "Call-Exner bodies (rosettes around eosinophilic fluid) and 'coffee-bean' grooved nuclei.",
+      "phase3Secret": "Surgical resection + endometrial biopsy (to exclude concurrent endometrial carcinoma); follow inhibin levels.",
+      "dossierBullets": {
+        "p1": [
+          "Sex cord-stromal tumor (FOXL2 mutation)",
+          "Hyperestrogenism -> endometrial hyperplasia/CA",
+          "Bimodal: precocious puberty or postmenopausal"
+        ],
+        "p2": [
+          "Call-Exner bodies (follicle-like rosettes)",
+          "Coffee-bean longitudinal nuclear grooves",
+          "Positive inhibin and calretinin IHC"
+        ],
+        "p3": [
+          "Surgical resection + endometrial evaluation",
+          "Serial serum inhibin for late recurrence",
+          "Generally indolent but can recur >10y later"
+        ]
+      }
+    },
+    {
+      "id": "ERC-06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Ovarian Tumors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Serous_Ovarian_CA",
+        "BRCA_STIC",
+        "Psammoma_Bodies"
+      ],
+      "shortAnswer": "Origin from serous tubal intraepithelial carcinoma (STIC) in the distal fallopian tube fimbriae",
+      "stem": "A 62-year-old woman with a BRCA1 mutation undergoes surgical debulking for stage IIIC high-grade serous ovarian carcinoma presenting with abdominal bloating, ascites, and a CA-125 of 1,450 U/mL. Current pathogenesis models indicate that most high-grade serous 'ovarian' carcinomas actually originate in which adjacent structure?",
+      "clue": "Why risk-reducing surgery removes BOTH ovaries and fallopian tubes (RRSO).",
+      "choices": [
+        "Distal fallopian tube fimbriae (serous tubal intraepithelial carcinoma, STIC)",
+        "Endometrial stromal smooth muscle",
+        "Wolffian (mesonephric) duct remnants"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Most high-grade serous ovarian carcinomas originate from TP53-mutated serous tubal intraepithelial carcinoma (STIC) lesions in the fimbriated end of the fallopian tube that implant onto the ovarian surface and peritoneum.<br>Distractor exclusion: Endometrial stroma forms sarcomas; Wolffian remnants form benign paratubal cysts.",
+      "secondOrderClue": "High-grade serous ovarian CA frequently originates from STIC lesions in the distal fallopian tube fimbriae.",
+      "phase1Pearl": "Incessant ovulation + BRCA1/2 + TP53 mutations in tubal fimbriae -> peritoneal seeding.",
+      "phase2Hallmark": "Complex papillary fronds, slit-like spaces, high-grade atypia, and concentric psammoma bodies.",
+      "phase3Secret": "Cytoreductive debulking + carboplatin/paclitaxel + PARP inhibitor maintenance if BRCA+/HRD.",
+      "dossierBullets": {
+        "p1": [
+          "BRCA1/2 + TP53 drive high-grade serous CA",
+          "Fimbriated fallopian tube is frequent primary site",
+          "Often diagnosed at stage III/IV (peritoneal spread)"
+        ],
+        "p2": [
+          "Psammoma bodies on histology",
+          "Markedly elevated serum CA-125",
+          "Complex solid-cystic bilateral adnexal masses"
+        ],
+        "p3": [
+          "Surgical debulking + platinum/taxane chemo",
+          "PARP inhibitor (olaparib/niraparib) maintenance",
+          "RRSO removes both tubes and ovaries"
+        ]
+      }
+    },
+    {
+      "id": "ERC-06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Ovarian Tumors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Krukenberg_Tumor",
+        "Signet_Ring",
+        "Gastric_Metastasis"
+      ],
+      "shortAnswer": "Transcoelomic or hematogenous/lymphatic metastasis of mucin-producing diffuse gastric adenocarcinoma",
+      "stem": "A 47-year-old woman presents with early satiety, 12-kg weight loss, and bilateral solid ovarian enlargement. Ovarian biopsy shows stromal infiltration by signet-ring cells whose eccentric nuclei are compressed by mucin droplets. What is the primary pathogenesis of these bilateral ovarian masses?",
+      "clue": "Bilateral ovarian signet-ring metastases (Krukenberg tumor) most classically originate in the stomach.",
+      "choices": [
+        "Metastasis from a primary diffuse gastric adenocarcinoma (Krukenberg tumor)",
+        "Primary ovarian Brenner tumor with transitional metaplasia",
+        "Bilateral serous cystadenomas"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Krukenberg tumors are bilateral ovarian metastases composed of mucin-filled signet-ring cells, most commonly originating from diffuse gastric carcinoma (CDH1 loss) or less commonly breast/colon.<br>Distractor exclusion: Brenner tumors are benign 'coffee-bean' transitional cell tumors; serous cystadenomas lack signet-ring mucin cells.",
+      "secondOrderClue": "Bilateral ovarian signet-ring cells = Krukenberg tumor (classic primary = diffuse gastric cancer).",
+      "phase1Pearl": "Diffuse gastric adenocarcinoma spreads via transcoelomic/lymphatic routes to both ovaries.",
+      "phase2Hallmark": "Bilateral ovarian enlargement with mucin+ (PAS+/mucicarmine+) signet-ring cells.",
+      "phase3Secret": "Perform upper endoscopy (EGD) to identify the primary gastric tumor; prognosis is poor.",
+      "dossierBullets": {
+        "p1": [
+          "Diffuse gastric CA (CDH1 loss) is #1 primary",
+          "Bilateral ovarian involvement is classic",
+          "Signet-ring = intracellular mucin pushing nucleus"
+        ],
+        "p2": [
+          "PAS/mucicarmine-positive signet-ring cells",
+          "Bilateral solid ovarian masses",
+          "Linitis plastica on EGD/barium swallow"
+        ],
+        "p3": [
+          "Obtain EGD (and colonoscopy/mammogram) for primary",
+          "Palliative systemic therapy",
+          "Distinguish from primary ovarian mucinous CA"
+        ]
+      }
+    },
+    {
+      "id": "ERC-06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Ovarian Tumors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Ovarian_Teratoma",
+        "Torsion_Risk",
+        "Struma_Ovarii"
+      ],
+      "shortAnswer": "Laparoscopic ovarian cystectomy to prevent ovarian torsion (and assess for struma ovarii if hyperthyroid)",
+      "stem": "A 25-year-old woman has an incidental 6.5 cm right adnexal mass on ultrasound showing a Rokitansky nodule, fat-fluid level, and calcified tooth-like structures. What is the most common acute complication of this tumor, and what is the preferred management?",
+      "clue": "Mature cystic teratoma (dermoid cyst) >5 cm twists on its vascular pedicle.",
+      "choices": [
+        "Ovarian torsion; laparoscopic cystectomy (ovarian-sparing)",
+        "Pseudomyxoma peritonei; hyperthermic intraperitoneal chemotherapy",
+        "Immediate total abdominal hysterectomy and BSO"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Mature cystic teratomas (dermoid cysts) are the most common ovarian neoplasm in young women; cysts >5 cm carry a high risk of ovarian torsion and are managed with ovarian-sparing laparoscopic cystectomy.<br>Distractor exclusion: Pseudomyxoma peritonei is caused by mucinous appendiceal tumors; TAH/BSO is unnecessarily sterilizing for a benign cyst.",
+      "secondOrderClue": "Mature cystic teratoma (dermoid cyst) = 3 germ layers; >5 cm risk = ovarian torsion -> laparoscopic cystectomy.",
+      "phase1Pearl": "Parthenogenetic activation of an oocyte generates benign ectoderm, mesoderm, and endoderm.",
+      "phase2Hallmark": "Cyst lined by squamous epithelium with hair, sebaceous glands, cartilage, teeth; specialized variant with thyroid tissue = struma ovarii (hyperthyroidism).",
+      "phase3Secret": "Perform laparoscopic cystectomy (avoid spillage to prevent chemical peritonitis).",
+      "dossierBullets": {
+        "p1": [
+          "Most common ovarian tumor in young women",
+          "Contains tissue from all 3 germ layers",
+          "Struma ovarii = functional thyroid tissue (↓TSH)"
+        ],
+        "p2": [
+          "Teeth/hair/fat-fluid level on US/CT",
+          "Rokitansky nodule (dermoid plug)",
+          "Benign (unlike immature teratoma with neuroectoderm)"
+        ],
+        "p3": [
+          "Laparoscopic ovarian-sparing cystectomy",
+          "Urgent detorsion if acute torsion occurs",
+          "Prevent cyst rupture/chemical peritonitis"
+        ]
+      }
+    },
+    {
+      "id": "ERC-06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Ovarian Tumors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Meigs_Syndrome",
+        "Ovarian_Fibroma",
+        "CA125_Mimic"
+      ],
+      "shortAnswer": "Ovarian fibroma (Meigs syndrome); surgical tumor resection resolves both ascites and pleural effusion",
+      "stem": "A 56-year-old woman presents with dyspnea, abdominal distension, a right-sided pleural effusion, ascites, and a 10 cm solid, chalky-white right ovarian mass with bundles of spindle cells producing collagen. Serum CA-125 is mildly elevated at 110 U/mL. What is the diagnosis and expected outcome after tumor resection?",
+      "clue": "Benign solid ovarian fibroma + ascites + right pleural effusion = Meigs syndrome.",
+      "choices": [
+        "Meigs syndrome (ovarian fibroma); resection resolves both ascites and pleural effusion",
+        "Stage IV ovarian serous carcinoma; palliative hospice",
+        "Krukenberg tumor; systemic gastric chemotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Meigs syndrome is the triad of a benign ovarian fibroma, ascites, and pleural effusion (usually right-sided); despite mimicking advanced ovarian cancer with elevated CA-125, resection of the benign fibroma completely resolves the effusions.<br>Distractor exclusion: Fibromas are benign stromal tumors, not stage IV serous carcinoma or Krukenberg metastases.",
+      "secondOrderClue": "Meigs syndrome = benign ovarian fibroma + ascites + pleural effusion (resolves after resection!).",
+      "phase1Pearl": "Transudative fluid escapes fibroma surface into peritoneum and crosses diaphragmatic lymphatics to right pleura.",
+      "phase2Hallmark": "Bundles of benign collagen-producing fibroblasts/spindle cells ('chalky-white' cut surface).",
+      "phase3Secret": "Resect the ovarian fibroma (unilateral salpingo-oophorectomy/cystectomy) -> spontaneous resolution of ascites/effusion.",
+      "dossierBullets": {
+        "p1": [
+          "Benign sex cord-stromal tumor (fibroma)",
+          "CA-125 can be falsely elevated from peritoneal irritation",
+          "Right-sided pleural effusion is classic"
+        ],
+        "p2": [
+          "Spindle-cell bundles + abundant collagen",
+          "Chalky-white solid ovarian mass",
+          "Normal/benign cytology of pleural/ascitic fluid"
+        ],
+        "p3": [
+          "Surgical resection of ovarian mass",
+          "Ascites and pleural effusion resolve post-op",
+          "Reassure patient regarding benign prognosis"
+        ]
+      }
+    },
+    {
+      "id": "ERC-07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Gestational Trophoblastic Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Complete_Mole",
+        "Snowstorm_US",
+        "Cluster_Of_Grapes"
+      ],
+      "shortAnswer": "Complete hydatidiform mole (46,XX androgenetic)",
+      "stem": "A 22-year-old G1P0 woman at 11 weeks' gestation presents with dark vaginal bleeding, severe intractable vomiting, blood pressure 156/96 mmHg, and a uterine fundal height measuring 18 weeks. Pelvic ultrasound shows a central 'snowstorm' pattern without a fetus and bilateral multilocular ovarian cysts. Serum β-hCG is 240,000 mIU/mL. What is the diagnosis?",
+      "clue": "Uterus > dates + preeclampsia <20 weeks + snowstorm US + theca-lutein cysts + no fetus.",
+      "choices": [
+        "Complete hydatidiform mole",
+        "Partial hydatidiform mole",
+        "Normal twin gestation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Complete hydatidiform mole arises from fertilization of an empty ovum (46,XX paternal only), causing diffuse trophoblastic proliferation, massive β-hCG (hyperemesis, theca-lutein cysts, hyperthyroidism), early preeclampsia (<20 wks), and a snowstorm US with no fetal parts.<br>Distractor exclusion: Partial mole has fetal parts and lower β-hCG; normal twin gestation shows two fetuses, not a snowstorm pattern.",
+      "secondOrderClue": "Complete mole = no fetus, uterus > dates, preeclampsia <20w, snowstorm US, ↑↑ β-hCG, theca-lutein cysts.",
+      "phase1Pearl": "Empty ovum fertilized by 1 sperm that duplicates (46,XX) or 2 sperm (46,XY); all chromosomes paternal.",
+      "phase2Hallmark": "Diffusely hydropic, edematous avascular chorionic villi ('cluster of grapes') + circumferential trophoblast hyperplasia.",
+      "phase3Secret": "Suction dilation and curettage + RhoGAM if Rh- + serial β-hCG monitoring + contraception x 6–12 months.",
+      "dossierBullets": {
+        "p1": [
+          "46,XX all-paternal (androgenetic) karyotype",
+          "β-hCG α-subunit cross-reacts with TSH and LH",
+          "15-20% risk of persistent/invasive GTD"
+        ],
+        "p2": [
+          "Snowstorm / vesicular US with NO fetus",
+          "Cluster of grapes gross appearance",
+          "p57-negative immunohistochemistry (maternal loss)"
+        ],
+        "p3": [
+          "Suction curettage (avoid sharp curettage)",
+          "Serial quantitative β-hCG until undetectable",
+          "Reliable contraception x 6-12 months"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "Serum β-hCG",
+          "value": "240,000 mIU/mL",
+          "ref": "<100,000 (11w)",
+          "status": "high"
+        },
+        {
+          "category": "Endocrine",
+          "name": "Serum TSH",
+          "value": "0.08 mIU/L",
+          "ref": "0.4-4.0 mIU/L",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "ERC-07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Gestational Trophoblastic Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Choriocarcinoma",
+        "No_Chorionic_Villi",
+        "Cannonball_Mets"
+      ],
+      "shortAnswer": "Gestational choriocarcinoma",
+      "stem": "Four months after evacuation of a complete hydatidiform mole, a 27-year-old woman presents with hemoptysis, dyspnea, and irregular vaginal bleeding. Chest X-ray reveals multiple bilateral 'cannonball' nodules, and serum β-hCG is 110,000 mIU/mL. Biopsy of a uterine lesion shows sheets of malignant syncytiotrophoblasts and cytotrophoblasts with extensive hemorrhage and NO chorionic villi. What is the diagnosis?",
+      "clue": "Post-molar hemoptysis + cannonball lung mets + ↑↑ β-hCG + NO chorionic villi.",
+      "choices": [
+        "Gestational choriocarcinoma",
+        "Invasive mole (chorioadenoma destruens)",
+        "Placental site trophoblastic tumor"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gestational choriocarcinoma is a highly malignant trophoblastic tumor (50% follow a complete mole) that lacks chorionic villi, invades blood vessels early, and metastasizes hematogenously to the lungs ('cannonball' lesions).<br>Distractor exclusion: Invasive mole retains chorionic villi within the myometrium; placental site trophoblastic tumor produces low β-hCG and hPL.",
+      "secondOrderClue": "Choriocarcinoma = malignant syncytio/cytotrophoblasts WITHOUT chorionic villi -> hematogenous lung mets.",
+      "phase1Pearl": "Trophoblastic vascular invasion without villus formation enables rapid hematogenous dissemination.",
+      "phase2Hallmark": "Biphasic proliferation of atypical syncytiotrophoblasts and cytotrophoblasts + necrosis/hemorrhage + NO villi.",
+      "phase3Secret": "Chemotherapy (methotrexate for low-risk; EMA-CO for high-risk)—gestational choriocarcinoma is highly chemosensitive!",
+      "dossierBullets": {
+        "p1": [
+          "50% after complete mole, 25% abortion, 25% normal",
+          "Hematogenous spread: lung (#1), vagina, brain, liver",
+          "Avoid biopsy of vaginal mets (massive hemorrhage)"
+        ],
+        "p2": [
+          "Complete ABSENCE of chorionic villi",
+          "Markedly elevated β-hCG",
+          "Bilateral 'cannonball' pulmonary metastases"
+        ],
+        "p3": [
+          "Gestational choriocarcinoma responds dramatically to chemo",
+          "Methotrexate (low-risk) or EMA-CO (high-risk)",
+          "Follow β-hCG to complete remission"
+        ]
+      }
+    },
+    {
+      "id": "ERC-07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Gestational Trophoblastic Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Partial_Mole",
+        "Triploid_69XXY",
+        "Fetal_Parts"
+      ],
+      "shortAnswer": "Fertilization of a haploid ovum by two sperm (or one diploid sperm) yielding a 69,XXY triploid karyotype",
+      "stem": "A 29-year-old woman presents at 13 weeks with vaginal bleeding and a uterus measuring small-to-normal for gestational age. Ultrasound shows a growth-restricted fetus with multiple anomalies alongside focal cystic spaces in the placenta, and pathology reveals both normal and focally edematous villi with positive p57 staining. What is the genetic origin of this condition?",
+      "clue": "Partial mole has fetal parts + triploid karyotype + p57-positive maternal chromosomes.",
+      "choices": [
+        "Dispermic fertilization of a haploid ovum (69,XXX or 69,XXY triploidy)",
+        "Duplication of a single sperm in an empty ovum (46,XX)",
+        "Maternal nondisjunction causing trisomy 21"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A partial hydatidiform mole results from fertilization of a normal haploid ovum by two sperm (triploidy: 69,XXY or 69,XXX), so fetal tissue is present, maternal p57 is positive, and malignant potential is low (<5%).<br>Distractor exclusion: An empty ovum + duplicated sperm produces a 46,XX complete mole (no fetus, p57-negative); trisomy 21 is Down syndrome.",
+      "secondOrderClue": "Partial mole = 2 sperm + 1 ovum (triploid 69,XXY/XXX) -> fetal parts present, focal villous edema, p57+.",
+      "phase1Pearl": "Presence of maternal chromosomes limits trophoblastic overgrowth compared to complete mole.",
+      "phase2Hallmark": "Mix of normal-sized and focally hydropic/scalloped villi + fetal RBCs/parts; p57 positive.",
+      "phase3Secret": "Suction curettage + serial β-hCG until negative (much lower risk of choriocarcinoma than complete mole).",
+      "dossierBullets": {
+        "p1": [
+          "69,XXY / 69,XXX triploid karyotype",
+          "Uterus is small or normal for dates",
+          "Low risk (<5%) of persistent GTD"
+        ],
+        "p2": [
+          "Fetal tissue/nucleated fetal RBCs present",
+          "Focal villous edema with trophoblast inclusions",
+          "p57 IHC positive (maternal genome present)"
+        ],
+        "p3": [
+          "Suction evacuation + RhoGAM if Rh-",
+          "Serial β-hCG follow-up",
+          "Contraception until β-hCG normalizes"
+        ]
+      }
+    },
+    {
+      "id": "ERC-07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Gestational Trophoblastic Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Theca_Lutein_Cysts",
+        "hCG_LH_CrossReact",
+        "Ovarian_Hyperstimulation"
+      ],
+      "shortAnswer": "Massive β-hCG shares an α-subunit with LH/FSH and stimulates ovarian theca-lutein cyst formation",
+      "stem": "A patient with a complete hydatidiform mole has bilateral 7 cm multilocular ovarian cysts on pelvic ultrasound and a suppressed TSH of 0.08 mIU/L with elevated free T4. Why do both the bilateral ovarian cysts and biochemical hyperthyroidism occur in this condition?",
+      "clue": "hCG, LH, FSH, and TSH all share the exact same α-subunit.",
+      "choices": [
+        "High β-hCG cross-reacts with LH/FSH receptors (theca-lutein cysts) and TSH receptors (hyperthyroidism)",
+        "Molar tissue metastasizes to the ovaries and thyroid gland",
+        "Autonomous pituitary TSH and LH adenoma co-secretion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The α-subunit of hCG is identical to that of LH, FSH, and TSH; extreme β-hCG levels (>100,000 mIU/mL) stimulate ovarian theca cells (bilateral theca-lutein cysts) and thyroid TSH receptors (hyperthyroidism).<br>Distractor exclusion: Theca-lutein cysts are benign functional cysts, not metastases; pituitary TSH/LH are actually suppressed by negative feedback.",
+      "secondOrderClue": "Shared α-subunit (hCG = LH = FSH = TSH) -> ↑↑ β-hCG causes bilateral theca-lutein cysts + hyperthyroidism.",
+      "phase1Pearl": "Structural homology of glycoprotein hormone α-subunits causes cross-receptor activation at extreme concentrations.",
+      "phase2Hallmark": "Bilateral multilocular luteinized ovarian cysts lined by hypertrophied theca interna cells.",
+      "phase3Secret": "Do NOT surgically resect theca-lutein cysts unless torsed/ruptured—they regress spontaneously after molar evacuation.",
+      "dossierBullets": {
+        "p1": [
+          "Glycoprotein α-subunit shared by TSH, LH, FSH, hCG",
+          "β-hCG >100,000 triggers hyperthyroidism & cysts",
+          "TSH is suppressed via negative feedback"
+        ],
+        "p2": [
+          "Bilateral multilocular ovarian cysts on US",
+          "Low TSH, elevated free T4",
+          "Benign luteinized theca stroma"
+        ],
+        "p3": [
+          "Evacuate mole -> cysts & hyperthyroidism resolve",
+          "Avoid unnecessary oophorectomy for theca-lutein cysts",
+          "Use β-blocker if symptomatic thyrotoxicosis"
+        ]
+      }
+    },
+    {
+      "id": "ERC-07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Gestational Trophoblastic Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "PostMolar_Surveillance",
+        "Contraception",
+        "Persistent_GTD"
+      ],
+      "shortAnswer": "Start reliable contraception (OCPs) and monitor serial quantitative β-hCG until undetectable",
+      "stem": "A 24-year-old woman undergoes successful suction dilation and curettage for a complete hydatidiform mole. What is the most critical component of her post-evacuation management to detect malignant progression early?",
+      "clue": "A new pregnancy during surveillance would mask rising tumor β-hCG.",
+      "choices": [
+        "Reliable contraception (e.g., OCPs) for 6–12 months + serial quantitative β-hCG monitoring",
+        "Immediate hysterectomy in all patients",
+        "Prophylactic whole-brain radiation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: After molar evacuation, patients must use reliable contraception (OCPs preferred; avoid IUD until β-hCG normalizes) and undergo serial quantitative β-hCG monitoring so that any plateau or rise immediately identifies persistent GTD/choriocarcinoma.<br>Distractor exclusion: Hysterectomy is only for older patients not desiring future fertility; prophylactic brain radiation is never indicated.",
+      "secondOrderClue": "Post-mole = reliable contraception (OCPs) + serial β-hCG to catch plateau/rise early.",
+      "phase1Pearl": "Plateauing (x3 weeks) or rising (x2 weeks) β-hCG defines post-molar gestational trophoblastic neoplasia.",
+      "phase2Hallmark": "Rising β-hCG without normal pregnancy indicates persistent trophoblastic tissue or choriocarcinoma.",
+      "phase3Secret": "Initiate single-agent methotrexate immediately if β-hCG plateaus or rises.",
+      "dossierBullets": {
+        "p1": [
+          "New pregnancy confounds β-hCG surveillance",
+          "15-20% of complete moles progress to GTN",
+          "Oral contraceptives do not increase GTN risk"
+        ],
+        "p2": [
+          "Serial quantitative β-hCG weekly until 0, then monthly",
+          "Plateau >=3w or rise >=2w = GTN",
+          "CXR to screen for pulmonary metastases"
+        ],
+        "p3": [
+          "OCPs for 6-12 months post-evacuation",
+          "Avoid IUD while uterus is involuting/β-hCG+",
+          "Methotrexate if β-hCG plateaus or rises"
+        ]
+      }
+    },
+    {
+      "id": "ERC-07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Gestational Trophoblastic Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Choriocarcinoma_Tx",
+        "Methotrexate_LowRisk",
+        "NonGestational_Contrast"
+      ],
+      "shortAnswer": "Single-agent methotrexate (with leucovorin rescue if needed)",
+      "stem": "A 26-year-old woman has persistent vaginal bleeding and a β-hCG plateau at 8,500 mIU/mL 6 weeks after complete mole evacuation. Chest X-ray is clear, and pelvic MRI shows myometrial invasion without distant metastases (FIGO stage I, WHO low-risk score 3). What is the first-line treatment?",
+      "clue": "Low-risk gestational trophoblastic neoplasia is exquisitely sensitive to a folate antimetabolite.",
+      "choices": [
+        "Single-agent methotrexate",
+        "Immediate radical pelvic exenteration",
+        "Platinum-based radiation therapy alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Low-risk post-molar gestational trophoblastic neoplasia (WHO score <7) is cured in >95% of cases with single-agent methotrexate (or dactinomycin), preserving fertility.<br>Distractor exclusion: Radical surgery or radiation is unnecessary and destroys fertility in a chemosensitive tumor.",
+      "secondOrderClue": "Low-risk gestational trophoblastic neoplasia (WHO <7) = single-agent methotrexate (>95% cure, preserves fertility).",
+      "phase1Pearl": "Methotrexate inhibits dihydrofolate reductase (DHFR), halting thymidylate/purine synthesis in rapidly dividing trophoblasts.",
+      "phase2Hallmark": "Gestational choriocarcinoma (paternal DNA) is far more chemosensitive than non-gestational ovarian choriocarcinoma.",
+      "phase3Secret": "Use multi-agent EMA-CO (etoposide, methotrexate, actinomycin-D, cyclophosphamide, vincristine) only for high-risk (WHO >=7) or brain/liver mets.",
+      "dossierBullets": {
+        "p1": [
+          "Gestational GTN expresses paternal alloantigens",
+          "DHFR inhibition blocks DNA synthesis in trophoblasts",
+          "WHO score <7 = low risk; >=7 = high risk"
+        ],
+        "p2": [
+          "Myometrial invasion on pelvic MRI",
+          "Plateaued/rising β-hCG post-evacuation",
+          "Clear chest imaging (no distant mets)"
+        ],
+        "p3": [
+          "Single-agent methotrexate preserves fertility",
+          "High-risk (WHO >=7) receives EMA-CO",
+          "Distinguish from chemoresistant PSTT (surgery)"
+        ]
+      }
+    },
+    {
+      "id": "ERC-08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Screening, Targeted Tx & OMT Safety",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Tamoxifen_Risks",
+        "Endometrial_CA",
+        "DVT_Risk"
+      ],
+      "shortAnswer": "Transvaginal ultrasound and endometrial biopsy to evaluate for tamoxifen-induced endometrial carcinoma",
+      "stem": "A 55-year-old woman taking adjuvant tamoxifen for ER-positive invasive ductal carcinoma presents with new-onset vaginal spotting. What is the mechanism of this adverse effect and the mandatory diagnostic step?",
+      "clue": "Tamoxifen is an ER antagonist in breast tissue, but an ER agonist in bone and uterus.",
+      "choices": [
+        "Partial ER agonism in the endometrium; perform TVUS and endometrial biopsy",
+        "Estrogen receptor blockade causing vaginal atrophy only; reassure",
+        "Aromatase inhibition causing osteoporosis; order a DEXA scan"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tamoxifen is a selective estrogen receptor modulator (SERM) that acts as an ER antagonist in breast tissue but an ER agonist in the endometrium (increasing risk of endometrial hyperplasia/carcinoma) and increases VTE risk; any vaginal bleeding requires TVUS + endometrial biopsy.<br>Distractor exclusion: Reassurance misses endometrial cancer; DEXA evaluates aromatase-inhibitor bone loss, not vaginal bleeding.",
+      "secondOrderClue": "Tamoxifen = ER antagonist in breast, ER agonist in endometrium/bone -> vaginal bleeding requires endometrial biopsy.",
+      "phase1Pearl": "Tissue-specific coactivators convert tamoxifen-bound ER into a transcriptional activator in endometrium.",
+      "phase2Hallmark": "Endometrial stripe thickening (>4 mm) and atypical glandular proliferation/polypoid hyperplasia.",
+      "phase3Secret": "Switch to an aromatase inhibitor (anastrozole/letrozole) if postmenopausal and endometrial pathology is found.",
+      "dossierBullets": {
+        "p1": [
+          "SERM: antagonist in breast, agonist in uterus/bone",
+          "Increases risk of endometrial cancer and DVT/PE",
+          "Raloxifene is ER antagonist in BOTH breast and uterus"
+        ],
+        "p2": [
+          "Thickened endometrial stripe on TVUS",
+          "Endometrial biopsy confirms hyperplasia/CA",
+          "Screen for leg swelling/DVT symptoms"
+        ],
+        "p3": [
+          "Prompt TVUS + endometrial biopsy for any bleeding",
+          "Switch postmenopausal patients to aromatase inhibitor",
+          "Discontinue tamoxifen if VTE or endometrial CA occurs"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Imaging",
+          "name": "TVUS Endometrial Stripe",
+          "value": "12 mm",
+          "ref": "<=4 mm",
+          "status": "high"
+        },
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "11.2 g/dL",
+          "ref": "12.0-15.5 g/dL",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "ERC-08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Screening, Targeted Tx & OMT Safety",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cervical_Screening",
+        "USPSTF_Guidelines",
+        "CoTesting"
+      ],
+      "shortAnswer": "Repeat Pap + high-risk HPV co-testing every 5 years (or cytology alone every 3 years)",
+      "stem": "A 36-year-old immunocompetent woman with no history of CIN2+ or DES exposure presents for routine preventive care. Her previous Pap test and high-risk HPV co-test at age 31 were both negative. According to standard guidelines, what is the recommended screening interval for her age group (30–65 years)?",
+      "clue": "Ages 21–29 = cytology q3y; ages 30–65 = co-testing q5y (or cytology q3y).",
+      "choices": [
+        "Pap cytology + HPV co-testing every 5 years (or cytology alone every 3 years)",
+        "Annual Pap cytology + HPV co-testing every year",
+        "Discontinue cervical screening until age 50"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: For average-risk women aged 30–65, guidelines recommend cervical cytology + high-risk HPV co-testing every 5 years (or cytology alone every 3 years, or primary HPV testing every 5 years).<br>Distractor exclusion: Annual testing leads to overtreatment of transient HPV; screening continues until age 65 (if adequate prior negative screens).",
+      "secondOrderClue": "Cervical screening: <21 none; 21-29 Pap q3y; 30-65 Pap+HPV co-test q5y (or Pap q3y); >65 stop if prior negative.",
+      "phase1Pearl": "Most HPV infections in young women (<30) clear spontaneously without progressing to CIN3.",
+      "phase2Hallmark": "Co-testing combines morphologic cytology with high-sensitivity nucleic acid HPV detection.",
+      "phase3Secret": "Continue screening even in HPV-vaccinated women; stop at >65 only after adequate negative screening and no CIN2+ in 25 years.",
+      "dossierBullets": {
+        "p1": [
+          "Do not screen <21 regardless of sexual debut",
+          "HPV testing not routine <30 (high transient clearance)",
+          "Total hysterectomy for benign disease -> stop Pap"
+        ],
+        "p2": [
+          "Liquid-based cytology + hrHPV PCR",
+          "3 consecutive negative Paps or 2 negative co-tests in 10y",
+          "Immunocompromised (HIV) requires annual screening"
+        ],
+        "p3": [
+          "21-29: Pap q3y",
+          "30-65: Co-test q5y or Pap q3y",
+          ">65: Discontinue if adequate negative history"
+        ]
+      }
+    },
+    {
+      "id": "ERC-08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Screening, Targeted Tx & OMT Safety",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Aromatase_Inhibitor",
+        "Anastrozole_Bone",
+        "Osteoporosis"
+      ],
+      "shortAnswer": "Systemic estrogen depletion accelerates osteoclast-mediated bone resorption (osteoporosis)",
+      "stem": "A 64-year-old postmenopausal woman with ER-positive breast cancer is started on anastrozole. Six months later she reports diffuse arthralgias, and a baseline DEXA scan shows a T-score of -2.3 in the femoral neck. What is the mechanism of bone loss with this drug?",
+      "clue": "In postmenopausal women, peripheral adipose aromatase is the main source of estrogen.",
+      "choices": [
+        "Blockade of peripheral aromatase depletes systemic estrogen, increasing RANKL-driven osteoclastic bone resorption",
+        "Direct ER agonism in bone suppresses osteoblast formation",
+        "Stimulation of PTH secretion from the parathyroid glands"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aromatase inhibitors (anastrozole, letrozole, exemestane) block peripheral conversion of androgens to estrogens; profound estrogen depletion removes estrogen's restraint on RANKL/IL-6, accelerating osteoclastic bone loss.<br>Distractor exclusion: Tamoxifen (not anastrozole) is a bone ER agonist that preserves bone; AIs do not directly stimulate PTH.",
+      "secondOrderClue": "Aromatase inhibitors (anastrozole/letrozole) deplete postmenopausal estrogen -> arthralgias + osteoporosis (monitor DEXA).",
+      "phase1Pearl": "In premenopausal women, ovarian estrogen feedback overcomes AIs unless combined with GnRH agonist (leuprolide).",
+      "phase2Hallmark": "Trabecular bone thinning (T-score <= -2.5 = osteoporosis; -1.0 to -2.5 = osteopenia).",
+      "phase3Secret": "Obtain baseline and serial DEXA scans; give calcium + vitamin D and bisphosphonate/denosumab if indicated.",
+      "dossierBullets": {
+        "p1": [
+          "Postmenopausal estrogen comes from adipose aromatase",
+          "Estrogen normally inhibits RANKL and induces osteoclast apoptosis",
+          "AIs are only used in postmenopausal (or ovarian-suppressed) women"
+        ],
+        "p2": [
+          "DEXA T-score monitoring",
+          "Normal serum Ca2+, PO4, PTH",
+          "Arthralgias/myalgias are common side effect"
+        ],
+        "p3": [
+          "Baseline + serial DEXA scans on AI therapy",
+          "Calcium + Vitamin D supplementation",
+          "Add zoledronic acid or denosumab for osteoporosis"
+        ]
+      }
+    },
+    {
+      "id": "ERC-08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Screening, Targeted Tx & OMT Safety",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Viscerosomatic_EndoRepro",
+        "Thoracolumbar_Levels",
+        "T10_L1_T12_L2"
+      ],
+      "shortAnswer": "T10–L1 (ovaries/adrenals) and T12–L2 (uterus/cervix) sympathetic facilitation + S2–S4 parasympathetics",
+      "stem": "During an osteopathic structural exam on a patient with a history of treated pelvic gynecologic malignancy, you note paraspinal hypertonicity and tissue texture changes in the lower thoracic and upper lumbar spine. Which sympathetic viscerosomatic levels correspond to the ovaries/adrenals versus the uterus/cervix?",
+      "clue": "Match gonads/adrenals (high-mid renal/thoracolumbar) vs pelvic uterus/cervix (lowest sympathetics).",
+      "choices": [
+        "T10–L1 for ovaries/adrenals and T12–L2 for uterus/cervix",
+        "T1–T4 for ovaries and C3–C5 for uterus",
+        "T5–T9 for ovaries and L4–S1 for uterus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sympathetic viscerosomatic reflexes localize to T10–L1 for the ovaries, testes, and adrenals, and T12–L2 for the uterus and cervix (with S2–S4 pelvic splanchnic parasympathetics).<br>Distractor exclusion: T1–T4 innervates heart/lungs/thyroid; T5–T9 innervates foregut GI organs; C3–C5 is the phrenic nerve.",
+      "secondOrderClue": "Viscerosomatic map: Thyroid T1–T4; Ovaries/Testes/Adrenals T10–L1; Uterus/Cervix T12–L2; Pelvic S2–S4.",
+      "phase1Pearl": "Visceral nociceptive afferents synapse in the dorsal horn at the same cord levels as sympathetic preganglionics.",
+      "phase2Hallmark": "Paraspinal boggy, warm (acute) or ropy, fibrotic (chronic) tissue texture changes at T10–L2.",
+      "phase3Secret": "Use gentle myofascial release or rib raising only in cleared, non-metastatic segments; never apply HVLA to bone-metastatic spine.",
+      "dossierBullets": {
+        "p1": [
+          "Thyroid sympathetics: T1-T4",
+          "Ovaries, testes, adrenals, kidneys: T10-L1",
+          "Uterus, cervix, bladder, prostate: T12-L2 (+ S2-S4)"
+        ],
+        "p2": [
+          "Acute: warm, boggy, erythematous paraspinal tissue",
+          "Chronic: cool, ropy, fibrotic paraspinal tissue",
+          "Thoracic inlet (T1-T2/1st rib) governs lymphatic return"
+        ],
+        "p3": [
+          "Check imaging before spinal OMT in cancer patients",
+          "Defer HVLA over vertebral metastases",
+          "Document oncology clearance before lymphatic techniques"
+        ]
+      }
+    },
+    {
+      "id": "ERC-08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Screening, Targeted Tx & OMT Safety",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Breast_Screening",
+        "USPSTF_Mammogram",
+        "DCIS_Invasive"
+      ],
+      "shortAnswer": "Biennial screening mammography starting at age 40 through 74",
+      "stem": "A 42-year-old asymptomatic woman with no family history of breast or ovarian cancer and no prior chest radiation asks when she should begin routine screening mammography under updated USPSTF guidelines. What is the correct recommendation?",
+      "clue": "Updated USPSTF guidelines lowered the starting age for average-risk screening from 50 to 40.",
+      "choices": [
+        "Begin biennial screening mammography at age 40 through age 74",
+        "Wait until age 55 to begin mammography",
+        "Perform annual breast MRI without mammography"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Updated USPSTF guidelines recommend biennial screening mammography for all average-risk women aged 40 to 74 years.<br>Distractor exclusion: Waiting until 55 delays early detection; breast MRI is reserved for high-risk patients (e.g., BRCA1/2, >=20% lifetime risk, chest radiation ages 10–30).",
+      "secondOrderClue": "Average-risk breast cancer screening (USPSTF): biennial mammography ages 40–74.",
+      "phase1Pearl": "Mammography detects non-palpable microcalcifications (DCIS) and small spiculated masses before nodal spread.",
+      "phase2Hallmark": "Spiculated high-density mass or pleomorphic clustered microcalcifications on craniocaudal/MLO views.",
+      "phase3Secret": "Add annual breast MRI starting at age 25–30 ONLY for high-risk carriers (BRCA, Li-Fraumeni, prior mantle radiation).",
+      "dossierBullets": {
+        "p1": [
+          "Average-risk: mammogram ages 40-74 (USPSTF biennial)",
+          "High-risk (BRCA/chest XRT): MRI + mammogram early",
+          "Dense breasts may require supplemental US/tomosynthesis"
+        ],
+        "p2": [
+          "Spiculated mass with architectural distortion",
+          "Clustered pleomorphic microcalcifications",
+          "Core needle biopsy for BI-RADS 4/5 lesions"
+        ],
+        "p3": [
+          "Screen average-risk women 40-74",
+          "BRCA carriers: annual MRI at 25, add mammogram at 30",
+          "Evaluate any palpable mass with diagnostic imaging regardless of age"
+        ]
+      }
+    },
+    {
+      "id": "ERC-08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Screening, Targeted Tx & OMT Safety",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "OMT_Cancer_Safety",
+        "Bone_Metastasis",
+        "Lymphatic_Pump_Contraindication"
+      ],
+      "shortAnswer": "Defer HVLA and lymphatic pumps; obtain spine MRI/imaging and oncology clearance before any OMT",
+      "stem": "A 66-year-old woman with a history of ER-positive breast cancer treated 4 years ago presents with new thoracic mid-back pain (T6–T8) that worsens at night when lying supine, and she asks for HVLA thoracic manipulation and pedal lymphatic pump for mild arm swelling. What is the mandatory clinical action?",
+      "clue": "History of breast cancer + nocturnal thoracic back pain = rule out vertebral metastasis first.",
+      "choices": [
+        "Defer HVLA and lymphatic pumps; order thoracic spine MRI to rule out bone metastasis",
+        "Perform immediate HVLA at T6-T8 to restore thoracic extension",
+        "Perform vigorous thoracic and pedal lymphatic pumps to reduce arm edema"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Any cancer survivor with new nocturnal/supine back pain must be evaluated for vertebral metastasis (MRI) before spinal OMT; HVLA is strictly contraindicated over bone metastases (pathologic fracture/cord compression risk), and lymphatic pumps are contraindicated in active/suspected malignancy.<br>Distractor exclusion: HVLA over lytic/blastic metastases risks catastrophic spinal cord injury; vigorous lymphatic pumps are avoided in active cancer.",
+      "secondOrderClue": "Cancer history + night back pain = rule out bone mets (MRI) first; NEVER HVLA over bone mets or pumps in active cancer.",
+      "phase1Pearl": "Breast, prostate, lung, thyroid, and kidney cancers have high predilection for vertebral Batson plexus metastasis.",
+      "phase2Hallmark": "Vertebral body destruction/blastic sclerosis on MRI; lymphedema arises from axillary nodal fibrosis/obstruction.",
+      "phase3Secret": "If cancer-free lymphedema is confirmed later, release the thoracic inlet FIRST before gentle distal drainage.",
+      "dossierBullets": {
+        "p1": [
+          "BLT-KP (Breast, Lung, Thyroid, Kidney, Prostate) bone mets",
+          "Night/supine pain is classic red flag for spine met",
+          "HVLA over metastatic bone risks cord compression"
+        ],
+        "p2": [
+          "Thoracic spine MRI with/without contrast",
+          "Check serum Ca2+ and Alk Phos",
+          "Screen for myelopathy (hyperreflexia, Babinski)"
+        ],
+        "p3": [
+          "Strict contraindication: HVLA over bone mets",
+          "Defer lymphatic pumps in active/unexcluded malignancy",
+          "Always treat thoracic inlet FIRST for cancer-free lymphedema"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>GI Pharmacology, Bugs &amp; Viruses — XR 3-Lane Diagnostic Runner (v4.3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+        <span id="hp-text">100</span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/45</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleTimerActive();}">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION → DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">Loading diagnostic corridor…</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">Option A</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">Option B</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">Option C</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+    <div class="heal-toast" id="heal-toast">✚ STREAK BONUS +25 HP</div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <span class="hints-subtag" id="hints-meta-ref">LO 1 • Phase 1</span>
+    <p class="hints-text" id="q-clue-text">—</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">COMLEX-USA / USMLE GI // v4.3</span>
+        <h1 class="brand-title" id="drawer-title">GI Pharmacology, Bugs &amp; Viruses — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+        <button type="button" class="btn-neon is-cyan" id="menu-prev-gate-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Review Last Gate [B]</button>
+        <button type="button" class="btn-neon is-yellow" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      </div>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.startTimedSession()">⚡ Start Timed Run</button>
+      <button type="button" class="btn-neon is-yellow" id="master-sound-btn" onclick="XRRunner.toggleMasterSound()">🔊 Sound: ON</button>
+      <button type="button" class="btn-neon is-cyan" id="audio-toggle-btn" onclick="XRRunner.toggleSfx()">🔊 SFX: ON</button>
+      <button type="button" class="btn-neon is-purple" id="menu-bgm-btn" onclick="XRRunner.toggleBgm()">🎵 Zombies BGM: OFF</button>
+      <button type="button" class="btn-neon is-cyan" onclick="document.getElementById('bgm-file-input').click()">📂 Custom MP3/WAV</button>
+      <button type="button" class="btn-neon is-yellow" id="upload-bg-btn" onclick="document.getElementById('bg-file-input').click()">🖼 Custom BG Image</button>
+      <button type="button" class="btn-neon" id="clear-bg-btn" disabled onclick="XRRunner.clearCustomBg()">🧹 Clear BG</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartOrdered()">↺ Restart Ordered</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.restartRandomized()">🔀 Shuffle Deck</button>
+      <button type="button" class="btn-neon" id="reset-run-btn" onclick="XRRunner.handleResetMastery(this)">⚠ Reset Mastery</button>
+    </div>
+    <input type="file" id="bgm-file-input" accept="audio/*" style="display:none" onchange="XRRunner.handleCustomBgmUpload(event)">
+    <input type="file" id="bg-file-input" accept="image/*" style="display:none" onchange="XRRunner.handleCustomBgUpload(event)">
+
+    <div class="controls-strip">
+      <div class="control-field">
+        <label for="sector-filter">Dungeon Sector</label>
+        <select id="sector-filter" class="neon-select" onchange="XRRunner.applyFilters()"><option value="all">All Sectors (45 Gates)</option></select>
+      </div>
+      <div class="control-field">
+        <label for="angle-filter">Question Angle</label>
+        <select id="angle-filter" class="neon-select" onchange="XRRunner.applyFilters()">
+          <option value="all">All 3 Angles</option>
+          <option value="Presentation -> Diagnosis">Presentation → Diagnosis</option>
+          <option value="Mechanism -> Pathophysiology">Mechanism → Pathophysiology</option>
+          <option value="Hallmarks -> Management">Hallmarks → Management</option>
+        </select>
+      </div>
+      <div class="control-field">
+        <label for="times-up-select">Time's Up Mode</label>
+        <select id="times-up-select" class="neon-select" onchange="XRRunner.applyTimerSettings()">
+          <option value="fail">Time's Up = Wrong → Review</option>
+          <option value="hold">Hold at 0s</option>
+        </select>
+      </div>
+      <div class="control-field">
+        <label for="bgm-volume-slider">BGM Volume (<span id="bgm-vol-label">35%</span>)</label>
+        <input type="range" id="bgm-volume-slider" min="0" max="100" value="35" oninput="XRRunner.updateBgmVolume(this.value)">
+      </div>
+      <div class="control-field">
+        <label for="bg-dim-slider">Custom BG Dim (<span id="bg-dim-label">42%</span>)</label>
+        <input type="range" id="bg-dim-slider" min="0" max="85" value="42" oninput="XRRunner.updateCustomBgDim(this.value)">
+      </div>
+    </div>
+
+    <div class="phase-mix-strip">
+      <button type="button" class="phase-mix-pill is-selected" data-phase="all" onclick="XRRunner.setPhaseFilter('all')">All Phases (30/35/35%)</button>
+      <button type="button" class="phase-mix-pill" data-phase="Phase 1: Pathogenesis" onclick="XRRunner.setPhaseFilter('Phase 1: Pathogenesis')">Phase 1: Pathogenesis</button>
+      <button type="button" class="phase-mix-pill" data-phase="Phase 2: Histology / Structure" onclick="XRRunner.setPhaseFilter('Phase 2: Histology / Structure')">Phase 2: Histology / Structure</button>
+      <button type="button" class="phase-mix-pill" data-phase="Phase 3: Clinical & Management" onclick="XRRunner.setPhaseFilter('Phase 3: Clinical & Management')">Phase 3: Clinical &amp; Management</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg" role="status" aria-live="polite"></div>
+
+    <div>
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.35rem;">
+        <span class="hints-tag">Objective Skill Tree</span>
+        <span class="telemetry-banner-text" id="mastery-summary">Mastered: 0 / 15 LOs • Accuracy: --%</span>
+      </div>
+      <div class="skill-tree-grid" id="skill-tree-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true" aria-labelledby="outcome-verdict">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">LO 1</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis Pearls (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structural Hallmarks (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. Guild Master's Secret &amp; Clinical Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology / Structure</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev Completed [B]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.scrollOutcomeBody(-180)">▲ Up</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.scrollOutcomeBody(180)">▼ Down</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" aria-labelledby="codex-title">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="codex-title">Master Raid Loot Codex (15 Objectives)</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-controls">
+      <input type="text" id="codex-search" class="codex-search-input" placeholder="Search entity, mechanism, or drug…" oninput="XRRunner.renderCodexTable()">
+      <div class="phase-mix-strip" id="codex-tag-strip"></div>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr>
+            <th>LO &amp; Entity / Boss</th>
+            <th>Etiology / Trigger</th>
+            <th>Pathogenesis Cascade</th>
+            <th>Gross &amp; Histology Hallmarks</th>
+            <th>Clinical Presentation</th>
+            <th>Management &amp; Guild Secret</th>
+          </tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" aria-labelledby="summary-title">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">DIAGNOSTIC RUN COMPLETE</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <p class="dossier-line" id="summary-subtitle">GI Pharmacology, Bugs &amp; Viruses — XR 3-Lane Diagnostic Runner (v4.3)</p>
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-acc">0%</span><span class="summary-tile-label">Accuracy</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-streak">0</span><span class="summary-tile-label">Best Streak</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+      </div>
+      <div class="missed-review-list" id="missed-review-list"></div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="retry-missed-btn" onclick="XRRunner.retryMissedOnly()">🎯 Retry Missed Gates</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart In Order</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.restartRandomized()">🔀 Shuffle All</button>
+    </div>
+  </div>
+</div>
+
+<audio id="custom-bgm-audio" loop></audio>
+<script>
+/* =========================================================================
+   LECTURE DATA PAYLOAD — ALL 15 CODEX ENTRIES & 45 GI QUESTIONS
+   ========================================================================= */
+(function () {
+  const CODEX_DATA = [
+    {
+      lo: 1, tag: 'cat_1',
+      entity: 'PPIs, H2 Blockers & Mucosal Protectants',
+      badgeMeta: 'Sector I • Acid-Peptic',
+      etiology: 'GERD, peptic ulcer disease, Zollinger-Ellison syndrome, and NSAID-induced mucosal prostaglandin depletion.',
+      pathogenesis: 'PPIs (-prazole) covalently and irreversibly inhibit parietal cell H+/K+-ATPase; H2 blockers reversibly inhibit basolateral H2 receptors; Misoprostol (PGE1) increases mucus/HCO3-.',
+      hallmarks: 'Cimetidine inhibits CYP450, blocks tubular creatinine secretion (pseudo-Cr rise without AKI), and causes antiandrogenic gynecomastia/galactorrhea.',
+      clinical: 'Chronic PPI use risks C. difficile colitis, pneumonia, AIN, vitamin B12 malabsorption, and hypomagnesemia/osteoporotic fractures.',
+      management: 'PPIs 30–60 min before breakfast; famotidine avoids CYP450/antiandrogen effects; sucralfate requires acidic pH (do not combine with PPI); misoprostol is abortifacient.'
+    },
+    {
+      lo: 2, tag: 'cat_1',
+      entity: 'Antiemetic Signaling Pathways',
+      badgeMeta: 'Sector I • Antiemetics',
+      etiology: 'Chemotherapy-induced nausea/vomiting (CINV), diabetic gastroparesis, postoperative nausea, and vestibular motion sickness.',
+      pathogenesis: 'Ondansetron blocks 5-HT3 in area postrema & vagal afferents; Metoclopramide blocks D2 in CTZ & enhances upper GI motility; Aprepitant blocks NK1 (substance P).',
+      hallmarks: 'Ondansetron causes headache, constipation, QT prolongation, and serotonin syndrome; Metoclopramide crosses BBB causing EPS, tardive dyskinesia, and hyperprolactinemia.',
+      clinical: 'Acute dystonia (torticollis, oculogyric crisis) within days of metoclopramide; delayed CINV mediated by substance P.',
+      management: 'Triple CINV regimen: 5-HT3 blocker + NK1 blocker (aprepitant, inhibits CYP3A4) + dexamethasone; treat acute metoclopramide EPS with diphenhydramine or benztropine.'
+    },
+    {
+      lo: 3, tag: 'cat_1',
+      entity: 'H. pylori Regimens & Eradication',
+      badgeMeta: 'Sector I • Gastric Micro',
+      etiology: 'Curved, flagellated, gram-negative rod colonizing the gastric antrum (>90% of duodenal ulcers, gastric adenocarcinoma, gastric MALT lymphoma).',
+      pathogenesis: 'Urease hydrolyzes urea into NH3 and CO2, creating a protective alkaline ammonia cloud in acidic gastric mucosa.',
+      hallmarks: 'Catalase+, Oxidase+, Urease+ triple-positive curved gram-negative rod; non-invasive urea breath test or stool antigen test (hold PPIs 2 weeks beforehand).',
+      clinical: 'Epigastric burning pain relieved by meals (duodenal ulcer) or worsened by meals (gastric ulcer); MALT lymphoma can regress after eradication.',
+      management: 'First-line triple therapy: PPI + clarithromycin + amoxicillin (or metronidazole if PCN-allergic); Bismuth quadruple therapy (PPI + bismuth + metronidazole + tetracycline) if macrolide resistance.'
+    },
+    {
+      lo: 4, tag: 'cat_1',
+      entity: 'Antidiarrheals & Motility Regulators',
+      badgeMeta: 'Sector II • GI Motility',
+      etiology: 'Non-infectious or afebrile non-bloody traveler\'s diarrhea and chronic functional diarrhea.',
+      pathogenesis: 'Loperamide is a peripheral mu-opioid agonist extruded from the CNS by P-glycoprotein; Diphenoxylate crosses the BBB at high doses and is co-formulated with atropine.',
+      hallmarks: 'Loperamide increases colonic segmenting activity and water absorption with zero CNS analgesia/euphoria; high-dose diphenoxylate/atropine triggers anticholinergic toxicity.',
+      clinical: 'Contraindicated in bloody diarrhea or high fever (invasive bacterial enteritis or C. difficile) due to risk of toxic megacolon.',
+      management: 'Use loperamide only in afebrile, non-bloody diarrhea; prioritize oral/IV rehydration and stool studies when fever or hematochezia is present.'
+    },
+    {
+      lo: 5, tag: 'cat_1',
+      entity: 'Laxatives & Cathartics',
+      badgeMeta: 'Sector II • Laxatives',
+      etiology: 'Functional constipation, postoperative/opioid-induced constipation, and bowel preparation.',
+      pathogenesis: 'Bulk-forming (psyllium) distend lumen; Emollient (docusate) acts as surfactant lowering stool surface tension; Osmotic (PEG, Mg2+, lactulose) draw luminal water; Stimulant (senna) activates enteric nerves.',
+      hallmarks: 'Chronic senna use causes benign brown colonic pigmentation (melanosis coli, sparing polyps); Mg2+ laxatives cause hypermagnesemia (absent DTRs, hypotension) in CKD.',
+      clinical: 'Lethargy, hyporeflexia, and bradycardia after milk of magnesia in stage 4 CKD.',
+      management: 'Use polyethylene glycol (PEG) safely in renal insufficiency; treat acute hypermagnesemia with IV calcium gluconate and diuresis/dialysis.'
+    },
+    {
+      lo: 6, tag: 'cat_1',
+      entity: 'Portal HTN & Hepatic Encephalopathy',
+      badgeMeta: 'Sector II • Hepatobiliary Pharm',
+      etiology: 'Cirrhosis complicated by acute esophageal variceal hemorrhage or hyperammonemic hepatic encephalopathy (triggered by GI bleed, constipation, infection, TIPS).',
+      pathogenesis: 'Octreotide (somatostatin analog) inhibits splanchnic vasodilatory hormones (glucagon/VIP), lowering portal pressure; Lactulose is fermented into acidic metabolites trapping NH3 as non-absorbable NH4+.',
+      hallmarks: 'Asterixis (flapping tremor) and confusion in hepatic encephalopathy; octreotide risks cholelithiasis (CCK inhibition) and steatorrhea.',
+      clinical: 'Acute hematemesis in cirrhotic patient vs. altered mental status with asterixis.',
+      management: 'Variceal bleed: IV octreotide + endoscopic band ligation + ceftriaxone. Hepatic encephalopathy: lactulose (titrate to 2–3 soft stools/day) + non-absorbable rifaximin.'
+    },
+    {
+      lo: 7, tag: 'cat_2',
+      entity: 'Clostridioides difficile Colitis',
+      badgeMeta: 'Sector III • Nosocomial Colitis',
+      etiology: 'Antibiotic disruption of commensal gut flora (clindamycin, fluoroquinolones, cephalosporins) or chronic PPI use.',
+      pathogenesis: 'Gram-positive spore-forming anaerobic rod secreting Toxin A (enterotoxin causing watery diarrhea) and Toxin B (cytotoxin glucosylating Rho GTPases to depolymerize actin cytoskeleton).',
+      hallmarks: 'Yellow-white mucosal pseudomembranes on colonoscopy; stool NAAT/PCR or Toxin A/B ELISA; spores resist alcohol hand sanitizer.',
+      clinical: 'Foul-smelling watery diarrhea, leukocytosis, abdominal cramping, or fulminant toxic megacolon/ileus.',
+      management: 'First-line: oral vancomycin or fidaxomicin (IV vancomycin does NOT reach gut lumen); fulminant: oral vancomycin + IV metronidazole; recurrent (>=2): fecal microbiota transplant. Wash hands with soap and water.'
+    },
+    {
+      lo: 8, tag: 'cat_2',
+      entity: 'ETEC vs. EHEC (O157:H7)',
+      badgeMeta: 'Sector III • Enteric E. coli',
+      etiology: 'ETEC: contaminated water/street food (traveler\'s diarrhea). EHEC O157:H7: undercooked beef, raw milk, petting zoos, leafy greens.',
+      pathogenesis: 'ETEC secretes heat-labile toxin (LT -> Gs -> ↑cAMP) and heat-stable toxin (ST -> guanylate cyclase -> ↑cGMP). EHEC secretes phage-encoded Shiga-like toxin cleaving 28S rRNA (60S ribosome).',
+      hallmarks: 'EHEC O157:H7 ferments lactose (pink on MacConkey) but is sorbitol-negative (colorless on sorbitol-MacConkey); HUS triad: MAHA (schistocytes), thrombocytopenia, AKI.',
+      clinical: 'ETEC: profuse watery diarrhea without blood/fever. EHEC: afebrile bloody diarrhea progressing to pediatric HUS.',
+      management: 'ETEC: oral rehydration (+/- azithromycin/rifaximin). EHEC: supportive IV hydration ONLY—strictly AVOID antibiotics and loperamide (lysis increases Shiga toxin release and HUS risk).'
+    },
+    {
+      lo: 9, tag: 'cat_2',
+      entity: 'Invasive Enteric Pathogens',
+      badgeMeta: 'Sector III • Shigella, Salmonella, Campy, Vibrio',
+      etiology: 'Shigella (daycare fecal-oral), Salmonella (poultry/eggs/sickle cell), Campylobacter jejuni (poultry), Vibrio cholerae (contaminated water/shellfish).',
+      pathogenesis: 'Shigella (tiny ID50, acid-stable) invades M cells & polymerizes actin tails; Salmonella (acid-labile, macrophage survival) uses Vi capsule; Campylobacter cross-reacts with GM1 gangliosides; Vibrio permanently activates Gs (↑cAMP).',
+      hallmarks: 'Shigella: non-motile, H2S-negative. Salmonella: motile, H2S+ black colonies on Hektoen, gallbladder carrier. Campylobacter: comma-shaped, oxidase+, 42°C thermophile. Vibrio: comma-shaped, oxidase+, alkaline media, rice-water stool.',
+      clinical: 'Bloody dysentery (Shigella/Campylobacter), typhoid fever with rose spots & relative bradycardia (S. typhi), Guillain-Barré syndrome (Campylobacter), or rice-water diarrhea (Vibrio).',
+      management: 'Rehydration cornerstone; fluoroquinolone/azithromycin for severe Shigella/Campylobacter; ceftriaxone/azithromycin for typhoid fever.'
+    },
+    {
+      lo: 10, tag: 'cat_2',
+      entity: 'Giardia duodenalis',
+      badgeMeta: 'Sector IV • Flagellated Protozoan',
+      etiology: 'Ingestion of chlorine-resistant cysts from mountain streams/campers or daycare centers; selective IgA deficiency predisposes to chronic infection.',
+      pathogenesis: 'Pear-shaped binucleate trophozoite adheres to duodenal brush border via ventral sucking disk without tissue invasion, causing villous blunting and fat malabsorption.',
+      hallmarks: 'Foul-smelling, greasy steatorrhea without blood or eosinophilia; stool O&P shows "owl-eye" trophozoites with falling-leaf motility; stool ELISA antigen is most sensitive.',
+      clinical: 'Bloating, flatulence, foul greasy stools, and weight loss 1–2 weeks after backcountry hiking.',
+      management: 'First-line: metronidazole or tinidazole; use luminal paromomycin in the first trimester of pregnancy.'
+    },
+    {
+      lo: 11, tag: 'cat_2',
+      entity: 'Entamoeba histolytica',
+      badgeMeta: 'Sector IV • Invasive Amoeba',
+      etiology: 'Ingestion of quadrinucleate cysts in fecally contaminated food or water in endemic regions.',
+      pathogenesis: 'Trophozoites invade colonic mucosa creating flask-shaped ulcers and ascend portal venules to liquefy hepatocytes into an amebic liver abscess.',
+      hallmarks: 'Trophozoites containing phagocytosed RBCs on stool/biopsy (distinguishes from commensal E. dispar); RUQ "anchovy-paste" liver abscess; stool O&P often negative during liver abscess (check serology).',
+      clinical: 'Bloody dysentery with lower abdominal pain or fever + RUQ tenderness weeks later.',
+      management: 'Two-step therapy: metronidazole (tissue amebicide) followed by luminal paromomycin or iodoquinol to eradicate intraluminal cysts.'
+    },
+    {
+      lo: 12, tag: 'cat_2',
+      entity: 'Cryptosporidium & Intestinal Nematodes',
+      badgeMeta: 'Sector IV • AIDS Protozoa & Helminths',
+      etiology: 'Cryptosporidium (swimming pools/water in AIDS CD4 < 100), Enterobius vermicularis (fecal-oral pinworm), Strongyloides stercoralis (barefoot soil filariform larvae).',
+      pathogenesis: 'Cryptosporidium infects jejunal brush border causing secretory diarrhea; Enterobius lays eggs on perianal skin at night; Strongyloides autoinfects GI tract and causes hyperinfection during corticosteroid/HTLV-1 immunosuppression.',
+      hallmarks: 'Cryptosporidium: bright red 4–6 µm oocysts on modified acid-fast (Kinyoun) stain. Enterobius: Scotch tape test showing D-shaped eggs. Strongyloides: rhabditiform larvae in stool + eosinophilia + gram-negative sepsis.',
+      clinical: 'Severe cholera-like watery diarrhea in AIDS (Crypto), nocturnal perianal pruritus in children (Enterobius), or steroid-triggered hyperinfection (Strongyloides).',
+      management: 'Crypto: ART immune reconstitution + nitazoxanide. Enterobius: albendazole or pyrantel pamoate (treat household). Strongyloides: ivermectin.'
+    },
+    {
+      lo: 13, tag: 'cat_3',
+      entity: 'Hepatitis B Virus',
+      badgeMeta: 'Sector V • Hepadnavirus',
+      etiology: 'Parenteral, sexual, or perinatal vertical transmission of partially double-stranded DNA Dane particle.',
+      pathogenesis: 'Converts to nuclear cccDNA; host RNA Pol II transcribes pregenomic RNA, which viral reverse transcriptase converts back to partial dsDNA; immune-mediated hepatocyte injury.',
+      hallmarks: 'Window period: HBsAg (-), anti-HBs (-), IgM anti-HBc (+) ONLY; HBeAg indicates high infectivity; extrahepatic polyarteritis nodosa (PAN) and membranous nephropathy.',
+      clinical: 'Acute viral hepatitis, serum-sickness prodrome, or chronic cirrhosis/hepatocellular carcinoma.',
+      management: 'Chronic HBV: high-barrier nucleos(t)ide analogs tenofovir or entecavir + q6mo RUQ US HCC screening. Infant born to HBsAg+ mother: give BOTH HBV vaccine + HBIG within 12 hours.'
+    },
+    {
+      lo: 14, tag: 'cat_3',
+      entity: 'Hepatitis C Virus & DAAs',
+      badgeMeta: 'Sector V • Flavivirus & DAAs',
+      etiology: 'Parenteral transmission (IV drug use, pre-1992 transfusions) of enveloped (+)ssRNA flavivirus.',
+      pathogenesis: 'HCV RNA-dependent RNA polymerase lacks 3\'-5\' exonuclease proofreading, generating hypervariable E2 envelope quasispecies that evade neutralizing antibodies (~80% chronicity).',
+      hallmarks: 'Portal lymphoid aggregates and macrovesicular steatosis on biopsy; extrahepatic mixed cryoglobulinemia, porphyria cutanea tarda, MPGN, and lichen planus.',
+      clinical: 'Mostly asymptomatic acute infection progressing to chronic hepatitis, cirrhosis, and HCC; screen all adults 18–79 with anti-HCV Ab + reflex HCV RNA.',
+      management: 'Curative direct-acting antivirals: Sofosbuvir (NS5B polymerase inhibitor, "-buvir") + Ledipasvir/Velpatasvir (NS5A, "-asvir") or Glecaprevir (NS3/4A, "-previr"). Check HBsAg first; avoid ribavirin in pregnancy (teratogen + hemolytic anemia).'
+    },
+    {
+      lo: 15, tag: 'cat_3',
+      entity: 'Viral Gastroenteritis & Outbreaks',
+      badgeMeta: 'Sector V • Rotavirus & Norovirus',
+      etiology: 'Rotavirus: winter daycare/infant fecal-oral transmission. Norovirus: cruise ships, dorms, schools, contaminated shellfish.',
+      pathogenesis: 'Rotavirus (naked 11-segment dsRNA wheel-shaped reovirus) secretes NSP4 viral enterotoxin increasing intracellular Ca2+ and Cl- efflux + villous blunting. Norovirus (naked (+)ssRNA calicivirus) resists alcohol hand rubs.',
+      hallmarks: 'Rotavirus: wheel-shaped virions on EM, secondary lactase deficiency; live oral vaccine carries small risk of intussusception (target sign, currant-jelly stools). Norovirus: explosive vomiting/diarrhea, alcohol-resistant.',
+      clinical: 'Infant winter watery diarrhea (Rotavirus) vs. rapid-onset cruise ship/dormitory vomiting outbreak (Norovirus).',
+      management: 'Oral rehydration solution (intact Na+-glucose cotransport); give rotavirus vaccine before 15 weeks (complete by 8 months); use soap/water + bleach disinfection for Norovirus.'
+    }
+  ];
+
+  function qItem(id, sector, entity, angle, phase, corridor, stem, opts, ans, shortAns, clue, s1, s2, s3, s4, s5, s6, a1, a2, a3) {
+    return { id, sector, entity, angle, phase, corridor, stem, opts, ans, shortAns, clue, dossier: { s1, s2, s3, s4, s5, s6, a1, a2, a3 } };
+  }
+
+  const RAW_QUESTIONS = [
+    qItem(1, 'Sector I', 'PPIs & Mucosal Protectants', 'Mechanism', 'Phase 1', 'NEURAL CORE', 'A 58-year-old man with GERD starts daily omeprazole. Which molecular target is covalently and irreversibly inhibited by this agent in gastric parietal cells?', ['H+/K+-ATPase proton pump', 'Basolateral histamine H2 receptor', 'M3 muscarinic Gq receptor'], 0, 'H+/K+-ATPase inhibition', 'Look for the final common pathway of parietal acid secretion.', ['Omeprazole irreversibly forms disulfide bonds with parietal cell H+/K+-ATPase.'], ['PPIs block the final common step of acid secretion regardless of secretagogue (ACh, gastrin, histamine).', 'Prodrug activated in acidic canaliculi.'], ['First-line for erosive esophagitis, Zollinger-Ellison syndrome, and duodenal ulcers.', 'Chronic use risks C. difficile, pneumonia, AIN, B12 deficiency, and hypomagnesemia/fractures.'], ['Give 30–60 minutes before breakfast for maximal active pump inhibition.', 'Taper after prolonged use to prevent rebound hypergastrinemia.'], ['H2 blockers (famotidine) reversibly block basolateral H2 receptors.', 'Atropine blocks M3 muscarinic receptors but only partially lowers acid.'], ['COMLEX Link: Viscerosomatic reflexes for stomach localize to T5–T9 on the left.'], ['Covalent disulfide bond on H+/K+-ATPase.'], ['Check Mg2+, B12, and fracture risk.'], ['Preferred over H2 blockers for healing.']),
+    qItem(2, 'Sector I', 'PPIs & Mucosal Protectants', 'Adverse Effects', 'Phase 2', 'NEON PULSE', 'A 66-year-old man on warfarin and phenytoin develops bilateral gynecomastia and elevated serum creatinine without true renal injury after starting an OTC dyspepsia drug. Which agent did he take?', ['Famotidine', 'Cimetidine', 'Pantoprazole'], 1, 'Cimetidine', 'Think of the H2 blocker famous for CYP450 inhibition and antiandrogenic effects.', ['Cimetidine inhibits CYP450, blocks tubular creatinine secretion, and acts as an antiandrogen.'], ['Reversible H2 receptor blockade reduces cAMP in parietal cells.', 'Crosses the blood-brain barrier and placenta.'], ['Increases warfarin and phenytoin levels via CYP inhibition.', 'Decreases renal tubular secretion of creatinine without lowering GFR.'], ['Switch to famotidine or a PPI to avoid CYP450 and antiandrogen toxicity.', 'Avoid in older adults with delirium risk.'], ['Famotidine lacks significant CYP450 or antiandrogenic activity.', 'Pantoprazole is a PPI without antiandrogenic gynecomastia.'], ['Board Trap: Elevated serum creatinine on cimetidine reflects tubular competition, not AKI.'], ['H2 blockade + potent CYP450 inhibition.'], ['Gynecomastia, prolactin rise, pseudo-Cr rise.'], ['Use famotidine instead.']),
+    qItem(3, 'Sector I', 'PPIs & Mucosal Protectants', 'Pharmacology', 'Phase 3', 'CYBER NEXUS', 'A 34-year-old woman with rheumatoid arthritis taking daily meloxicam needs ulcer prophylaxis. Which protective agent is strictly contraindicated if she declines contraception?', ['Sucralfate', 'Misoprostol', 'Aluminum hydroxide'], 1, 'Misoprostol (PGE1 analog)', 'Which prostaglandin analog protects gastric mucosa while inducing uterine contractions?', ['Misoprostol is a PGE1 analog that protects against NSAID ulcers but is an abortifacient.'], ['Increases gastric mucus and bicarbonate secretion while inhibiting acid.', 'Stimulates uterine smooth muscle contraction and cervical ripening.'], ['NSAIDs inhibit COX and deplete cytoprotective PGE1.', 'Common adverse effect is secretory diarrhea.'], ['Contraindicated in patients of childbearing potential unless using reliable contraception.', 'Use PPI as safe alternative for NSAID gastroprotection.'], ['Sucralfate requires acidic pH to polymerize and is safe in pregnancy.', 'Aluminum hydroxide causes constipation and hypophosphatemia.'], ['Osteopathic Note: Avoid sacral/pelvic OMT techniques that provoke uterine tone in high-risk pregnancy.'], ['PGE1 agonist; mucus/HCO3- up.'], ['Rule out pregnancy before prescribing.'], ['Diarrhea limits tolerability.']),
+    qItem(4, 'Sector I', 'Antiemetic Signaling Pathways', 'Mechanism', 'Phase 1', 'NEURAL CORE', 'A 49-year-old woman receiving cisplatin develops severe acute nausea. Which agent blocks serotonin 5-HT3 receptors both centrally in the area postrema and peripherally on vagal afferents?', ['Ondansetron', 'Aprepitant', 'Scopolamine'], 0, 'Ondansetron (5-HT3 antagonist)', 'Enterochromaffin cells release serotonin onto vagal afferents during chemo.', ['Ondansetron antagonizes 5-HT3 receptors in the CTZ and GI vagal afferents.'], ['Cisplatin damages enterochromaffin cells, releasing 5-HT onto vagal 5-HT3 receptors.', 'Relays signal to the nucleus tractus solitarius (NTS).'], ['Adverse effects include headache, constipation, QT prolongation (torsades), and serotonin syndrome.'], ['First-line for chemotherapy-induced and postoperative nausea/vomiting.', 'Monitor ECG if combined with other QT-prolonging drugs.'], ['Aprepitant blocks NK1 (substance P) receptors in the area postrema.', 'Scopolamine blocks M1 muscarinic receptors for motion sickness.'], ['COMLEX Link: Vagal afferents (CN X) carry GI emetogenic signals; OA/AA decompression aids vagal tone.'], ['5-HT3 receptor antagonist.'], ['Monitor QTc interval and bowel habits.'], ['Combine with dexamethasone/aprepitant for CINV.']),
+    qItem(5, 'Sector I', 'Antiemetic Signaling Pathways', 'Adverse Effects', 'Phase 2', 'NEON PULSE', 'A 54-year-old man with diabetic gastroparesis develops acute torticollis and oculogyric crisis 2 days after starting a prokinetic antiemetic. What is the mechanism of the offending drug?', ['D2 dopamine receptor antagonism', '5-HT3 receptor antagonism', 'NK1 receptor antagonism'], 0, 'D2 receptor antagonism (Metoclopramide)', 'Which GI prokinetic crosses the BBB and blocks nigrostriatal D2 receptors?', ['Metoclopramide blocks central D2 receptors in the area postrema and striatum, causing EPS.'], ['Blocks D2 in CTZ for antiemesis and enhances ACh release in myenteric plexus.', 'Increases LES tone and gastric emptying.'], ['Causes acute dystonia, akathisia, tardive dyskinesia, and hyperprolactinemia.', 'Contraindicated in bowel obstruction and Parkinson disease.'], ['Treat acute dystonia with diphenhydramine or benztropine.', 'Use erythromycin (motilin agonist) if D2 blockade is contraindicated.'], ['5-HT3 antagonists cause constipation and QT prolongation, not EPS.', 'NK1 antagonists (aprepitant) spare dopamine receptors.'], ['Board Trap: Metoclopramide is the classic cause of drug-induced tardive dyskinesia in gastroparesis.'], ['D2 antagonist + upper GI prokinetic.'], ['Watch for dystonia and galactorrhea.'], ['Treat acute EPS with benztropine.']),
+    qItem(6, 'Sector I', 'Antiemetic Signaling Pathways', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'A 42-year-old woman preparing for highly emetogenic doxorubicin-cyclophosphamide chemotherapy already receives ondansetron and dexamethasone. Adding which agent blocks substance P in the area postrema?', ['Prochlorperazine', 'Aprepitant', 'Meclizine'], 1, 'Aprepitant (NK1 antagonist)', 'Delayed CINV is mediated by substance P binding neurokinin receptors.', ['Aprepitant crosses the BBB to antagonize NK1 (substance P) receptors in the CTZ.'], ['Area postrema lies outside the BBB on the floor of the 4th ventricle.', 'NK1 blockade prevents delayed-phase chemotherapy emesis.'], ['Spares dopamine, serotonin, and muscarinic receptors, avoiding EPS and sedation.', 'Inhibits CYP3A4 (requires dexamethasone dose reduction).'], ['Standard triple regimen for highly emetogenic chemo: 5-HT3 blocker + NK1 blocker + dexamethasone.'], ['Prochlorperazine blocks D2 receptors and risks EPS.', 'Meclizine is an H1 antihistamine for vertigo/motion sickness.'], ['Clinical Pearl: Aprepitant + ondansetron targets complementary CTZ receptors.'], ['NK1 (substance P) antagonist.'], ['No EPS or anticholinergic effects.'], ['Add for delayed CINV prevention.']),
+    qItem(7, 'Sector I', 'H. pylori Regimens', 'Diagnostics', 'Phase 1', 'NEURAL CORE', 'A 47-year-old man with epigastric pain relieved by meals undergoes gastric antral biopsy showing curved, flagellated gram-negative rods. Which triad of enzymatic tests characterizes this organism?', ['Catalase+, Oxidase+, Urease+', 'Catalase-, Oxidase+, Urease-', 'Catalase+, Coagulase+, Urease+'], 0, 'Catalase+, Oxidase+, Urease+', 'Urea breath test depends on one hallmark enzyme neutralizing gastric acid.', ['Helicobacter pylori is a curved gram-negative rod that is catalase, oxidase, and urease positive.'], ['Urease converts urea to NH3 and CO2, creating an alkaline microenvironment.', 'Colonizes gastric antrum causing duodenal ulcers and MALT lymphoma.'], ['Diagnose non-invasively via urea breath test or stool antigen test.', 'Hold PPIs for 2 weeks before testing to avoid false negatives.'], ['First-line eradication: PPI + clarithromycin + amoxicillin (or metronidazole).'], ['Campylobacter is oxidase+ and catalase+ but urease negative.', 'Staph aureus is catalase+ and coagulase+ (gram-positive cocci).'], ['Board Pearl: Gastric MALT lymphoma can regress after H. pylori antibiotic eradication alone.'], ['Triple-positive curved gram-negative rod.'], ['Stool antigen or urea breath test.'], ['Hold PPI before diagnostic testing.']),
+    qItem(8, 'Sector I', 'H. pylori Regimens', 'Clinical Tx', 'Phase 2', 'NEON PULSE', 'A 52-year-old woman with a confirmed duodenal ulcer and H. pylori infection reports anaphylaxis to penicillin. Which regimen is most appropriate if local clarithromycin resistance is low?', ['Omeprazole + clarithromycin + metronidazole', 'Omeprazole + amoxicillin + levofloxacin', 'Famotidine + sucralfate + tetracycline'], 0, 'PPI + clarithromycin + metronidazole', 'Substitute metronidazole for amoxicillin when penicillin allergy is present.', ['Penicillin-allergic patients receive metronidazole instead of amoxicillin in triple therapy.'], ['PPI raises gastric pH to enhance antibiotic stability and bacterial replication.'], ['Check alcohol abstinence counseling due to metronidazole disulfiram-like reaction.'], ['Confirm eradication >=4 weeks post-therapy with stool antigen or urea breath test.'], ['Amoxicillin is contraindicated in penicillin anaphylaxis.', 'Famotidine + sucralfate lacks bactericidal coverage.'], ['Board Trap: Metronidazole can cause metallic taste and disulfiram-like flushing with alcohol.'], ['PPI + clarithromycin + metronidazole.'], ['Counsel zero alcohol on metronidazole.'], ['Verify eradication after 4 weeks.']),
+    qItem(9, 'Sector I', 'H. pylori Regimens', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'A 60-year-old man from a region with high macrolide resistance (>20%) has persistent H. pylori on stool antigen despite prior clarithromycin exposure. What is the preferred next regimen?', ['Bismuth subsalicylate + metronidazole + tetracycline + PPI', 'High-dose omeprazole monotherapy', 'Ciprofloxacin + vancomycin + ranitidine'], 0, 'Bismuth quadruple therapy', 'When macrolide resistance is suspected, switch to four-drug bismuth therapy.', ['Bismuth quadruple therapy (PPI + bismuth + tetracycline + metronidazole) overcomes macrolide resistance.'], ['Bismuth coats ulcers and exerts direct antimicrobial activity against H. pylori.', 'Tetracycline inhibits 30S ribosomal subunit.'], ['Warn patient that bismuth causes harmless blackening of stool and tongue.'], ['Duration is typically 10–14 days; avoid tetracycline in pregnancy/young children.'], ['PPI monotherapy suppresses acid without eradicating bacteria.', 'Vancomycin does not cover gram-negative H. pylori.'], ['Board Pearl: Bismuth is also used for traveler\'s diarrhea prophylaxis/treatment.'], ['PPI + bismuth + metronidazole + tetracycline.'], ['Expect dark stools from bismuth.'], ['Avoid clarithromycin re-challenge.']),
+    qItem(10, 'Sector II', 'Antidiarrheals & Motility', 'Mechanism', 'Phase 1', 'NEURAL CORE', 'A 31-year-old traveler with afebrile non-bloody watery diarrhea asks for symptomatic relief before a long flight. Which agent activates enteric mu-opioid receptors without crossing the blood-brain barrier?', ['Loperamide', 'Morphine sulfate', 'Bethanechol'], 0, 'Loperamide', 'Think of the "lop-eared rabbit" antidiarrheal lacking CNS analgesia or addiction potential.', ['Loperamide is a peripheral mu-opioid agonist that increases colonic segmenting activity.'], ['Slows GI motility and increases colonic transit time, enhancing water reabsorption.', 'Extruded from CNS by P-glycoprotein.'], ['Zero analgesia or euphoria at therapeutic doses; main adverse effect is constipation.'], ['Use only in afebrile, non-bloody diarrhea.'], ['Morphine causes CNS depression and addiction.', 'Bethanechol is a muscarinic agonist that stimulates motility and worsens diarrhea.'], ['COMLEX Link: Parasympathetic viscerosomatic reflex for colon splits at splenic flexure (vagus vs pelvic splanchnic).'], ['Peripheral mu-opioid agonist.'], ['No CNS penetration at standard doses.'], ['Safe for non-invasive watery diarrhea.']),
+    qItem(11, 'Sector II', 'Antidiarrheals & Motility', 'Pharmacology', 'Phase 2', 'NEON PULSE', 'Why is the antidiarrheal diphenoxylate routinely co-formulated with a subtherapeutic dose of atropine?', ['To deter overdose/abuse via anticholinergic toxicity', 'To increase mucosal serotonin secretion', 'To neutralize gastric acid before absorption'], 0, 'Deter abuse with atropine toxicity', 'Diphenoxylate can cross the BBB at supra-therapeutic doses.', ['Atropine is added to diphenoxylate so high-dose abuse triggers unpleasant anticholinergic symptoms.'], ['Diphenoxylate activates GI mu-receptors but crosses the BBB when taken in excess.'], ['High doses cause flushing, dry mouth, tachycardia, mydriasis, and urinary retention.'], ['Both loperamide and diphenoxylate treat non-infectious or chronic non-bloody diarrhea.'], ['Atropine inhibits muscarinic receptors rather than increasing serotonin.', 'Antacids neutralize gastric acid, not atropine.'], ['Mnemonic: "Hot as a hare, dry as a bone" deters opiate-seeking escalation.'], ['Diphenoxylate + atropine combination.'], ['Look for anticholinergic toxidrome in overdose.'], ['Avoid in glaucoma/BPH.']),
+    qItem(12, 'Sector II', 'Antidiarrheals & Motility', 'Contraindications', 'Phase 3', 'CYBER NEXUS', 'A 29-year-old man returns from camping with fever (39.1°C), severe crampy abdominal pain, and bloody mucoid stools. Why must loperamide be avoided?', ['Slowing peristalsis risks toxic megacolon and prolonged pathogen invasion', 'It induces acute cholestatic hepatitis', 'It chelates dietary calcium causing tetany'], 0, 'Risks toxic megacolon/invasion', 'Never trap invasive enteric bacteria or toxins inside an inflamed colon.', ['Antidiarrheals are contraindicated in bloody diarrhea or fever due to risk of toxic megacolon.'], ['Slowing transit prolongs mucosal contact with invasive pathogens and bacterial toxins.'], ['Red-flag signs: fever, tenesmus, gross blood, or fecal leukocytes.'], ['Manage with oral/IV hydration and stool studies to target the underlying pathogen.'], ['Loperamide does not cause cholestatic hepatitis or calcium chelation.'], ['Board Trap: Same contraindication applies to Shigella, Salmonella, Campylobacter, and C. difficile.'], ['Opioid stasis worsens mucosal injury.'], ['Screen for fever and hematochezia first.'], ['Supportive hydration first.']),
+    qItem(13, 'Sector II', 'Laxatives & Cathartics', 'Pharmacology', 'Phase 1', 'NEURAL CORE', 'A 72-year-old woman post-hip arthroplasty needs a stool softener that lowers surface tension to permit water and lipid penetration into hard feces. Which agent fits this mechanism?', ['Docusate sodium', 'Bisacodyl', 'Psyllium'], 0, 'Docusate sodium (emollient)', 'Surfactant agent that works like detergent on a canoe at the "dock".', ['Docusate is an emollient surfactant that reduces stool surface tension.'], ['Facilitates mixing of aqueous and fatty substances to soften fecal mass.'], ['Commonly prescribed to prevent straining post-MI or post-surgery, though modest efficacy.'], ['Ensure adequate oral hydration alongside stool softeners or bulk agents.'], ['Bisacodyl is a stimulant laxative acting on the enteric nervous system.', 'Psyllium is a bulk-forming hydrophilic colloid.'], ['OMT Link: Rib raising and mesenteric lift can complement postoperative bowel recovery.'], ['Surfactant emollient stool softener.'], ['Prevents Valsalva straining.'], ['Pair with stimulant for opioid constipation.']),
+    qItem(14, 'Sector II', 'Laxatives & Cathartics', 'Pathology', 'Phase 2', 'NEON PULSE', 'Colonoscopy in a 65-year-old woman with chronic laxative use reveals diffuse, dark-brown pigmentation of the colonic mucosa. Biopsy shows pigment-laden macrophages in the lamina propria. Which agent did she overuse?', ['Senna', 'Polyethylene glycol', 'Methylcellulose'], 0, 'Senna (melanosis coli)', 'Chronic anthraquinone stimulant laxative use causes benign brown colonic mucosa.', ['Chronic senna use causes melanosis coli, a benign brown pigmentation of the colon.'], ['Senna stimulates enteric nerves and colonic electrolyte/fluid secretion.', 'Macrophages phagocytose lipofuscin-like apoptotic epithelial debris.'], ['Appearance mimics ischemia or melanoma grossly but is completely benign and reversible.'], ['Discontinue chronic stimulant laxatives and transition to dietary fiber/PEG.'], ['PEG is an iso-osmotic non-absorbable polymer without mucosal pigmentation.', 'Methylcellulose is a bulk-forming fiber.'], ['Board Pearl: Melanosis coli spares adenomatous polyps, making polyps stand out as pale islands.'], ['Stimulant anthraquinone cathartic.'], ['Lipofuscin pigment in lamina propria.'], ['Reversible upon stopping senna.']),
+    qItem(15, 'Sector II', 'Laxatives & Cathartics', 'Adverse Effects', 'Phase 3', 'CYBER NEXUS', 'A 78-year-old man with stage 4 CKD (eGFR 22) takes repeated OTC doses of milk of magnesia for constipation and presents with lethargy, hyporeflexia, and hypotension. What electrolyte disturbance explains his presentation?', ['Hypermagnesemia', 'Hyperkalemia', 'Hypocalcemia'], 0, 'Hypermagnesemia', 'Magnesium hydroxide is an osmotic laxative cleared by the kidneys.', ['Magnesium-containing osmotic laxatives cause life-threatening hypermagnesemia in CKD.'], ['Non-absorbable Mg2+ draws water into gut lumen, but small absorbed fraction accumulates in renal failure.'], ['Presents with loss of deep tendon reflexes (earliest sign), hypotension, bradycardia, respiratory depression.'], ['Treat acutely with IV calcium gluconate and loop diuretics/dialysis; switch to PEG in CKD.'], ['Sodium polystyrene sulfonate treats hyperkalemia, not causes it.', 'Hypocalcemia causes hyperreflexia (Chvostek/Trousseau), not hyporeflexia.'], ['Board Trap: Always check renal function before giving Mg2+ or phosphate-based laxatives.'], ['Osmotic Mg2+ load + impaired renal excretion.'], ['Absent DTRs = classic early toxicity sign.'], ['Use PEG safely in CKD.']),
+    qItem(16, 'Sector II', 'Portal HTN & Hepatic Enceph', 'Mechanism', 'Phase 1', 'NEURAL CORE', 'A 56-year-old man with cirrhosis presents with hematemesis from esophageal varices. While awaiting endoscopy, IV octreotide is started. How does octreotide control variceal bleeding?', ['Inhibits splanchnic vasodilatory hormones, decreasing portal venous pressure', 'Directly constricts coronary and renal arterioles via alpha-1', 'Activates factor Xa and thrombin generation'], 0, 'Reduces splanchnic blood flow', 'Long-acting somatostatin analog stops GI vasodilatory hormone release.', ['Octreotide inhibits splanchnic vasodilatory hormones (glucagon/VIP), lowering portal pressure.'], ['Long-acting somatostatin analog used in acute variceal bleeding, VIPoma, carcinoid, and acromegaly.'], ['Adverse effects include steatorrhea, nausea, and increased gallstones (CCK inhibition).'], ['Combine octreotide with endoscopic band ligation and ceftriaxone prophylaxis.'], ['Alpha-1 agonists raise systemic SVR without selectively unloading portal pressure.', 'Octreotide has no direct coagulation factor activity.'], ['Board Pearl: Octreotide also treats secretory diarrhea from VIPoma and carcinoid tumors.'], ['Somatostatin analog -> splanchnic vasoconstriction.'], ['Monitor for cholelithiasis on chronic therapy.'], ['Start immediately in suspected variceal bleed.']),
+    qItem(17, 'Sector II', 'Portal HTN & Hepatic Enceph', 'Mechanism', 'Phase 2', 'NEON PULSE', 'A 61-year-old man with alcoholic cirrhosis develops asterixis and confusion. Lactulose is initiated. How does lactulose lower blood ammonia levels?', ['Gut flora convert it to acidic metabolites that trap NH3 as non-absorbable NH4+', 'It directly inhibits hepatic arginase in the urea cycle', 'It chelates ammonia in plasma via renal filtration'], 0, 'Acidifies colon -> traps NH4+', 'Non-absorbable disaccharide fermented by colonic bacteria.', ['Colonic bacteria metabolize lactulose into lactic and acetic acids, trapping NH3 as NH4+.'], ['Acidic luminal pH protonates lipid-soluble NH3 into charged, non-absorbable NH4+.', 'Osmotic catharsis accelerates fecal nitrogen excretion.'], ['Titrate dose to achieve 2–3 soft stools daily; triggers include GI bleed, constipation, infection, TIPS.'], ['Severe flatus and abdominal cramps are common; avoid over-diuresis.'], ['Lactulose is not systemically absorbed and does not inhibit urea cycle enzymes.'], ['Osteopathic Note: Thoracic pump/lymphatic techniques may be modified if severe ascites is present.'], ['Bacterial fermentation lowers colonic pH.'], ['Watch for asterixis improvement.'], ['Goal: 2–3 soft bowel movements/day.']),
+    qItem(18, 'Sector II', 'Portal HTN & Hepatic Enceph', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'A patient with cirrhosis experiences recurrent hepatic encephalopathy despite maximally tolerated lactulose. Which poorly absorbed oral antibiotic is added to reduce ammonia-producing gut flora?', ['Rifaximin', 'Metronidazole', 'Azithromycin'], 0, 'Rifaximin', 'Minimal systemic absorption targets intestinal bacteria directly.', ['Rifaximin is a non-absorbable rifamycin antibiotic that eradicates ammonia-producing gut bacteria.'], ['Inhibits bacterial DNA-dependent RNA polymerase within the GI lumen.'], ['Reduces recurrence of overt hepatic encephalopathy when added to lactulose.'], ['Preferred over neomycin or metronidazole for long-term maintenance due to minimal toxicity.'], ['Metronidazole causes neurotoxicity/peripheral neuropathy with chronic use.', 'Azithromycin lacks reliable gut-restricted ammonia reduction.'], ['Board Pearl: Rifaximin is also used for traveler\'s diarrhea and IBS-D.'], ['Non-absorbable RNA polymerase inhibitor.'], ['Safe long-term adjunct to lactulose.'], ['Cuts recurrent encephalopathy episodes.']),
+    qItem(19, 'Sector III', 'C. difficile Colitis', 'Pathogenesis', 'Phase 1', 'NEURAL CORE', 'A 68-year-old hospitalized woman develops foul-smelling watery diarrhea 10 days after clindamycin therapy. Colonoscopy shows yellow-white plaques. How do the two exotoxins of Clostridioides difficile injure enterocytes?', ['Toxin A causes brush-border fluid secretion; Toxin B depolymerizes actin cytoskeleton', 'Toxin A activates Gs; Toxin B inactivates 60S ribosome', 'Toxin A cleaves SNARE proteins; Toxin B forms pore channels'], 0, 'Toxin A (entero) / Toxin B (cyto)', 'Both toxins glucosylate Rho GTPases, disrupting actin filaments.', ['C. difficile Toxin A (enterotoxin) drives watery diarrhea; Toxin B (cytotoxin) disrupts actin cytoskeleton.'], ['Gram-positive, spore-forming anaerobic rod.', 'Inactivation of Rho/Rac/Cdc42 GTPases causes cell rounding, death, and pseudomembrane formation.'], ['Diagnose via stool NAAT/PCR or ELISA for Toxin A/B (plus GDH antigen).'], ['Discontinue offending antibiotic; avoid alcohol hand rub alone (wash hands with soap and water for spores).'], ['Cholera activates Gs and Shiga inhibits 60S ribosome.', 'Tetanus/botulinum cleave SNARE proteins.'], ['Infection Control: Alcohol-based sanitizers do NOT kill C. difficile spores.'], ['Exotoxin A + B disrupt cytoskeleton.'], ['Yellow-white pseudomembranes on scope.'], ['Soap & water handwashing required.']),
+    qItem(20, 'Sector III', 'C. difficile Colitis', 'Clinical Tx', 'Phase 2', 'NEON PULSE', 'A 70-year-old man has an initial episode of non-fulminant C. difficile infection (WBC 13,000, Cr 1.1). What is the recommended first-line antimicrobial therapy?', ['Oral vancomycin or oral fidaxomicin', 'IV vancomycin', 'Oral ciprofloxacin'], 0, 'Oral vancomycin / fidaxomicin', 'Vancomycin is not absorbed orally, achieving high intraluminal colonic levels.', ['Initial C. difficile colitis is treated with oral vancomycin or fidaxomicin.'], ['Oral vancomycin binds D-Ala-D-Ala in gram-positive cell walls and stays inside the GI lumen.'], ['Oral metronidazole is no longer first-line unless vancomycin/fidaxomicin are unavailable.'], ['Fulminant disease (hypotension, ileus, megacolon) requires oral vancomycin + IV metronidazole.'], ['IV vancomycin does not cross into the intestinal lumen in therapeutic concentrations.', 'Fluoroquinolones predispose to C. difficile.'], ['Board Trap: Never give IV vancomycin alone for C. difficile colitis.'], ['Binds D-Ala-D-Ala in gut lumen.'], ['Assess WBC and Cr for severity.'], ['Fidaxomicin lowers relapse risk.']),
+    qItem(21, 'Sector III', 'C. difficile Colitis', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'A 74-year-old woman suffers her third recurrence of C. difficile colitis despite tapered oral vancomycin and fidaxomicin. Which intervention restores colonization resistance most effectively?', ['Fecal microbiota transplantation (FMT)', 'Prophylactic loperamide', 'High-dose oral clindamycin'], 0, 'Fecal microbiota transplantation', 'Re-establishing normal commensal flora outcompetes C. difficile spores.', ['Fecal microbiota transplantation restores normal colonic microbiome to cure multiply recurrent C. difficile.'], ['Healthy commensals restore secondary bile acid metabolism that inhibits spore germination.'], ['Success rates exceed 85–90% in recurrent disease refractory to antibiotics.'], ['Bezlotoxumab (monoclonal antibody against Toxin B) is another adjunct for recurrence.'], ['Loperamide risks toxic megacolon.', 'Clindamycin is a classic trigger for C. difficile.'], ['Board Pearl: PPIs also increase C. difficile risk by reducing gastric acid barrier.'], ['Microbiome restoration inhibits germination.'], ['Indicated after >=2 recurrences.'], ['Consider bezlotoxumab anti-Toxin B.']),
+    qItem(22, 'Sector III', 'ETEC vs. EHEC', 'Mechanism', 'Phase 1', 'NEURAL CORE', 'A medical student develops profuse, non-bloody watery diarrhea 2 days after eating street food in Mexico. Which combination of toxins mediates ETEC diarrhea?', ['Heat-labile toxin (cAMP) and heat-stable toxin (cGMP)', 'Shiga-like toxin (60S ribosome) and hemolysin', 'Toxin A and Toxin B'], 0, 'LT (cAMP) & ST (cGMP)', 'Both cyclic nucleotides drive Cl- efflux and water secretion into the intestinal lumen.', ['ETEC produces heat-labile toxin (increases cAMP via Gs) and heat-stable toxin (increases cGMP via guanylate cyclase).'], ['Causes secretory traveler\'s diarrhea without mucosal invasion or fecal leukocytes.'], ['Self-limited; treated primarily with oral rehydration (azithromycin or rifaximin if severe).'], ['Lactose-fermenting gram-negative rod (pink on MacConkey agar).'], ['EHEC produces Shiga-like toxin inhibiting 60S ribosome.', 'C. difficile produces Toxins A and B.'], ['Recall: Guanylate cyclase-C agonist linaclotide mimics ETEC ST toxin therapeutically for IBS-C.'], ['LT -> adenylate cyclase; ST -> guanylate cyclase.'], ['No blood, no fever, no fecal WBCs.'], ['Oral rehydration is mainstay.']),
+    qItem(23, 'Sector III', 'ETEC vs. EHEC', 'Diagnostics', 'Phase 2', 'NEON PULSE', 'A 6-year-old boy develops afebrile bloody diarrhea after eating an undercooked hamburger, followed by pallor, petechiae, and oliguria. On sorbitol-MacConkey agar, what distinguishes the causative EHEC O157:H7 strain?', ['Does not ferment sorbitol (colorless colonies)', 'Produces black H2S colonies on Hektoen agar', 'Urease positive on Christensen urea agar'], 0, 'Sorbitol-negative (colorless)', 'Unlike most E. coli strains, O157:H7 fails to ferment sorbitol.', ['EHEC O157:H7 is sorbitol-negative on sorbitol-MacConkey agar while fermenting lactose.'], ['Shiga-like toxin (verotoxin) cleaves 28S rRNA in the 60S ribosomal subunit, halting protein synthesis.'], ['Endothelial damage in renal glomeruli causes HUS: microangiopathic hemolytic anemia (schistocytes), thrombocytopenia, AKI.'], ['Transmitted via undercooked beef, raw milk, or contaminated leafy greens.'], ['Salmonella produces black H2S colonies on Hektoen.', 'Proteus and H. pylori are urease positive.'], ['Board Pearl: Look for schistocytes (helmet cells) on peripheral smear in post-diarrheal HUS.'], ['Sorbitol non-fermenter; 60S ribosome block.'], ['Triad: MAHA, thrombocytopenia, AKI.'], ['Supportive care + dialysis if needed.']),
+    qItem(24, 'Sector III', 'ETEC vs. EHEC', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'A 9-year-old girl presents with bloody diarrhea and abdominal tenderness after a petting-zoo visit; stool PCR is positive for Shiga toxin-producing E. coli. Why should trimethoprim-sulfamethoxazole and ciprofloxacin be withheld?', ['Antibiotics increase Shiga-like toxin release, raising HUS risk', 'EHEC is intrinsically resistant via beta-lactamase', 'They induce acute biliary sludging'], 0, 'Antibiotics increase HUS risk', 'Bacterial lysis and SOS response surge toxin transcription and release.', ['Antibiotics are contraindicated in EHEC because bacterial death increases Shiga toxin release and HUS risk.'], ['Supportive IV hydration helps protect renal perfusion and prevent ischemic kidney injury.'], ['Also avoid antimotility agents (loperamide) which prolong mucosal toxin exposure.'], ['Monitor CBC, LDH, peripheral smear, and creatinine closely for evolving HUS.'], ['Avoidance is driven by toxin release/HUS, not beta-lactamase or biliary sludging.'], ['Board Trap: Never treat suspected EHEC bloody diarrhea empirically with fluoroquinolones or TMP-SMX.'], ['Phage-encoded toxin surges during lysis.'], ['Follow platelets, Hb, and Cr.'], ['IV hydration; zero antibiotics.']),
+    qItem(25, 'Sector III', 'Invasive Enteric Pathogens', 'Pathogenesis', 'Phase 1', 'NEURAL CORE', 'A daycare outbreak causes fever and bloody diarrhea with tenesmus in several toddlers. Only a tiny inoculum (10–100 organisms) is required because the pathogen resists gastric acid and spreads cell-to-cell via actin tails. Which organism is responsible?', ['Shigella sonnei', 'Salmonella enterica', 'Vibrio cholerae'], 0, 'Shigella sonnei', 'Non-motile, H2S-negative rod with an extremely low infectious dose.', ['Shigella resists gastric acid (low ID50) and invades colonic M cells, polymerizing host actin for cell-to-cell spread.'], ['Gram-negative, non-lactose fermenting, non-motile, H2S-negative rod.', 'Shiga toxin (S. dysenteriae) inhibits 60S ribosome and causes HUS.'], ['Produces bloody mucoid diarrhea with abundant fecal neutrophils.'], ['Azithromycin or ciprofloxacin shortens severe shigellosis, unlike EHEC.'], ['Salmonella is acid-labile (high ID50), motile, and H2S positive.', 'Vibrio cholerae is acid-labile and non-invasive.'], ['Board Contrast: Shigella = non-motile, no H2S, tiny ID50; Salmonella = motile, H2S+, high ID50.'], ['M-cell invasion + actin rocket tails.'], ['Green/clear colonies on Hektoen.'], ['Rehydrate; fluoroquinolone/azithro if severe.']),
+    qItem(26, 'Sector III', 'Invasive Enteric Pathogens', 'Diagnostics', 'Phase 2', 'NEON PULSE', 'A 24-year-old backpacker develops fever, rose spots on the abdomen, and relative bradycardia (pulse-temperature dissociation) 10 days after returning from South Asia. Which virulence factor protects Salmonella typhi from phagocytosis?', ['Vi polysaccharide capsule', 'M protein', 'Protein A'], 0, 'Vi capsule (Salmonella typhi)', 'Encapsulated motile, H2S-positive rod that survives inside macrophages.', ['Salmonella typhi possesses a Vi polysaccharide capsule that inhibits neutrophil phagocytosis.'], ['Invades Peyer patches via M cells and disseminates hematogenously in macrophages.'], ['Black colonies on Hektoen agar; chronic carriers harbor bacteria in the gallbladder.'], ['Treat typhoid fever with ceftriaxone or azithromycin; oral Ty21a or Vi capsular vaccine prevents infection.'], ['M protein is a virulence factor of Streptococcus pyogenes.', 'Protein A belongs to Staphylococcus aureus.'], ['Board Link: Sickle cell patients with functional asplenia are predisposed to Salmonella osteomyelitis.'], ['Vi capsule; gallbladder carrier state.'], ['Rose spots + relative bradycardia.'], ['Ceftriaxone or azithromycin.']),
+    qItem(27, 'Sector III', 'Invasive Enteric Pathogens', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'Two weeks after bloody poultry-borne diarrhea, a 30-year-old man develops ascending weakness and areflexia. Which trait distinguishes Campylobacter jejuni from Vibrio cholerae (Gs-activating rice-water diarrhea)?', ['Comma-shaped, oxidase+, grows at 42°C (vs. Vibrio alkaline/37°C)', 'Comma-shaped, oxidase-, forms black H2S colonies', 'Non-motile rod, urease+, acid-stable'], 0, 'Campylobacter jejuni (42°C)', 'Both are comma-shaped and oxidase+, but only one is a 42°C poultry thermophile.', ['Campylobacter jejuni is a comma/S-shaped oxidase+ rod growing at 42°C that triggers Guillain-Barré syndrome.'], ['Lipooligosaccharide shares epitopes with peripheral nerve gangliosides (GM1).', 'Vibrio cholerae activates Gs via ADP-ribosylation -> cAMP -> rice-water stool (grows in alkaline media).'], ['Cultured on Skirrow or Campy medium under microaerophilic conditions at 42°C.'], ['Most Campylobacter enteritis is self-limited (azithromycin if severe); Vibrio requires aggressive oral/IV rehydration.'], ['Salmonella forms black H2S colonies.', 'Shigella is non-motile and acid-stable.'], ['OMT Link: Monitor respiratory mechanics (FVC/NIF) closely in ascending Guillain-Barré syndrome.'], ['42°C thermophile; ganglioside mimicry.'], ['Contrast with Vibrio cholerae Gs rice-water stool.'], ['Azithromycin for severe Campylobacter.']),
+    qItem(28, 'Sector IV', 'Giardia duodenalis', 'Pathogenesis', 'Phase 1', 'NEURAL CORE', 'A 26-year-old hiker develops foul-smelling, greasy stools, bloating, and weight loss 10 days after drinking untreated mountain stream water. How does the organism cause malabsorption?', ['Ventral sucking disk adheres to duodenal villi without tissue invasion', 'Flask-shaped ulcers erode colonic submucosa', 'Intracellular schizonts lyse hepatocytes'], 0, 'Ventral sucking disk attachment', 'Pear-shaped binucleate trophozoite coats the duodenal brush border.', ['Giardia duodenalis attaches to duodenal mucosa via a ventral sucking disk, causing villous blunting and steatorrhea.'], ['Acquired by ingesting chlorine-resistant cysts in contaminated water.', 'Selective IgA deficiency strongly predisposes to chronic giardiasis.'], ['Non-bloody, greasy, foul-smelling diarrhea without eosinophilia.'], ['Boil or filter backcountry water to eliminate cysts.'], ['Flask-shaped ulcers belong to Entamoeba histolytica.', 'Schizonts in hepatocytes belong to Plasmodium.'], ['Board Pearl: Think Giardia in hikers, daycare outbreaks, and IgA deficiency.'], ['Non-invasive brush-border attachment.'], ['Malabsorption of fats and ADEK vitamins.'], ['Metronidazole first-line.']),
+    qItem(29, 'Sector IV', 'Giardia duodenalis', 'Diagnostics', 'Phase 2', 'NEON PULSE', 'Stool O&P wet mount from a patient with chronic steatorrhea shows pear-shaped, flagellated binucleate organisms exhibiting characteristic "falling-leaf" motility. What is the most sensitive diagnostic test if initial O&P is negative?', ['Stool ELISA antigen or PCR assay', 'Scotch tape perianal swab', 'Blood culture on Sabouraud agar'], 0, 'Stool ELISA / antigen test', 'Intermittent cyst shedding reduces single-stool O&P sensitivity.', ['Stool antigen ELISA or NAAT detects Giardia with higher sensitivity than a single O&P.'], ['Microscopy classically reveals two nuclei ("owl eyes") and four pairs of flagella.'], ['Upper endoscopy duodenal aspirate/string test is rarely needed today.'], ['Treat confirmed cases with metronidazole or tinidazole.'], ['Scotch tape test diagnoses Enterobius vermicularis (pinworm).', 'Sabouraud agar grows fungi.'], ['Board Trap: Three separate stool O&P samples were historically required due to intermittent shedding.'], ['Binucleate trophozoites; falling-leaf motility.'], ['Stool ELISA > single O&P.'], ['Metronidazole or nitazoxanide.']),
+    qItem(30, 'Sector IV', 'Giardia duodenalis', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'A 28-year-old woman in her first trimester of pregnancy develops symptomatic giardiasis. Which oral non-absorbable aminoglycoside is preferred in early pregnancy?', ['Paromomycin', 'Albendazole', 'Doxycycline'], 0, 'Paromomycin', 'Minimal systemic absorption makes it safe for the fetus during trimester 1.', ['Paromomycin is a poorly absorbed luminal aminoglycoside safe for Giardia in the first trimester.'], ['Binds 30S ribosomal subunit inside the intestinal lumen without crossing the placenta.'], ['Metronidazole is often avoided in trimester 1 if paromomycin is effective, though used in severe cases.'], ['Also serves as a luminal cysticidal agent for Entamoeba histolytica.'], ['Albendazole is teratogenic in early pregnancy.', 'Doxycycline causes fetal teeth/bone staining.'], ['Clinical Pearl: Tinidazole is single-dose for non-pregnant adults with giardiasis.'], ['Luminal 30S inhibitor; zero systemic uptake.'], ['Confirm cysts/antigen before treating.'], ['Safe first-trimester option.']),
+    qItem(31, 'Sector IV', 'Entamoeba histolytica', 'Pathogenesis', 'Phase 1', 'NEURAL CORE', 'A 38-year-old man returning from rural Central America has bloody diarrhea with RUQ pain and fever. Colonic biopsy shows flask-shaped ulcers. Which microscopic finding confirms the invasive trophozoite?', ['Trophozoites containing phagocytosed RBCs', 'Oocysts staining bright red on modified acid-fast', 'Rhabditiform larvae in fresh stool'], 0, 'Trophozoites with ingested RBCs', 'Pathognomonic histologic clue differentiating E. histolytica from commensal E. dispar.', ['Entamoeba histolytica trophozoites engulf host red blood cells and invade mucosa to form flask-shaped ulcers.'], ['Cysts with up to 4 nuclei are ingested via fecal-oral route.', 'Penetrates portal venules to seed the liver.'], ['E. dispar looks identical as cysts but does not ingest RBCs or cause disease.'], ['Check stool antigen/PCR and amebic serology for extraintestinal liver abscess.'], ['Modified acid-fast oocysts belong to Cryptosporidium.', 'Rhabditiform larvae belong to Strongyloides.'], ['Board Pearl: Remember "E. histolytica eats RBCs" (histolytica = tissue lysing).'], ['Erythrophagocytic trophozoites.'], ['Flask-shaped ulcers in cecum/colon.'], ['Serology useful in liver abscess.']),
+    qItem(32, 'Sector IV', 'Entamoeba histolytica', 'Diagnostics', 'Phase 2', 'NEON PULSE', 'Ultrasound of a 44-year-old man with fever, RUQ tenderness, and recent dysentery reveals a solitary 7 cm right hepatic lobe abscess. Aspiration yields odorless brown "anchovy-paste" fluid. What is the key diagnostic pitfall?', ['Stool O&P is frequently negative during hepatic abscess', 'Blood cultures are positive in 95% of cases', 'Eosinophilia is invariably >30%'], 0, 'Stool O&P often negative', 'Trophozoites reside in the hepatic abscess wall, not always in the colonic lumen.', ['Stool microscopy is frequently negative in amebic liver abscess; serum anti-amebic antibodies confirm diagnosis.'], ['Anchovy-paste aspirate consists of liquefied necrotic hepatocytes; trophozoites lie at the abscess rim.'], ['Unlike Echinococcus hydatid cysts, amebic abscesses do not have eggshell calcifications or marked eosinophilia.'], ['Medical therapy cures most amebic liver abscesses without requiring surgical drainage.'], ['E. histolytica does not grow in routine blood cultures.', 'Marked eosinophilia is typical of helminths, not protozoa.'], ['Board Trap: Do not rule out amebic liver abscess just because stool O&P is negative.'], ['Liquefied hepatocytes = anchovy paste.'], ['Order serum E. histolytica serology.'], ['Drain only if high rupture risk.']),
+    qItem(33, 'Sector IV', 'Entamoeba histolytica', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'A patient with an amebic liver abscess receives IV metronidazole for 10 days with rapid defervescence. Which second drug must follow metronidazole to prevent relapse?', ['Paromomycin or iodoquinol', 'Praziquantel', 'Mebendazole'], 0, 'Paromomycin / iodoquinol', 'Tissue amebicides do not reliably eradicate intraluminal cysts.', ['Invasive amebiasis requires metronidazole (tissue agent) followed by paromomycin or iodoquinol (luminal agent).'], ['Metronidazole is absorbed proximally, leaving luminal cysts alive in the colon.'], ['Luminal agent eradicates asymptomatic cyst carriage and prevents transmission/relapse.'], ['Monitor optic neuropathy risk if prolonged iodoquinol is used.'], ['Praziquantel treats trematodes (Schistosoma) and cestodes.', 'Mebendazole treats intestinal nematodes.'], ['Board Pearl: Two-step rule for E. histolytica: Metro (tissue) -> Paromomycin/Iodoquinol (lumen).'], ['Luminal eradication after tissue cure.'], ['Verify clearance of cyst shedding.'], ['Prevents relapse and transmission.']),
+    qItem(34, 'Sector IV', 'Cryptosporidium & Nematodes', 'Diagnostics', 'Phase 1', 'NEURAL CORE', 'A 35-year-old man with untreated HIV (CD4 count 45/mm3) develops profuse watery diarrhea (6 L/day) after swimming in a public pool. Which diagnostic stain confirms the pathogen?', ['Modified acid-fast stain showing red oocysts', 'India ink halo stain', 'Silver methenamine stain'], 0, 'Modified acid-fast oocysts', 'Chlorine-resistant protozoan causing severe diarrhea in AIDS.', ['Cryptosporidium oocysts appear as bright red spheres on modified acid-fast (Kinyoun) stool staining.'], ['Infects jejunal brush border, impairing Na+ absorption and driving Cl- secretion.'], ['Self-limited in immunocompetent hosts; chronic cholera-like diarrhea when CD4 < 100.'], ['Mainstay of therapy in HIV is ART immune reconstitution plus nitazoxanide.'], ['India ink visualizes Cryptococcus neoformans capsule.', 'Silver stain visualizes Pneumocystis jirovecii.'], ['Board Pearl: Cryptosporidium is one of the classic HIV opportunistic infections at CD4 < 100.'], ['Acid-fast oocysts (4–6 µm).'], ['Kinyoun stain or stool antigen.'], ['ART + nitazoxanide + hydration.']),
+    qItem(35, 'Sector IV', 'Cryptosporidium & Nematodes', 'Diagnostics', 'Phase 2', 'NEON PULSE', 'A 6-year-old boy complains of intense nocturnal perianal itching. Pressing clear adhesive tape to the perianal skin in the morning reveals asymmetric, flattened oval eggs. What is the treatment of choice?', ['Albendazole or pyrantel pamoate', 'Metronidazole', 'Ivermectin'], 0, 'Albendazole / pyrantel pamoate', 'Pinworm (Enterobius vermicularis) is the most common helminthic infection in the US.', ['Enterobius vermicularis (pinworm) is diagnosed via Scotch tape test and treated with albendazole or pyrantel pamoate.'], ['Female worms migrate to perianal folds at night to lay eggs, causing pruritus ani.'], ['Albendazole inhibits microtubule synthesis; pyrantel pamoate causes neuromuscular blockade.'], ['Treat all household members simultaneously and wash bedding in hot water.'], ['Metronidazole targets anaerobes and protozoa, not nematodes.', 'Ivermectin is first-line for Strongyloides and Onchocerca.'], ['Board Pearl: Pinworm is a benign fecal-oral nematode; stool O&P is usually negative.'], ['Scotch tape test -> D-shaped eggs.'], ['Treat patient + household contacts.'], ['Repeat dose in 2 weeks.']),
+    qItem(36, 'Sector IV', 'Cryptosporidium & Nematodes', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'A 50-year-old man from rural Appalachia with asthma is started on high-dose prednisone and soon develops abdominal pain, eosinophilia, serpiginous perianal skin tracks, and gram-negative sepsis. Stool shows rhabditiform larvae. Which drug treats this hyperinfection?', ['Ivermectin', 'Praziquantel', 'Diethylcarbamazine'], 0, 'Ivermectin (Strongyloides)', 'Corticosteroids unleash autoinfection by Strongyloides stercoralis.', ['Strongyloides stercoralis hyperinfection is triggered by steroids/HTLV-1 and treated with ivermectin.'], ['Filariform larvae penetrate barefoot skin; rhabditiform larvae are passed in stool (not eggs).'], ['Larvae penetrating colonic mucosa carry enteric gram-negative rods (E. coli) into bloodstream.'], ['Ivermectin activates glutamate-gated Cl- channels, paralyzing the helminth.'], ['Praziquantel treats flukes/tapeworms.', 'Diethylcarbamazine treats lymphatic filariasis and Loa loa.'], ['Board Trap: Screen for Strongyloides before initiating chronic systemic corticosteroids in endemic patients.'], ['Autoinfection -> hyperinfection syndrome.'], ['Rhabditiform larvae in stool + eosinophilia.'], ['Ivermectin +/- albendazole.']),
+    qItem(37, 'Sector V', 'Hepatitis B Virus', 'Pathogenesis', 'Phase 1', 'NEURAL CORE', 'Hepatitis B virus is a DNA virus whose replication cycle uniquely requires an RNA intermediate. Which viral enzyme performs reverse transcription inside the core particle?', ['HBV DNA polymerase with reverse transcriptase activity', 'NS5B RNA-dependent RNA polymerase', 'Host RNA polymerase I'], 0, 'HBV reverse transcriptase', 'Hepadnavirus carries its own polymerase inside the Dane particle.', ['HBV is a partially dsDNA hepadnavirus that uses viral reverse transcriptase via an RNA intermediate.'], ['Circular DNA enters hepatocyte nucleus and converts to covalently closed circular DNA (cccDNA).'], ['Host RNA Pol II transcribes pregenomic RNA, which viral RT converts back to partial dsDNA.'], ['Nucleos(t)ide analogs (tenofovir, entecavir) inhibit HBV reverse transcriptase.'], ['NS5B polymerase belongs to Hepatitis C virus.', 'Host RNA Pol I transcribes rRNA.'], ['Board Pearl: HBV and retroviruses (HIV) are the two major human viruses using reverse transcriptase.'], ['Partially dsDNA -> cccDNA -> pgRNA -> DNA.'], ['Dane particle = intact virion.'], ['Tenofovir or entecavir.']),
+    qItem(38, 'Sector V', 'Hepatitis B Virus', 'Diagnostics', 'Phase 2', 'NEON PULSE', 'A patient recovering from acute jaundice has the following serology: HBsAg (-), anti-HBs (-), IgM anti-HBc (+), anti-HBe (+). Which phase of HBV infection does this represent?', ['Window period of acute HBV', 'Vaccine-induced immunity', 'Chronic active HBV with high infectivity'], 0, 'HBV window period', 'HBsAg has cleared, but anti-HBs is not yet detectable in serum.', ['IgM anti-HBc is the sole positive marker of acute infection during the HBV window period.'], ['HBsAg is masked in immune complexes before free anti-HBs rises to measurable titers.'], ['Anti-HBc IgM differentiates acute/window HBV from chronic HBV (anti-HBc IgG).'], ['Repeat serology in weeks will show anti-HBs seroconversion confirming recovery and immunity.'], ['Vaccination yields isolated anti-HBs (+) with negative anti-HBc.', 'Chronic active HBV shows HBsAg (+) >6 months and HBeAg (+).'], ['Board Extrahepatic Link: HBV immune complexes cause polyarteritis nodosa (PAN) and membranous nephropathy.'], ['HBsAg(-), anti-HBs(-), IgM anti-HBc(+).'], ['Only IgM anti-HBc catches window.'], ['Supportive care in acute HBV.']),
+    qItem(39, 'Sector V', 'Hepatitis B Virus', 'Clinical Tx', 'Phase 3', 'CYBER NEXUS', 'A 40-year-old man with chronic HBV (HBsAg+ for 2 years, HBV DNA 250,000 IU/mL, ALT 140 U/L, bridging fibrosis) needs first-line oral monotherapy with a high barrier to resistance. Which agent is preferred?', ['Tenofovir or entecavir', 'Lamivudine', 'Sofosbuvir'], 0, 'Tenofovir / entecavir', 'Avoid older nucleoside analogs with high YMDD resistance rates.', ['Tenofovir (TDF/TAF) or entecavir is first-line for chronic HBV due to potent viral suppression and high resistance barrier.'], ['Inhibits HBV reverse transcriptase/DNA polymerase to suppress viral replication and fibrosis.'], ['Monitor renal function and bone density with TDF; screen for HCC with RUQ ultrasound q6mo.'], ['Screen for co-infection with HIV before starting tenofovir monotherapy to prevent HIV resistance.'], ['Lamivudine has high resistance rates.', 'Sofosbuvir inhibits HCV NS5B polymerase, not HBV.'], ['Board Pearl: Born to HBsAg+ mother? Give BOTH HBV vaccine and HBIG within 12 hours of birth.'], ['High-barrier HBV polymerase inhibitor.'], ['Monitor HBV DNA, ALT, HCC screen.'], ['Prevent vertical transmission with HBIG + vax.']),
+    qItem(40, 'Sector V', 'Hepatitis C Virus & DAAs', 'Pathogenesis', 'Phase 1', 'NEURAL CORE', 'Why do ~80% of acute Hepatitis C virus infections progress to chronic hepatitis, and why does no effective HCV vaccine exist?', ['RNA polymerase lacks 3\'-5\' exonuclease proofreading, causing hypervariable E2 envelope mutations', 'HCV integrates permanently into hepatocyte host DNA', 'HCV hides exclusively inside red blood cells'], 0, 'No proofreading -> E2 variation', 'Rapid antigenic shift/drift in the hypervariable region evades neutralizing antibodies.', ['HCV RNA-dependent RNA polymerase lacks 3\'-5\' exonuclease proofreading, driving E2 antigenic variation.'], ['Enveloped (+)ssRNA flavivirus.'], ['Liver biopsy in chronic HCV shows lymphoid aggregates in portal tracts and focal macrovesicular steatosis.'], ['Extrahepatic associations: mixed cryoglobulinemia, porphyria cutanea tarda, MPGN, lichen planus.'], ['HCV does not integrate into host DNA (unlike retroviruses/HBV) and infects hepatocytes, not RBCs.'], ['Board Pearl: Screen all adults aged 18–79 at least once with anti-HCV antibody + reflex HCV RNA.'], ['Lack of 3\'-5\' exonuclease -> quasispecies.'], ['Anti-HCV Ab + reflex HCV RNA PCR.'], ['Curable with DAAs.']),
+    qItem(41, 'Sector V', 'Hepatitis C Virus & DAAs', 'Pharmacology', 'Phase 2', 'NEON PULSE', 'A 54-year-old man with genotype 1 chronic HCV is prescribed sofosbuvir + ledipasvir. What is the exact molecular target of sofosbuvir?', ['NS5B RNA-dependent RNA polymerase', 'NS3/4A serine protease', 'NS5A replication complex protein'], 0, 'NS5B RNA polymerase', '"-buvir" = polymerase inhibitor; "-asvir" = NS5A; "-previr" = protease.', ['Sofosbuvir is a nucleotide prodrug that inhibits HCV NS5B RNA-dependent RNA polymerase (chain terminator).'], ['Ledipasvir inhibits NS5A protein; "-previr" drugs (glecaprevir) inhibit NS3/4A protease.'], ['Combination DAA therapy achieves >95% sustained virologic response (SVR = cure).'], ['Check HBsAg before starting DAAs because HCV clearance can trigger HBV reactivation.'], ['NS3/4A protease is inhibited by "-previr" drugs.', 'NS5A is inhibited by "-asvir" drugs (ledipasvir, velpatasvir).'], ['Suffix Decoder: -buvir (NS5B), -asvir (NS5A), -previr (NS3/4A).'], ['Nucleotide analog halting NS5B.'], ['Verify SVR12 undetectable HCV RNA.'], ['Screen for HBV before DAA start.']),
+    qItem(42, 'Sector V', 'Hepatitis C Virus & DAAs', 'Adverse Effects', 'Phase 3', 'CYBER NEXUS', 'A 31-year-old woman with chronic HCV and decompensated cirrhosis is evaluated for ribavirin-containing therapy. What two major toxicities require strict contraception and CBC monitoring on ribavirin?', ['Severe teratogenicity and dose-dependent hemolytic anemia', 'Retinal detachment and pulmonary fibrosis', 'Nephrogenic diabetes insipidus and hypothyroidism'], 0, 'Teratogenic + hemolytic anemia', 'Guanosine nucleoside analog phosphorylated intracellularly.', ['Ribavirin causes dose-dependent hemolytic anemia and is strictly teratogenic (Pregnancy Category X).'], ['Inhibits IMP dehydrogenase, depleting intracellular GTP needed for viral RNA synthesis.'], ['Also accumulates in RBCs causing oxidative membrane damage and extravascular hemolysis.'], ['Modern ribavirin-free DAA regimens (sofosbuvir/velpatasvir) are preferred whenever possible.'], ['Pulmonary fibrosis is classic for bleomycin/amiodarone.', 'Lithium causes NDI and hypothyroidism.'], ['Board Pearl: Both female patients and male partners must use contraception for 6 months after ribavirin.'], ['IMP dehydrogenase inhibitor.'], ['Monitor hemoglobin and pregnancy test.'], ['Prefer ribavirin-free DAAs.']),
+    qItem(43, 'Sector V', 'Viral Gastroenteritis', 'Pathogenesis', 'Phase 1', 'NEURAL CORE', 'A 9-month-old unvaccinated infant in winter presents with fever, vomiting, and profuse watery diarrhea. Stool electron microscopy shows wheel-shaped viruses. How does the viral NSP4 protein cause diarrhea?', ['Acts as a viral enterotoxin increasing intracellular Ca2+ and Cl- secretion', 'Blocks Na+/K+-ATPase in colonic crypts', 'Causes granulomatous transmural ileitis'], 0, 'NSP4 enterotoxin -> Ca2+/Cl-', 'Wheel-shaped segmented dsRNA reovirus (11 segments).', ['Rotavirus NSP4 acts as a viral enterotoxin that increases intracellular Ca2+, driving secretory Cl- and water loss.'], ['Naked, double-capsid, 11-segment dsRNA reovirus.', 'Destroys mature villous tip enterocytes, causing secondary lactase deficiency.'], ['Winter peaks in infants/toddlers; major global cause of pediatric dehydration.'], ['Treat with oral rehydration solution (Na+ + glucose cotransport remains intact) and zinc in developing regions.'], ['Does not directly inhibit Na+/K+-ATPase or cause Crohn-like granulomas.'], ['Board Pearl: 11 dsRNA segments allow reassortment (like influenza\'s 8 ssRNA segments).'], ['NSP4 enterotoxin + villous blunting.'], ['Stool antigen or wheel-shaped EM.'], ['Oral rehydration therapy.']),
+    qItem(44, 'Sector V', 'Viral Gastroenteritis', 'Adverse Effects', 'Phase 2', 'NEON PULSE', 'Parents of a 10-week-old infant ask about risks of the live attenuated oral rotavirus vaccine. Which rare but serious abdominal emergency has a small increased risk following the first dose?', ['Intussusception', 'Pyloric stenosis', 'Meckel diverticulum torsion'], 0, 'Intussusception', 'Currant-jelly stools, episodic colicky pain, and sausage-shaped RUQ mass.', ['Oral rotavirus vaccine carries a small risk of intussusception, typically within 7 days of the first dose.'], ['Lymphoid hyperplasia in Peyer patches acts as a lead point telescoping ileum into colon.'], ['Ultrasound shows a classic "target" or "doughnut" sign.'], ['Do not initiate rotavirus vaccine after 14 weeks 6 days of age; contraindicated in SCID or prior intussusception.'], ['Pyloric stenosis causes non-bilious projectile vomiting and an olive mass.', 'Meckel diverticulum causes painless GI bleeding.'], ['Board Trap: Suspect intussusception in an infant with intermittent screaming episodes pulling legs to chest.'], ['Peyer patch hyperplasia lead point.'], ['Target sign on RUQ ultrasound.'], ['Pneumatic/hydrostatic enema reduction.']),
+    qItem(45, 'Sector V', 'Viral Gastroenteritis', 'Diagnostics', 'Phase 3', 'CYBER NEXUS', 'Over 180 passengers on a cruise ship develop abrupt-onset projectile vomiting and watery diarrhea lasting 36 hours. Alcohol hand sanitizers fail to halt spread. What virus causes this outbreak?', ['Norovirus (naked (+)ssRNA calicivirus)', 'Hepatitis A virus', 'Astrovirus'], 0, 'Norovirus (Calicivirus)', 'Alcohol-resistant naked capsid virus famous for cruise ships, dorms, and shellfish.', ['Norovirus is a naked (+)ssRNA calicivirus causing explosive gastroenteritis outbreaks.'], ['Extremely low infectious dose (<20 virions) and resists alcohol hand rubs and freezing.'], ['Transmitted via fecal-oral route, contaminated oysters/produce, and aerosolized vomitus.'], ['Self-limited (24–72h); manage with aggressive hydration and soap-and-water handwashing/bleach disinfection.'], ['HAV presents with jaundice and transaminitis weeks after exposure.', 'Astrovirus is a minor cause of pediatric diarrhea, not classic cruise outbreaks.'], ['Board Pearl: Naked viruses (Norovirus, Rotavirus, HAV, HEV) survive stomach acid and alcohol rubs.'], ['Naked (+)ssRNA; resists alcohol.'], ['PCR/outbreak clinical diagnosis.'], ['Soap/water + bleach + hydration.'])
+  ];
+
+  const ANGLE_MAP = {
+    'Mechanism': 'Mechanism -> Pathophysiology',
+    'Pathogenesis': 'Mechanism -> Pathophysiology',
+    'Pharmacology': 'Mechanism -> Pathophysiology',
+    'Adverse Effects': 'Presentation -> Diagnosis',
+    'Diagnostics': 'Presentation -> Diagnosis',
+    'Pathology': 'Presentation -> Diagnosis',
+    'Clinical Tx': 'Hallmarks -> Management',
+    'Contraindications': 'Hallmarks -> Management'
+  };
+  const PHASE_MAP = {
+    'Phase 1': 'Phase 1: Pathogenesis',
+    'Phase 2': 'Phase 2: Histology / Structure',
+    'Phase 3': 'Phase 3: Clinical & Management'
+  };
+
+  window.LECTURE_DATA = {
+    config: {
+      title: 'GI Pharmacology, Bugs & Viruses — XR 3-Lane Diagnostic Runner (v4.3)',
+      kicker: 'COMLEX-USA / USMLE GASTROINTESTINAL PHARMACOLOGY & MICROBIOLOGY // v4.3',
+      lectureTag: '01_GI_Pharm_Bugs_Viruses_v4_3',
+      maxHp: 100,
+      hpPenalty: 15,
+      hpReward: 5,
+      healAmount: 25,
+      healStreakStep: 4,
+      stopDistanceMeters: 5,
+      gateStartDistance: 95,
+      gateApproachSpeed: 24,
+      timerSeconds: 85,
+      metaFadeMs: 3000,
+      holdToFlagMs: 2000,
+      postHoldReviewDelayMs: 500
+    },
+    themes: {
+      1:  { tag: 'SECTOR I • PARIETAL PROTON PUMP',     particleColor: '#ff2d78', gridRgb: '255, 45, 120',  railColor: '#34a88f' },
+      2:  { tag: 'SECTOR I • AREA POSTREMA CTZ',        particleColor: '#00ffcc', gridRgb: '0, 255, 204',   railColor: '#34a88f' },
+      3:  { tag: 'SECTOR I • ANTRAL UREASE VAULT',      particleColor: '#ffe04a', gridRgb: '179, 136, 255', railColor: '#34a88f' },
+      4:  { tag: 'SECTOR II • ENTERIC MU-OPIOID GRID',  particleColor: '#b388ff', gridRgb: '118, 92, 184',  railColor: '#34a88f' },
+      5:  { tag: 'SECTOR II • COLONIC OSMOTIC FLOW',    particleColor: '#66e6d6', gridRgb: '92, 108, 174',  railColor: '#34a88f' },
+      6:  { tag: 'SECTOR II • PORTAL SPLANCHNIC NEXUS', particleColor: '#f2a86b', gridRgb: '122, 82, 160',  railColor: '#34a88f' },
+      7:  { tag: 'SECTOR III • PSEUDOMEMBRANOUS RIFT',  particleColor: '#ff6b8b', gridRgb: '132, 78, 148',  railColor: '#34a88f' },
+      8:  { tag: 'SECTOR III • SHIGA-TOXIN GLOMERULUS', particleColor: '#e8cf58', gridRgb: '108, 92, 172',  railColor: '#34a88f' },
+      9:  { tag: 'SECTOR III • INVASIVE ENTERIC BAY',   particleColor: '#5ef2d6', gridRgb: '86, 114, 168',  railColor: '#34a88f' },
+      10: { tag: 'SECTOR IV • DUODENAL BRUSH BORDER',   particleColor: '#00ffcc', gridRgb: '0, 255, 204',   railColor: '#34a88f' },
+      11: { tag: 'SECTOR IV • PORTAL HEPATIC ABSCESS',  particleColor: '#ff2d78', gridRgb: '255, 45, 120',  railColor: '#34a88f' },
+      12: { tag: 'SECTOR IV • HELMINTHIC AUTOINFECTION',particleColor: '#ffe04a', gridRgb: '112, 96, 168',  railColor: '#34a88f' },
+      13: { tag: 'SECTOR V • HEPADNAVIRUS DANE CORE',   particleColor: '#b388ff', gridRgb: '118, 92, 184',  railColor: '#34a88f' },
+      14: { tag: 'SECTOR V • NS5B POLYMERASE SPIRE',    particleColor: '#66e6d6', gridRgb: '92, 108, 174',  railColor: '#34a88f' },
+      15: { tag: 'SECTOR V • CAPSID ENTEROTOXIN VOID',  particleColor: '#f2a86b', gridRgb: '122, 82, 160',  railColor: '#34a88f' }
+    },
+    codexTags: [
+      { id: 'cat_1', label: 'Acid-Peptic & Motility' },
+      { id: 'cat_2', label: 'Bacteria & Parasites' },
+      { id: 'cat_3', label: 'Hepatotropic & GI Viruses' }
+    ],
+    codex: CODEX_DATA,
+    questions: RAW_QUESTIONS.map((rq, index) => {
+      const loNum = Math.floor(index / 3) + 1;
+      const codex = CODEX_DATA.find((c) => c.lo === loNum) || CODEX_DATA[0];
+      const d = rq.dossier || {};
+      return {
+        id: `GI${String(loNum).padStart(2, '0')}-Q${(index % 3) + 1}`,
+        lo: loNum,
+        loTitle: `LO ${loNum}: ${codex.entity}`,
+        angle: ANGLE_MAP[rq.angle] || 'Presentation -> Diagnosis',
+        phaseFocus: PHASE_MAP[rq.phase] || 'Phase 1: Pathogenesis',
+        shortAnswer: rq.shortAns,
+        stem: rq.stem,
+        clue: rq.clue,
+        choices: rq.opts.slice(),
+        correctIndex: rq.ans,
+        explanation: `Correct: ${(d.s1 || [rq.shortAns]).join(' ')} Distractor exclusion: ${(d.s5 || []).join(' ')}`,
+        secondOrderClue: (d.s6 || [rq.clue]).join(' '),
+        phase1Pearl: (d.s2 || [codex.pathogenesis]).join(' '),
+        phase2Hallmark: (d.s3 || [codex.hallmarks]).join(' '),
+        phase3Secret: (d.s4 || [codex.management]).join(' '),
+        dossierBullets: {
+          p1: d.a1 || d.s2 || [codex.pathogenesis],
+          p2: d.a2 || d.s3 || [codex.hallmarks],
+          p3: d.a3 || d.s4 || [codex.management]
+        }
+      };
+    })
+  };
+})();
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

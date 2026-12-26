@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>01. GI Cancer — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  "config": {
+    "title": "01. GI Cancer — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-1 // Interactive XR Raid",
+    "lectureTag": "Block_01_GI_Cancer_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Upper GI & Gastric Neoplasms"
+    },
+    {
+      "id": "cat_2",
+      "label": "Colorectal & Hereditary Syndromes"
+    },
+    {
+      "id": "cat_3",
+      "label": "Hepatobiliary, Pancreas & NETs"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "ESOPHAGEAL CARCINOMA",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "GASTRIC, MALTOMA & GIST",
+      "particleColor": "#ffa502",
+      "gridRgb": "160, 105, 45",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "POLYPS & HEREDITARY CRC",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 80, 120",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "SPORADIC CRC & S. BOVIS",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "HCC & CHOLANGIOCARCINOMA",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "PANCREATIC ADENOCARCINOMA",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "CARCINOID & ZOLLINGER-ELLISON",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 60",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "PARANEOPLASTICS & GI OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Esophageal Carcinoma (SCC vs. Adenocarcinoma)",
+      "badgeMeta": "CP 1.1 • Esophagus",
+      "etiology": "SCC (upper 2/3, #1 worldwide): alcohol, tobacco, hot tea, achalasia, lye strictures, Plummer-Vinson. Adenocarcinoma (lower 1/3, #1 US): chronic GERD -> Barrett esophagus, obesity, smoking.",
+      "pathogenesis": "Barrett intestinal metaplasia (nonkeratinized stratified squamous -> columnar with goblet cells) progresses through dysplasia to adenocarcinoma. Lack of esophageal serosa permits rapid local invasion.",
+      "hallmarks": "SCC: keratin pearls, intercellular bridges. Adenocarcinoma: mucin-producing glands. Lymphatic spread: upper 1/3 -> cervical, middle 1/3 -> mediastinal/tracheobronchial, lower 1/3 -> celiac/gastric nodes.",
+      "clinical": "Progressive dysphagia (solids -> liquids), weight loss, odynophagia; SCC can invade recurrent laryngeal nerve (hoarseness) or trachea (cough/TEF).",
+      "management": "Upper endoscopy (EGD) with biopsy for diagnosis; CT/EUS for staging. Guild Master's Secret: Esophageal cancer spreads aggressively because the esophagus lacks a serosal layer."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Gastric Adenocarcinoma, MALToma & GIST",
+      "badgeMeta": "CP 1.2 • Stomach",
+      "etiology": "Intestinal type: H. pylori, nitrosamines (smoked foods), smoking, achlorhydria, chronic atrophic gastritis. Diffuse type: CDH1 (E-cadherin) loss. GIST: KIT (CD117) or PDGFRA gain-of-function.",
+      "pathogenesis": "H. pylori chronic gastritis -> intestinal metaplasia -> dysplasia -> fungating ulcerated mass (lesser curvature). Diffuse type loses E-cadherin -> dyscohesive signet-ring cells -> linitis plastica.",
+      "hallmarks": "Intestinal: raised rolled margins, glands. Diffuse: signet-ring cells (mucin displaces nucleus), 'leather bottle' stomach. MALToma: marginal zone B-cell lymphoma. GIST: spindle cells, CD117+.",
+      "clinical": "Early satiety, weight loss, epigastric pain; Virchow node (left supraclavicular), Sister Mary Joseph nodule (umbilical), Krukenberg tumor (bilateral ovarian signet-ring mets).",
+      "management": "EGD + biopsy; early H. pylori MALToma regresses with triple/quadruple antibiotic eradication. GIST: surgical resection + imatinib. Guild Master's Secret: Krukenberg tumor = bilateral ovarian mucinous signet-ring metastases from gastric cancer."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_2",
+      "entity": "Colonic Polyps & Hereditary CRC Syndromes",
+      "badgeMeta": "CP 1.3 • Polyposis",
+      "etiology": "FAP: AD APC (5q21) -> 100% CRC risk. Gardner: FAP + osteomas/fibromas/impacted teeth. Turcot: FAP/Lynch + CNS tumors. Lynch (HNPCC): AD MMR (MLH1/MSH2) -> MSI. Peutz-Jeghers: AD STK11.",
+      "pathogenesis": "APC loss prevents β-catenin degradation -> WNT hyperactivation -> thousands of adenomas. Lynch MMR loss causes microsatellite instability -> rapid right-sided de novo CRC.",
+      "hallmarks": "Villous adenomas have highest malignant potential (size > villous > tubular). Peutz-Jeghers: hamartomatous polyps + mucocutaneous lip/oral macules. Juvenile polyp: <5yo solitary rectal prolapsing polyp.",
+      "clinical": "FAP requires prophylactic colectomy; Lynch increases CRC, endometrial, and ovarian cancer risk; Peutz-Jeghers increases GI, breast, and gynecologic cancer risk.",
+      "management": "Early colonoscopy surveillance and genetic counseling. Guild Master's Secret: Lynch syndrome causes right-sided de novo colon cancer WITHOUT polyposis plus endometrial/ovarian cancer."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Sporadic Colorectal Carcinoma & S. bovis",
+      "badgeMeta": "CP 1.4 • Colon/Rectum",
+      "etiology": "Adenoma-carcinoma sequence: APC loss -> KRAS activation -> TP53 / DCC loss. Risk factors: age >50, low-fiber/red-meat diet, IBD (UC > Crohn), smoking.",
+      "pathogenesis": "Left-sided (rectosigmoid) grows circumferentially ('napkin-ring' constriction) -> obstruction. Right-sided (cecum/ascending) grows exophytically -> chronic occult bleeding.",
+      "hallmarks": "Left-sided: apple-core lesion on barium enema, ↓ stool caliber, hematochezia. Right-sided: iron-deficiency anemia, vague RLQ pain. Mucosal-only (Tis) lacks lymphatics -> no nodal spread.",
+      "clinical": "Older adult with unexplained IDA = CRC until proven otherwise; Streptococcus gallolyticus (bovis) bacteremia/endocarditis mandates colonoscopy; #1 distant metastasis site is liver.",
+      "management": "Colonoscopy screening; surgical resection + adjuvant chemo if nodal/stage III; CEA monitors recurrence/treatment response (NOT screening). Guild Master's Secret: Never use CEA to screen for colon cancer—only use it to track recurrence."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_3",
+      "entity": "Hepatocellular Carcinoma & Cholangiocarcinoma",
+      "badgeMeta": "CP 1.5 • Liver/Biliary",
+      "etiology": "HCC: HBV (+/- cirrhosis), HCV, alcohol cirrhosis, hemochromatosis, α1-AT, Aspergillus aflatoxin B1 (TP53 mutation). Cholangiocarcinoma: PSC, Clonorchis sinensis, Thorotrast.",
+      "pathogenesis": "Chronic hepatocyte necrosis/regeneration + HBV DNA integration -> malignant hepatocyte proliferation with propensity for hepatic vein / IVC invasion (hematogenous spread).",
+      "hallmarks": "HCC: ↑ serum AFP, polygonal cells in trabeculae/bile-producing cords, Budd-Chiari if hepatic vein thrombosed. Fibrolamellar variant: young adults, normal AFP, no cirrhosis.",
+      "clinical": "Decompensated cirrhosis (new ascites, RUQ pain, weight loss) or painless obstructive jaundice + ↑CA 19-9 (cholangiocarcinoma).",
+      "management": "US + AFP every 6 months in cirrhosis; resection/transplant/ablation. Guild Master's Secret: HBV can cause HCC even WITHOUT cirrhosis due to viral DNA integration."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_3",
+      "entity": "Pancreatic Ductal Adenocarcinoma",
+      "badgeMeta": "CP 1.6 • Pancreas",
+      "etiology": "Ductal adenocarcinoma (avg age 70y). Major risks: cigarette smoking (#1 modifiable) and chronic pancreatitis. Key mutations: KRAS (90%+), CDKN2A, TP53, SMAD4 (DPC4).",
+      "pathogenesis": "PanIN precursor lesions accumulate KRAS/SMAD4 hits -> desmoplastic stromal invasion. Head tumors compress CBD; body/tail tumors destroy islets -> secondary DM.",
+      "hallmarks": "CA 19-9 tumor marker (also CEA); desmoplastic glandular proliferation; Courvoisier sign (painless jaundice + palpable nontender gallbladder).",
+      "clinical": "Epigastric pain radiating to back, weight loss, Trousseau syndrome (migratory superficial thrombophlebitis, ~10% of cases), pale stools.",
+      "management": "Whipple procedure (pancreaticoduodenectomy: pancreatic head/neck, proximal duodenum, gallbladder) if resectable; <10% 1-year survival. Guild Master's Secret: Painless jaundice + palpable nontender gallbladder + migratory thrombophlebitis = pancreatic head adenocarcinoma."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "GI Carcinoid Tumor & Zollinger-Ellison Syndrome",
+      "badgeMeta": "CP 1.7 • GI NETs",
+      "etiology": "Carcinoid: enterochromaffin (Kulchitsky) cells in appendix/ileum secreting serotonin (5-HT). ZES: gastrinoma in duodenum/pancreas (associated with MEN1).",
+      "pathogenesis": "Hepatic metastases bypass portal first-pass MAO inactivation -> systemic 5-HT causes flushing, diarrhea, bronchospasm. Tryptophan shunting to 5-HT depletes niacin -> pellagra.",
+      "hallmarks": "Carcinoid: nests of uniform neuroendocrine cells (chromogranin+, synaptophysin+), ↑ urine 5-HIAA, right-sided heart fibrosis (TR/PS). ZES: ↑ gastrin paradox on secretin test.",
+      "clinical": "Carcinoid syndrome (flushing, watery diarrhea, wheezing, tricuspid regurgitation murmur); ZES (refractory/distal duodenal ulcers, chronic diarrhea).",
+      "management": "Octreotide (somatostatin analog) for carcinoid; high-dose PPI + resection for ZES. Guild Master's Secret: Carcinoid heart disease affects the RIGHT heart (TR/PS) because pulmonary MAO inactivates 5-HT before it reaches the left heart."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_1",
+      "entity": "GI Paraneoplastics, Carcinogens & OMT Safety",
+      "badgeMeta": "CP 1.8 • Integration",
+      "etiology": "Hepatic angiosarcoma: vinyl chloride (PVC), arsenic, Thorotrast. Paraneoplastics: acanthosis nigricans, Leser-Trélat, Trousseau. Anal canal: above pectinate line -> internal iliac; below -> superficial inguinal.",
+      "pathogenesis": "Tumor-secreted EGF/TGF-α drives sudden seborrheic keratoses (Leser-Trélat) or velvety axillary hyperpigmentation (acanthosis nigricans). Visceral afferents: stomach T5–T9, pancreas T5–T9, colon T10–L2.",
+      "hallmarks": "Anal adenocarcinoma above pectinate line -> internal iliac nodes (painless); SCC below -> superficial inguinal nodes (painful). PEComa/angiosarcoma: CD31+ endothelial atypia.",
+      "clinical": "Sudden eruption of dozens of pruritic seborrheic keratoses = screen for occult GI adenocarcinoma.",
+      "management": "Avoid deep visceral/abdominal manipulation and lymphatic pumps over active GI tumors or hepatic metastases (metastatic seeding risk). Guild Master's Secret: Active GI malignancy or liver metastases are contraindications to aggressive lymphatic pump and deep visceral OMT."
+    }
+  ],
+  "questions": [
+    {
+      "id": "GC1-01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Carcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Esophageal_Adenocarcinoma",
+        "Barrett_Lower_Third",
+        "GERD_Progression"
+      ],
+      "shortAnswer": "Esophageal adenocarcinoma of the lower third",
+      "stem": "A 64-year-old obese man with a 20-year history of gastroesophageal reflux disease presents with 3 months of progressive dysphagia, initially to solids and now to liquids, along with a 10-kg weight loss. Upper endoscopy reveals a fungating mass in the distal esophagus just above the gastroesophageal junction. What is the most likely diagnosis?",
+      "clue": "Lower 1/3 esophageal mass in an American patient with long-standing GERD and obesity.",
+      "choices": [
+        "Esophageal adenocarcinoma of the lower third",
+        "Squamous cell carcinoma of the upper third",
+        "Achalasia-associated leiomyoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Esophageal adenocarcinoma arises in the lower third of the esophagus from preexisting Barrett esophagus (chronic GERD, obesity, smoking) and is the most common esophageal cancer in the US.<br>Distractor exclusion: Squamous cell carcinoma typically affects the upper/middle two-thirds and is linked to alcohol, hot tea, and lye; leiomyoma is a benign smooth muscle tumor that does not cause rapid weight loss.",
+      "secondOrderClue": "Lower 1/3 + chronic GERD + US male = Esophageal adenocarcinoma.",
+      "phase1Pearl": "Chronic acid reflux induces intestinal metaplasia (Barrett esophagus), which accumulates p53/dysplasia hits into invasive adenocarcinoma.",
+      "phase2Hallmark": "Glandular architecture with mucin-producing cells arising above the GE junction.",
+      "phase3Secret": "Confirm with EGD biopsy and stage with EUS/CT; resectable distal lesions receive neoadjuvant chemoradiation + esophagectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Chronic GERD -> Barrett esophagus -> dysplasia -> adenocarcinoma",
+          "Obesity and tobacco smoking amplify lower 1/3 risk"
+        ],
+        "p2": [
+          "Lower 1/3 esophageal location",
+          "Mucin-secreting malignant glands on biopsy"
+        ],
+        "p3": [
+          "Progressive solids-to-liquids dysphagia",
+          "EGD with biopsy is diagnostic; EUS/CT stages depth"
+        ]
+      }
+    },
+    {
+      "id": "GC1-01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Carcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Barrett_Metaplasia",
+        "Goblet_Cells",
+        "Columnar_Epithelium"
+      ],
+      "shortAnswer": "Nonkeratinized stratified squamous to intestinal columnar epithelium with goblet cells",
+      "stem": "A 58-year-old man with chronic heartburn undergoes surveillance upper endoscopy, which shows salmon-colored mucosal tongues extending 4 cm proximal to the gastroesophageal junction. Biopsy confirms Barrett esophagus without dysplasia. Which histologic transition defines this premalignant lesion?",
+      "clue": "Replacement of normal esophageal lining by intestinal-type mucosa.",
+      "choices": [
+        "Nonkeratinized stratified squamous to intestinal columnar epithelium with goblet cells",
+        "Pseudostratified ciliated columnar to keratinizing squamous epithelium",
+        "Simple columnar gastric mucosa to stratified cuboidal epithelium"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Barrett esophagus is intestinal metaplasia in which normal nonkeratinized stratified squamous epithelium of the distal esophagus is replaced by mucin-producing columnar epithelium containing goblet cells.<br>Distractor exclusion: Squamous metaplasia of ciliated epithelium occurs in smokers' bronchi; gastric-to-cuboidal does not describe Barrett esophagus.",
+      "secondOrderClue": "Barrett esophagus = squamous -> columnar epithelium WITH goblet cells.",
+      "phase1Pearl": "Chronic reflux injury reprograms esophageal stem cells to differentiate into acid-resistant intestinal columnar cells.",
+      "phase2Hallmark": "Salmon-colored mucosa grossly; mucin-filled goblet cells on H&E/PAS stain.",
+      "phase3Secret": "Manage with PPI therapy and periodic endoscopic surveillance for dysplasia.",
+      "dossierBullets": {
+        "p1": [
+          "Adaptive response to chronic acid and bile reflux",
+          "Increases risk of distal esophageal adenocarcinoma"
+        ],
+        "p2": [
+          "Columnar epithelium with true intestinal goblet cells",
+          "Salmon-pink tongues above the Z-line"
+        ],
+        "p3": [
+          "PPI therapy + endoscopic surveillance intervals",
+          "Radiofrequency ablation if high-grade dysplasia develops"
+        ]
+      }
+    },
+    {
+      "id": "GC1-01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Carcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Esophageal_Lack_Of_Serosa",
+        "Early_Local_Extension",
+        "Poor_Prognosis"
+      ],
+      "shortAnswer": "Absence of a serosal layer in the esophageal wall",
+      "stem": "A 66-year-old man is diagnosed with mid-esophageal squamous cell carcinoma after presenting with hoarseness and cough. CT demonstrates direct tumor invasion into the left recurrent laryngeal nerve and adjacent mediastinal structures despite a relatively small primary lesion. Which anatomic feature of the esophagus best explains this rapid local extension?",
+      "clue": "Compare the outer wall layers of the esophagus with those of the stomach and colon.",
+      "choices": [
+        "Absence of a serosal layer in the esophageal wall",
+        "Presence of a thick muscularis mucosae barrier",
+        "Double-layered adventitial mesothelium"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The esophagus lacks a serosa (having only loose adventitia), allowing esophageal carcinomas to invade directly into adjacent mediastinal structures (trachea, aorta, recurrent laryngeal nerve) early in the disease course.<br>Distractor exclusion: A thick muscularis mucosae would impede rather than accelerate spread, and the esophagus has no mesothelial serosal layer.",
+      "secondOrderClue": "Rapid local mediastinal invasion in esophageal cancer = lack of serosa.",
+      "phase1Pearl": "Without a fibrous serosal barrier, malignant cells breach the muscularis propria directly into mediastinal fat and nerves.",
+      "phase2Hallmark": "Adventitia directly abuts trachea, left mainstem bronchus, aorta, and recurrent laryngeal nerve.",
+      "phase3Secret": "Late presentation with hoarseness (RLN) or cough/TEF carries a poor prognosis.",
+      "dossierBullets": {
+        "p1": [
+          "Esophagus has adventitia instead of serosa",
+          "Permits early contiguous invasion of mediastinal organs"
+        ],
+        "p2": [
+          "Invasion of RLN causes hoarseness; tracheal invasion causes cough/TEF",
+          "Tumor penetrates muscularis propria directly into mediastinum"
+        ],
+        "p3": [
+          "Most patients present with advanced/unresectable disease",
+          "Evaluate airway and vocal cords if hoarseness is present"
+        ]
+      }
+    },
+    {
+      "id": "GC1-01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Carcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Esophageal_SCC_Risks",
+        "Nitrosamines_Alcohol",
+        "Achalasia_Stasis"
+      ],
+      "shortAnswer": "Alcohol, tobacco, hot tea, achalasia, or lye stricture",
+      "stem": "A 61-year-old man from East Asia who drinks scalding hot tea daily and smokes 2 packs of cigarettes per day presents with dysphagia and a mid-esophageal mass. Biopsy shows nests of atypical polygonal cells with eosinophilic cytoplasm and concentric keratin whorls. Which pathogenic factor specifically predisposes to this histologic subtype worldwide?",
+      "clue": "Contrast the risk factors for upper/middle 2/3 SCC vs. lower 1/3 adenocarcinoma.",
+      "choices": [
+        "Chronic thermal injury (hot tea), alcohol, tobacco, achalasia, or caustic lye injury",
+        "Chronic GERD and hiatal hernia alone",
+        "Autoimmune destruction of gastric parietal cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Esophageal squamous cell carcinoma (most common worldwide, upper/middle 2/3) is strongly driven by alcohol, tobacco, very hot liquids/tea, nitrosamine-rich foods, achalasia, Plummer-Vinson webs, and caustic lye strictures.<br>Distractor exclusion: GERD/hiatal hernia predisposes to distal adenocarcinoma; autoimmune parietal cell loss predisposes to gastric adenocarcinoma/carcinoid.",
+      "secondOrderClue": "Worldwide #1 esophageal cancer = SCC (upper/mid 2/3) from alcohol, smoking, hot tea, achalasia, lye.",
+      "phase1Pearl": "Chronic mucosal irritation and nitrosamine/acetaldehyde DNA adducts drive squamous dysplasia.",
+      "phase2Hallmark": "Keratin pearls and intercellular bridges (desmosomes) on biopsy.",
+      "phase3Secret": "Perform EGD biopsy and bronchoscopy if mid-esophageal lesion abuts the trachea.",
+      "dossierBullets": {
+        "p1": [
+          "Alcohol and tobacco act synergistically in SCC",
+          "Achalasia stasis causes chronic squamous inflammation"
+        ],
+        "p2": [
+          "Keratin pearls and desmosomal intercellular bridges",
+          "Upper or middle 2/3 esophageal location"
+        ],
+        "p3": [
+          "Screen for synchronous head-and-neck SCC in heavy smokers/drinkers",
+          "Evaluate nutritional status and stent/feeding access if obstructed"
+        ]
+      }
+    },
+    {
+      "id": "GC1-01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Carcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Esophageal_Lymphatic_Drainage",
+        "Regional_Nodes",
+        "Staging"
+      ],
+      "shortAnswer": "Mediastinal and tracheobronchial lymph nodes",
+      "stem": "A 63-year-old man with a history of caustic lye ingestion in childhood undergoes staging for a newly diagnosed squamous cell carcinoma located in the middle third of the esophagus at the level of the carina. Which regional lymph node basin is the primary site of initial lymphatic drainage for this tumor?",
+      "clue": "Match esophageal third (upper, middle, lower) to its regional nodal basin.",
+      "choices": [
+        "Mediastinal and tracheobronchial lymph nodes",
+        "Deep cervical lymph nodes exclusively",
+        "Celiac and left gastric lymph nodes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lymphatic drainage of the esophagus is segmental: the middle third drains to mediastinal and tracheobronchial lymph nodes.<br>Distractor exclusion: The upper third drains to cervical nodes, and the lower third drains to celiac and gastric lymph nodes.",
+      "secondOrderClue": "Esophageal nodal drainage: Upper 1/3 -> cervical; Middle 1/3 -> mediastinal/tracheobronchial; Lower 1/3 -> celiac/gastric.",
+      "phase1Pearl": "Submucosal lymphatic plexus allows longitudinal skip spread, but regional drainage follows arterial supply.",
+      "phase2Hallmark": "Endoscopic ultrasound (EUS) and CT chest/abdomen assess mediastinal/tracheobronchial nodal enlargement.",
+      "phase3Secret": "Use EUS-FNA to sample suspicious mediastinal nodes prior to surgical planning.",
+      "dossierBullets": {
+        "p1": [
+          "Upper 1/3 -> cervical; Middle 1/3 -> mediastinal/tracheobronchial",
+          "Lower 1/3 -> celiac and gastric nodes"
+        ],
+        "p2": [
+          "Extensive submucosal lymphatics permit longitudinal spread",
+          "EUS-FNA evaluates periesophageal nodal involvement"
+        ],
+        "p3": [
+          "Nodal status (N) is a key determinant of neoadjuvant therapy",
+          "Check for tracheobronchial invasion in mid-esophageal tumors"
+        ]
+      }
+    },
+    {
+      "id": "GC1-01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Esophageal Carcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Esophageal_Workup",
+        "EGD_Biopsy",
+        "Weight_Loss_Anemia"
+      ],
+      "shortAnswer": "Upper endoscopy (EGD) with tissue biopsy",
+      "stem": "A 69-year-old man with a 40-pack-year smoking history presents with 8 weeks of progressive dysphagia to solid foods, odynophagia, and unintentional weight loss. Lab testing shows mild normocytic anemia. What is the single best initial diagnostic test to establish the diagnosis?",
+      "clue": "Alarm symptoms (dysphagia + weight loss + age >60) require direct visualization and tissue.",
+      "choices": [
+        "Upper endoscopy (EGD) with tissue biopsy",
+        "24-hour ambulatory esophageal pH monitoring",
+        "Empiric 8-week trial of oral omeprazole"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Progressive dysphagia with weight loss in an older patient is an alarm presentation mandating prompt upper endoscopy (EGD) with biopsy to diagnose esophageal carcinoma and exclude benign strictures.<br>Distractor exclusion: Empiric PPI therapy delays cancer diagnosis, and 24-hour pH monitoring evaluates uncomplicated GERD rather than an obstructing mass.",
+      "secondOrderClue": "Dysphagia + weight loss -> Immediate EGD with biopsy.",
+      "phase1Pearl": "Direct mucosal sampling distinguishes adenocarcinoma, SCC, and benign peptic stricture.",
+      "phase2Hallmark": "Fungating or ulcerated obstructing mass on endoscopy; biopsy confirms malignant invasion.",
+      "phase3Secret": "After biopsy confirmation, obtain CT chest/abdomen/pelvis and EUS for TNM staging.",
+      "dossierBullets": {
+        "p1": [
+          "Alarm symptoms: dysphagia, odynophagia, weight loss, GI bleeding",
+          "Never delay EGD with empiric PPI in dysphagia"
+        ],
+        "p2": [
+          "CBC shows anemia (Hb 10.6 g/dL) from chronic occult bleeding",
+          "Albumin low (2.9 g/dL) from malnutrition"
+        ],
+        "p3": [
+          "EGD + biopsy is diagnostic gold standard",
+          "Staging CT + EUS guides surgical vs. chemoradiation plan"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "10.6 g/dL",
+          "ref": "13.5-17.5 g/dL",
+          "status": "low"
+        },
+        {
+          "category": "Nutrition",
+          "name": "Serum Albumin",
+          "value": "2.9 g/dL",
+          "ref": "3.5-5.0 g/dL",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "GC1-02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Gastric, MALToma & GIST",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Diffuse_Gastric_CA",
+        "Signet_Ring",
+        "Linitis_Plastica"
+      ],
+      "shortAnswer": "Diffuse gastric adenocarcinoma (linitis plastica)",
+      "stem": "A 52-year-old woman presents with early satiety, 8-kg weight loss, and epigastric fullness. Upper endoscopy shows a rigid, thickened, non-distensible stomach wall without a discrete ulcerated mass. Biopsy reveals mucin-laden cells with peripherally displaced crescentic nuclei infiltrating the muscularis. What is the diagnosis?",
+      "clue": "'Leather bottle' rigid stomach + signet-ring cells infiltrating the wall.",
+      "choices": [
+        "Diffuse gastric adenocarcinoma (linitis plastica)",
+        "Intestinal-type gastric adenocarcinoma",
+        "Ménétrier disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Diffuse gastric adenocarcinoma infiltrates the gastric wall diffusely, causing desmoplasia and a rigid 'leather bottle' stomach (linitis plastica) composed of mucin-rich signet-ring cells.<br>Distractor exclusion: Intestinal-type gastric cancer forms a discrete fungating/ulcerated mass with rolled edges; Ménétrier disease causes giant cerebriform rugae with protein-losing gastropathy without malignant signet-ring invasion.",
+      "secondOrderClue": "Linitis plastica ('leather bottle' stomach) + signet-ring cells = Diffuse gastric adenocarcinoma.",
+      "phase1Pearl": "Loss of E-cadherin (CDH1) causes tumor cells to detach and infiltrate individually rather than forming glands.",
+      "phase2Hallmark": "Signet-ring cells (intracytoplasmic mucin pushes nucleus to periphery) + extensive stromal fibrosis.",
+      "phase3Secret": "Poor prognosis; screen relatives for germline CDH1 mutations if familial/early-onset.",
+      "dossierBullets": {
+        "p1": [
+          "CDH1 (E-cadherin) loss-of-function drives dyscohesive spread",
+          "Not strongly linked to H. pylori or nitrosamines"
+        ],
+        "p2": [
+          "Signet-ring cells on H&E/mucicarmine stain",
+          "Rigid, non-distensible 'leather bottle' gastric wall"
+        ],
+        "p3": [
+          "Prophylactic gastrectomy considered in hereditary CDH1 carriers",
+          "Check for Krukenberg ovarian metastases in women"
+        ]
+      }
+    },
+    {
+      "id": "GC1-02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Gastric, MALToma & GIST",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Krukenberg_Tumor",
+        "Virchow_Node",
+        "Gastric_Metastasis"
+      ],
+      "shortAnswer": "Krukenberg tumor (bilateral ovarian metastases from gastric carcinoma)",
+      "stem": "A 49-year-old woman with a recent diagnosis of diffuse gastric carcinoma develops bilateral pelvic masses and ascites. Pelvic ultrasound shows bilateral solid ovarian enlargement, and oophorectomy biopsy reveals mucin-secreting signet-ring cells within ovarian stroma. What is this metastatic lesion called?",
+      "clue": "Bilateral ovarian mucinous signet-ring metastases from a gastric primary.",
+      "choices": [
+        "Krukenberg tumor (bilateral ovarian metastases from gastric carcinoma)",
+        "Sister Mary Joseph nodule",
+        "Meigs syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A Krukenberg tumor represents bilateral ovarian metastases—classically mucin-secreting signet-ring cells—originating from gastric adenocarcinoma (or occasionally other GI primaries).<br>Distractor exclusion: A Sister Mary Joseph nodule is a periumbilical subcutaneous metastasis; Meigs syndrome is a benign ovarian fibroma with ascites and pleural effusion.",
+      "secondOrderClue": "Bilateral ovarian signet-ring metastases from stomach = Krukenberg tumor.",
+      "phase1Pearl": "Transcoelomic (peritoneal) or retrograde lymphatic spread seeds both ovaries.",
+      "phase2Hallmark": "Bilateral ovarian enlargement with mucin-positive signet-ring cells.",
+      "phase3Secret": "Indicates Stage IV metastatic gastric cancer; manage with systemic chemotherapy.",
+      "dossierBullets": {
+        "p1": [
+          "Peritoneal/lymphatic seeding from diffuse gastric cancer",
+          "Virchow node = left supraclavicular; Sister Mary Joseph = umbilical"
+        ],
+        "p2": [
+          "Mucin-secreting signet-ring cells in ovarian stroma",
+          "Bilateral solid ovarian masses"
+        ],
+        "p3": [
+          "Systemic chemotherapy / palliative care",
+          "Distinguish from primary ovarian mucinous carcinoma"
+        ]
+      }
+    },
+    {
+      "id": "GC1-02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Gastric, MALToma & GIST",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Gastric_Intestinal_Pathogenesis",
+        "H_Pylori_Nitrosamines",
+        "Chronic_Gastritis"
+      ],
+      "shortAnswer": "H. pylori chronic gastritis -> intestinal metaplasia -> dysplasia -> intestinal-type adenocarcinoma",
+      "stem": "A 68-year-old man from Japan who eats large amounts of smoked, pickled foods presents with an ulcerated mass with heaped-up, rolled edges along the lesser curvature of the stomach. Which pathogenic sequence most commonly drives this subtype of gastric cancer?",
+      "clue": "Dietary nitrosamines + H. pylori + lesser curvature fungating mass.",
+      "choices": [
+        "H. pylori chronic gastritis -> intestinal metaplasia -> dysplasia -> intestinal-type adenocarcinoma",
+        "Germline CDH1 mutation -> immediate signet-ring infiltration",
+        "TGF-α overexpression -> foveolar hyperplasia without dysplasia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Intestinal-type gastric adenocarcinoma arises from chronic gastritis (H. pylori, autoimmune achlorhydria) and dietary nitrosamines/smoking, progressing through intestinal metaplasia and dysplasia to a fungating mass on the lesser curvature.<br>Distractor exclusion: CDH1 loss causes diffuse signet-ring carcinoma; TGF-α overexpression causes Ménétrier disease.",
+      "secondOrderClue": "Intestinal gastric cancer = H. pylori + nitrosamines (smoked foods) -> metaplasia -> lesser curvature ulcerated mass.",
+      "phase1Pearl": "Nitrosamines and chronic H. pylori inflammation generate ROS and DNA damage in gastric glands.",
+      "phase2Hallmark": "Cohesive glandular structures forming an ulcer with raised, rolled margins on the lesser curvature.",
+      "phase3Secret": "Biopsy multiple ulcer edges (never assume a gastric ulcer is benign without biopsy) and test for H. pylori.",
+      "dossierBullets": {
+        "p1": [
+          "Intestinal type is linked to H. pylori, nitrosamines, smoking, and achlorhydria",
+          "Autoimmune metaplastic atrophic gastritis also increases risk"
+        ],
+        "p2": [
+          "Lesser curvature ulcer with heaped-up, rolled edges",
+          "Gland-forming adenocarcinoma on histology"
+        ],
+        "p3": [
+          "Always biopsy gastric ulcers to rule out malignancy",
+          "Screen for Virchow node and liver metastases"
+        ]
+      }
+    },
+    {
+      "id": "GC1-02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Gastric, MALToma & GIST",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "GIST_cKIT",
+        "CD117_PDGFRA",
+        "Imatinib"
+      ],
+      "shortAnswer": "Gain-of-function mutation in KIT (CD117) or PDGFRA tyrosine kinase",
+      "stem": "A 59-year-old man undergoes endoscopy for melena and is found to have a 5-cm submucosal gastric mass with overlying central ulceration. Biopsy shows fascicles of spindle cells that stain strongly positive for CD117 and DOG1. Which molecular alteration drives this tumor?",
+      "clue": "Interstitial cells of Cajal tumor; targeted by imatinib.",
+      "choices": [
+        "Gain-of-function mutation in KIT (CD117) or PDGFRA tyrosine kinase",
+        "Loss-of-function mutation in APC tumor suppressor",
+        "t(11;18) translocation in marginal zone B cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gastrointestinal stromal tumors (GISTs) arise from interstitial cells of Cajal and are driven by activating mutations in the KIT (CD117) or PDGFRA receptor tyrosine kinase.<br>Distractor exclusion: APC loss drives colorectal adenomas/FAP; t(11;18) is associated with antibiotic-resistant gastric MALToma.",
+      "secondOrderClue": "GIST = interstitial cells of Cajal -> KIT (CD117) / PDGFRA mutation -> treat with imatinib.",
+      "phase1Pearl": "Constitutive KIT tyrosine kinase signaling drives autonomous spindle-cell proliferation.",
+      "phase2Hallmark": "Submucosal fleshy mass with spindle-cell histology; CD117+ and DOG1+ on IHC.",
+      "phase3Secret": "Surgical resection for localized GIST; imatinib (tyrosine kinase inhibitor) for unresectable/metastatic or high-risk disease.",
+      "dossierBullets": {
+        "p1": [
+          "Arises from pacemaker interstitial cells of Cajal",
+          "KIT (CD117) mutated in ~80-85%; PDGFRA in ~10%"
+        ],
+        "p2": [
+          "Submucosal mass with central mucosal ulceration",
+          "Spindle cells positive for CD117 (c-KIT)"
+        ],
+        "p3": [
+          "Imatinib inhibits BCR-ABL, c-KIT, and PDGFRA",
+          "Avoid tumor rupture during surgical resection"
+        ]
+      }
+    },
+    {
+      "id": "GC1-02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Gastric, MALToma & GIST",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Gastric_MALToma",
+        "H_Pylori_Lymphoma",
+        "Marginal_Zone"
+      ],
+      "shortAnswer": "Extranodal marginal zone B-cell lymphoma (MALToma)",
+      "stem": "A 56-year-old man with chronic dyspepsia undergoes EGD, revealing nodular gastric antral erythema. Biopsy shows a dense infiltrate of small atypical lymphocytes invading gastric glands (lymphoepithelial lesions) and staining CD20+. Urea breath test is positive. What is the diagnosis?",
+      "clue": "H. pylori-driven B-cell lymphoma of the stomach that can regress with antibiotics.",
+      "choices": [
+        "Extranodal marginal zone B-cell lymphoma (MALToma)",
+        "Diffuse large B-cell lymphoma (DLBCL) de novo",
+        "Follicular lymphoma with t(14;18)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gastric MALToma (extranodal marginal zone B-cell lymphoma) arises from chronic H. pylori-stimulated lymphoid tissue in the stomach and features CD20+ B cells forming lymphoepithelial lesions.<br>Distractor exclusion: Follicular lymphoma has t(14;18) BCL-2 overexpression in nodal follicles; de novo DLBCL does not regress with H. pylori eradication.",
+      "secondOrderClue": "Chronic H. pylori + CD20+ lymphoepithelial lesions = Gastric MALToma.",
+      "phase1Pearl": "Chronic H. pylori antigenic stimulation recruits T cells that drive polyclonal -> monoclonal B-cell proliferation.",
+      "phase2Hallmark": "Lymphoepithelial lesions (neoplastic marginal zone B cells infiltrating gastric glands).",
+      "phase3Secret": "First-line treatment for early-stage H. pylori+ gastric MALToma is H. pylori eradication therapy.",
+      "dossierBullets": {
+        "p1": [
+          "Stomach normally lacks MALT; H. pylori induces it",
+          "t(11;18) predicts non-response to antibiotics alone"
+        ],
+        "p2": [
+          "CD20+ marginal zone B cells",
+          "Lymphoepithelial lesions invading gastric glands"
+        ],
+        "p3": [
+          "Bismuth quadruple or clarithromycin-based eradication cures ~75% of early cases",
+          "Repeat EGD + biopsy to confirm histologic regression"
+        ]
+      }
+    },
+    {
+      "id": "GC1-02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Gastric, MALToma & GIST",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "MALToma_Eradication",
+        "Virchow_Node_Workup",
+        "Gastric_Labs"
+      ],
+      "shortAnswer": "H. pylori eradication therapy (bismuth quadruple therapy)",
+      "stem": "A 54-year-old woman is diagnosed with localized, low-grade stage IE gastric MALT lymphoma without the t(11;18) translocation. Stool antigen testing is positive for Helicobacter pylori, and CBC shows mild iron-deficiency anemia. What is the initial treatment of choice?",
+      "clue": "Low-grade localized MALToma without t(11;18) responds to eliminating the antigenic trigger.",
+      "choices": [
+        "H. pylori eradication therapy (bismuth quadruple therapy)",
+        "Immediate total gastrectomy with D2 lymphadenectomy",
+        "R-CHOP systemic chemoimmunotherapy first-line"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Early-stage (IE) H. pylori-positive gastric MALToma without t(11;18) is treated first-line with H. pylori eradication (e.g., bismuth quadruple therapy), which induces remission in most patients.<br>Distractor exclusion: Gastrectomy and R-CHOP are reserved for refractory, t(11;18)-positive, or high-grade transformed disease.",
+      "secondOrderClue": "Localized H. pylori+ MALToma -> Eradicate H. pylori first-line.",
+      "phase1Pearl": "Removing H. pylori eliminates the T-cell-dependent antigenic drive sustaining the marginal zone B-cell clone.",
+      "phase2Hallmark": "Biopsy shows CD20+ B cells without large-cell transformation; stool H. pylori antigen positive.",
+      "phase3Secret": "Confirm H. pylori eradication >=4 weeks post-therapy and repeat EGD/biopsy at 3–6 months.",
+      "dossierBullets": {
+        "p1": [
+          "Antigenic drive is reversible before t(11;18) occurs",
+          "Low-grade stage IE responds in >70-80% of cases"
+        ],
+        "p2": [
+          "Hb 11.1 g/dL, MCV 76 fL (occult mucosal bleeding)",
+          "Stool H. pylori antigen positive"
+        ],
+        "p3": [
+          "Bismuth quadruple therapy (PPI + bismuth + metronidazole + tetracycline)",
+          "Reserve radiation/rituximab for antibiotic failures"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin / MCV",
+          "value": "11.1 g/dL / 76 fL",
+          "ref": "12.0-16.0 / 80-100",
+          "status": "low"
+        },
+        {
+          "category": "Microbiology",
+          "name": "Stool H. pylori Ag",
+          "value": "Positive",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GC1-03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Polyps & Hereditary CRC",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Villous_Adenoma",
+        "Malignant_Potential",
+        "Adenomatous_Polyp"
+      ],
+      "shortAnswer": "Villous adenoma (highest malignant potential among adenomatous polyps)",
+      "stem": "A 62-year-old man undergoes screening colonoscopy and has three polyps removed: a 0.6-cm hyperplastic polyp, a 0.8-cm tubular adenoma, and a 2.8-cm sessile polyp with finger-like projections on histology. Which lesion carries the highest risk of malignant transformation?",
+      "clue": "Compare hyperplastic, tubular, tubulovillous, and villous polyps.",
+      "choices": [
+        "The 2.8-cm sessile villous adenoma",
+        "The 0.8-cm pedunculated tubular adenoma",
+        "The 0.6-cm hyperplastic polyp"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Among adenomatous polyps, malignant potential correlates with larger size (>2 cm), sessile architecture, and villous histology—making the 2.8-cm villous adenoma highest risk.<br>Distractor exclusion: Hyperplastic polyps are benign sawtooth lesions with negligible malignant potential; small tubular adenomas carry much lower risk.",
+      "secondOrderClue": "Highest CRC risk in polyps = Villous histology + large size (>2 cm) + sessile.",
+      "phase1Pearl": "Villous adenomas harbor higher proliferative rates and more frequent KRAS/dysplasia progression.",
+      "phase2Hallmark": "Finger-like (villous) projections lined by dysplastic, hyperchromatic, pseudostratified epithelium.",
+      "phase3Secret": "Complete endoscopic resection (or surgical resection if invasive) and shortened colonoscopy surveillance.",
+      "dossierBullets": {
+        "p1": [
+          "Malignant risk: Villous > Tubulovillous > Tubular",
+          "Hyperplastic polyps are non-neoplastic"
+        ],
+        "p2": [
+          "Finger-like villous fronds with nuclear stratification",
+          "Large (>2 cm) sessile morphology"
+        ],
+        "p3": [
+          "Ensure clear resection margins",
+          "Repeat colonoscopy in 3 years (or sooner if piecemeal)"
+        ]
+      }
+    },
+    {
+      "id": "GC1-03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Polyps & Hereditary CRC",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Peutz_Jeghers",
+        "STK11_Hamartoma",
+        "Mucocutaneous_Macules"
+      ],
+      "shortAnswer": "Peutz-Jeghers syndrome (autosomal dominant STK11 mutation)",
+      "stem": "A 19-year-old man presents with intermittent crampy abdominal pain due to ileocolic intussusception. Physical exam reveals dark brown-black freckle-like macules on his lips, buccal mucosa, and fingertips. Resected bowel shows arborizing smooth muscle cores in hamartomatous polyps. What is the diagnosis?",
+      "clue": "GI hamartomatous polyps + hyperpigmented lip/oral macules + intussusception.",
+      "choices": [
+        "Peutz-Jeghers syndrome (autosomal dominant STK11 mutation)",
+        "Familial adenomatous polyposis (FAP)",
+        "Juvenile polyposis syndrome"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Peutz-Jeghers syndrome is an autosomal dominant disorder (STK11/LKB1 mutation) characterized by mucocutaneous hyperpigmented macules (lips, oral mucosa, hands) and hamartomatous GI polyps that can cause intussusception and increase GI, breast, and gynecologic cancer risk.<br>Distractor exclusion: FAP presents with thousands of adenomatous polyps without oral macules; juvenile polyposis presents in young children without mucocutaneous pigmentation.",
+      "secondOrderClue": "Oral/lip macules + hamartomatous polyps + intussusception = Peutz-Jeghers syndrome.",
+      "phase1Pearl": "STK11 tumor suppressor loss disrupts mTOR regulation, forming hamartomas with arborizing smooth muscle.",
+      "phase2Hallmark": "Arborizing smooth muscle bundles ('Christmas tree' pattern) within benign hamartomatous polyps.",
+      "phase3Secret": "Lifelong surveillance for colorectal, gastric, pancreatic, breast, and gynecologic cancers.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal dominant STK11 (LKB1) mutation",
+          "Hamartomatous polyps can act as intussusception lead points"
+        ],
+        "p2": [
+          "Perioral/buccal hyperpigmented macules",
+          "Arborizing smooth muscle cores on polyp histology"
+        ],
+        "p3": [
+          "Regular endoscopy + breast/pelvic cancer screening",
+          "Excise large polyps to prevent intussusception"
+        ]
+      }
+    },
+    {
+      "id": "GC1-03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Polyps & Hereditary CRC",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "FAP_APC_Gene",
+        "WNT_Beta_Catenin",
+        "Gardner_Syndrome"
+      ],
+      "shortAnswer": "Loss of APC prevents β-catenin degradation, causing constitutive WNT signaling",
+      "stem": "A 24-year-old man with a family history of early colon cancer undergoes colonoscopy, which reveals >1,000 adenomatous polyps carpeting the entire colon, along with mandibular osteomas and supernumerary teeth. How does his underlying germline mutation drive polyp formation?",
+      "clue": "Gardner syndrome is a variant of FAP; recall the normal function of APC.",
+      "choices": [
+        "Loss of APC prevents β-catenin degradation, causing constitutive WNT signaling",
+        "Loss of MLH1/MSH2 impairs DNA mismatch repair during S phase",
+        "Activating mutation in BRAF V600E drives serrated pathway methylation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: FAP (and its Gardner syndrome variant with osteomas, desmoids, and dental anomalies) is caused by a germline APC mutation on 5q21; loss of APC prevents β-catenin degradation, leading to constitutive WNT transcriptional activation.<br>Distractor exclusion: MLH1/MSH2 loss causes Lynch syndrome (HNPCC); BRAF V600E drives sporadic serrated/MSI-high pathways.",
+      "secondOrderClue": "FAP/Gardner = APC (5q21) loss -> ↑ β-catenin/WNT -> thousands of adenomas.",
+      "phase1Pearl": "APC normally forms the destruction complex with Axin/GSK3β to phosphorylate and degrade β-catenin.",
+      "phase2Hallmark": "Carpet of >100–1,000+ tubular/villous adenomas; osteomas of skull/mandible in Gardner.",
+      "phase3Secret": "Prophylactic total proctocolectomy is mandatory because untreated CRC risk approaches 100% by age 40.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal dominant APC (5q21) with Knudson 2-hit loss",
+          "Gardner = FAP + osteomas + desmoids + impacted teeth"
+        ],
+        "p2": [
+          "Hundreds to thousands of colonic adenomas",
+          "Mandibular osteomas and epidermal cysts"
+        ],
+        "p3": [
+          "Prophylactic colectomy in late teens/early 20s",
+          "Ongoing upper GI surveillance for duodenal/ampullary adenomas"
+        ]
+      }
+    },
+    {
+      "id": "GC1-03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Polyps & Hereditary CRC",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Lynch_HNPCC",
+        "Microsatellite_Instability",
+        "MMR_Genes"
+      ],
+      "shortAnswer": "Defective DNA mismatch repair (MLH1, MSH2) causing microsatellite instability",
+      "stem": "A 41-year-old woman is diagnosed with a proximal (cecal) colon adenocarcinoma; her sister had endometrial cancer at age 44. Colonoscopy shows no background polyposis. Tumor testing demonstrates high microsatellite instability (MSI-H). What is the underlying molecular mechanism?",
+      "clue": "Right-sided de novo CRC + endometrial cancer + no polyposis = Lynch syndrome (HNPCC).",
+      "choices": [
+        "Defective DNA mismatch repair (MLH1, MSH2) causing microsatellite instability",
+        "Defective base excision repair (MUTYH) causing G:C->T:A transversions",
+        "Loss of SMAD4 disrupting TGF-β growth inhibition"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lynch syndrome (HNPCC) results from autosomal dominant germline mutations in DNA mismatch repair genes (MLH1, MSH2, MSH6, PMS2), causing microsatellite instability (MSI-H) and right-sided de novo CRC plus endometrial/ovarian cancer.<br>Distractor exclusion: MUTYH causes recessive polyposis; SMAD4 is a late adenoma-carcinoma/pancreatic tumor suppressor.",
+      "secondOrderClue": "Lynch (HNPCC) = MMR (MLH1/MSH2) mutation -> MSI-H -> right-sided CRC + endometrial cancer.",
+      "phase1Pearl": "Unrepaired insertion/deletion loops in noncoding repeating microsatellites destabilize coding regions (e.g., TGFBR2).",
+      "phase2Hallmark": "Right-sided, mucinous/medullary tumor with prominent tumor-infiltrating lymphocytes (TILs) and MSI-H.",
+      "phase3Secret": "Colonoscopy every 1–2 years starting at age 20–25; consider hysterectomy/BSO after childbearing.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal dominant mismatch repair deficiency",
+          "Tumors arise de novo without extensive polyposis"
+        ],
+        "p2": [
+          "Proximal/right-sided colon predominance",
+          "MSI-H on PCR and loss of MLH1/MSH2 on IHC"
+        ],
+        "p3": [
+          "Screen for endometrial and ovarian cancers",
+          "MSI-H tumors respond well to PD-1 checkpoint inhibitors"
+        ]
+      }
+    },
+    {
+      "id": "GC1-03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Polyps & Hereditary CRC",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Juvenile_Polyp",
+        "Pediatric_Rectal_Bleed",
+        "Hamartoma"
+      ],
+      "shortAnswer": "Sporadic juvenile hamartomatous polyp",
+      "stem": "A 4-year-old boy is brought to the clinic after his parents notice a bright red, fleshy mass protruding from his rectum during defecation accompanied by painless bright red blood per rectum. Colonoscopy reveals a solitary 1.5-cm pedunculated rectal polyp with cystically dilated mucin-filled glands. What is the diagnosis?",
+      "clue": "Solitary prolapsing rectal polyp in a child <5 years old.",
+      "choices": [
+        "Sporadic juvenile hamartomatous polyp",
+        "Familial adenomatous polyposis",
+        "Sessile serrated adenoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A solitary juvenile polyp is a benign, sporadic hamartomatous polyp seen in children <5 years old that classically prolapses and causes painless rectal bleeding; histology shows dilated mucin-filled glands and lamina propria inflammation.<br>Distractor exclusion: FAP presents later with >100 adenomas; sessile serrated adenomas occur in adults in the proximal colon.",
+      "secondOrderClue": "Child <5y with painless hematochezia + solitary prolapsing rectal polyp = Juvenile polyp.",
+      "phase1Pearl": "Solitary sporadic juvenile polyps have no malignant potential, unlike juvenile polyposis syndrome (>=5 polyps).",
+      "phase2Hallmark": "Cystically dilated crypts filled with mucin and inflammatory cells in edematous lamina propria.",
+      "phase3Secret": "Endoscopic polypectomy is curative for a solitary juvenile polyp.",
+      "dossierBullets": {
+        "p1": [
+          "Occurs in children <5 years old",
+          "Juvenile polyposis syndrome (multiple polyps) DOES carry cancer risk"
+        ],
+        "p2": [
+          "Solitary pedunculated rectal lesion",
+          "Cystically dilated mucin-filled glands"
+        ],
+        "p3": [
+          "Simple polypectomy cures solitary lesions",
+          "Count total polyps to exclude juvenile polyposis syndrome"
+        ]
+      }
+    },
+    {
+      "id": "GC1-03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Polyps & Hereditary CRC",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "FAP_Prophylactic_Colectomy",
+        "Lynch_Surveillance",
+        "Hereditary_CRC_Labs"
+      ],
+      "shortAnswer": "Prophylactic total proctocolectomy",
+      "stem": "A 21-year-old man with confirmed germline APC mutation undergoes surveillance colonoscopy showing >500 tubular adenomas throughout the colon and rectum, with focal high-grade dysplasia. Labs show mild iron-deficiency anemia. What is the definitive management to prevent colorectal carcinoma?",
+      "clue": "Untreated FAP carries a ~100% lifetime risk of colorectal cancer.",
+      "choices": [
+        "Prophylactic total proctocolectomy",
+        "Annual fecal occult blood testing alone",
+        "Oral sulindac monotherapy without surgery"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Patients with FAP and carpeting of the colon/rectum require prophylactic total proctocolectomy (with ileal pouch-anal anastomosis) to prevent inevitable colorectal carcinoma.<br>Distractor exclusion: FOBT does not prevent malignancy, and NSAIDs/sulindac only temporarily reduce polyp burden without eliminating cancer risk.",
+      "secondOrderClue": "FAP with diffuse polyposis -> Prophylactic total proctocolectomy.",
+      "phase1Pearl": "With >500 adenomas, second-hit somatic APC loss and KRAS/TP53 progression will inevitably occur.",
+      "phase2Hallmark": "Dense carpeting of adenomatous polyps with focal high-grade dysplasia.",
+      "phase3Secret": "Perform prophylactic proctocolectomy and continue EGD surveillance for duodenal/ampullary adenomas.",
+      "dossierBullets": {
+        "p1": [
+          "100% CRC penetrance by age 40 without colectomy",
+          "Duodenal adenocarcinoma is #2 cause of death post-colectomy"
+        ],
+        "p2": [
+          "Hb 11.4 g/dL, Ferritin 11 ng/mL (chronic polyp oozing)",
+          "Endoscopy shows >500 adenomas"
+        ],
+        "p3": [
+          "Prophylactic total proctocolectomy is definitive",
+          "Screen upper GI tract and monitor for desmoid tumors"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "11.4 g/dL",
+          "ref": "13.5-17.5 g/dL",
+          "status": "low"
+        },
+        {
+          "category": "Iron Studies",
+          "name": "Serum Ferritin",
+          "value": "11 ng/mL",
+          "ref": "20-300 ng/mL",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "GC1-04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Sporadic CRC & S. bovis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Right_Sided_CRC",
+        "IDA_Colonoscopy",
+        "Elderly_Screening"
+      ],
+      "shortAnswer": "Right-sided (ascending) colon adenocarcinoma; perform colonoscopy",
+      "stem": "A 71-year-old man presents with 3 months of progressive fatigue and exertional dyspnea. He denies hematochezia or change in bowel habits. Labs reveal Hb 8.2 g/dL, MCV 70 fL, and ferritin 8 ng/mL. What is the most likely underlying diagnosis and mandatory next step?",
+      "clue": "Older adult with unexplained iron-deficiency anemia = right-sided colon cancer until proven otherwise.",
+      "choices": [
+        "Right-sided colon adenocarcinoma; perform colonoscopy",
+        "Left-sided napkin-ring colon cancer; perform barium enema",
+        "Vitamin B12 deficiency; start IM cyanocobalamin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Right-sided (cecal/ascending) colon cancers grow as exophytic masses in a wide-caliber lumen, causing occult blood loss and iron-deficiency anemia without obstruction; any older adult with unexplained IDA requires colonoscopy.<br>Distractor exclusion: Left-sided cancers cause narrow stool caliber and overt hematochezia; B12 deficiency causes macrocytic (MCV >100 fL) anemia.",
+      "secondOrderClue": "Older adult + unexplained IDA = Right-sided CRC until proven otherwise -> Colonoscopy.",
+      "phase1Pearl": "Large cecal lumen prevents early obstruction, so chronic occult bleeding depletes iron stores first.",
+      "phase2Hallmark": "Exophytic, raised mass in ascending colon; microcytic hypochromic RBCs on smear.",
+      "phase3Secret": "Perform diagnostic colonoscopy with biopsy and treat iron deficiency.",
+      "dossierBullets": {
+        "p1": [
+          "Right colon = wide caliber -> occult bleeding -> IDA",
+          "Left colon = narrow caliber -> 'napkin-ring' obstruction"
+        ],
+        "p2": [
+          "Hb 8.2 g/dL, MCV 70 fL, Ferritin 8 ng/mL",
+          "Exophytic mass in right colon"
+        ],
+        "p3": [
+          "Mandatory colonoscopy in men and postmenopausal women with IDA",
+          "Stage with CT chest/abdomen/pelvis if positive"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin / MCV",
+          "value": "8.2 g/dL / 70 fL",
+          "ref": "13.5-17.5 / 80-100",
+          "status": "low"
+        },
+        {
+          "category": "Iron Studies",
+          "name": "Serum Ferritin",
+          "value": "8 ng/mL",
+          "ref": "20-300 ng/mL",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "GC1-04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Sporadic CRC & S. bovis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Left_Sided_CRC",
+        "Napkin_Ring",
+        "Stool_Caliber"
+      ],
+      "shortAnswer": "Left-sided (rectosigmoid) colorectal carcinoma",
+      "stem": "A 67-year-old man presents with 2 months of pencil-thin stools, intermittent left lower quadrant cramping, and bright red blood streaking his stool. Barium enema demonstrates a circumferential 'apple-core' constricting lesion in the sigmoid colon. What is the diagnosis?",
+      "clue": "'Apple-core' / 'napkin-ring' lesion + ↓ stool caliber + LLQ pain.",
+      "choices": [
+        "Left-sided (rectosigmoid) colorectal carcinoma",
+        "Diverticulosis of the sigmoid colon",
+        "Right-sided cecal angiodysplasia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Left-sided colorectal carcinoma grows circumferentially as a 'napkin-ring' ('apple-core') lesion, narrowing the lumen to cause decreased stool caliber, LLQ pain, and blood-streaked stools.<br>Distractor exclusion: Diverticulosis causes painless hematochezia without an apple-core stricture; cecal angiodysplasia causes right-sided painless bleeding.",
+      "secondOrderClue": "Decreased stool caliber + LLQ pain + 'apple-core' lesion = Left-sided CRC.",
+      "phase1Pearl": "Narrower rectosigmoid lumen + solid stool leads to early obstructive symptoms.",
+      "phase2Hallmark": "Circumferential infiltrating adenocarcinoma with mucosal ulceration ('napkin-ring').",
+      "phase3Secret": "Confirm with colonoscopy/biopsy, stage with CT, and resect with regional lymphadenectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Left-sided CRC -> circumferential growth -> obstruction",
+          "T stage = depth of invasion; N = regional nodes; M = liver #1"
+        ],
+        "p2": [
+          "'Apple-core' constriction on barium enema",
+          "Invasive atypical glands penetrating submucosa/muscularis"
+        ],
+        "p3": [
+          "Check baseline CEA before surgical resection",
+          "Screen for synchronous lesions throughout entire colon"
+        ]
+      }
+    },
+    {
+      "id": "GC1-04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Sporadic CRC & S. bovis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Adenoma_Carcinoma_Sequence",
+        "APC_KRAS_TP53",
+        "Chromosomal_Instability"
+      ],
+      "shortAnswer": "APC loss -> KRAS activation -> TP53 / DCC loss",
+      "stem": "A 65-year-old man has a sporadic sigmoid colon adenocarcinoma resected. Molecular profiling of the adjacent normal mucosa, an early tubular adenoma, a late villous adenoma, and the invasive carcinoma demonstrates stepwise accumulation of chromosomal instability mutations. Which classic sequence drives this progression?",
+      "clue": "Recall the classic Vogelstein adenoma-carcinoma mutation order.",
+      "choices": [
+        "APC loss -> KRAS activation -> TP53 / DCC loss",
+        "BRAF activation -> TP53 loss -> APC loss",
+        "TP53 loss -> RB1 loss -> MYC amplification"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The classic sporadic adenoma-carcinoma sequence begins with APC loss (normal -> early adenoma), followed by KRAS activation (intermediate/villous adenoma), and finally TP53 and DCC loss (carcinoma).<br>Distractor exclusion: BRAF does not initiate the classic APC pathway, and RB1/MYC is not the colorectal adenoma-carcinoma sequence.",
+      "secondOrderClue": "Adenoma-carcinoma sequence: APC -> KRAS -> TP53 / DCC.",
+      "phase1Pearl": "Sequential loss of tumor suppressors (APC, DCC, TP53) and oncogene gain (KRAS) drives clonal expansion.",
+      "phase2Hallmark": "Progressive dysplasia from tubular adenoma to invasive adenocarcinoma breaching muscularis mucosae.",
+      "phase3Secret": "KRAS mutation status predicts resistance to anti-EGFR therapy (cetuximab) in metastatic CRC.",
+      "dossierBullets": {
+        "p1": [
+          "APC = gatekeeper (normal -> adenoma)",
+          "KRAS = middle hit; TP53/DCC = malignant transition"
+        ],
+        "p2": [
+          "Loss of APC increases β-catenin; TP53 loss prevents apoptosis",
+          "Invasion past muscularis mucosae defines carcinoma"
+        ],
+        "p3": [
+          "Test metastatic CRC for KRAS/NRAS/BRAF before cetuximab",
+          "Check MMR/MSI status on all new CRCs"
+        ]
+      }
+    },
+    {
+      "id": "GC1-04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Sporadic CRC & S. bovis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Mucosa_No_Lymphatics",
+        "Tis_Staging",
+        "Metastasis_Routes"
+      ],
+      "shortAnswer": "Lack of lymphatic vessels within the colonic mucosa",
+      "stem": "A 58-year-old woman undergoes endoscopic mucosal resection of a colonic polyp that reveals high-grade carcinoma confined strictly to the lamina propria/mucosa without penetration through the muscularis mucosae (Tis). Why does this lesion have virtually zero risk of lymph node metastasis?",
+      "clue": "Compare lymphatic anatomy of the colonic mucosa vs. submucosa.",
+      "choices": [
+        "Lack of lymphatic vessels within the colonic mucosa",
+        "Presence of tight junctions in the serosa",
+        "Inhibition of angiogenesis by goblet cell mucin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The colonic mucosa lacks lymphatic vessels; therefore, tumors confined to the mucosa (carcinoma in situ / Tis) cannot access lymphatics to metastasize to regional nodes until they breach the muscularis mucosae into the submucosa.<br>Distractor exclusion: Serosal tight junctions and goblet cell mucin do not explain the absence of nodal metastasis in mucosal-confined lesions.",
+      "secondOrderClue": "Colonic carcinoma confined to mucosa (Tis) cannot metastasize because the mucosa lacks lymphatics.",
+      "phase1Pearl": "Breaching the muscularis mucosae into the richly vascularized/lymphatic submucosa is the critical step for nodal spread.",
+      "phase2Hallmark": "Intramucosal carcinoma respects the muscularis mucosae barrier.",
+      "phase3Secret": "Complete endoscopic resection with clear margins is curative for Tis lesions.",
+      "dossierBullets": {
+        "p1": [
+          "Lymphatics begin in the submucosa beneath muscularis mucosae",
+          "Once in submucosa -> portal venous spread to liver (#1)"
+        ],
+        "p2": [
+          "Intact muscularis mucosae without submucosal invasion",
+          "Absence of lymphovascular invasion"
+        ],
+        "p3": [
+          "Endoscopic polypectomy/EMR is curative for Tis",
+          "Colectomy required if deep submucosal invasion or positive margins"
+        ]
+      }
+    },
+    {
+      "id": "GC1-04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Sporadic CRC & S. bovis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Streptococcus_Bovis",
+        "S_Gallolyticus_CRC",
+        "Colonoscopy_Mandate"
+      ],
+      "shortAnswer": "Colonoscopy to evaluate for occult colorectal carcinoma",
+      "stem": "A 69-year-old man with fever and a new holosystolic murmur has three blood cultures growing catalase-negative, Gram-positive cocci in chains that grow in 40% bile and hydrolyze esculin, but fail to grow in 6.5% NaCl. Once IV antibiotics are started for endocarditis, what diagnostic test is mandatory?",
+      "clue": "Bile-esculin+, 6.5% NaCl-negative group D Strep = Streptococcus gallolyticus (S. bovis).",
+      "choices": [
+        "Colonoscopy to evaluate for occult colorectal carcinoma",
+        "Renal ultrasound to rule out renal cell carcinoma",
+        "Bone marrow biopsy to rule out multiple myeloma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Streptococcus gallolyticus (formerly S. bovis) bacteremia/endocarditis has a strong association with colorectal carcinoma (and colonic polyps/ulceration), making colonoscopy mandatory.<br>Distractor exclusion: RCC and multiple myeloma are not specifically associated with S. gallolyticus bacteremia.",
+      "secondOrderClue": "S. gallolyticus (S. bovis) bacteremia/IE -> Mandatory colonoscopy for CRC.",
+      "phase1Pearl": "Colonic mucosal barrier breakdown by neoplastic lesions permits S. gallolyticus translocation into portal/systemic circulation.",
+      "phase2Hallmark": "Group D Strep: PYR(-), bile-esculin(+), 6.5% NaCl(-) (unlike Enterococcus which is 6.5% NaCl+).",
+      "phase3Secret": "Complete IV penicillin/ceftriaxone for endocarditis and perform diagnostic colonoscopy.",
+      "dossierBullets": {
+        "p1": [
+          "S. bovis/gallolyticus = bile-esculin+, 6.5% NaCl(-)",
+          "Enterococcus = bile-esculin+, 6.5% NaCl(+), PYR(+)"
+        ],
+        "p2": [
+          "Gram-positive cocci in chains; PYR(-)",
+          "Vegetations on mitral/aortic valve"
+        ],
+        "p3": [
+          "Mandatory colonoscopy even without GI symptoms",
+          "Treat IE with IV penicillin G or ceftriaxone"
+        ]
+      }
+    },
+    {
+      "id": "GC1-04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Sporadic CRC & S. bovis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "CEA_Surveillance",
+        "CRC_Recurrence",
+        "Metastasis_Liver"
+      ],
+      "shortAnswer": "Monitor treatment response and detect tumor recurrence post-resection",
+      "stem": "A 63-year-old man undergoes curative resection of a stage IIIA sigmoid colon adenocarcinoma. Preoperative CEA was 18 ng/mL and normalized to 1.9 ng/mL post-op. Six months later, his CEA rises to 24 ng/mL. What is the validated clinical role of serum CEA in colorectal cancer?",
+      "clue": "Tumor markers are NOT for screening—what is CEA specifically used for?",
+      "choices": [
+        "Monitor treatment response and detect tumor recurrence post-resection",
+        "Primary population screening in asymptomatic adults",
+        "Replace colonoscopy for initial histologic diagnosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Carcinoembryonic antigen (CEA) is nonspecific and should never be used for primary CRC screening or diagnosis; it is used to assess treatment response and detect recurrence (especially hepatic metastasis) after resection.<br>Distractor exclusion: Screening relies on colonoscopy/FIT/stool DNA, and diagnosis requires tissue biopsy.",
+      "secondOrderClue": "CEA in CRC = monitor treatment response and detect recurrence (NEVER for screening).",
+      "phase1Pearl": "Rising post-op CEA signals residual or metastatic tumor burden (most commonly liver).",
+      "phase2Hallmark": "CT chest/abdomen/pelvis and repeat colonoscopy localize recurrent disease.",
+      "phase3Secret": "Obtain contrast CT (liver #1 site) and colonoscopy when post-op CEA rises.",
+      "dossierBullets": {
+        "p1": [
+          "CEA is also elevated in smokers, IBD, pancreatitis, and pancreatic CA",
+          "Liver is #1 site of distant CRC metastasis via portal vein"
+        ],
+        "p2": [
+          "Rising CEA from 1.9 -> 24 ng/mL post-op",
+          "Check LFTs and liver imaging for metastasis"
+        ],
+        "p3": [
+          "Use CEA for post-resection surveillance, never screening",
+          "Solitary resectable liver metastasis may be surgically cured"
+        ]
+      }
+    },
+    {
+      "id": "GC1-05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: HCC & Cholangiocarcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HCC_Cirrhosis",
+        "AFP_Elevation",
+        "Hepatic_Vein_Invasion"
+      ],
+      "shortAnswer": "Hepatocellular carcinoma (HCC)",
+      "stem": "A 62-year-old man with chronic hepatitis C cirrhosis presents with rapid decompensation, new-onset ascites, right upper quadrant pain, and a 6-kg weight loss. Abdominal MRI shows a 4.5-cm hypervascular liver mass with arterial enhancement, venous washout, and portal vein thrombus. Serum AFP is 1,450 ng/mL. What is the diagnosis?",
+      "clue": "Cirrhosis + arterial-enhancing/venous-washout liver mass + markedly ↑ AFP.",
+      "choices": [
+        "Hepatocellular carcinoma (HCC)",
+        "Cholangiocarcinoma",
+        "Hepatic focal nodular hyperplasia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hepatocellular carcinoma (HCC) classically arises in cirrhotic livers (HCV, HBV, alcohol, hemochromatosis), invades hepatic/portal veins, and elevates serum α-fetoprotein (AFP).<br>Distractor exclusion: Cholangiocarcinoma typically elevates CA 19-9 rather than AFP; focal nodular hyperplasia is benign with a central stellate scar and normal AFP.",
+      "secondOrderClue": "Cirrhosis + hypervascular liver mass (arterial enhancement/washout) + ↑↑ AFP = HCC.",
+      "phase1Pearl": "Chronic hepatocyte regeneration + viral/oxidative DNA damage drives malignant transformation.",
+      "phase2Hallmark": "Polygonal cells resembling hepatocytes arranged in thick trabeculae with bile production; venous invasion.",
+      "phase3Secret": "Evaluate for resection, liver transplant (Milan criteria), or TACE/ablation.",
+      "dossierBullets": {
+        "p1": [
+          "HCV, HBV, alcohol, hemochromatosis, α1-AT, aflatoxin B1 cause HCC",
+          "HCC is one of the carcinomas that spreads hematogenously"
+        ],
+        "p2": [
+          "Markedly elevated AFP (1,450 ng/mL)",
+          "Arterial phase hyperenhancement with portal venous washout"
+        ],
+        "p3": [
+          "Screen cirrhotic patients with RUQ US + AFP every 6 months",
+          "Avoid biopsy if classic MRI criteria met (bleeding/seeding risk)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Tumor Marker",
+          "name": "Serum AFP",
+          "value": "1,450 ng/mL",
+          "ref": "<10 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Liver",
+          "name": "Total Bilirubin / Albumin",
+          "value": "3.1 mg/dL / 2.6 g/dL",
+          "ref": "0.2-1.2 / 3.5-5.0",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GC1-05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: HCC & Cholangiocarcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Cholangiocarcinoma",
+        "PSC_Risk",
+        "Clonorchis_Sinensis"
+      ],
+      "shortAnswer": "Cholangiocarcinoma",
+      "stem": "A 54-year-old man with a 15-year history of ulcerative colitis and primary sclerosing cholangitis (PSC) develops painless progressive jaundice, pruritus, and a 9-kg weight loss. ERCP shows a dominant hilar biliary stricture, and serum CA 19-9 is markedly elevated while AFP is normal. What is the diagnosis?",
+      "clue": "PSC (or Clonorchis sinensis) + biliary stricture + ↑ CA 19-9 + normal AFP.",
+      "choices": [
+        "Cholangiocarcinoma",
+        "Hepatocellular carcinoma",
+        "Primary biliary cholangitis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cholangiocarcinoma (biliary duct adenocarcinoma) is strongly associated with primary sclerosing cholangitis (PSC) and liver fluke (Clonorchis sinensis) infection, presenting with obstructive jaundice and elevated CA 19-9.<br>Distractor exclusion: HCC elevates AFP and arises in cirrhosis; PBC is an autoimmune destruction of intrahepatic bile ducts (AMA+) without a dominant malignant stricture.",
+      "secondOrderClue": "PSC or Clonorchis sinensis + painless jaundice + ↑ CA 19-9 = Cholangiocarcinoma.",
+      "phase1Pearl": "Chronic biliary epithelial inflammation in PSC or Clonorchis drives cholangiocyte dysplasia.",
+      "phase2Hallmark": "Desmoplastic mucin-producing glands infiltrating bile ducts (adenocarcinoma).",
+      "phase3Secret": "Obtain brushings/biopsy via ERCP; surgical resection if localized, or biliary stenting for palliation.",
+      "dossierBullets": {
+        "p1": [
+          "Risk factors: PSC, Clonorchis sinensis, Thorotrast, Caroli disease",
+          "Klatskin tumor arises at the hepatic duct bifurcation"
+        ],
+        "p2": [
+          "Markedly elevated CA 19-9 with normal AFP",
+          "Malignant glands within dense desmoplastic stroma"
+        ],
+        "p3": [
+          "ERCP brushings/spyglass biopsy for tissue diagnosis",
+          "Endoscopic stenting relieves obstructive pruritus/cholangitis"
+        ]
+      }
+    },
+    {
+      "id": "GC1-05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: HCC & Cholangiocarcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Aflatoxin_B1",
+        "TP53_Mutation",
+        "Aspergillus_HCC"
+      ],
+      "shortAnswer": "Aspergillus flavus aflatoxin B1 inducing a G->T TP53 codon 249 mutation",
+      "stem": "A 45-year-old farmer from sub-Saharan Africa with chronic hepatitis B develops hepatocellular carcinoma. His diet relies heavily on improperly stored grains and peanuts. Which environmental carcinogen acts synergistically with HBV in this population?",
+      "clue": "Stored grains/peanuts + Aspergillus + HCC.",
+      "choices": [
+        "Aspergillus flavus aflatoxin B1 inducing a TP53 mutation",
+        "Vinyl chloride monomer inducing hepatic angiosarcoma",
+        "Dietary nitrosamines inducing gastric adenocarcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aflatoxin B1, produced by Aspergillus flavus contaminating stored grains and nuts, causes a characteristic G-to-T transversion in TP53 and acts synergistically with HBV to cause HCC.<br>Distractor exclusion: Vinyl chloride causes hepatic angiosarcoma (not HCC); nitrosamines cause intestinal-type gastric adenocarcinoma.",
+      "secondOrderClue": "Stored grains/nuts + Aspergillus aflatoxin B1 + HBV -> TP53 mutation -> HCC.",
+      "phase1Pearl": "Aflatoxin epoxide forms DNA adducts at codon 249 of TP53, abolishing p53 cell-cycle arrest.",
+      "phase2Hallmark": "Trabecular HCC cords with nuclear pleomorphism.",
+      "phase3Secret": "Prevent via proper grain storage and universal HBV vaccination.",
+      "dossierBullets": {
+        "p1": [
+          "Aflatoxin B1 (Aspergillus) -> HCC",
+          "Synergizes strongly with chronic HBV"
+        ],
+        "p2": [
+          "TP53 loss-of-function (codon 249)",
+          "HCC trabecular architecture"
+        ],
+        "p3": [
+          "Universal HBV vaccination prevents primary HCC",
+          "Proper crop drying prevents Aspergillus toxin accumulation"
+        ]
+      }
+    },
+    {
+      "id": "GC1-05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: HCC & Cholangiocarcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HBV_Non_Cirrhotic_HCC",
+        "Viral_Integration",
+        "Hematogenous_Spread"
+      ],
+      "shortAnswer": "Direct integration of HBV DNA into the host hepatocyte genome",
+      "stem": "A 38-year-old man with chronic hepatitis B (HBsAg+, HBeAg+) develops a 4-cm hepatocellular carcinoma. Liver biopsy of the non-tumorous parenchyma shows minimal fibrosis and NO cirrhosis. How can HBV cause HCC even in the absence of cirrhosis?",
+      "clue": "HBV is a DNA virus (unlike HCV, an RNA virus that requires cirrhosis).",
+      "choices": [
+        "Direct integration of HBV DNA into the host hepatocyte genome",
+        "Reverse transcription of HBV into RNA without nuclear entry",
+        "Obligate co-infection with hepatitis A virus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Unlike HCV (an RNA virus that causes HCC almost exclusively via cirrhosis), HBV is a DNA virus that can integrate directly into the host genome and express oncogenic HBx protein, causing HCC even without cirrhosis.<br>Distractor exclusion: HBV enters the nucleus as cccDNA/integrated DNA, and HAV does not cause chronic hepatitis or HCC.",
+      "secondOrderClue": "HBV can cause HCC WITHOUT cirrhosis via direct viral DNA integration + HBx.",
+      "phase1Pearl": "Integrated HBV DNA causes insertional mutagenesis and HBx transactivates host growth pathways while inhibiting p53.",
+      "phase2Hallmark": "Ground-glass hepatocytes (HBsAg in ER) in background liver alongside malignant trabecular HCC.",
+      "phase3Secret": "Screen high-risk chronic HBV carriers (even without cirrhosis) with ultrasound +/- AFP every 6 months.",
+      "dossierBullets": {
+        "p1": [
+          "HBV = DNA integration -> HCC possible without cirrhosis",
+          "HCV = RNA virus -> HCC almost always requires cirrhosis"
+        ],
+        "p2": [
+          "Ground-glass hepatocytes in non-cirrhotic liver",
+          "HCC invades hepatic vein -> Budd-Chiari or lung mets"
+        ],
+        "p3": [
+          "Entecavir/tenofovir suppression reduces HCC risk",
+          "Screen chronic HBV carriers per AASLD guidelines"
+        ]
+      }
+    },
+    {
+      "id": "GC1-05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: HCC & Cholangiocarcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HCC_Budd_Chiari",
+        "Hepatic_Vein_Invasion",
+        "Hematogenous_HCC"
+      ],
+      "shortAnswer": "Direct tumor invasion into the hepatic veins and inferior vena cava",
+      "stem": "A 64-year-old man with cirrhosis and newly diagnosed HCC develops acute painful hepatomegaly, refractory ascites, and bilateral lower extremity edema. Doppler ultrasound shows absent flow in the hepatic veins and a tumor thrombus extending into the IVC. What characteristic behavior of HCC explains this?",
+      "clue": "Recall the 4 carcinomas that classically spread hematogenously.",
+      "choices": [
+        "Propensity for direct invasion into the hepatic veins and IVC",
+        "Exclusive lymphatic spread to celiac nodes",
+        "Peritoneal seeding causing omental caking"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HCC (along with RCC, follicular thyroid carcinoma, and choriocarcinoma) classically spreads hematogenously by invading veins—specifically the hepatic veins and IVC, which can precipitate Budd-Chiari syndrome.<br>Distractor exclusion: Exclusive lymphatic spread is typical of most other carcinomas; omental caking is classic for ovarian carcinoma.",
+      "secondOrderClue": "HCC invades hepatic veins/portal vein/IVC -> Budd-Chiari syndrome + hematogenous lung/bone mets.",
+      "phase1Pearl": "Venous wall invasion obstructs hepatic venous outflow, raising sinusoidal pressure -> painful hepatomegaly + ascites.",
+      "phase2Hallmark": "Tumor thrombus filling hepatic vein lumen on Doppler/MRI.",
+      "phase3Secret": "Venous macrovascular invasion upstages HCC and generally contraindicates liver transplantation.",
+      "dossierBullets": {
+        "p1": [
+          "4 hematogenous carcinomas: RCC, HCC, Follicular thyroid, Choriocarcinoma",
+          "Hepatic vein occlusion = Budd-Chiari syndrome"
+        ],
+        "p2": [
+          "Tumor thrombus in hepatic vein / IVC",
+          "Centrilobular congestion ('nutmeg' liver) from outflow block"
+        ],
+        "p3": [
+          "Macrovascular invasion precludes Milan-criteria transplant",
+          "Consider systemic immunotherapy (atezolizumab + bevacizumab)"
+        ]
+      }
+    },
+    {
+      "id": "GC1-05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: HCC & Cholangiocarcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "HCC_Surveillance",
+        "Milan_Criteria",
+        "Fibrolamellar_HCC"
+      ],
+      "shortAnswer": "Right upper quadrant ultrasound and serum AFP every 6 months",
+      "stem": "A 57-year-old woman with compensated alcoholic cirrhosis (Child-Pugh A) is abstinent from alcohol and asks how she should be monitored for hepatocellular carcinoma. What is the standard surveillance protocol?",
+      "clue": "How often is RUQ ultrasound performed in cirrhotic patients?",
+      "choices": [
+        "Right upper quadrant ultrasound (with or without AFP) every 6 months",
+        "Annual CT abdomen with contrast in all Child-Pugh A patients",
+        "Serum CEA and CA 19-9 every 12 months"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: All patients with cirrhosis should undergo HCC surveillance with abdominal (RUQ) ultrasound (commonly paired with serum AFP) every 6 months to detect early-stage resectable/transplantable tumors.<br>Distractor exclusion: Annual CT exposes patients to unnecessary radiation/contrast; CEA and CA 19-9 are not HCC markers.",
+      "secondOrderClue": "Cirrhosis HCC surveillance = RUQ ultrasound (+/- AFP) every 6 months.",
+      "phase1Pearl": "Early detection within Milan criteria (1 lesion <=5 cm or <=3 lesions <=3 cm) allows curative transplant/resection.",
+      "phase2Hallmark": "Hypoechoic or targetoid nodule on screening ultrasound triggers multiphasic contrast MRI/CT.",
+      "phase3Secret": "Perform 6-month US + AFP; refer for transplant/resection if within Milan criteria.",
+      "dossierBullets": {
+        "p1": [
+          "6-month interval matches HCC tumor doubling time",
+          "Fibrolamellar HCC occurs in young adults without cirrhosis (normal AFP)"
+        ],
+        "p2": [
+          "Early HCC shows arterial enhancement + venous washout",
+          "AFP normal in ~30-40% of small HCCs (US is essential)"
+        ],
+        "p3": [
+          "RUQ US (+/- AFP) q6 months for all cirrhotics",
+          "Curative options: resection, RFA, or liver transplant"
+        ]
+      }
+    },
+    {
+      "id": "GC1-06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Pancreatic Adenocarcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Pancreatic_Head_CA",
+        "Courvoisier_Sign",
+        "CA_19_9"
+      ],
+      "shortAnswer": "Pancreatic head adenocarcinoma",
+      "stem": "A 72-year-old man with a 45-pack-year smoking history presents with 6 weeks of painless progressive jaundice, dark urine, pale clay-colored stools, pruritus, and a 9-kg weight loss. Exam reveals a palpable, nontender right upper quadrant mass (Courvoisier sign). Labs show total bilirubin 9.4 mg/dL, alkaline phosphatase 480 U/L, and CA 19-9 of 820 U/mL. What is the diagnosis?",
+      "clue": "Elderly smoker + painless jaundice + palpable nontender gallbladder + ↑ CA 19-9.",
+      "choices": [
+        "Pancreatic head adenocarcinoma",
+        "Acute calculous cholecystitis",
+        "Hepatocellular carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pancreatic head ductal adenocarcinoma compresses the intrapancreatic common bile duct, producing painless obstructive jaundice, pale stools, a palpable nontender gallbladder (Courvoisier sign), and elevated CA 19-9.<br>Distractor exclusion: Acute cholecystitis causes painful RUQ tenderness (Murphy sign) and fever; HCC does not typically cause a palpable nontender gallbladder with markedly elevated CA 19-9.",
+      "secondOrderClue": "Painless jaundice + palpable nontender gallbladder (Courvoisier) + ↑ CA 19-9 = Pancreatic head adenocarcinoma.",
+      "phase1Pearl": "Gradual malignant CBD obstruction distends a compliant, non-fibrotic gallbladder without acute inflammation.",
+      "phase2Hallmark": "Atypical mucin-producing ductal glands within dense desmoplastic stroma.",
+      "phase3Secret": "Obtain pancreatic-protocol CT; perform Whipple procedure if resectable.",
+      "dossierBullets": {
+        "p1": [
+          "Smoking (#1) and chronic pancreatitis are major risk factors",
+          "Pancreatic head is most common site"
+        ],
+        "p2": [
+          "Total bilirubin 9.4 mg/dL, Alk Phos 480 U/L (obstructive)",
+          "CA 19-9 820 U/mL"
+        ],
+        "p3": [
+          "Pancreatic-protocol CT assesses SMA/SMV vascular encasement",
+          "Whipple procedure if no distant mets or arterial encasement"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Liver/Biliary",
+          "name": "Total Bilirubin / Alk Phos",
+          "value": "9.4 mg/dL / 480 U/L",
+          "ref": "0.2-1.2 / 30-120",
+          "status": "high"
+        },
+        {
+          "category": "Tumor Marker",
+          "name": "CA 19-9",
+          "value": "820 U/mL",
+          "ref": "<37 U/mL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GC1-06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Pancreatic Adenocarcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Trousseau_Syndrome",
+        "Migratory_Thrombophlebitis",
+        "Hypercoagulable_Mucin"
+      ],
+      "shortAnswer": "Trousseau syndrome (migratory superficial thrombophlebitis)",
+      "stem": "A 68-year-old man with epigastric pain radiating to his back and an 8-kg weight loss develops tender, erythematous, cord-like nodules along the superficial veins of his left forearm that resolve and then reappear on his right calf. CT reveals a 3.5-cm hypodense mass in the pancreatic tail. What is this paraneoplastic phenomenon?",
+      "clue": "Recurrent, shifting superficial venous clots in visceral (especially pancreatic) adenocarcinoma.",
+      "choices": [
+        "Trousseau syndrome (migratory superficial thrombophlebitis)",
+        "Erythema nodosum",
+        "Buerger disease (thromboangiitis obliterans)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Trousseau syndrome is migratory superficial thrombophlebitis—occurring in ~10% of pancreatic adenocarcinoma patients—driven by tumor-released mucins and tissue factor activating coagulation.<br>Distractor exclusion: Erythema nodosum is septal panniculitis on the shins; Buerger disease is segmental arterial/venous thrombosis in young heavy smokers causing digital ischemia.",
+      "secondOrderClue": "Migratory superficial thrombophlebitis + pancreatic mass = Trousseau syndrome.",
+      "phase1Pearl": "Circulating tumor mucins and procoagulant microparticles trigger platelet-fibrin microthrombi in superficial veins.",
+      "phase2Hallmark": "Thrombosed superficial veins with minimal vessel-wall inflammation; adenocarcinoma of pancreatic tail.",
+      "phase3Secret": "Anticoagulate with low-molecular-weight heparin (LMWH) and evaluate for pancreatic malignancy.",
+      "dossierBullets": {
+        "p1": [
+          "Seen in ~10% of pancreatic adenocarcinomas",
+          "Also associated with nonbacterial thrombotic (marantic) endocarditis"
+        ],
+        "p2": [
+          "Pancreatic body/tail mass (often presents late without jaundice)",
+          "Shifting erythematous tender venous cords"
+        ],
+        "p3": [
+          "LMWH is preferred over warfarin for Trousseau syndrome",
+          "Screen for secondary DM in body/tail tumors"
+        ]
+      }
+    },
+    {
+      "id": "GC1-06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Pancreatic Adenocarcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Pancreatic_KRAS_SMAD4",
+        "CDKN2A_TP53",
+        "PanIN_Progression"
+      ],
+      "shortAnswer": "KRAS activation -> CDKN2A (p16) loss -> TP53 and SMAD4 (DPC4) loss",
+      "stem": "Molecular analysis of a resected pancreatic ductal adenocarcinoma reveals activating mutation of a small GTPase in 92% of cases, followed by loss of p16, p53, and a TGF-β pathway tumor suppressor deleted in pancreatic cancer. Which oncogene and tumor suppressor pair define this cascade?",
+      "clue": "Recall 'DPC4' = Deleted in Pancreatic Cancer 4.",
+      "choices": [
+        "KRAS activation and SMAD4 (DPC4) loss (with CDKN2A and TP53)",
+        "BCR-ABL fusion and RB1 loss",
+        "RET activation and WT1 deletion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pancreatic ductal adenocarcinoma progresses from PanIN lesions via early KRAS GTPase activation (>90%), CDKN2A (p16) loss, and late TP53 and SMAD4 (DPC4) tumor suppressor loss.<br>Distractor exclusion: BCR-ABL drives CML; RET drives MEN2; WT1 drives Wilms tumor.",
+      "secondOrderClue": "Pancreatic cancer genetics = KRAS (early) + CDKN2A + TP53 + SMAD4 (DPC4).",
+      "phase1Pearl": "KRAS locks MAPK proliferation ON, while SMAD4 loss abolishes TGF-β growth inhibition.",
+      "phase2Hallmark": "PanIN (pancreatic intraepithelial neoplasia) progressing to infiltrating glands with intense desmoplasia.",
+      "phase3Secret": "Very poor prognosis (<10% 1-year survival) due to late presentation and dense desmoplastic chemoresistance.",
+      "dossierBullets": {
+        "p1": [
+          "KRAS mutated in >90% of pancreatic adenocarcinomas",
+          "SMAD4 = DPC4 (Deleted in Pancreatic Cancer 4)"
+        ],
+        "p2": [
+          "Dense desmoplastic stroma around irregular malignant ducts",
+          "Perineural invasion causes severe boring back pain"
+        ],
+        "p3": [
+          "BRCA2-mutated pancreatic cancers may respond to PARP inhibitors",
+          "Test germline genetics in all pancreatic cancer patients"
+        ]
+      }
+    },
+    {
+      "id": "GC1-06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Pancreatic Adenocarcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Pancreatic_Tail_DM",
+        "Islet_Destruction",
+        "New_Onset_DM"
+      ],
+      "shortAnswer": "Destruction of pancreatic islets of Langerhans in the body and tail",
+      "stem": "A 70-year-old man with no family history of diabetes develops new-onset diabetes mellitus (HbA1c 8.4%) along with unexplained weight loss and dull mid-epigastric pain radiating to the back. Why does carcinoma of the pancreatic body or tail classically present with secondary diabetes mellitus?",
+      "clue": "Where are the highest concentration of islets of Langerhans located?",
+      "choices": [
+        "Destruction of pancreatic islets of Langerhans in the body and tail",
+        "Direct obstruction of the common bile duct",
+        "Ectopic somatostatin secretion from the duodenum"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The islets of Langerhans (containing insulin-producing β cells) are most concentrated in the pancreatic body and tail; invasive tumors here destroy islets and cause secondary diabetes mellitus.<br>Distractor exclusion: CBD obstruction occurs in pancreatic head tumors (causing jaundice); somatostatinomas are rare NETs rather than ductal adenocarcinoma.",
+      "secondOrderClue": "New-onset DM + weight loss in elderly -> Rule out pancreatic body/tail adenocarcinoma.",
+      "phase1Pearl": "Infiltrating adenocarcinoma and desmoplastic fibrosis obliterate endocrine β-cell mass in the body/tail.",
+      "phase2Hallmark": "Malignant ductal glands replacing normal pancreatic acini and islets.",
+      "phase3Secret": "New-onset DM in an older thin adult with weight loss warrants abdominal CT.",
+      "dossierBullets": {
+        "p1": [
+          "Body/tail tumors lack early jaundice -> present later than head tumors",
+          "Islets are densest in the pancreatic tail"
+        ],
+        "p2": [
+          "Loss of islet β cells with surrounding desmoplastic carcinoma",
+          "Splanchnic nerve (T5-T9) invasion -> back pain"
+        ],
+        "p3": [
+          "CT abdomen with contrast if unexplained weight loss + new DM",
+          "Celiac plexus block helps refractory epigastric/back pain"
+        ]
+      }
+    },
+    {
+      "id": "GC1-06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Pancreatic Adenocarcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Whipple_Procedure",
+        "Pancreaticoduodenectomy",
+        "Surgical_Anatomy"
+      ],
+      "shortAnswer": "Head/neck of pancreas, proximal duodenum, gallbladder (and distal CBD)",
+      "stem": "A 65-year-old woman with a localized 2.5-cm adenocarcinoma of the pancreatic head (no SMA encasement, no distant metastases) is scheduled for a curative Whipple procedure (pancreaticoduodenectomy). Which structures are removed en bloc during this operation?",
+      "clue": "Shared blood supply (gastroduodenal/pancreaticoduodenal arcades) requires removing these adjacent organs together.",
+      "choices": [
+        "Head/neck of pancreas, proximal duodenum, and gallbladder (with distal CBD)",
+        "Pancreatic tail, spleen, and left adrenal gland",
+        "Entire stomach, transverse colon, and right kidney"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A Whipple procedure (pancreaticoduodenectomy) removes en bloc the head and neck of the pancreas, the proximal duodenum, and the gallbladder (along with the distal common bile duct, and classically the gastric antrum).<br>Distractor exclusion: Distal pancreatectomy + splenectomy removes the body/tail and spleen.",
+      "secondOrderClue": "Whipple procedure = Pancreatic head/neck + proximal duodenum + gallbladder (+ distal CBD).",
+      "phase1Pearl": "The pancreatic head and duodenum share the superior/inferior pancreaticoduodenal arterial arcades, requiring en bloc resection.",
+      "phase2Hallmark": "Surgical margins (especially retroperitoneal/uncinate SMA margin) are inked to confirm R0 resection.",
+      "phase3Secret": "Follow surgery with adjuvant chemotherapy (e.g., FOLFIRINOX) to improve survival.",
+      "dossierBullets": {
+        "p1": [
+          "Head of pancreas shares blood supply with C-loop of duodenum",
+          "SMA/celiac encasement makes tumor unresectable"
+        ],
+        "p2": [
+          "Assess uncinate/retroperitoneal margin and regional nodes",
+          "Ductal adenocarcinoma with perineural invasion"
+        ],
+        "p3": [
+          "Adjuvant FOLFIRINOX after Whipple",
+          "Monitor for pancreatic exocrine insufficiency (steatorrhea) post-op"
+        ]
+      }
+    },
+    {
+      "id": "GC1-06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Pancreatic Adenocarcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Pancreatic_Prognosis",
+        "ERCP_Stent",
+        "CA_19_9_Use"
+      ],
+      "shortAnswer": "Palliative biliary stenting via ERCP and systemic chemotherapy",
+      "stem": "A 74-year-old man presents with painless jaundice (total bilirubin 12.1 mg/dL), severe pruritus, and a 4.8-cm pancreatic head mass encasing the superior mesenteric artery (SMA) with multiple hepatic metastases. What is the most appropriate management?",
+      "clue": "SMA encasement and liver metastases preclude a Whipple procedure.",
+      "choices": [
+        "Palliative biliary stenting via ERCP and systemic chemotherapy",
+        "Immediate Whipple pancreaticoduodenectomy",
+        "Total pancreatectomy with portal vein graft"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because hepatic metastases and SMA encasement make pancreatic adenocarcinoma unresectable, management focuses on palliative endoscopic biliary stenting (via ERCP) to relieve jaundice/pruritus and systemic chemotherapy.<br>Distractor exclusion: Whipple and total pancreatectomy offer no survival benefit in metastatic/arterially encased disease and carry high morbidity.",
+      "secondOrderClue": "Unresectable/metastatic pancreatic head CA -> ERCP biliary stent + systemic chemo.",
+      "phase1Pearl": "Biliary decompression restores bile flow, relieves pruritus, and prevents cholangitis.",
+      "phase2Hallmark": "EUS-FNA or ERCP brushing confirms ductal adenocarcinoma before starting chemotherapy.",
+      "phase3Secret": "Discuss goals of care early (<10% 1-year survival) and manage pain/malabsorption.",
+      "dossierBullets": {
+        "p1": [
+          "Overall 1-year survival <10%; 5-year survival ~12%",
+          "Arterial encasement (SMA/celiac) = unresectable"
+        ],
+        "p2": [
+          "Total bilirubin 12.1 mg/dL; AST/ALT mildly elevated",
+          "CT shows SMA encasement + liver metastases"
+        ],
+        "p3": [
+          "ERCP metal stent relieves obstructive jaundice",
+          "Pancreatic enzyme replacement (lipase) for steatorrhea"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Liver/Biliary",
+          "name": "Total Bilirubin",
+          "value": "12.1 mg/dL",
+          "ref": "0.2-1.2 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Tumor Marker",
+          "name": "CA 19-9",
+          "value": "1,640 U/mL",
+          "ref": "<37 U/mL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GC1-07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Carcinoid & Zollinger-Ellison",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Carcinoid_Syndrome",
+        "5_HIAA",
+        "Right_Heart_Fibrosis"
+      ],
+      "shortAnswer": "Metastatic carcinoid tumor; check 24-hour urine 5-HIAA",
+      "stem": "A 59-year-old man presents with episodic facial flushing, profuse watery diarrhea, and wheezing. Cardiac exam reveals a holosystolic murmur at the left lower sternal border that increases with inspiration. CT shows a 2-cm ileal mass and multiple hepatic nodules. What is the diagnosis and diagnostic test of choice?",
+      "clue": "Flushing + diarrhea + wheezing + right-sided heart murmur (Carvallo sign) + liver mets.",
+      "choices": [
+        "Metastatic carcinoid tumor; check 24-hour urine 5-HIAA",
+        "Zollinger-Ellison syndrome; check secretin stimulation test",
+        "VIPoma; check serum vasoactive intestinal peptide"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Carcinoid syndrome (flushing, watery diarrhea, bronchospasm, and right-sided tricuspid/pulmonic valve fibrosis) occurs when a GI neuroendocrine tumor metastasizes to the liver, bypassing portal first-pass metabolism; diagnosis is confirmed with elevated 24-hour urine 5-HIAA.<br>Distractor exclusion: ZES causes refractory peptic ulcers; VIPoma causes watery diarrhea/hypokalemia/achlorhydria without flushing or right-heart murmurs.",
+      "secondOrderClue": "Flushing + diarrhea + wheezing + TR murmur + liver mets = Carcinoid syndrome -> 24h urine 5-HIAA.",
+      "phase1Pearl": "Liver metastases release serotonin (5-HT) directly into hepatic veins, reaching the right heart before pulmonary MAO inactivates it.",
+      "phase2Hallmark": "Nests of uniform neuroendocrine cells (chromogranin A+, synaptophysin+) + endocardial fibrosis of tricuspid/pulmonic valves.",
+      "phase3Secret": "Treat with octreotide (somatostatin analog) and consider resection/debulking.",
+      "dossierBullets": {
+        "p1": [
+          "Appendix is #1 GI carcinoid site; ileum is #1 to metastasize",
+          "Right heart affected (TR/PS); left heart spared by lung MAO"
+        ],
+        "p2": [
+          "24h urine 5-HIAA elevated (48 mg/24h)",
+          "Chromogranin A+ neuroendocrine nests"
+        ],
+        "p3": [
+          "Octreotide inhibits 5-HT release and relieves flushing/diarrhea",
+          "Watch for niacin deficiency (pellagra) from tryptophan shunting"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Urine",
+          "name": "24h Urine 5-HIAA",
+          "value": "48 mg/24h",
+          "ref": "2-8 mg/24h",
+          "status": "high"
+        },
+        {
+          "category": "Serum",
+          "name": "Chromogranin A",
+          "value": "410 ng/mL",
+          "ref": "<93 ng/mL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GC1-07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Carcinoid & Zollinger-Ellison",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Zollinger_Ellison",
+        "Gastrinoma_MEN1",
+        "Distal_Ulcers"
+      ],
+      "shortAnswer": "Zollinger-Ellison syndrome (gastrinoma)",
+      "stem": "A 46-year-old man presents with chronic watery diarrhea and recurrent epigastric pain despite twice-daily omeprazole. EGD reveals multiple large ulcers in the distal duodenum and proximal jejunum, along with prominent gastric rugal folds. Fasting serum gastrin is 1,100 pg/mL off PPIs. What is the diagnosis?",
+      "clue": "Refractory ulcers in distal duodenum/jejunum + diarrhea + ↑↑ gastrin.",
+      "choices": [
+        "Zollinger-Ellison syndrome (gastrinoma)",
+        "H. pylori duodenal ulcer disease",
+        "VIPoma (WDHA syndrome)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Zollinger-Ellison syndrome is caused by a gastrin-secreting neuroendocrine tumor (gastrinoma) in the duodenum or pancreas, driving parietal cell hyperplasia, refractory distal duodenal/jejunal ulcers, and acid-induced diarrhea.<br>Distractor exclusion: H. pylori ulcers occur in the duodenal bulb/antrum and respond to PPIs; VIPoma causes achlorhydria rather than hyperacidity.",
+      "secondOrderClue": "Refractory distal duodenal/jejunal ulcers + diarrhea + ↑↑ gastrin = Zollinger-Ellison syndrome.",
+      "phase1Pearl": "Autonomous gastrin drives parietal cell H+ secretion and ECL-cell histamine release, overwhelming duodenal bicarbonate.",
+      "phase2Hallmark": "Hypertrophied gastric rugal folds with parietal cell hyperplasia; chromogranin+ pancreatic/duodenal tumor.",
+      "phase3Secret": "Screen for MEN1 (parathyroid hyperplasia, pituitary adenoma) and treat with high-dose PPI + tumor resection.",
+      "dossierBullets": {
+        "p1": [
+          "~25-30% of ZES cases are associated with MEN1",
+          "Most gastrinomas arise in the 'gastrinoma triangle' (duodenum/pancreatic head)"
+        ],
+        "p2": [
+          "Prominent gastric rugae and distal duodenal/jejunal ulcers",
+          "Fasting gastrin >1,000 pg/mL with gastric pH <2"
+        ],
+        "p3": [
+          "Confirm equivocal cases with secretin stimulation test",
+          "High-dose PPI controls acid hypersecretion"
+        ]
+      }
+    },
+    {
+      "id": "GC1-07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Carcinoid & Zollinger-Ellison",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Carcinoid_Right_Heart",
+        "Pulmonary_MAO",
+        "Tricuspid_Regurg"
+      ],
+      "shortAnswer": "Pulmonary monoamine oxidase (MAO) inactivates serotonin before blood reaches the left heart",
+      "stem": "A 61-year-old man with metastatic ileal carcinoid syndrome undergoes echocardiography, which demonstrates thickened, retracted tricuspid and pulmonic valve leaflets causing severe regurgitation, whereas his mitral and aortic valves are completely normal. Why are the left-sided valves spared?",
+      "clue": "Think about what enzyme-rich capillary bed lies between the right and left heart.",
+      "choices": [
+        "Pulmonary monoamine oxidase (MAO) inactivates serotonin before blood reaches the left heart",
+        "Mitral and aortic valves lack serotonin 5-HT2B receptors",
+        "Hepatic first-pass metabolism clears serotonin after the right ventricle"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pulmonary endothelial monoamine oxidase (MAO) degrades circulating serotonin as blood passes through the lungs, protecting the mitral and aortic valves while leaving the tricuspid and pulmonic valves exposed.<br>Distractor exclusion: Left-sided valves do express serotonin receptors (and can be affected in bronchial carcinoids or PFO), and hepatic metabolism occurs upstream of the right heart.",
+      "secondOrderClue": "Carcinoid spares left heart because pulmonary MAO degrades 5-HT in the lungs.",
+      "phase1Pearl": "Liver metastases bypass hepatic MAO -> IVC -> right atrium/ventricle (TR/PS) -> pulmonary MAO clears 5-HT -> left heart spared.",
+      "phase2Hallmark": "Plaque-like fibrous endocardial thickening on tricuspid/pulmonic leaflets.",
+      "phase3Secret": "Monitor with serial echocardiography; valve replacement may be needed for severe right heart failure.",
+      "dossierBullets": {
+        "p1": [
+          "Hepatic mets bypass liver MAO; lung MAO protects left heart",
+          "Bronchial carcinoid can affect left heart directly"
+        ],
+        "p2": [
+          "Endocardial fibroelastosis-like plaques on TV/PV",
+          "Carvallo sign: holosystolic TR murmur ↑ with inspiration"
+        ],
+        "p3": [
+          "Octreotide reduces 5-HT-mediated valvular progression",
+          "Pellagra (3 Ds) can co-occur from tryptophan depletion"
+        ]
+      }
+    },
+    {
+      "id": "GC1-07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Carcinoid & Zollinger-Ellison",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Secretin_Test_ZES",
+        "Paradoxical_Gastrin",
+        "D_Cell_Somatostatin"
+      ],
+      "shortAnswer": "Normal G cells are inhibited by secretin, whereas gastrinoma cells are paradoxically stimulated to release gastrin",
+      "stem": "A 48-year-old woman with suspected Zollinger-Ellison syndrome has an equivocal fasting gastrin of 380 pg/mL. An IV secretin stimulation test is performed, and her serum gastrin jumps to 720 pg/mL within 10 minutes. What is the physiologic basis of this test?",
+      "clue": "Contrast how secretin affects normal antral G cells vs. neoplastic gastrinoma cells.",
+      "choices": [
+        "Secretin inhibits normal G cells (via D-cell somatostatin) but paradoxically stimulates gastrinoma cells",
+        "Secretin directly destroys parietal cells, causing rebound gastrin release",
+        "Secretin blocks H2 receptors on parietal cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Normally, secretin stimulates antral D cells to release somatostatin, which suppresses G-cell gastrin; in ZES, gastrinoma cells express secretin receptors and paradoxically release a surge of gastrin (>120–200 pg/mL rise).<br>Distractor exclusion: Secretin does not destroy parietal cells or block H2 receptors.",
+      "secondOrderClue": "ZES secretin test -> Paradoxical ↑ gastrin (normal G cells ↓ gastrin).",
+      "phase1Pearl": "Neoplastic gastrinoma cells lose normal somatostatin inhibition and directly respond to secretin.",
+      "phase2Hallmark": "Well-differentiated neuroendocrine nests in duodenal submucosa or pancreatic head.",
+      "phase3Secret": "Localize tumor with somatostatin receptor PET (DOTATATE) and resect if sporadic.",
+      "dossierBullets": {
+        "p1": [
+          "Secretin normally ↓ gastrin by stimulating somatostatin",
+          "Gastrinoma paradoxically ↑ gastrin after IV secretin"
+        ],
+        "p2": [
+          "Gastrin jump >120-200 pg/mL post-secretin",
+          "Chromogranin A+ / synaptophysin+ neuroendocrine tumor"
+        ],
+        "p3": [
+          "Check serum Ca2+ and PTH to screen for MEN1",
+          "High-dose PPIs prevent ulcer perforation"
+        ]
+      }
+    },
+    {
+      "id": "GC1-07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Carcinoid & Zollinger-Ellison",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Carcinoid_Pellagra",
+        "Tryptophan_Niacin",
+        "Niacin_Deficiency"
+      ],
+      "shortAnswer": "Niacin (vitamin B3) deficiency (pellagra) due to tryptophan shunting",
+      "stem": "A 62-year-old woman with long-standing metastatic carcinoid syndrome develops a symmetric hyperpigmented, scaly rash on her sun-exposed forearms and neck (Casal necklace), along with glossitis, worsening diarrhea, and confusion. Histology of the primary ileal tumor shows uniform neuroendocrine nests. What nutritional deficiency caused her rash?",
+      "clue": "Serotonin is synthesized from which essential amino acid?",
+      "choices": [
+        "Niacin (vitamin B3) deficiency (pellagra) due to tryptophan shunting into serotonin",
+        "Vitamin B12 deficiency due to terminal ileal resection",
+        "Vitamin K deficiency due to bile acid malabsorption"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Metastatic carcinoid tumors consume up to 60% of dietary tryptophan to synthesize serotonin, depleting tryptophan available for endogenous niacin (vitamin B3) synthesis and causing pellagra (dermatitis, diarrhea, dementia).<br>Distractor exclusion: B12 deficiency causes megaloblastic anemia/neuropathy without a photosensitive Casal necklace; vitamin K deficiency causes coagulopathy.",
+      "secondOrderClue": "Carcinoid + photosensitive Casal necklace dermatitis + diarrhea + dementia = Pellagra (tryptophan -> 5-HT shunting).",
+      "phase1Pearl": "Tryptophan is the shared precursor for both serotonin (5-HT) and niacin (NAD+/NADP+).",
+      "phase2Hallmark": "Carcinoid nests with 'salt-and-pepper' chromatin; hyperkeratotic photosensitive dermatitis.",
+      "phase3Secret": "Supplement oral niacin (nicotinamide) and control serotonin production with octreotide.",
+      "dossierBullets": {
+        "p1": [
+          "Up to 60% of dietary tryptophan diverted to 5-HT",
+          "Pellagra = Dermatitis (Casal necklace), Diarrhea, Dementia"
+        ],
+        "p2": [
+          "Salt-and-pepper neuroendocrine chromatin",
+          "Symmetric hyperpigmented sun-exposed rash"
+        ],
+        "p3": [
+          "Administer niacin supplementation + octreotide",
+          "Monitor 24h urine 5-HIAA"
+        ]
+      }
+    },
+    {
+      "id": "GC1-07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Carcinoid & Zollinger-Ellison",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Carcinoid_Management",
+        "Octreotide_Somatostatin",
+        "Appendiceal_Carcinoid"
+      ],
+      "shortAnswer": "Octreotide (somatostatin analog)",
+      "stem": "A 60-year-old man with biopsy-proven metastatic ileal carcinoid tumor and unresectable bilobar liver metastases experiences severe flushing and 10 watery stools per day, causing hypokalemia (K+ 2.9 mEq/L). Which medication is first-line to control his hormonal symptoms?",
+      "clue": "Somatostatin analog inhibits neuroendocrine hormone secretion.",
+      "choices": [
+        "Octreotide (somatostatin analog)",
+        "Loperamide monotherapy with high-dose niacin",
+        "Urgent appendectomy alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Octreotide (or lanreotide), a long-acting somatostatin analog, binds SSTR2 receptors on carcinoid tumor cells to inhibit serotonin release, rapidly controlling flushing and secretory diarrhea.<br>Distractor exclusion: Loperamide alone does not block serotonin-mediated flushing or carcinoid crisis; appendectomy does not treat metastatic ileal disease.",
+      "secondOrderClue": "Symptomatic metastatic carcinoid -> Octreotide (somatostatin analog).",
+      "phase1Pearl": "Somatostatin receptor activation inhibits adenylyl cyclase and Ca2+ influx, blocking 5-HT exocytosis.",
+      "phase2Hallmark": "Tumor expresses somatostatin receptors (visualized on 68Ga-DOTATATE PET).",
+      "phase3Secret": "Start octreotide (also give perioperatively to prevent carcinoid crisis) and correct electrolytes.",
+      "dossierBullets": {
+        "p1": [
+          "Octreotide also treats acute variceal bleeding, acromegaly, and VIPoma",
+          "Gallstones are a side effect of chronic octreotide"
+        ],
+        "p2": [
+          "Serum K+ 2.9 mEq/L from secretory diarrhea",
+          "24h urine 5-HIAA markedly elevated"
+        ],
+        "p3": [
+          "Octreotide controls flushing/diarrhea and slows tumor progression",
+          "Give IV octreotide before any surgery to prevent carcinoid crisis"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Serum K+",
+          "value": "2.9 mEq/L",
+          "ref": "3.5-5.0 mEq/L",
+          "status": "low"
+        },
+        {
+          "category": "Urine",
+          "name": "24h Urine 5-HIAA",
+          "value": "62 mg/24h",
+          "ref": "2-8 mg/24h",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GC1-08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Paraneoplastics & GI OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Leser_Trelat",
+        "Acanthosis_Nigricans",
+        "Gastric_Paraneoplastic"
+      ],
+      "shortAnswer": "Sign of Leser-Trélat; perform upper endoscopy (EGD) and colonoscopy",
+      "stem": "A 66-year-old man presents with the sudden eruption of >40 pruritic, waxy, 'stuck-on' hyperpigmented papules across his back over 6 weeks, accompanied by dark velvety plaques in his axillae and a 7-kg weight loss. What is this cutaneous paraneoplastic syndrome and the most appropriate next step?",
+      "clue": "Sudden-onset multiple seborrheic keratoses + acanthosis nigricans = visceral (especially GI) malignancy.",
+      "choices": [
+        "Sign of Leser-Trélat (and acanthosis nigricans); evaluate for occult GI adenocarcinoma (EGD/colonoscopy)",
+        "Pemphigus vulgaris; start high-dose systemic prednisone",
+        "Kaposi sarcoma; check HIV viral load"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The sudden appearance of numerous seborrheic keratoses (sign of Leser-Trélat) alongside acanthosis nigricans is a classic paraneoplastic marker for visceral—especially gastric and colorectal—adenocarcinoma, warranting prompt GI endoscopy.<br>Distractor exclusion: Pemphigus vulgaris causes flaccid mucosal/skin bullae; Kaposi sarcoma causes violaceous vascular plaques.",
+      "secondOrderClue": "Sudden eruption of seborrheic keratoses (Leser-Trélat) + acanthosis nigricans -> Screen for GI adenocarcinoma.",
+      "phase1Pearl": "Tumor secretion of EGF/TGF-α stimulates epidermal keratinocyte proliferation.",
+      "phase2Hallmark": "Horn pseudocysts and basaloid 'stuck-on' epidermal proliferation (seborrheic keratoses).",
+      "phase3Secret": "Perform EGD and colonoscopy to locate the underlying GI malignancy.",
+      "dossierBullets": {
+        "p1": [
+          "Leser-Trélat = sudden multiple seborrheic keratoses",
+          "Acanthosis nigricans = velvety axillary/neck plaques (gastric CA)"
+        ],
+        "p2": [
+          "Hyperkeratosis, acanthosis, and horn pseudocysts",
+          "Weight loss + mild anemia warrants endoscopy"
+        ],
+        "p3": [
+          "EGD + colonoscopy to rule out gastric/colorectal cancer",
+          "Lesions often regress after tumor resection"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "10.8 g/dL",
+          "ref": "13.5-17.5 g/dL",
+          "status": "low"
+        },
+        {
+          "category": "Iron Studies",
+          "name": "Serum Ferritin",
+          "value": "14 ng/mL",
+          "ref": "20-300 ng/mL",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "GC1-08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Paraneoplastics & GI OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Hepatic_Angiosarcoma",
+        "Vinyl_Chloride",
+        "CD31_PECAM1"
+      ],
+      "shortAnswer": "Hepatic angiosarcoma (vinyl chloride exposure)",
+      "stem": "A 58-year-old retired factory worker who spent 25 years manufacturing polyvinyl chloride (PVC) pipes presents with right upper quadrant pain, hepatomegaly, and hemorrhagic ascites. Liver biopsy shows anastomosing vascular channels lined by pleomorphic, hyperchromatic endothelial cells staining positive for CD31 (PECAM-1). What is the diagnosis?",
+      "clue": "PVC pipe worker + liver mass + CD31+ malignant vascular channels.",
+      "choices": [
+        "Hepatic angiosarcoma",
+        "Hepatocellular carcinoma",
+        "Cavernous hepatic hemangioma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hepatic angiosarcoma is a rare, aggressive malignant vascular tumor strongly linked to vinyl chloride (PVC manufacturing), arsenic, and Thorotrast exposure, staining positive for endothelial marker CD31.<br>Distractor exclusion: HCC stains for HepPar-1/AFP rather than CD31 endothelial channels; cavernous hemangioma is benign without pleomorphic atypia.",
+      "secondOrderClue": "PVC / vinyl chloride (or arsenic) + CD31+ liver tumor = Hepatic angiosarcoma.",
+      "phase1Pearl": "Vinyl chloride metabolites form etheno-DNA adducts in hepatic sinusoidal endothelial cells.",
+      "phase2Hallmark": "Irregularly anastomosing vascular spaces lined by atypical endothelial cells; CD31+ / ERG+.",
+      "phase3Secret": "Extremely poor prognosis; avoid percutaneous biopsy if possible due to fatal intraperitoneal hemorrhage risk.",
+      "dossierBullets": {
+        "p1": [
+          "Carcinogens: Vinyl chloride (PVC), Arsenic, Thorotrast",
+          "CD31 (PECAM-1) marks endothelial/vascular tumors"
+        ],
+        "p2": [
+          "Pleomorphic endothelial cells forming vascular channels",
+          "CD31+ on immunohistochemistry"
+        ],
+        "p3": [
+          "Surgical resection only if solitary/localized",
+          "Screen for hemorrhagic complications (avoid trauma/biopsy if classic)"
+        ]
+      }
+    },
+    {
+      "id": "GC1-08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Paraneoplastics & GI OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Anal_Canal_Pectinate",
+        "Nodal_Drainage",
+        "Adenocarcinoma_vs_SCC"
+      ],
+      "shortAnswer": "Internal iliac lymph nodes (above the pectinate line)",
+      "stem": "A 61-year-old man presents with painless bright red rectal bleeding. Anoscopy reveals a firm, fungating mass located 3 cm superior to the pectinate (dentate) line, and biopsy confirms adenocarcinoma. Which lymph node group receives the primary lymphatic drainage from this tumor?",
+      "clue": "Above pectinate line = visceral/endoderm; below pectinate line = somatic/ectoderm.",
+      "choices": [
+        "Internal iliac lymph nodes",
+        "Superficial inguinal lymph nodes",
+        "Left supraclavicular (Virchow) node directly"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Above the pectinate line (endodermal origin, visceral sensory innervation -> painless), adenocarcinoma predominates and drains to internal iliac lymph nodes.<br>Distractor exclusion: Below the pectinate line (ectodermal, somatic pudendal pain), SCC predominates and drains to superficial inguinal lymph nodes.",
+      "secondOrderClue": "Anal canal: Above pectinate = Adenocarcinoma -> Internal iliac nodes (painless); Below = SCC -> Superficial inguinal (painful).",
+      "phase1Pearl": "Embryologic division at the pectinate line dictates arterial supply, venous return (portal vs. systemic), and lymphatic drainage.",
+      "phase2Hallmark": "Gland-forming adenocarcinoma arising from columnar epithelium above the dentate line.",
+      "phase3Secret": "Stage with pelvic MRI and CT; evaluate internal iliac and perirectal nodes.",
+      "dossierBullets": {
+        "p1": [
+          "Above pectinate: superior rectal artery, portal vein, internal iliac nodes",
+          "Below pectinate: inferior rectal artery, IVC, superficial inguinal nodes"
+        ],
+        "p2": [
+          "Columnar adenocarcinoma above dentate line",
+          "Painless due to visceral autonomic innervation"
+        ],
+        "p3": [
+          "Palpate inguinal nodes in anal lesions (below pectinate)",
+          "Neoadjuvant chemoradiation for locally advanced rectal/anal CA"
+        ]
+      }
+    },
+    {
+      "id": "GC1-08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Paraneoplastics & GI OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "GI_Viscerosomatics",
+        "Foregut_Midgut_Hindgut",
+        "OMT_Mapping"
+      ],
+      "shortAnswer": "T5–T9 (celiac ganglion) for foregut/stomach; T10–T11 for midgut; T12–L2 for hindgut",
+      "stem": "A 60-year-old man with pancreatic head carcinoma reports dull mid-epigastric pain and backache. On osteopathic structural exam, paraspinal tissue texture changes and boggy hypertonicity are noted in the mid-thoracic spine. Which sympathetic viscerosomatic levels correspond to the stomach, liver, and pancreas?",
+      "clue": "Match foregut, midgut, and hindgut to thoracic/lumbar sympathetic levels.",
+      "choices": [
+        "T5–T9 (greater splanchnic / celiac ganglion)",
+        "T10–T11 (lesser splanchnic / superior mesenteric ganglion)",
+        "T12–L2 (least splanchnic / inferior mesenteric ganglion)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Foregut organs—including the distal esophagus, stomach, liver, gallbladder, pancreas, and proximal duodenum—receive sympathetic innervation from T5–T9 (greater splanchnic nerve -> celiac ganglion).<br>Distractor exclusion: T10–T11 innervates the midgut (jejunum to proximal 2/3 transverse colon); T12–L2 innervates the hindgut (distal colon/rectum).",
+      "secondOrderClue": "GI viscerosomatics: Foregut (stomach/liver/pancreas) = T5–T9; Midgut = T10–T11; Hindgut = T12–L2.",
+      "phase1Pearl": "Visceral nociceptive afferents travel back along greater splanchnic fibers to T5–T9 dorsal horns, creating segmental facilitation.",
+      "phase2Hallmark": "Boggy, warm, hypertonic paraspinal tissues at T5–T9 (often left for stomach/pancreas, right for liver/GB).",
+      "phase3Secret": "Gentle rib raising or paraspinal soft tissue can ease sympathetic tone, but avoid deep visceral pressure over tumors.",
+      "dossierBullets": {
+        "p1": [
+          "Foregut T5-T9; Midgut T10-T11; Hindgut T12-L2",
+          "Vagus (CN X) = foregut/midgut parasympathetic; S2-S4 = hindgut"
+        ],
+        "p2": [
+          "Viscerosomatic reflex at T5-T9 paraspinal gutter",
+          "Painless vs. boring back pain from retroperitoneal invasion"
+        ],
+        "p3": [
+          "Gentle rib raising / OA-AA vagal release for symptom comfort",
+          "Avoid deep visceral manipulation over pancreatic mass"
+        ]
+      }
+    },
+    {
+      "id": "GC1-08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Paraneoplastics & GI OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "OMT_Cancer_Safety",
+        "Lymphatic_Pump_Contraindication",
+        "Metastatic_Risk"
+      ],
+      "shortAnswer": "Defer thoracic/pedal lymphatic pumps and deep abdominal/visceral OMT due to active GI malignancy",
+      "stem": "A 64-year-old man with newly diagnosed colon adenocarcinoma and bilobar hepatic metastases is hospitalized for postoperative pain and mild abdominal distension. A colleague suggests performing a vigorous thoracic lymphatic pump and deep mesenteric lift to reduce abdominal edema. What is the safest OMT decision?",
+      "clue": "Active malignancy and metastases are key contraindications to aggressive lymphatic pumps and direct visceral manipulation.",
+      "choices": [
+        "Defer thoracic lymphatic pumps and deep abdominal/visceral OMT due to active malignancy/metastases",
+        "Perform vigorous splenic and pedal lymphatic pumps to boost immune clearance",
+        "Apply high-velocity abdominal thrusts directly over the liver margin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Active malignancy (especially with hepatic metastases) is a contraindication to aggressive lymphatic pump techniques and deep visceral manipulation over the tumor site due to theoretical risk of tumor cell dissemination and hemorrhage.<br>Distractor exclusion: Splenic/thoracic pumps and direct abdominal thrusts risk bleeding and tumor seeding.",
+      "secondOrderClue": "Active GI malignancy / liver metastases -> Avoid lymphatic pumps and deep visceral OMT over tumor.",
+      "phase1Pearl": "Mechanical compression of friable tumor vasculature or accelerated lymphatic flow risks hemorrhage and metastatic spread.",
+      "phase2Hallmark": "Hepatic metastases are hypervascular and friable beneath the right costal margin.",
+      "phase3Secret": "Use gentle, indirect cranial/cervical (OA/AA) or gentle rib-raising comfort techniques away from the tumor.",
+      "dossierBullets": {
+        "p1": [
+          "Active cancer = contraindication to lymphatic pump (relative/absolute per protocol)",
+          "Never apply deep visceral pressure over hepatic metastases"
+        ],
+        "p2": [
+          "Friable metastatic liver nodules on CT",
+          "Risk of capsular hemorrhage with direct RUQ pressure"
+        ],
+        "p3": [
+          "Defer lymphatic pumps and deep visceral OMT",
+          "Focus on gentle pain-relief positioning and respiratory comfort"
+        ]
+      }
+    },
+    {
+      "id": "GC1-08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Paraneoplastics & GI OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "CRC_Screening_Age",
+        "Palliative_Care",
+        "GI_OMT_Comfort"
+      ],
+      "shortAnswer": "Begin screening at age 45 (average risk) via colonoscopy, FIT, or stool DNA",
+      "stem": "A 46-year-old asymptomatic man with no family history of colon cancer or IBD asks when he should begin average-risk colorectal cancer screening. According to current USPSTF/ACS guidelines, what is the appropriate recommendation?",
+      "clue": "Average-risk CRC screening age was lowered from 50 to 45.",
+      "choices": [
+        "Begin average-risk screening at age 45 (e.g., colonoscopy q10y or annual FIT)",
+        "Wait until age 55 because he has no family history",
+        "Screen with annual serum CEA and abdominal ultrasound"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Average-risk colorectal cancer screening begins at age 45 (and continues through age 75) using colonoscopy every 10 years, annual FIT, or stool DNA testing.<br>Distractor exclusion: Waiting until age 55 misses early-onset adenomas; serum CEA and abdominal ultrasound are never used for CRC screening.",
+      "secondOrderClue": "Average-risk CRC screening = Age 45–75 (colonoscopy q10y or annual FIT).",
+      "phase1Pearl": "Removing premalignant adenomatous polyps during colonoscopy interrupts the adenoma-carcinoma sequence.",
+      "phase2Hallmark": "Polypectomy prevents progression of tubular/villous adenomas to invasive carcinoma.",
+      "phase3Secret": "Initiate screening at age 45 (or age 40 / 10 years earlier than youngest affected 1st-degree relative if family history).",
+      "dossierBullets": {
+        "p1": [
+          "Average risk: age 45–75",
+          "1st-degree relative <60y: start at age 40 or 10y younger than relative"
+        ],
+        "p2": [
+          "Adenomatous polyps detected and removed before invasion",
+          "Negative FIT requires annual repeat"
+        ],
+        "p3": [
+          "Colonoscopy q10y is gold standard",
+          "Never use CEA for primary screening"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

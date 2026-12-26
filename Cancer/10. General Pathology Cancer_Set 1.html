@@ -1,0 +1,2637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>10. General Pathology Cancer — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  "config": {
+    "title": "10. General Pathology Cancer — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-1 // Interactive XR Raid",
+    "lectureTag": "Block_10_General_Pathology_Cancer_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": {
+    "cat_1": "Hallmarks & Carcinogenesis",
+    "cat_2": "IHC, Staging & Markers",
+    "cat_3": "Chemo Toxicities & OMT"
+  },
+  "themes": {
+    "1": {
+      "title": "LO 1: Hallmarks of Cancer & Checkpoints",
+      "accent": "#38bdf8",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "2": {
+      "title": "LO 2: Oncogenes vs Tumor Suppressors",
+      "accent": "#a78bfa",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "3": {
+      "title": "LO 3: Invasion, Metastasis & Angiogenesis",
+      "accent": "#34d399",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "4": {
+      "title": "LO 4: Chemical, Radiation & Viral Carcinogenesis",
+      "accent": "#fb923c",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "5": {
+      "title": "LO 5: Nomenclature, Grading/Staging & IHC",
+      "accent": "#facc15",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "6": {
+      "title": "LO 6: Tumor Markers & Hereditary Syndromes",
+      "accent": "#f472b6",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "7": {
+      "title": "LO 7: Paraneoplastic Syndromes & Cachexia",
+      "accent": "#f87171",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    },
+    "8": {
+      "title": "LO 8: Chemo Toxicities, Antidotes & OMT Safety",
+      "accent": "#60a5fa",
+      "railColor": "#34a88f",
+      "bg": "#0b131e"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "HALLMARKS_CHECKPOINTS",
+      "entity": "Hallmarks of Cancer & Cell-Cycle Checkpoints",
+      "badgeMeta": "LO 1 // Cell Cycle & Survival",
+      "etiology": "TP53 (Li-Fraumeni), RB1 (13q14), p16/CDKN2A, TERT (telomerase), BCL-2, Warburg effect.",
+      "pathogenesis": "Loss of G1/S arrest (p53->p21->CDK/Rb) allows damaged DNA replication; aerobic glycolysis (Warburg) fuels biosynthesis.",
+      "hallmarks": "High Ki-67, atypical tripolar mitoses, nuclear pleomorphism, hyperchromasia, FDG-PET avidity.",
+      "clinical": "Multiple primary cancers at young age (Li-Fraumeni SBLA); hypermetabolic PET-CT lesions.",
+      "management": "Avoid ionizing radiation in Li-Fraumeni (TP53); use FDG-PET for staging; target BCL-2 (venetoclax)."
+    },
+    {
+      "lo": 2,
+      "tag": "ONCOGENES_TSG",
+      "entity": "Oncogenes vs Tumor Suppressors & Signaling",
+      "badgeMeta": "LO 2 // Molecular Drivers",
+      "etiology": "Oncogenes (1-hit gain-of-function: RAS, BRAF, HER2, MYC, RET, ABL); TSGs (2-hit loss-of-function: APC, VHL, PTEN, RB1).",
+      "pathogenesis": "RAS GTPase loss keeps Ras-GTP active; BRAF V600E drives MAPK; APC loss stabilizes β-catenin.",
+      "hallmarks": "Ki-67 proliferation; IHC overexpression (HER2 3+) or nuclear loss (Rb, p53 null, MMR).",
+      "clinical": "Targeted resistance (KRAS mutation causes cetuximab resistance in CRC; RET in MEN2; HER2 in breast/gastric).",
+      "management": "Test KRAS/NRAS/BRAF before anti-EGFR (cetuximab); use trastuzumab (HER2), imatinib (ABL/KIT), vemurafenib (BRAF)."
+    },
+    {
+      "lo": 3,
+      "tag": "INVASION_METASTASIS",
+      "entity": "Invasion, Metastasis Cascade & Angiogenesis",
+      "badgeMeta": "LO 3 // Metastatic Cascade",
+      "etiology": "E-cadherin downregulation (EMT) -> MMP collagenase IV basement membrane degradation -> laminin/fibronectin migration -> VEGF.",
+      "pathogenesis": "Tumor cells detach, breach basement membrane, intravasate, evade NK/shear stress in platelet cloaks, and extravasate.",
+      "hallmarks": "Lymphovascular invasion, loss of E-cadherin IHC, VEGF-driven neovascularity.",
+      "clinical": "Carcinomas spread lymphatically first (except RCC, HCC, follicular thyroid, choriocarcinoma); sarcomas spread hematogenously.",
+      "management": "Sentinel lymph node biopsy (SLNB) for breast/melanoma; bevacizumab (anti-VEGF) blocks angiogenesis."
+    },
+    {
+      "lo": 4,
+      "tag": "CARCINOGENESIS",
+      "entity": "Chemical, Radiation & Viral Carcinogenesis",
+      "badgeMeta": "LO 4 // Etiologic Agents",
+      "etiology": "Aflatoxin B1 (HCC), vinyl chloride (angiosarcoma), naphthylamine (bladder), asbestos/radon (lung), UV-B, HPV/EBV/HBV/HCV/HTLV-1/HHV-8.",
+      "pathogenesis": "Direct mutagens form DNA adducts (aflatoxin TP53 249, UV-B pyrimidine dimers) or ROS; oncoviruses inactivate p53/Rb.",
+      "hallmarks": "Keratinizing SCC (arsenic/UV), CD31+ angiosarcoma, ferruginous bodies (asbestos), koilocytes (HPV).",
+      "clinical": "Occupational bladder/liver/lung cancers; xeroderma pigmentosum skin cancers in childhood.",
+      "management": "Strict sun protection in XP; screen exposed workers; vaccinate against HBV and HPV."
+    },
+    {
+      "lo": 5,
+      "tag": "NOMENCLATURE_IHC",
+      "entity": "Nomenclature, Dysplasia, Grading/Staging & IHC",
+      "badgeMeta": "LO 5 // Diagnostic Pathology",
+      "etiology": "Epithelial (carcinoma) vs mesenchymal (sarcoma); malignant '-oma' exceptions (lymphoma, melanoma, seminoma, mesothelioma).",
+      "pathogenesis": "Metaplasia -> dysplasia -> carcinoma in situ (intact BM) -> invasive carcinoma (breached BM).",
+      "hallmarks": "IHC: Cytokeratin (carcinoma), Vimentin (mesenchymal), Desmin (muscle), S-100 (melanoma/neural), GFAP (glia), CD45 (WBC).",
+      "clinical": "Stage (TNM) is #1 prognostic factor (far more important than histologic grade).",
+      "management": "Always biopsy for IHC lineage + TNM stage with CT/PET before initiating systemic therapy."
+    },
+    {
+      "lo": 6,
+      "tag": "MARKERS_SYNDROMES",
+      "entity": "Tumor Markers & Hereditary Cancer Syndromes",
+      "badgeMeta": "LO 6 // Markers & Genetics",
+      "etiology": "Markers: PSA, CA-125, CEA, AFP, β-hCG, Calcitonin. Syndromes: Lynch, FAP, Li-Fraumeni, Cowden, Peutz-Jeghers.",
+      "pathogenesis": "Oncofetal/lineage proteins re-expressed in neoplasia; germline TSG/DNA-repair mutations accelerate two-hit tumorigenesis.",
+      "hallmarks": "MSI-H (Lynch), >100 adenomas (FAP), mucocutaneous hamartomas (Cowden PTEN), pigmented lips (Peutz-Jeghers STK11).",
+      "clinical": "Early-onset or multiple primary cancers in families; rising CEA post-colectomy.",
+      "management": "Use CEA/CA-125/AFP to monitor recurrence/response (NOT general screening); genetic counseling + high-risk surveillance."
+    },
+    {
+      "lo": 7,
+      "tag": "PARANEOPLASTIC",
+      "entity": "Systemic Paraneoplastic Syndromes & Cachexia",
+      "badgeMeta": "LO 7 // Systemic Effects",
+      "etiology": "PTHrP (SCC), SIADH/ACTH (SCLC), EPO (RCC/HCC), LEMS/anti-Hu (SCLC), Trousseau (pancreas), TNF-α cachexia.",
+      "pathogenesis": "Ectopic hormones, molecular mimicry autoantibodies, tissue factor hypercoagulability, cytokine proteolysis.",
+      "hallmarks": "Hypercalcemia + ↓ PTH; hyponatremia + ↑ urine Osm; migratory superficial thrombophlebitis.",
+      "clinical": "Neurologic, endocrine, mucocutaneous (Leser-Trélat, acanthosis nigricans), or thrombotic clues preceding cancer.",
+      "management": "Treat underlying tumor; acute hypercalcemia -> NS + calcitonin + zoledronate; Trousseau -> LMWH (not warfarin!)."
+    },
+    {
+      "lo": 8,
+      "tag": "CHEMO_TOX_OMT",
+      "entity": "Chemo Toxicities, Antidotes & General OMT Safety",
+      "badgeMeta": "LO 8 // Therapeutics & Safety",
+      "etiology": "Cyclophosphamide (acrolein), doxorubicin (ROS), cisplatin (renal/CN VIII), vincristine (tubulin), bleomycin (lung), MTX (DHFR).",
+      "pathogenesis": "Alkylators/platinums cross-link DNA; anthracyclines inhibit Topo II + make ROS; vinca alkaloids block microtubule polymerization.",
+      "hallmarks": "Hemorrhagic cystitis, dilated cardiomyopathy, stocking-glove neuropathy, pulmonary fibrosis.",
+      "clinical": "Hematuria on cyclophosphamide; dyspnea/edema on doxorubicin; peripheral neuropathy on vincristine.",
+      "management": "Mesna (cyclophosphamide/ifosfamide), dexrazoxane (doxorubicin), leucovorin (MTX), saline+amifostine (cisplatin); defer HVLA/pumps in active/bone-met cancer."
+    }
+  ],
+  "questions": [
+    {
+      "id": "GPC10-01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Hallmarks of Cancer & Checkpoints",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Li_Fraumeni",
+        "TP53_Germline",
+        "SBLA_Syndrome"
+      ],
+      "shortAnswer": "Li-Fraumeni syndrome (germline TP53 mutation)",
+      "stem": "A 27-year-old woman is diagnosed with triple-positive invasive breast cancer. Her brother died of an osteosarcoma at age 16, her father had an adrenocortical carcinoma at age 38, and her aunt had acute leukemia. What is the unifying hereditary cancer syndrome?",
+      "clue": "Young Sarcoma + Breast + Leukemia + Adrenocortical carcinoma (SBLA) = germline TP53.",
+      "choices": [
+        "Li-Fraumeni syndrome (germline TP53 mutation)",
+        "Lynch syndrome (mismatch repair defect)",
+        "Cowden syndrome (PTEN mutation)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Li-Fraumeni syndrome is an autosomal dominant disorder caused by germline TP53 mutations, classically presenting with early-onset Sarcomas, Breast cancer, Leukemia/Brain tumors, and Adrenocortical carcinomas (SBLA).<br>Distractor exclusion: Lynch syndrome causes colon/endometrial/ovarian cancers; Cowden syndrome causes trichilemmomas and breast/thyroid/endometrial cancers without childhood sarcomas/ACC.",
+      "secondOrderClue": "Sarcoma + Breast + Leukemia/Brain + Adrenal (SBLA) in young family = Li-Fraumeni (germline TP53).",
+      "phase1Pearl": "p53 ('guardian of the genome') induces p21 (CDK inhibitor -> Rb arrest) and BAX/PUMA (apoptosis) upon DNA damage.",
+      "phase2Hallmark": "High nuclear grade, pleomorphism, and aberrant diffuse nuclear or completely null p53 IHC.",
+      "phase3Secret": "Screen with annual whole-body + brain + breast MRI (Toronto protocol) and AVOID ionizing radiation/X-rays whenever possible.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal dominant germline TP53 (17p13)",
+          "SBLA: Sarcoma, Breast, Leukemia/Brain, Adrenocortical",
+          "p53 induces p21 (arrest) and BAX (apoptosis)"
+        ],
+        "p2": [
+          "Aberrant p53 IHC (diffuse strong or complete null)",
+          "Multiple early-onset primary tumors",
+          "High mitotic activity + genomic instability"
+        ],
+        "p3": [
+          "Annual whole-body MRI + breast MRI",
+          "Strictly minimize CT/X-ray/therapeutic radiation",
+          "Genetic counseling for relatives"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Genetics",
+          "name": "Germline Panel",
+          "value": "TP53 pathogenic variant",
+          "ref": "Wild-type",
+          "status": "high"
+        },
+        {
+          "category": "Pathology",
+          "name": "p53 IHC",
+          "value": "Diffuse nuclear overexpression",
+          "ref": "Focal wild-type",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Hallmarks of Cancer & Checkpoints",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Warburg_Effect",
+        "Aerobic_Glycolysis",
+        "FDG_PET"
+      ],
+      "shortAnswer": "Warburg effect (aerobic glycolysis with upregulated GLUT1 glucose uptake)",
+      "stem": "A patient with a 3.2 cm spiculated lung mass undergoes an 18F-FDG PET-CT scan, which shows intense glucose uptake (SUVmax 14.2) in the primary tumor and two mediastinal lymph nodes despite adequate tissue oxygenation. Which metabolic hallmark of cancer explains this imaging finding?",
+      "clue": "Cancer cells shift to rapid glycolysis even when O2 is plentiful, pulling in huge amounts of glucose.",
+      "choices": [
+        "Warburg effect (aerobic glycolysis with upregulated GLUT transporters)",
+        "Oxidative phosphorylation dominance with suppressed glucose uptake",
+        "Ketogenesis inside tumor peroxisomes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The Warburg effect is the shift of cancer cells to aerobic glycolysis (converting glucose to lactate even in the presence of oxygen) to generate biosynthetic intermediates (nucleotides, lipids, NADPH); this demands massive GLUT1-mediated glucose uptake, which 18F-FDG PET detects.<br>Distractor exclusion: Oxidative phosphorylation produces 36–38 ATP/glucose and needs far less glucose; peroxisomal ketogenesis does not drive FDG-PET avidity.",
+      "secondOrderClue": "18F-FDG PET avidity = Warburg effect (aerobic glycolysis + ↑ GLUT1 glucose uptake for biomass synthesis).",
+      "phase1Pearl": "Aerobic glycolysis yields only 2 ATP/glucose, but rapidly supplies ribose-5-P (HMP shunt), NADPH, and acetyl-CoA.",
+      "phase2Hallmark": "18F-FDG is phosphorylated by hexokinase to FDG-6-phosphate, trapping it inside hypermetabolic tumor cells.",
+      "phase3Secret": "Use FDG-PET/CT for staging and response assessment (remember active infection/granulomas also take up FDG!).",
+      "dossierBullets": {
+        "p1": [
+          "Warburg effect = glycolysis despite adequate O2",
+          "Supports rapid nucleotide/lipid/amino acid synthesis",
+          "Basis of 18F-FDG PET-CT imaging"
+        ],
+        "p2": [
+          "High SUVmax on 18F-FDG PET-CT",
+          "Upregulated GLUT1 and hexokinase II",
+          "Note: granulomas/abscesses also FDG-avid"
+        ],
+        "p3": [
+          "Stage lung/lymphoma/esophageal cancers with PET-CT",
+          "Avoid PET-CT for brain mets (high normal brain glucose)",
+          "Confirm FDG-avid nodes by biopsy before excluding cure"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Hallmarks of Cancer & Checkpoints",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Rb_Checkpoint",
+        "G1_S_Transition",
+        "CDK_Phosphorylation"
+      ],
+      "shortAnswer": "Hypophosphorylated Rb binds and sequesters E2F; CDK4/6-Cyclin D phosphorylation releases E2F to drive S-phase entry",
+      "stem": "During normal cell-cycle regulation at the G1/S restriction point, how does the retinoblastoma (Rb) protein prevent inappropriate DNA replication, and how do growth signals overcome this block?",
+      "clue": "Active Rb is hypo-phosphorylated and holds E2F hostage; Cyclin D-CDK4/6 phosphorylates Rb to release E2F.",
+      "choices": [
+        "Hypophosphorylated Rb sequesters E2F; Cyclin D-CDK4/6 phosphorylates Rb to release E2F for S-phase transcription",
+        "Hyperphosphorylated Rb degrades p53 via MDM2",
+        "Rb directly methylates telomeric TTAGGG repeats"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In G1, active hypophosphorylated Rb binds and inhibits the E2F transcription factor; mitogenic signals activate Cyclin D–CDK4/6 to hyperphosphorylate Rb, releasing E2F to transcribe S-phase DNA-synthesis genes.<br>Distractor exclusion: MDM2 degrades p53 (not Rb); telomerase (TERT) maintains TTAGGG repeats.",
+      "secondOrderClue": "Active hypophosphorylated Rb binds E2F (G1 arrest); Cyclin D-CDK4/6 phosphorylates Rb -> releases E2F -> S-phase.",
+      "phase1Pearl": "p16 (CDKN2A) inhibits CDK4/6 to keep Rb active; loss of p16, amplification of Cyclin D1, or Rb loss all bypass G1/S.",
+      "phase2Hallmark": "High Ki-67 nuclear staining reflects cells actively cycling (G1, S, G2, M) rather than G0.",
+      "phase3Secret": "CDK4/6 inhibitors (palbociclib, ribociclib, abemaciclib) block Rb phosphorylation and arrest ER+ breast cancer in G1.",
+      "dossierBullets": {
+        "p1": [
+          "p53 -> p21 -> inhibits CDK4/6 -> Rb stays active",
+          "p16 (CDKN2A) inhibits CDK4/6 directly",
+          "HPV E7 and Rb mutations both free E2F"
+        ],
+        "p2": [
+          "Loss of Rb or p16 nuclear IHC",
+          "High Ki-67 proliferation index",
+          "Cyclin D1 overexpression in mantle cell/breast CA"
+        ],
+        "p3": [
+          "Palbociclib/ribociclib (CDK4/6i) + AI in ER+ breast CA",
+          "Monitor ANC on CDK4/6 inhibitors (neutropenia)",
+          "Requires intact Rb to work"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Hallmarks of Cancer & Checkpoints",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Telomerase_TERT",
+        "Replicative_Immortality",
+        "Hayflick_Limit"
+      ],
+      "shortAnswer": "Reactivation of telomerase (TERT) adds TTAGGG repeats to chromosome ends, bypassing senescence",
+      "stem": "Normal somatic cells undergo progressive telomere shortening with each division until reaching the Hayflick limit (senescence). How do >85% of malignant tumors achieve limitless replicative potential?",
+      "clue": "An RNA-dependent DNA polymerase (reverse transcriptase) restores chromosome 3' overhangs.",
+      "choices": [
+        "Upregulation of telomerase (TERT) to add TTAGGG hexamer repeats to chromosome ends",
+        "Deletion of all centromeric kinetochores",
+        "Activation of caspase-3 and caspase-9"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Most cancers reactivate telomerase (TERT, a reverse transcriptase carrying an RNA template) to add 5'-TTAGGG-3' repeats onto telomeres, preventing senescence and crisis to confer replicative immortality.<br>Distractor exclusion: Centromere deletion causes aneuploidy/death; caspases execute apoptosis.",
+      "secondOrderClue": "Replicative immortality in >85% of cancers = telomerase (TERT) reactivation adding TTAGGG repeats.",
+      "phase1Pearl": "Normal somatic cells lack telomerase; TERT promoter mutations are common in melanoma, GBM, and bladder cancer.",
+      "phase2Hallmark": "Absence of senescent/apoptotic arrest despite dozens of cell divisions.",
+      "phase3Secret": "TERT promoter mutations serve as diagnostic/prognostic biomarkers (e.g., thyroid, bladder, glioma).",
+      "dossierBullets": {
+        "p1": [
+          "Telomerase = reverse transcriptase (RNA template)",
+          "Adds 5'-TTAGGG-3' repeats to 3' telomere ends",
+          "Normal stem/germ cells also express telomerase"
+        ],
+        "p2": [
+          "TERT promoter mutation on NGS",
+          "High telomerase enzymatic activity",
+          "Avoidance of senescence/M1 crisis"
+        ],
+        "p3": [
+          "Diagnostic urine/tissue biomarker in bladder/glioma",
+          "Target of experimental telomerase inhibitors",
+          "Distinguish from ALT (alternative lengthening) in sarcomas"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Hallmarks of Cancer & Checkpoints",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "BCL2_Venetoclax",
+        "Intrinsic_Apoptosis",
+        "Cytochrome_C"
+      ],
+      "shortAnswer": "Venetoclax (selective BCL-2 inhibitor) restores intrinsic mitochondrial apoptosis",
+      "stem": "A 68-year-old man with relapsed CLL (with del(17p) / TP53 loss, which makes conventional DNA-damaging chemo ineffective) is started on a targeted oral agent that directly binds BCL-2, freeing pro-apoptotic BAX/BAK to permeabilize mitochondria. Which drug is this, and what acute emergency must be prevented during ramp-up?",
+      "clue": "Direct BCL-2 inhibitor -> massive rapid apoptosis in CLL -> tumor lysis syndrome!",
+      "choices": [
+        "Venetoclax; prevent tumor lysis syndrome (TLS) with slow weekly dose ramp-up, hydration, and allopurinol/rasburicase",
+        "Imatinib; prevent pulmonary fibrosis",
+        "Tamoxifen; prevent endometrial hyperplasia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Venetoclax selectively inhibits anti-apoptotic BCL-2, liberating BAX/BAK to trigger cytochrome c release and caspase-9/3 apoptosis even when TP53 is mutated; because it kills CLL cells so rapidly, it requires a 5-week dose ramp-up and aggressive TLS prophylaxis.<br>Distractor exclusion: Imatinib inhibits BCR-ABL1; tamoxifen is a SERM.",
+      "secondOrderClue": "Venetoclax = BCL-2 inhibitor (works even in TP53-deleted CLL!) -> high TLS risk -> slow ramp-up + fluids/allopurinol.",
+      "phase1Pearl": "BCL-2 normally sequesters pro-apoptotic BH3-only/BAX/BAK proteins at the outer mitochondrial membrane.",
+      "phase2Hallmark": "Rapid clearance of peripheral blood lymphocytes and bulky nodes via apoptosis (not necrosis).",
+      "phase3Secret": "Follow strict 5-week venetoclax ramp-up schedule with IV/PO hydration, allopurinol, and serial TLS labs (K+, PO4, uric acid, Ca2+).",
+      "dossierBullets": {
+        "p1": [
+          "BCL-2 blocks cytochrome c release from mitochondria",
+          "Venetoclax bypasses p53 (effective in del(17p) CLL)",
+          "Extrinsic apoptosis = FasL/TNF -> Caspase-8"
+        ],
+        "p2": [
+          "del(17p) / TP53 mutation on FISH",
+          "High baseline WBC / bulky nodes -> high TLS risk",
+          "Rapid drop in lymphocyte count"
+        ],
+        "p3": [
+          "5-week dose ramp-up + hydration + allopurinol",
+          "Monitor TLS labs at 6-8h and 24h post-dose",
+          "Check CYP3A4 interactions (reduce dose with azoles)"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Hallmarks of Cancer & Checkpoints",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Autophagy_Apoptosis",
+        "Caspase_3_Executioner",
+        "Necrosis_Vs_Apoptosis"
+      ],
+      "shortAnswer": "Apoptosis (cell shrinkage, chromatin condensation, caspase-3 cleavage, NO inflammation) vs Necrosis (swelling, membrane rupture, inflammation)",
+      "stem": "On histologic review of a tumor biopsy, the pathologist notes scattered single cells with eosinophilic cytoplasm, pyknotic/fragmented nuclei, and intact cell membranes being phagocytosed by macrophages WITHOUT surrounding neutrophils, adjacent to a separate large geographic zone of cell swelling, membrane lysis, and neutrophilic inflammation. Which two forms of cell death are shown?",
+      "clue": "Single-cell ATP-dependent shrinkage with zero inflammation vs ATP-depleted membrane rupture with neutrophils.",
+      "choices": [
+        "Apoptosis (single-cell shrinkage, no inflammation) and coagulative necrosis (membrane rupture, inflammation)",
+        "Ferroptosis and pyroptosis only",
+        "Caseous necrosis and dry gangrene"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Apoptosis is ATP-dependent, caspase-mediated programmed cell death of single cells with chromatin condensation, apoptotic bodies, and NO inflammatory infiltrate; necrosis involves ATP depletion, cellular swelling, membrane rupture, and acute neutrophilic inflammation.<br>Distractor exclusion: Pyroptosis is strongly inflammatory (IL-1β/IL-18); caseous necrosis is classic for TB granulomas.",
+      "secondOrderClue": "Apoptosis = single cell, intact membrane, NO inflammation (caspase-3); Necrosis = swelling, membrane rupture, inflammation.",
+      "phase1Pearl": "Apoptosis uses initiator caspases (8 extrinsic / 9 intrinsic) -> executioner caspases (3/6/7) -> endonucleases (180-bp DNA ladder).",
+      "phase2Hallmark": "Eosinophilic shrunken apoptotic bodies (e.g., Councilman bodies) vs geographic zones of ghost/lysed cells with neutrophils.",
+      "phase3Secret": "Note that rapid tumor necrosis (not apoptosis) drives elevated serum LDH and inflammatory B symptoms.",
+      "dossierBullets": {
+        "p1": [
+          "Apoptosis: ATP-dependent, 180-bp ladder, NO inflammation",
+          "Necrosis: ATP depletion, random DNA smear, inflammation",
+          "Macrophages recognize phosphatidylserine on apoptotic bodies"
+        ],
+        "p2": [
+          "Shrunken hypereosinophilic cells with pyknosis",
+          "Geographic necrosis with neutrophilic infiltrate",
+          "Elevated serum LDH from necrotic lysis"
+        ],
+        "p3": [
+          "Differentiate geographic tumor necrosis (aggressive)",
+          "Recognize apoptotic bodies on histology",
+          "Interpret high LDH as cell turnover/lysis"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Oncogenes vs Tumor Suppressors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "KRAS_Cetuximab",
+        "Anti_EGFR_Resistance",
+        "Colon_Cancer_Biomarker"
+      ],
+      "shortAnswer": "KRAS (or NRAS) activating mutation",
+      "stem": "A 61-year-old man with metastatic colorectal adenocarcinoma is being evaluated for cetuximab (an anti-EGFR monoclonal antibody). Molecular profiling of his tumor reveals a point mutation at codon 12 of a downstream G-protein that abolishes its intrinsic GTPase activity, rendering cetuximab ineffective. Which gene is mutated?",
+      "clue": "Downstream of EGFR: constitutively GTP-bound G-protein makes upstream EGFR blockade useless.",
+      "choices": [
+        "KRAS (downstream G-protein constitutively active)",
+        "BRCA1 (upstream DNA repair)",
+        "APC (Wnt pathway)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cetuximab and panitumumab block the extracellular EGFR receptor; however, if the tumor harbors a downstream KRAS or NRAS activating mutation (abolishing GTPase hydrolysis so Ras stays GTP-bound), RAF-MEK-ERK remains constitutively active regardless of EGFR blockade.<br>Distractor exclusion: BRCA1 is a DNA repair tumor suppressor; APC is part of the Wnt/β-catenin pathway rather than EGFR-MAPK.",
+      "secondOrderClue": "Mutant KRAS/NRAS = constitutive Ras-GTP -> resistance to anti-EGFR antibodies (cetuximab/panitumumab) in CRC!",
+      "phase1Pearl": "Oncogenic RAS mutations impair GAP-stimulated GTP -> GDP hydrolysis, locking Ras in its active GTP-bound state.",
+      "phase2Hallmark": "Moderately differentiated colonic adenocarcinoma; PCR/NGS shows KRAS codon 12/13 mutation.",
+      "phase3Secret": "Always test RAS (KRAS/NRAS) and BRAF before prescribing cetuximab/panitumumab; use bevacizumab (anti-VEGF) instead if RAS-mutant.",
+      "dossierBullets": {
+        "p1": [
+          "Ras is a monomeric G-protein downstream of RTKs",
+          "Gain-of-function (1 hit) = proto-oncogene -> oncogene",
+          "Wild-type KRAS/NRAS required for cetuximab efficacy"
+        ],
+        "p2": [
+          "KRAS codon 12/13 mutation on NGS",
+          "Infiltrating colonic adenocarcinoma glands",
+          "Resistance to EGFR blockade"
+        ],
+        "p3": [
+          "Test KRAS, NRAS, BRAF, MSI on all metastatic CRC",
+          "Withhold cetuximab/panitumumab if KRAS/NRAS mutated",
+          "Use FOLFOX/FOLFIRI + bevacizumab instead"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Molecular",
+          "name": "KRAS / NRAS NGS",
+          "value": "KRAS G12D Mutated",
+          "ref": "Wild-type",
+          "status": "high"
+        },
+        {
+          "category": "Tumor Markers",
+          "name": "Serum CEA",
+          "value": "88 ng/mL",
+          "ref": "<3.0 ng/mL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Oncogenes vs Tumor Suppressors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "MYC_Translocations",
+        "Transcription_Factor",
+        "Burkitt_Neuroblastoma"
+      ],
+      "shortAnswer": "Nuclear transcription factors (c-MYC, N-MYC, L-MYC)",
+      "stem": "A pathologist reviews three aggressive tumors: Burkitt lymphoma (t(8;14)), pediatric neuroblastoma with >20 gene copies on FISH, and small cell lung carcinoma with gene amplification. All three share overactivity of which functional class of proto-oncogenes?",
+      "clue": "c-MYC (Burkitt), N-MYC (Neuroblastoma), L-MYC (Lung SCLC) all regulate transcription in the nucleus.",
+      "choices": [
+        "Nuclear transcription factors (MYC family)",
+        "Cell-surface receptor tyrosine kinases",
+        "Anti-apoptotic mitochondrial membrane proteins"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The MYC family (c-MYC in Burkitt lymphoma, N-MYC in neuroblastoma, L-MYC in SCLC) encodes nuclear transcription factors that drive expression of cyclins, ribosomal biogenesis, and Warburg metabolic genes.<br>Distractor exclusion: RTKs (HER2, RET, EGFR) sit at the plasma membrane; BCL-2 sits at the mitochondrial membrane.",
+      "secondOrderClue": "MYC family = nuclear transcription factors (c-MYC Burkitt, N-MYC Neuroblastoma, L-MYC SCLC).",
+      "phase1Pearl": "MYC amplification/translocation bypasses normal growth factor dependence by directly transcribing proliferation genes.",
+      "phase2Hallmark": "High-grade small round blue cells with high mitotic index and 'starry-sky' or Homer-Wright patterns.",
+      "phase3Secret": "Recognize N-MYC amplification as high-risk in neuroblastoma and c-MYC as high TLS risk in Burkitt/double-hit DLBCL.",
+      "dossierBullets": {
+        "p1": [
+          "c-MYC: Burkitt t(8;14); N-MYC: Neuroblastoma; L-MYC: SCLC",
+          "MYC = nuclear transcription factor",
+          "Double-hit DLBCL (MYC + BCL2) has poor prognosis"
+        ],
+        "p2": [
+          "FISH showing t(8;14) or MYCN amplification",
+          "High Ki-67 proliferation index",
+          "Nuclear MYC overexpression on IHC"
+        ],
+        "p3": [
+          "Aggressive chemo + TLS prophylaxis for c-MYC Burkitt",
+          "High-risk multimodal tx for N-MYC neuroblastoma",
+          "Check MYC/BCL2 FISH in all DLBCL"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Oncogenes vs Tumor Suppressors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "One_Hit_Vs_Two_Hit",
+        "Dominant_Vs_Recessive",
+        "Knudson_Model"
+      ],
+      "shortAnswer": "Proto-oncogenes act dominantly (1 activating hit suffices); tumor suppressors act recessively at the cellular level (2 hits required)",
+      "stem": "Why can a single somatic point mutation in BRAF or KRAS initiate neoplasia, whereas a patient with familial adenomatous polyposis (FAP) who inherits a mutated APC allele must still acquire a second somatic hit in colonic epithelial cells before adenomas form?",
+      "clue": "Contrast gain-of-function (gas pedal stuck) vs loss-of-function (two brake lines must both be cut).",
+      "choices": [
+        "Oncogenes require only 1 activating mutation (dominant); tumor suppressors require loss of both alleles (2-hit recessive at cellular level)",
+        "Tumor suppressors require 1 hit; oncogenes require 4 hits",
+        "APC mutations only affect mitochondrial DNA"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Oncogenes (BRAF, KRAS, RET) are gain-of-function mutations where one mutant allele suffices to drive proliferation (dominant); tumor suppressors (APC, RB1, TP53, VHL) are loss-of-function, so one remaining wild-type allele maintains normal braking until a 'second hit' (deletion, mutation, or promoter hypermethylation) knocks it out.<br>Distractor exclusion: Tumor suppressors require two hits at the cellular level (though predisposition is inherited as autosomal dominant).",
+      "secondOrderClue": "Oncogene = 1 hit (gain-of-function, dominant); Tumor Suppressor = 2 hits (loss-of-function, recessive at cell level).",
+      "phase1Pearl": "Even though FAP/RB1/Li-Fraumeni follow autosomal dominant pedigree inheritance, tumorigenesis at the cellular level is recessive (requires LOH).",
+      "phase2Hallmark": "Loss of heterozygosity (LOH) on molecular testing; hundreds of tubular adenomas in FAP.",
+      "phase3Secret": "Explain autosomal dominant cancer predisposition + 50% offspring risk in genetic counseling.",
+      "dossierBullets": {
+        "p1": [
+          "Oncogene = 1 hit (gas pedal stuck)",
+          "TSG = 2 hits (both brake alleles lost)",
+          "Dominant-negative TP53 mutants can poison wild-type tetramers"
+        ],
+        "p2": [
+          "Loss of heterozygosity (LOH) in tumor tissue",
+          "Absence of TSG protein on IHC",
+          "Hundreds of colonic adenomas in FAP"
+        ],
+        "p3": [
+          "Prophylactic colectomy in FAP",
+          "Predictive genetic testing for at-risk relatives",
+          "Early surveillance for germline TSG carriers"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Oncogenes vs Tumor Suppressors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "APC_Beta_Catenin",
+        "Wnt_Pathway",
+        "FAP_Gardner"
+      ],
+      "shortAnswer": "Loss of APC prevents β-catenin degradation, allowing β-catenin to enter the nucleus and activate MYC/Cyclin D1 transcription",
+      "stem": "A 19-year-old man with >500 colonic adenomatous polyps and a mandibular osteoma carries a germline APC mutation. At the molecular level, how does biallelic loss of APC drive colonic epithelial proliferation?",
+      "clue": "APC is part of the cytoplasmic destruction complex that tags β-catenin for proteasomal degradation.",
+      "choices": [
+        "APC loss prevents phosphorylation/degradation of β-catenin, causing nuclear β-catenin accumulation and MYC/Cyclin D1 transcription",
+        "APC loss activates intrinsic caspase-9 apoptosis",
+        "APC directly phosphorylates EGFR"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: APC forms a destruction complex (with Axin and GSK-3β) that tags β-catenin for ubiquitination; biallelic APC loss allows β-catenin to accumulate and translocate to the nucleus, activating TCF/LEF transcription of c-MYC and Cyclin D1.<br>Distractor exclusion: APC loss inhibits (not activates) apoptosis and acts via Wnt/β-catenin rather than EGFR.",
+      "secondOrderClue": "APC loss -> β-catenin accumulates in nucleus -> activates c-MYC & Cyclin D1 -> FAP polyps -> 100% CRC risk.",
+      "phase1Pearl": "APC loss is the earliest initiating event in both FAP and ~80% of sporadic colorectal adenomas.",
+      "phase2Hallmark": "Nuclear β-catenin staining on IHC; tubular/villous adenomas + mandibular osteomas/CHRPE (Gardner) or medulloblastoma/GBM (Turcot).",
+      "phase3Secret": "Perform annual flexible sigmoidoscopy/colonoscopy starting age 10–12 -> prophylactic colectomy.",
+      "dossierBullets": {
+        "p1": [
+          "APC = gatekeeper of colonic mucosa (5q21)",
+          "Gardner = FAP + osteomas + desmoids + epidermoid cysts",
+          "Turcot = FAP/Lynch + CNS tumors"
+        ],
+        "p2": [
+          "Nuclear β-catenin positivity on IHC",
+          ">100 adenomatous polyps on colonoscopy",
+          "Mandibular osteomas / CHRPE retinal lesions"
+        ],
+        "p3": [
+          "Prophylactic total colectomy (near 100% CRC risk by 40)",
+          "Upper endoscopy (EGD) for duodenal/ampullary polyps",
+          "NSAIDs (sulindac/celecoxib) can reduce polyp burden"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Oncogenes vs Tumor Suppressors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "BRAF_V600E_Targeted",
+        "Vemurafenib_MEK",
+        "Paradoxical_SCC"
+      ],
+      "shortAnswer": "Combine a BRAF inhibitor (dabrafenib) with a MEK inhibitor (trametinib) to improve survival and prevent paradoxical keratoacanthoma/SCC",
+      "stem": "A 53-year-old man with metastatic BRAF V600E-positive melanoma is started on targeted therapy. Why is a MEK inhibitor (trametinib) routinely combined with a BRAF inhibitor (dabrafenib) rather than using BRAF inhibitor monotherapy?",
+      "clue": "BRAF monotherapy paradoxically activates wild-type CRAF/MEK in sun-damaged keratinocytes, causing new skin cancers and rapid resistance.",
+      "choices": [
+        "Combining BRAF + MEK inhibition delays MAPK pathway resistance and prevents paradoxical cutaneous SCC/keratoacanthomas",
+        "MEK inhibitors prevent BRAF-induced hemorrhagic cystitis",
+        "BRAF inhibitors require MEK inhibitors to cross the stomach"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: BRAF inhibitor monotherapy induces paradoxical RAF dimerization and MAPK hyperactivation in RAS-mutant/sun-damaged keratinocytes (causing eruptive keratoacanthomas/SCC) and allows rapid MEK reactivation in melanoma; dual BRAF + MEK inhibition blocks both.<br>Distractor exclusion: BRAF inhibitors do not cause hemorrhagic cystitis or require MEK for GI absorption.",
+      "secondOrderClue": "BRAF V600E melanoma = Dabrafenib + Trametinib (BRAF + MEK) -> delays resistance & prevents paradoxical skin SCC!",
+      "phase1Pearl": "In wild-type BRAF cells with upstream Ras activation, BRAF inhibitors induce BRAF-CRAF heterodimers that hyperactivate MEK.",
+      "phase2Hallmark": "Eruptive keratoacanthomas/squamous cell carcinomas on sun-exposed skin during monotherapy.",
+      "phase3Secret": "Monitor skin exams regularly and check baseline/serial LVEF/pyrexia on dabrafenib + trametinib.",
+      "dossierBullets": {
+        "p1": [
+          "BRAF V600E present in ~50% of melanomas & 100% hairy cell",
+          "BRAF alone -> paradoxical MAPK activation in skin -> SCC",
+          "Dual BRAF + MEK improves PFS/OS and cuts SCC risk"
+        ],
+        "p2": [
+          "BRAF V600E PCR/NGS positive",
+          "S-100+, HMB-45+ metastatic melanoma",
+          "Check for pyrexia/uveitis/LVEF drop"
+        ],
+        "p3": [
+          "Give dual BRAF + MEK inhibitor (or anti-PD-1)",
+          "Regular dermatologic skin checks",
+          "Test BRAF V600E before starting"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Oncogenes vs Tumor Suppressors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "BCR_ABL_Resistance",
+        "T315I_Ponatinib",
+        "Imatinib_Mechanism"
+      ],
+      "shortAnswer": "Ponatinib (third-generation TKI active against the T315I 'gatekeeper' mutation)",
+      "stem": "A 49-year-old man with CML who initially achieved major molecular response on imatinib develops rising BCR-ABL1 transcript levels and recurrent leukocytosis. ABL kinase domain sequencing reveals a T315I ('gatekeeper') point mutation. Which TKI overcomes this specific resistance mutation?",
+      "clue": "First- and second-generation TKIs (imatinib, dasatinib, nilotinib) are all blocked by the bulky T315I isoleucine substitution.",
+      "choices": [
+        "Ponatinib (or asciminib)",
+        "Increase imatinib dose to 2,000 mg/day",
+        "Switch to dasatinib"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The BCR-ABL1 T315I 'gatekeeper' mutation replaces threonine with bulky isoleucine, sterically blocking binding of imatinib, dasatinib, nilotinib, and bosutinib; only third-generation ponatinib (or allosteric asciminib) retains activity against T315I.<br>Distractor exclusion: Increasing imatinib or switching to dasatinib fails against T315I.",
+      "secondOrderClue": "CML BCR-ABL1 T315I 'gatekeeper' resistance -> Ponatinib (or asciminib); imatinib/dasatinib/nilotinib all fail!",
+      "phase1Pearl": "Threonine-315 forms a critical hydrogen bond with ATP-competitive TKIs; isoleucine eliminates the H-bond and creates steric hindrance.",
+      "phase2Hallmark": "Rising BCR-ABL1 IS% on RT-qPCR and recurrent left-shifted granulocytosis.",
+      "phase3Secret": "Start ponatinib (monitor for arterial occlusive/thrombotic events!) or asciminib and evaluate for allogeneic SCT.",
+      "dossierBullets": {
+        "p1": [
+          "T315I = classic ATP-binding 'gatekeeper' mutation",
+          "Blocks 1st-gen (imatinib) & 2nd-gen (dasatinib/nilotinib)",
+          "Ponatinib & asciminib (STAMP inhibitor) overcome T315I"
+        ],
+        "p2": [
+          "Rising BCR-ABL1 transcript ratio on PCR",
+          "ABL1 kinase domain T315I mutation",
+          "Recurrent basophilia/leukocytosis"
+        ],
+        "p3": [
+          "Switch to ponatinib or asciminib",
+          "Monitor vascular/pancreatic toxicity on ponatinib",
+          "Evaluate for allogeneic stem cell transplant"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Invasion, Metastasis & Angiogenesis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "EMT_E_Cadherin",
+        "Basement_Membrane",
+        "Metastatic_Cascade"
+      ],
+      "shortAnswer": "Downregulation of E-cadherin (epithelial-mesenchymal transition, EMT) followed by MMP-mediated type IV collagen degradation",
+      "stem": "A pathologist compares a ductal carcinoma in situ (DCIS) with an adjacent invasive ductal carcinoma. Which sequential molecular steps are required for carcinoma cells to detach from the primary nest and breach the underlying basement membrane?",
+      "clue": "First let go of neighboring epithelial cells (adherens junctions), then digest type IV collagen in the basement membrane.",
+      "choices": [
+        "Loss of E-cadherin (EMT) followed by secretion of matrix metalloproteinases (collagenase IV / MMPs)",
+        "Upregulation of E-cadherin followed by keratin pearl synthesis",
+        "Increased desmosome assembly followed by laminin deposition"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The metastatic cascade begins with epithelial-mesenchymal transition (EMT): tumor cells downregulate E-cadherin (detaching from neighbors), secrete MMPs (especially type IV collagenase/MMP-2/9) to degrade the basement membrane, attach to laminin/fibronectin, and migrate.<br>Distractor exclusion: Upregulating E-cadherin and desmosomes strengthens cell-cell adhesion and prevents detachment.",
+      "secondOrderClue": "Invasion step 1: ↓ E-cadherin (detach) -> step 2: MMP/collagenase IV (breach BM) -> step 3: laminin/fibronectin migration.",
+      "phase1Pearl": "Snail/Twist/ZEB transcription factors repress CDH1 (E-cadherin) during EMT.",
+      "phase2Hallmark": "Loss of continuous collagen IV/laminin basement membrane staining and absent p63+ myoepithelial layer.",
+      "phase3Secret": "Early detection before basement membrane breach (carcinoma in situ) allows near-100% surgical cure.",
+      "dossierBullets": {
+        "p1": [
+          "Step 1: ↓ E-cadherin (detachment)",
+          "Step 2: MMPs/cathepsins degrade type IV collagen & laminin",
+          "Step 3: Integrin binding to fibronectin -> migration"
+        ],
+        "p2": [
+          "Disrupted basement membrane on collagen IV/PAS stain",
+          "Loss of E-cadherin (classic in lobular & diffuse gastric)",
+          "Stromal desmoplasia around invading nests"
+        ],
+        "p3": [
+          "Surgical excision before BM breach (CIS) is curative",
+          "Margin status assesses local invasion",
+          "Sentinel LN biopsy assesses early lymphatic escape"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Invasion, Metastasis & Angiogenesis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Hematogenous_Exceptions",
+        "Lymphatic_Spread",
+        "Venous_Drainage"
+      ],
+      "shortAnswer": "Renal cell carcinoma, hepatocellular carcinoma, follicular thyroid carcinoma, and choriocarcinoma",
+      "stem": "While carcinomas typically spread first to regional lymph nodes and sarcomas spread hematogenously, four classic carcinomas characteristically metastasize hematogenously early—often invading veins directly. Which four carcinomas are these?",
+      "clue": "Mnemonic: 'Some Cars Are Fast' or 'RCC, HCC, Follicular thyroid, Choriocarcinoma'.",
+      "choices": [
+        "Renal cell carcinoma, hepatocellular carcinoma, follicular thyroid carcinoma, and choriocarcinoma",
+        "Papillary thyroid carcinoma, breast IDC, colon adenocarcinoma, and melanoma",
+        "Basal cell carcinoma, glioblastoma, meningioma, and mesothelioma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Most carcinomas spread lymphatically first, but Renal Cell Carcinoma (invades renal vein -> IVC), Hepatocellular Carcinoma (invades hepatic/portal veins), Follicular Thyroid Carcinoma (angioinvasion), and Choriocarcinoma (invades uterine vessels) classically spread hematogenously.<br>Distractor exclusion: Papillary thyroid, breast, and colon carcinomas spread primarily via lymphatics first; BCC/GBM/meningioma rarely metastasize distantly.",
+      "secondOrderClue": "Carcinomas that spread HEMATOGENOUSLY early: RCC, HCC, Follicular thyroid CA, Choriocarcinoma.",
+      "phase1Pearl": "Direct venous invasion bypasses regional lymph nodes, seeding lungs (caval drainage) or liver (portal drainage).",
+      "phase2Hallmark": "Tumor thrombus inside the renal vein/IVC (RCC) or portal/hepatic vein (HCC); capsular/vascular invasion (follicular thyroid).",
+      "phase3Secret": "Always check renal vein/IVC MRI in RCC and chest CT for 'cannonball' lung mets in choriocarcinoma/RCC.",
+      "dossierBullets": {
+        "p1": [
+          "Carcinomas -> lymphatics first (4 exceptions!)",
+          "Sarcomas -> hematogenous spread (lungs #1)",
+          "Portal drainage (GI) -> liver; Caval -> lungs"
+        ],
+        "p2": [
+          "Renal vein/IVC tumor thrombus on MRI (RCC)",
+          "Portal vein tumor thrombus (HCC)",
+          "Bilateral cannonball lung metastases"
+        ],
+        "p3": [
+          "Chest CT to stage hematogenous lung mets",
+          "MRI abdomen for IVC tumor thrombus in RCC",
+          "Radical resection of thrombus if non-metastatic"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Invasion, Metastasis & Angiogenesis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "VEGF_Angiogenesis",
+        "Hypoxia_HIF1a",
+        "Bevacizumab"
+      ],
+      "shortAnswer": "Intratumoral hypoxia stabilizes HIF-1α, which upregulates VEGF transcription to sprout new capillaries",
+      "stem": "A solid tumor cannot grow beyond 1–2 mm in diameter without inducing its own blood supply ('angiogenic switch'). What molecular pathway links central tumor hypoxia to new blood vessel sprouting?",
+      "clue": "Low O2 inhibits prolyl hydroxylase -> transcription factor enters nucleus -> stimulates endothelial proliferation.",
+      "choices": [
+        "Hypoxia stabilizes HIF-1α, activating VEGF and bFGF transcription to stimulate endothelial sprouting",
+        "Hyperoxia activates p53 to secrete angiostatin and thrombospondin-1",
+        "Insulin degrades VEGF receptors on capillary pericytes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Beyond 1–2 mm (diffusion limit of oxygen), tumor hypoxia prevents VHL-mediated degradation of HIF-1α; stabilized HIF-1α translocates to the nucleus and upregulates VEGF and bFGF to drive neoangiogenesis.<br>Distractor exclusion: p53 promotes anti-angiogenic thrombospondin-1; hyperoxia degrades HIF-1α.",
+      "secondOrderClue": "Tumor >1–2 mm -> hypoxia -> stabilizes HIF-1α -> ↑ VEGF/bFGF -> angiogenesis (blocked by bevacizumab!).",
+      "phase1Pearl": "Under normoxia, prolyl hydroxylase tags HIF-1α for VHL ubiquitination; hypoxia (or VHL mutation) blocks this.",
+      "phase2Hallmark": "Microvascular proliferation (leaky, tortuous vessels lacking normal pericytes -> contrast enhancement & edema).",
+      "phase3Secret": "Target VEGF-A with bevacizumab (monoclonal Ab) or VEGFR TKIs (sunitinib, pazopanib, sorafenib) — watch for HTN, proteinuria, bleeding, GI perforation!",
+      "dossierBullets": {
+        "p1": [
+          "1-2 mm = oxygen diffusion limit ('angiogenic switch')",
+          "Hypoxia -> ↓ PHD -> ↑ HIF-1α -> ↑ VEGF",
+          "p53 upregulates thrombospondin-1 (anti-angiogenic)"
+        ],
+        "p2": [
+          "Tortuous leaky neovessels (contrast enhancement)",
+          "Central geographic necrosis when growth outpaces VEGF",
+          "CD31+/CD34+ endothelial sprouting"
+        ],
+        "p3": [
+          "Bevacizumab (anti-VEGF) in CRC, GBM, ovarian, RCC",
+          "Side effects: HTN, proteinuria, thrombosis, poor wound healing",
+          "Hold bevacizumab >=4-6 weeks before/after surgery"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Invasion, Metastasis & Angiogenesis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Batson_Plexus",
+        "Vertebral_Metastasis",
+        "Prostate_Breast_Bone"
+      ],
+      "shortAnswer": "Retrograde valveless venous flow through Batson paravertebral venous plexus during Valsalva/intra-abdominal pressure spikes",
+      "stem": "A 71-year-old man with localized prostate adenocarcinoma develops isolated lumbar vertebral (L3–L4) osteoblastic metastases without any pulmonary or hepatic lesions. Which anatomic pathway explains how pelvic tumors bypass the lungs to reach the axial skeleton?",
+      "clue": "Valveless venous network communicating between pelvic veins and vertebral body marrow.",
+      "choices": [
+        "Retrograde flow through Batson valveless paravertebral venous plexus",
+        "Thoracic duct drainage directly into the L3 vertebral body",
+        "Portal-systemic shunting through the umbilical vein"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Batson venous plexus is a valveless network of paravertebral veins connecting the pelvic, prostatic, and breast/thoracic veins directly to the vertebral bodies and cranial dural sinuses; increases in intra-abdominal pressure reverse flow into the spine, bypassing the lungs.<br>Distractor exclusion: The thoracic duct empties into the left venous angle (subclavian/IJV); umbilical vein shunts in portal HTN.",
+      "secondOrderClue": "Prostate/pelvic/breast CA -> spine mets WITHOUT lung mets = Batson valveless paravertebral venous plexus.",
+      "phase1Pearl": "Lack of venous valves allows bidirectional blood flow during coughing, straining, or Valsalva.",
+      "phase2Hallmark": "Osteoblastic sclerotic L3–L4 lesions (prostate) or osteolytic lesions (breast/lung/RCC/thyroid).",
+      "phase3Secret": "Check serum PSA/Alk Phos and obtain spine MRI if any back pain; treat spine mets with radiation/zoledronate/denosumab.",
+      "dossierBullets": {
+        "p1": [
+          "Batson plexus = valveless paravertebral veins",
+          "Explains prostate -> lumbar spine & breast -> thoracic spine",
+          "Bypasses caval -> right heart -> lung filter"
+        ],
+        "p2": [
+          "Isolated axial skeleton (vertebrae/pelvis) mets",
+          "Clear chest CT (no lung metastases)",
+          "Osteoblastic 'hot' bone scan (prostate)"
+        ],
+        "p3": [
+          "Spine MRI for any back pain + cancer history",
+          "Zoledronic acid or denosumab reduces skeletal events",
+          "Defer spinal HVLA over any vertebral metastases"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Invasion, Metastasis & Angiogenesis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Sentinel_Lymph_Node",
+        "Melanoma_Breast_SLNB",
+        "Skip_Mets_Rare"
+      ],
+      "shortAnswer": "Sentinel lymph node biopsy (SLNB) using blue dye + Tc-99m radiotracer to stage regional nodes without full axillary dissection",
+      "stem": "A 52-year-old woman has a 1.8 cm invasive ductal carcinoma of the breast with clinically negative (non-palpable) axillary lymph nodes on exam and ultrasound. Which surgical staging procedure accurately assesses nodal status while minimizing lymphedema?",
+      "clue": "Identify and biopsy only the FIRST lymph node(s) draining the primary tumor.",
+      "choices": [
+        "Sentinel lymph node biopsy (SLNB) with radiotracer and/or blue dye",
+        "Immediate radical Halsted mastectomy with complete level I–III axillary dissection",
+        "Omit all nodal assessment and give empirical whole-brain radiation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sentinel lymph node biopsy (SLNB) identifies the first draining lymph node(s) using Tc-99m sulfur colloid and blue dye (isosulfan/methylene blue); if negative (or minimal micrometastasis in select BCS+XRT patients), full axillary dissection is avoided, dramatically reducing lymphedema.<br>Distractor exclusion: Complete axillary dissection upfront causes unnecessary lymphedema/nerve injury when nodes are clinically negative.",
+      "secondOrderClue": "Clinically node-negative breast CA / melanoma (>=0.8–1 mm) = Sentinel Lymph Node Biopsy (SLNB) -> avoids lymphedema!",
+      "phase1Pearl": "Lymphatic metastasis proceeds sequentially from the primary tumor to the sentinel node before distal nodes.",
+      "phase2Hallmark": "H&E + cytokeratin IHC of the sentinel node for macrometastases (>2 mm) vs micrometastases (0.2–2 mm).",
+      "phase3Secret": "Warn patients about transient blue-green urine from blue dye and rare anaphylaxis; avoid axillary BP/IVs on dissected side if ALND performed.",
+      "dossierBullets": {
+        "p1": [
+          "SLNB stages regional nodes with minimal morbidity",
+          "Dramatically lowers upper-extremity lymphedema vs ALND",
+          "Used in breast CA and melanoma (Breslow >=0.8 mm)"
+        ],
+        "p2": [
+          "Tc-99m radiotracer + blue dye uptake in 1st node",
+          "Cytokeratin IHC (breast) or S-100/SOX10 (melanoma)",
+          "Negative SLN = >95% negative predictive value"
+        ],
+        "p3": [
+          "Perform SLNB for clinically node-negative breast/melanoma",
+          "Avoid ALND if SLN negative",
+          "If post-ALND lymphedema occurs (cancer-free), treat thoracic inlet first"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Invasion, Metastasis & Angiogenesis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bevacizumab_Toxicity",
+        "Wound_Healing_Perforation",
+        "Anti_VEGF"
+      ],
+      "shortAnswer": "Hold bevacizumab for at least 4–6 weeks before/after elective surgery (impaired wound healing, GI perforation, hemorrhage, HTN)",
+      "stem": "A 60-year-old man with metastatic colon cancer receiving FOLFOX plus bevacizumab (anti-VEGF) needs an elective ventral hernia repair, and his urinalysis shows 3+ proteinuria with BP 168/98 mmHg. What must be done with bevacizumab perioperatively, and what caused his hypertension and proteinuria?",
+      "clue": "VEGF is essential for normal endothelial NO/prostacyclin production, glomerular podocyte health, and wound angiogenesis.",
+      "choices": [
+        "Hold bevacizumab >=4–6 weeks before and after surgery (wound dehiscence/bleeding); VEGF blockade causes HTN (↓ NO) and proteinuria (podocyte injury)",
+        "Double the bevacizumab dose the morning of surgery to prevent tumor bleeding",
+        "Continue bevacizumab without interruption; it has no effect on wound healing"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Bevacizumab (anti-VEGF) impairs physiologic angiogenesis needed for surgical wound healing and increases risks of dehiscence, hemorrhage, and GI perforation—it must be held >=4–6 weeks before/after surgery; VEGF inhibition also reduces endothelial NO (causing HTN) and disrupts glomerular endothelial fenestrations (causing proteinuria/TMA).<br>Distractor exclusion: Continuing or doubling bevacizumab perioperatively risks fatal bleeding/anastomotic leak.",
+      "secondOrderClue": "Bevacizumab (anti-VEGF) -> hold >=4-6w peri-op (wound healing/GI perf); side effects = HTN (↓ NO) + proteinuria + clots/bleed.",
+      "phase1Pearl": "VEGF maintains endothelial nitric oxide synthase (eNOS) and glomerular capillary/podocyte integrity.",
+      "phase2Hallmark": "Glomerular endothelial swelling/thrombotic microangiopathy (proteinuria) + impaired granulation tissue angiogenesis.",
+      "phase3Secret": "Control HTN (ACEi/ARB also reduces proteinuria), check UPCR, and hold bevacizumab >=28–42 days around surgery.",
+      "dossierBullets": {
+        "p1": [
+          "Anti-VEGF -> ↓ eNOS/NO -> vasoconstriction (HTN)",
+          "Podocyte VEGF loss -> proteinuria / nephrotic / TMA",
+          "Risk of GI perforation, arterial clots, and hemorrhage"
+        ],
+        "p2": [
+          "3+ proteinuria on UA + elevated UPCR",
+          "New/worsening hypertension (168/98 mmHg)",
+          "Normal platelets unless TMA develops"
+        ],
+        "p3": [
+          "Hold bevacizumab >=4-6 weeks before & after surgery",
+          "Start ACEi/ARB for HTN + proteinuria",
+          "Stop permanently if GI perforation or severe bleed"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Urinalysis",
+          "name": "Urine Protein",
+          "value": "3+ (UPCR 2.1 g/g)",
+          "ref": "Negative (<0.2)",
+          "status": "high"
+        },
+        {
+          "category": "Vitals",
+          "name": "Blood Pressure",
+          "value": "168/98 mmHg",
+          "ref": "<120/80 mmHg",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Chemical, Radiation & Viral Carcinogenesis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Vinyl_Chloride",
+        "Hepatic_Angiosarcoma",
+        "CD31_Positive"
+      ],
+      "shortAnswer": "Hepatic angiosarcoma (linked to vinyl chloride, arsenic, or Thorotrast)",
+      "stem": "A 62-year-old retired PVC plastics factory worker with 25 years of vinyl chloride monomer exposure presents with RUQ pain, weight loss, and hemoperitoneum. Liver biopsy reveals anastomosing vascular channels lined by pleomorphic, mitotically active endothelial cells that stain positive for CD31 and ERG. What is the diagnosis?",
+      "clue": "PVC/vinyl chloride worker + malignant liver vascular tumor + CD31+/ERG+.",
+      "choices": [
+        "Hepatic angiosarcoma",
+        "Hepatocellular carcinoma",
+        "Focal nodular hyperplasia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vinyl chloride (PVC manufacturing), arsenic, and Thorotrast are classic chemical carcinogens causing hepatic angiosarcoma, a rare malignant endothelial tumor (CD31+, CD34+, ERG+) prone to fatal intraperitoneal rupture.<br>Distractor exclusion: HCC arises from hepatocytes (HepPar-1+, ↑ AFP) due to cirrhosis/HBV/aflatoxin; FNH is benign with a central stellate scar.",
+      "secondOrderClue": "Vinyl chloride / arsenic / Thorotrast -> Hepatic Angiosarcoma (CD31+/CD34+/ERG+).",
+      "phase1Pearl": "Vinyl chloride epoxide metabolites form promutagenic DNA adducts in hepatic sinusoidal endothelial cells.",
+      "phase2Hallmark": "Irregularly anastomosing blood-filled channels lined by atypical hyperchromatic endothelial cells; CD31+, ERG+.",
+      "phase3Secret": "Surgical resection if localized (rarely resectable); avoid blind percutaneous biopsy if vascular angiosarcoma suspected (bleed risk).",
+      "dossierBullets": {
+        "p1": [
+          "Vinyl chloride (PVC), arsenic, Thorotrast -> angiosarcoma",
+          "Also arises in chronic lymphedema (Stewart-Treves)",
+          "Aflatoxin B1 -> HCC (NOT angiosarcoma)"
+        ],
+        "p2": [
+          "CD31+, CD34+, ERG+ endothelial lineage",
+          "Anastomosing vascular channels + atypia",
+          "Hemoperitoneum from tumor rupture"
+        ],
+        "p3": [
+          "Avoid unnecessary needle biopsy if vascular mass",
+          "Surgical resection if solitary/resectable",
+          "Occupational exposure history is key"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Chemical, Radiation & Viral Carcinogenesis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Aflatoxin_B1",
+        "TP53_Codon249",
+        "Hepatocellular_CA"
+      ],
+      "shortAnswer": "Aflatoxin B1 (Aspergillus flavus) inducing a TP53 codon 249 G->T transversion -> hepatocellular carcinoma",
+      "stem": "A 48-year-old farmer from sub-Saharan Africa with chronic Hepatitis B presents with RUQ pain, weight loss, and an AFP of 4,200 ng/mL. His diet consists heavily of stored peanuts and corn contaminated by Aspergillus flavus. Which toxin and specific molecular signature synergize with HBV to cause his malignancy?",
+      "clue": "Aspergillus flavus on stored grains/peanuts + HBV + ↑↑ AFP -> HCC.",
+      "choices": [
+        "Aflatoxin B1 causing a specific TP53 codon 249 G->T mutation",
+        "Nitrosamines causing CDH1 loss in the stomach",
+        "2-naphthylamine causing urothelial carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aspergillus flavus produces aflatoxin B1 on improperly stored grains/peanuts; hepatic CYP450 converts it to an epoxide that binds guanine, causing a signature G->T transversion at codon 249 of TP53 and synergizing with HBV to cause HCC.<br>Distractor exclusion: Nitrosamines cause gastric cancer; 2-naphthylamine causes bladder urothelial cancer.",
+      "secondOrderClue": "Aspergillus flavus (peanuts/grains) -> Aflatoxin B1 -> TP53 codon 249 mutation -> HCC (synergizes with HBV!).",
+      "phase1Pearl": "Aflatoxin B1-8,9-epoxide forms bulky DNA adducts at N7-guanine, causing G:C -> T:A transversions.",
+      "phase2Hallmark": "Thickened trabeculae of polygonal hepatocytes with bile canaliculi, Mallory-like globules, and elevated AFP.",
+      "phase3Secret": "Universal HBV vaccination and proper dry grain storage dramatically reduce HCC incidence.",
+      "dossierBullets": {
+        "p1": [
+          "Aflatoxin B1 = #1 chemical carcinogen for HCC",
+          "Signature mutation: TP53 codon 249 (Arg->Ser)",
+          "Synergizes >50-fold with chronic HBV"
+        ],
+        "p2": [
+          "Serum AFP 4,200 ng/mL",
+          "Arterial enhancement + portal venous washout on CT/MRI",
+          "Trabecular hepatocellular carcinoma"
+        ],
+        "p3": [
+          "Triphasic CT/MRI (no biopsy needed if classic LI-RADS 5)",
+          "HBV vaccination + antiviral therapy",
+          "Screen cirrhotic/high-risk HBV with RUQ US q6m"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Tumor Markers",
+          "name": "Serum AFP",
+          "value": "4,200 ng/mL",
+          "ref": "<10 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Serology",
+          "name": "HBsAg",
+          "value": "Positive",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Chemical, Radiation & Viral Carcinogenesis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "UVB_Pyrimidine_Dimers",
+        "Xeroderma_Pigmentosum",
+        "NER_Defect"
+      ],
+      "shortAnswer": "Defective nucleotide excision repair (NER) fails to excise UV-B-induced cyclobutane pyrimidine dimers",
+      "stem": "A 7-year-old girl develops severe sunburns after minimal sun exposure, freckling on her face and arms, and has already had two basal cell carcinomas and a melanoma excised. What DNA repair pathway is defective, and what specific DNA lesion accumulates after UV-B exposure?",
+      "clue": "Child with multiple skin cancers (BCC, SCC, melanoma) + severe sun sensitivity = xeroderma pigmentosum.",
+      "choices": [
+        "Nucleotide excision repair (NER) fails to remove UV-B-induced thymine (pyrimidine) dimers",
+        "Mismatch repair fails to fix microsatellite loops",
+        "Base excision repair fails to fix single-base oxidative deamination"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Xeroderma pigmentosum (autosomal recessive) is caused by defects in nucleotide excision repair (NER) endonucleases, preventing excision of bulky UV-B-induced cyclobutane pyrimidine (thymine-thymine) dimers and causing >1,000-fold risk of BCC, SCC, and melanoma in childhood.<br>Distractor exclusion: Mismatch repair causes Lynch syndrome (internal GI/GYN cancers); base excision repair fixes small non-bulky lesions.",
+      "secondOrderClue": "Xeroderma pigmentosum = AR Nucleotide Excision Repair (NER) defect -> UV-B pyrimidine dimers -> childhood BCC/SCC/melanoma.",
+      "phase1Pearl": "Bulky helix-distorting lesions (UV pyrimidine dimers, cisplatin/PAH adducts) require NER endonuclease excision.",
+      "phase2Hallmark": "Early actinic damage, solar elastosis, and multiple cutaneous BCCs, SCCs, and melanomas.",
+      "phase3Secret": "Strict lifelong UV avoidance (protective clothing, SPF 50+, UV-blocking windows) and frequent dermatologic exams.",
+      "dossierBullets": {
+        "p1": [
+          "AR defect in NER endonucleases (XPA–XPG)",
+          "UV-B (280-315 nm) forms T-T pyrimidine dimers",
+          ">1,000x risk of BCC, SCC, melanoma before age 10"
+        ],
+        "p2": [
+          "Freckling + poikiloderma on sun-exposed skin",
+          "Early-onset BCC, SCC, and melanoma",
+          "Normal MMR and homologous recombination"
+        ],
+        "p3": [
+          "Strict total UV protection (clothing, hats, SPF)",
+          "Frequent full-body skin exams",
+          "Early excision of suspicious lesions"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Chemical, Radiation & Viral Carcinogenesis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Naphthylamine_Bladder",
+        "Aromatic_Amines",
+        "Urothelial_CA"
+      ],
+      "shortAnswer": "2-Naphthylamine and benzidine (aromatic amines) undergo hepatic hydroxylation/glucuronidation and are cleaved in urine to bind urothelial DNA",
+      "stem": "A 66-year-old retired rubber and aniline dye factory worker presents with painless gross hematuria. Cystoscopy reveals a papillary urothelial carcinoma of the bladder. Which occupational carcinogen and metabolic activation explain his tumor?",
+      "clue": "Rubber/dye/textile worker + painless hematuria -> aromatic amines excreted in urine.",
+      "choices": [
+        "Aromatic amines (2-naphthylamine, benzidine) activated in liver and deconjugated in urine to form urothelial DNA adducts",
+        "Vinyl chloride activating hepatic Kupffer cells",
+        "Benzene suppressing bone marrow erythroid precursors"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aromatic amines (2-naphthylamine, benzidine—found in rubber, dye, leather, and cigarette smoke) are N-hydroxylated and glucuronidated in the liver, then cleaved by acidic urine/β-glucuronidase in the bladder to release reactive nitrenium ions that mutate urothelial DNA.<br>Distractor exclusion: Vinyl chloride causes hepatic angiosarcoma; benzene causes AML/aplastic anemia.",
+      "secondOrderClue": "Rubber/dye worker + painless hematuria = 2-naphthylamine / benzidine -> urothelial bladder carcinoma.",
+      "phase1Pearl": "Slow acetylators (NAT2) have higher bladder cancer risk because less aromatic amine is detoxified by N-acetylation.",
+      "phase2Hallmark": "Papillary fibrovascular cores lined by atypical urothelium (>7 layers, loss of polarity).",
+      "phase3Secret": "Perform TURBT for staging/grading; give intravesical BCG for high-risk non-muscle-invasive disease and smoking cessation.",
+      "dossierBullets": {
+        "p1": [
+          "Risk factors: smoking (#1), 2-naphthylamine, benzidine, cyclophosphamide",
+          "NAT2 slow acetylators have higher risk",
+          "S. haematobium -> squamous cell (not urothelial) bladder CA"
+        ],
+        "p2": [
+          "Painless gross hematuria",
+          "Papillary urothelial carcinoma on cystoscopy",
+          "Flat CIS shows TP53 mutations"
+        ],
+        "p3": [
+          "Cystoscopy + TURBT with muscularis propria sampling",
+          "Intravesical BCG for high-risk NMIBC / CIS",
+          "Radical cystectomy + neoadjuvant cisplatin if MIBC"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Chemical, Radiation & Viral Carcinogenesis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Asbestos_Smoking_Synergy",
+        "Bronchogenic_Vs_Mesothelioma",
+        "Radon_Exposure"
+      ],
+      "shortAnswer": "Bronchogenic lung carcinoma (smoking + asbestos have a multiplicative synergistic risk)",
+      "stem": "A 67-year-old retired shipyard pipefitter with a 35-pack-year smoking history presents with hemoptysis and a 4 cm lung mass. Chest CT also shows bilateral calcified parietal pleural plaques. Which malignancy is MOST LIKELY overall in this patient, and how does smoking interact with asbestos?",
+      "clue": "Asbestos causes BOTH bronchogenic lung CA and mesothelioma—which one is far more common, especially in smokers?",
+      "choices": [
+        "Bronchogenic lung carcinoma (smoking + asbestos multiply risk ~50-fold); mesothelioma is less common and unrelated to smoking",
+        "Malignant mesothelioma (smoking multiplies mesothelioma risk 50-fold)",
+        "Hepatic angiosarcoma (vinyl chloride synergy)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Even in asbestos-exposed workers, bronchogenic lung carcinoma is MUCH more common than mesothelioma, and smoking + asbestos act synergistically (multiplicative ~50-fold risk); smoking does NOT increase mesothelioma risk.<br>Distractor exclusion: Mesothelioma is rarer than lung cancer and is NOT linked to smoking.",
+      "secondOrderClue": "Asbestos worker + smoker = Bronchogenic lung CA >> Mesothelioma (smoking + asbestos = multiplicative synergy for lung CA!).",
+      "phase1Pearl": "Asbestos fibers generate chronic macrophage ROS and carry adsorbed tobacco polycyclic aromatic hydrocarbons into lower lobes.",
+      "phase2Hallmark": "Ivory-white calcified parietal pleural plaques (marker of exposure, NOT premalignant) + golden-brown Prussian-blue ferruginous bodies.",
+      "phase3Secret": "Biopsy lung mass + stop smoking; screen/counsel on radon (#2 cause of lung cancer overall after smoking).",
+      "dossierBullets": {
+        "p1": [
+          "Bronchogenic CA >> Mesothelioma in asbestos workers",
+          "Smoking + asbestos = multiplicative (~50x) lung CA risk",
+          "Smoking does NOT increase mesothelioma risk"
+        ],
+        "p2": [
+          "Calcified parietal pleural plaques (benign marker)",
+          "Golden-brown beaded ferruginous (asbestos) bodies",
+          "Lower-lobe interstitial fibrosis (asbestosis)"
+        ],
+        "p3": [
+          "Tissue biopsy + PET-CT staging",
+          "Smoking cessation counseling",
+          "Recognize radon gas as #2 cause of lung CA overall"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Chemical, Radiation & Viral Carcinogenesis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Benzene_AML",
+        "Ionizing_Radiation",
+        "Secondary_Leukemia"
+      ],
+      "shortAnswer": "Acute myeloid leukemia (AML) and aplastic anemia (benzene); AML/CML/thyroid/breast CA (ionizing radiation)",
+      "stem": "A 54-year-old petrochemical worker with chronic occupational exposure to benzene (used as a solvent) presents with fatigue, gingival bleeding, and pancytopenia. Bone marrow biopsy shows 38% myeloblasts with Auer rods and complex chromosomal deletions. Which carcinogen-cancer pair does this illustrate?",
+      "clue": "Benzene damages hematopoietic stem cells -> aplastic anemia / MDS / AML.",
+      "choices": [
+        "Benzene exposure causing acute myeloid leukemia (AML)",
+        "Nitrosamine exposure causing hepatocellular carcinoma",
+        "Arsenic exposure causing seminoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic occupational benzene exposure (petrochemical, shoe/rubber solvents) is metabolized to reactive quinones in bone marrow, causing chromosomal breaks, aplastic anemia, MDS, and acute myeloid leukemia (AML).<br>Distractor exclusion: Nitrosamines cause gastric/esophageal cancer; arsenic causes skin SCC, lung CA, and hepatic angiosarcoma.",
+      "secondOrderClue": "Benzene solvent exposure -> bone marrow toxicity -> aplastic anemia, MDS, and AML.",
+      "phase1Pearl": "Hepatic CYP2E1 converts benzene to hydroquinone/benzoquinone, which myeloperoxidase in marrow activates to DNA-damaging radicals.",
+      "phase2Hallmark": "MPO+ myeloblasts (>=20%) with Auer rods and therapy-related-like complex karyotype (del(5q)/del(7q)).",
+      "phase3Secret": "Remove occupational exposure and treat AML with 7+3 or hypomethylating/venetoclax regimen + allo-SCT evaluation.",
+      "dossierBullets": {
+        "p1": [
+          "Benzene = classic chemical cause of AML & aplastic anemia",
+          "Ionizing radiation -> AML, CML, papillary thyroid, breast CA",
+          "Alkylating chemo -> AML at 5-7y; Topo IIi -> AML at 2-3y"
+        ],
+        "p2": [
+          "Bone marrow >=20% MPO+ myeloblasts",
+          "Auer rods + complex karyotype (5q-/7q-)",
+          "History of petrochemical/solvent exposure"
+        ],
+        "p3": [
+          "OSHA exposure elimination",
+          "AML induction + cytogenetic risk stratification",
+          "Allogeneic SCT if high-risk cytogenetics"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Nomenclature, Grading/Staging & IHC",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "IHC_Panel",
+        "Cytokeratin_Vimentin_S100",
+        "CUP_Workup"
+      ],
+      "shortAnswer": "Metastatic poorly differentiated carcinoma (epithelium) -> Cytokeratin+",
+      "stem": "A 64-year-old man presents with an enlarged supraclavicular lymph node biopsy showing sheets of poorly differentiated pleomorphic cells. Immunohistochemistry is strongly positive for pan-cytokeratin (AE1/AE3) and negative for CD45, S-100, vimentin, and desmin. Which broad lineage does this tumor belong to?",
+      "clue": "Intermediate filament IHC: Cytokeratin = epithelial; Vimentin = mesenchymal; Desmin = muscle; S-100 = neural/melanoma; CD45 = WBC.",
+      "choices": [
+        "Carcinoma (epithelial origin)",
+        "Lymphoma (hematolymphoid origin)",
+        "Melanoma (neural crest origin)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cytokeratins are intermediate filaments restricted to epithelial cells, so pan-cytokeratin positivity confirms a carcinoma; CD45 marks leukocytes (lymphoma), S-100 marks neural crest/melanoma/Schwann cells, vimentin marks mesenchymal sarcomas, and desmin marks muscle.<br>Distractor exclusion: Lymphoma is CD45+; melanoma is S-100+ and cytokeratin-negative.",
+      "secondOrderClue": "IHC Lineage: Cytokeratin = Carcinoma; Vimentin = Sarcoma; Desmin = Muscle; S-100 = Melanoma/Schwann; GFAP = Glia; CD45 = Lymphoma.",
+      "phase1Pearl": "Neoplastic cells retain the lineage-specific intermediate filaments of their tissue of origin even when poorly differentiated.",
+      "phase2Hallmark": "Pan-cytokeratin (AE1/AE3)+ sheets; next add TTF-1, CDX2, PSA, GATA3 to pinpoint primary organ.",
+      "phase3Secret": "Use site-specific IHC (e.g., TTF-1 lung/thyroid, CDX2 colon, PSA prostate) + CT chest/abdomen/pelvis to find primary.",
+      "dossierBullets": {
+        "p1": [
+          "Cytokeratin = epithelial (carcinoma)",
+          "Vimentin = mesenchymal (sarcoma)",
+          "S-100 = melanoma, schwannoma, Langerhans histiocytosis"
+        ],
+        "p2": [
+          "Pan-cytokeratin positive, CD45/S-100 negative",
+          "Next step: TTF-1, CDX2, GATA3, PSA, PAX8",
+          "Left supraclavicular (Virchow) node -> GI/thoracic"
+        ],
+        "p3": [
+          "Targeted IHC panel guides primary site",
+          "CT chest/abdomen/pelvis for cancer of unknown primary",
+          "Molecular profiling if primary remains occult"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Pathology",
+          "name": "Pan-Cytokeratin (AE1/AE3)",
+          "value": "Strongly Positive",
+          "ref": "Negative in LN",
+          "status": "high"
+        },
+        {
+          "category": "Pathology",
+          "name": "CD45 / S-100 / Vimentin",
+          "value": "All Negative",
+          "ref": "Negative",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Nomenclature, Grading/Staging & IHC",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Malignant_Oma_Exceptions",
+        "Hamartoma_Choristoma",
+        "Nomenclature"
+      ],
+      "shortAnswer": "Lymphoma, melanoma, seminoma, and mesothelioma are all MALIGNANT despite ending in '-oma'",
+      "stem": "A medical student reviewing pathology reports notes several tumors ending in the suffix '-oma.' Which set of neoplasms are ALL malignant despite lacking 'carcinoma' or 'sarcoma' in their names?",
+      "clue": "Most '-oma' tumors are benign (lipoma, adenoma), EXCEPT four high-yield malignant '-omas' (plus hepatoma/glioma).",
+      "choices": [
+        "Lymphoma, melanoma, seminoma, and mesothelioma",
+        "Lipoma, leiomyoma, chondroma, and osteoma",
+        "Hamartoma, choristoma, fibroadenoma, and papilloma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Although '-oma' usually denotes a benign tumor, lymphoma, melanoma, seminoma (and dysgerminoma/hepatoma/glioma), and mesothelioma are all malignant.<br>Distractor exclusion: Lipoma, leiomyoma, chondroma, osteoma, fibroadenoma, and papilloma are benign; hamartomas and choristomas are benign disorganized/ectopic tissue.",
+      "secondOrderClue": "Malignant '-omas': Lymphoma, Melanoma, Seminoma, Mesothelioma (+ Hepatoma/Glioma).",
+      "phase1Pearl": "Historical naming conventions predated modern histologic classification of these malignant lineages.",
+      "phase2Hallmark": "Hamartoma = disorganized indigenous tissue (e.g., pulmonary chondroid hamartoma, Peutz-Jeghers); Choristoma = normal tissue in ectopic site (e.g., Meckel gastric mucosa).",
+      "phase3Secret": "Never assume a lesion ending in '-oma' is benign—always verify histologic behavior.",
+      "dossierBullets": {
+        "p1": [
+          "Carcinoma = epithelial malignant; Sarcoma = mesenchymal malignant",
+          "Teratoma: benign in ovary (mature), malignant in adult testis",
+          "Choristoma = heterotopic rest (e.g., Meckel pancreas/gastric)"
+        ],
+        "p2": [
+          "Infiltrative borders, mitoses, necrosis in malignant '-omas'",
+          "Disorganized native tissue = hamartoma",
+          "Ectopic normal tissue = choristoma"
+        ],
+        "p3": [
+          "Verify pathology report beyond suffix",
+          "Manage melanoma/lymphoma/seminoma/mesothelioma as malignant",
+          "Reassure for true hamartoma/choristoma unless symptomatic"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Nomenclature, Grading/Staging & IHC",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Dysplasia_To_CIS",
+        "Basement_Membrane_Intact",
+        "Reversibility"
+      ],
+      "shortAnswer": "Mild-to-moderate dysplasia can regress if the inciting irritant is removed; invasion begins only when cells breach the basement membrane",
+      "stem": "A 45-year-old smoker undergoes bronchoscopy showing bronchial squamous metaplasia progressing to severe dysplasia / carcinoma in situ (CIS). What distinguishes carcinoma in situ from invasive squamous cell carcinoma, and at what stage can epithelial changes still regress?",
+      "clue": "Dysplasia = disordered growth with pleomorphism; CIS = full-thickness atypia still ABOVE the basement membrane.",
+      "choices": [
+        "Carcinoma in situ has full-thickness atypia with an INTACT basement membrane; mild/moderate dysplasia can regress if smoking stops",
+        "Carcinoma in situ has already metastasized to regional lymph nodes",
+        "Squamous metaplasia is irreversible and always progresses to adenocarcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Metaplasia and mild-to-moderate dysplasia are reversible if the inciting stimulus (e.g., smoking) is removed. Carcinoma in situ (CIS) exhibits full-thickness malignant cytologic atypia, but the basement membrane remains INTACT (zero metastatic potential until breached).<br>Distractor exclusion: CIS cannot metastasize until it breaches the basement membrane; metaplasia is reversible.",
+      "secondOrderClue": "Metaplasia & mild dysplasia = reversible; CIS = full-thickness atypia + INTACT basement membrane (no mets yet!).",
+      "phase1Pearl": "Loss of polarity, nuclear hyperchromasia, and atypical mitoses progress from basal layer upward (CIN I -> II -> III/CIS).",
+      "phase2Hallmark": "Full-thickness epithelial atypia confined above an intact type IV collagen basement membrane.",
+      "phase3Secret": "Excise CIS (e.g., LEEP for CIN III) and counsel strongly on smoking cessation to allow regression of early dysplasia.",
+      "dossierBullets": {
+        "p1": [
+          "Metaplasia = reversible replacement of 1 mature cell type by another",
+          "Dysplasia = disordered proliferation + atypia (reversible early)",
+          "CIS = full-thickness atypia + intact basement membrane"
+        ],
+        "p2": [
+          "Intact basement membrane = NO lymphatic/vascular access",
+          "Full-thickness loss of maturation/polarity",
+          "Breach of BM = invasive carcinoma"
+        ],
+        "p3": [
+          "Smoking cessation reverses metaplasia/early dysplasia",
+          "Local excision cures carcinoma in situ",
+          "Once BM breached -> staging workup needed"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Nomenclature, Grading/Staging & IHC",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Grading_Vs_Staging",
+        "TNM_Prognosis",
+        "Differentiation"
+      ],
+      "shortAnswer": "Clinical/pathologic Stage (TNM: Tumor size/depth, Nodes, Metastasis) is far more predictive of prognosis than histologic Grade",
+      "stem": "A patient asks whether the pathologist's 'Grade' (well vs poorly differentiated) or the 'TNM Stage' matters more for predicting survival in colon cancer. How should the distinction be explained?",
+      "clue": "Grade = how much it looks like normal tissue under the microscope; Stage = how far it has spread anatomically.",
+      "choices": [
+        "Stage (TNM anatomic spread) is the single most important prognostic factor; Grade measures histologic differentiation",
+        "Grade measures distant metastases; Stage measures mitotic count per HPF",
+        "Grade is always more important than Stage for survival"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Histologic Grade (G1–G4) reflects how closely tumor cells resemble normal tissue (differentiation and mitotic activity), whereas Stage (TNM: primary Tumor size/depth, regional Nodes, distant Metastases) reflects anatomic extent of spread and is the #1 predictor of prognosis.<br>Distractor exclusion: Stage (not Grade) measures nodal/distant spread and outweighs Grade in prognosis.",
+      "secondOrderClue": "Grading = differentiation (microscope); Staging = TNM anatomic spread (#1 prognostic factor!).",
+      "phase1Pearl": "Even a well-differentiated (low-grade) tumor with liver metastases (Stage IV) carries a much worse prognosis than a poorly differentiated (high-grade) localized Stage I tumor.",
+      "phase2Hallmark": "G1 (well-formed glands) vs G3/G4 (anaplastic sheets with pleomorphism, giant cells, tripolar mitoses).",
+      "phase3Secret": "In colon cancer, depth of invasion (T) and lymph node count (N >=12 nodes examined) determine adjuvant chemotherapy.",
+      "dossierBullets": {
+        "p1": [
+          "Grade = degree of differentiation (G1 well -> G4 anaplastic)",
+          "Stage = TNM anatomic spread (I–IV)",
+          "Stage > Grade for overall prognosis"
+        ],
+        "p2": [
+          "Anaplasia: pleomorphism, ↑ N:C ratio, hyperchromasia, bizarre mitoses",
+          "T (depth/size), N (nodes), M (distant mets)",
+          "Examine >=12 lymph nodes in colon resection"
+        ],
+        "p3": [
+          "Always complete TNM staging before treatment plan",
+          "Stage III colon CA (N+) gets adjuvant FOLFOX",
+          "Use Grade + Stage together for risk stratification"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Nomenclature, Grading/Staging & IHC",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Anaplasia_Features",
+        "Polyclonal_Vs_Monoclonal",
+        "Neoplasia_Clonality"
+      ],
+      "shortAnswer": "Monoclonal proliferation (single X-linked G6PD isoform or single κ/λ light chain) + anaplasia",
+      "stem": "A pathologist evaluates a lymphoid and soft-tissue proliferation to distinguish benign reactive hyperplasia from neoplasia. Which molecular/immunophenotypic finding confirms a neoplastic (clonal) B-cell proliferation rather than a benign reactive response?",
+      "clue": "Reactive immune responses use many B cells (mix of κ and λ); neoplastic tumors arise from ONE transformed cell.",
+      "choices": [
+        "Monoclonal κ or λ light-chain restriction (e.g., 98% κ, 2% λ) on flow cytometry",
+        "Polyclonal κ:λ ratio of 2:1",
+        "Presence of tingible-body macrophages in polarized germinal centers"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Neoplasms are monoclonal (derived from a single transformed founder cell); B-cell lymphomas show light-chain restriction (either >85–90% κ OR >85–90% λ), whereas benign reactive hyperplasia is polyclonal (normal ~2:1 κ:λ ratio) with polarized germinal centers and tingible-body macrophages.<br>Distractor exclusion: A 2:1 κ:λ ratio and polarized follicles with tingible-body macrophages indicate benign reactive hyperplasia.",
+      "secondOrderClue": "Neoplasia = MONOCLONAL (κ OR λ light-chain restriction; single G6PD allele); Reactive = POLYCLONAL (2:1 κ:λ).",
+      "phase1Pearl": "In females, X-inactivation (Lyonization) means a monoclonal tumor expresses only 1 G6PD isozyme (A or B), whereas normal/reactive tissue expresses both.",
+      "phase2Hallmark": "Monomorphic lymphoid sheets effacing architecture + >90% κ or λ restriction on flow cytometry.",
+      "phase3Secret": "Order flow cytometry on fresh (unfixed in RPMI) lymph node tissue when lymphoma is suspected.",
+      "dossierBullets": {
+        "p1": [
+          "Monoclonal = neoplastic; Polyclonal = reactive",
+          "Normal κ:λ ratio ~2:1; restricted (>10:1 or <1:3) = lymphoma",
+          "Submit fresh tissue in RPMI (not formalin!) for flow cytometry"
+        ],
+        "p2": [
+          "κ or λ light-chain restriction on flow cytometry",
+          "Effacement of normal nodal architecture",
+          "TCR or IgH gene rearrangement clonality"
+        ],
+        "p3": [
+          "Send fresh tissue for flow cytometry",
+          "Combine morphology + IHC + flow + FISH",
+          "Reassure if polyclonal reactive hyperplasia"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Nomenclature, Grading/Staging & IHC",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "IHC_Mesenchymal_Neuro",
+        "Desmin_S100_GFAP",
+        "Sarcoma_Diagnosis"
+      ],
+      "shortAnswer": "Leiomyosarcoma (SMA+/desmin+); Melanoma/Schwannoma (S-100+); Astrocytoma/GBM (GFAP+)",
+      "stem": "Three surgical specimens arrive in pathology: a uterine spindle-cell tumor with >10 mitoses/10 HPF, a pigmented axillary lymph node metastasis, and a frontal lobe 'butterfly' tumor. Which IHC stain confirms each tumor's lineage?",
+      "clue": "Match Smooth muscle -> Neural crest/melanoma -> Glial astrocyte.",
+      "choices": [
+        "Desmin/SMA (leiomyosarcoma), S-100/HMB-45 (melanoma), and GFAP (glioblastoma)",
+        "Cytokeratin (leiomyosarcoma), CD45 (melanoma), and PSA (glioblastoma)",
+        "Chromogranin (leiomyosarcoma), AFP (melanoma), and Calcitonin (glioblastoma)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Desmin and smooth muscle actin (SMA) confirm muscle neoplasms (leiomyosarcoma/rhabdomyosarcoma); S-100 (and HMB-45/SOX10) confirms melanoma and schwannoma; GFAP (glial fibrillary acidic protein) confirms astrocytomas/ependymomas.<br>Distractor exclusion: Cytokeratin marks carcinomas; CD45 marks leukocytes; PSA/AFP/calcitonin are organ-specific epithelial/germ/C-cell markers.",
+      "secondOrderClue": "Desmin/SMA = muscle (sarcoma); S-100/HMB-45 = melanoma/schwannoma; GFAP = astrocytes/GBM.",
+      "phase1Pearl": "Lineage-specific intermediate filaments (desmin, GFAP, cytokeratin, vimentin) persist in malignant tumors.",
+      "phase2Hallmark": "Spindle cells with necrosis + desmin+ (leiomyosarcoma); pigmented cells + S-100+ (melanoma); pseudopalisading necrosis + GFAP+ (GBM).",
+      "phase3Secret": "Use IHC panels routinely before finalizing sarcoma, melanoma, or CNS tumor diagnoses.",
+      "dossierBullets": {
+        "p1": [
+          "Desmin = skeletal & smooth muscle",
+          "S-100 = melanoma, schwannoma, Langerhans cells (CD1a+)",
+          "GFAP = astrocytes, ependymoma, glioblastoma"
+        ],
+        "p2": [
+          "SMA+/desmin+ spindle cells",
+          "S-100+/HMB-45+/SOX10+ cells",
+          "GFAP+ fibrillary processes"
+        ],
+        "p3": [
+          "Order targeted IHC panel based on H&E",
+          "Test BRAF V600E in S-100+ melanoma",
+          "Test IDH/MGMT in GFAP+ GBM"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Tumor Markers & Hereditary Syndromes",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "CEA_Surveillance",
+        "No_Screening_Value",
+        "CRC_FollowUp"
+      ],
+      "shortAnswer": "Serial serum CEA is used to monitor treatment response and detect recurrence (NOT for general population screening)",
+      "stem": "A 62-year-old man who had a curative right hemicolectomy for stage III colon cancer 18 months ago has a serum CEA that rises from 1.8 ng/mL post-op to 24 ng/mL on routine surveillance. What is the role of CEA in oncology, and what is the next step?",
+      "clue": "CEA lacks sensitivity/specificity for screening healthy people, but a rising CEA post-resection signals relapse!",
+      "choices": [
+        "CEA is used to monitor recurrence/response (not screening); order CT chest/abdomen/pelvis and colonoscopy",
+        "CEA is the primary screening test for healthy 45-year-olds; ignore unless >100 ng/mL",
+        "CEA is specific for prostate cancer; order a prostate biopsy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Carcinoembryonic antigen (CEA) is elevated in smokers, IBD, pancreatitis, and cirrhosis, so it is NEVER used for general screening; however, in a patient with resected colorectal cancer, a rising CEA signals recurrence and prompts CT chest/abdomen/pelvis + colonoscopy.<br>Distractor exclusion: Healthy screening uses colonoscopy/FIT (starting age 45), not CEA; PSA screens prostate cancer.",
+      "secondOrderClue": "CEA (and CA-125, CA 19-9) = monitor recurrence/tx response ONLY (poor sensitivity/specificity for general screening!).",
+      "phase1Pearl": "CEA is an oncofetal glycoprotein normally expressed in fetal gut and re-expressed by GI/mucinous adenocarcinomas.",
+      "phase2Hallmark": "Rising CEA trend on serial measurements; look for solitary resectable liver/lung metastasis on CT.",
+      "phase3Secret": "Order CT chest/abdomen/pelvis + colonoscopy; solitary liver/lung CRC metastases can still be cured by metastasectomy!",
+      "dossierBullets": {
+        "p1": [
+          "Do NOT screen general population with CEA, CA-125, CA 19-9",
+          "Rising CEA post-colectomy = recurrence workup",
+          "Smokers and benign IBD/cirrhosis can mildly elevate CEA"
+        ],
+        "p2": [
+          "Serial CEA rising from 1.8 -> 24 ng/mL",
+          "Check liver for resectable oligometastases",
+          "Confirm intact anastomotic lumen on colonoscopy"
+        ],
+        "p3": [
+          "CT chest/abdomen/pelvis + colonoscopy",
+          "Consider PET-CT if CT is equivocal",
+          "Evaluate solitary liver met for surgical resection"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Tumor Markers",
+          "name": "Serum CEA (18m post-op)",
+          "value": "24.0 ng/mL",
+          "ref": "<3.0 (was 1.8)",
+          "status": "high"
+        },
+        {
+          "category": "Chemistry",
+          "name": "AST / ALT",
+          "value": "34 / 38 U/L",
+          "ref": "10-40 U/L",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Tumor Markers & Hereditary Syndromes",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Peutz_Jeghers",
+        "STK11_Hamartomas",
+        "Pigmented_Lips"
+      ],
+      "shortAnswer": "Peutz-Jeghers syndrome (autosomal dominant STK11/LKB1 mutation)",
+      "stem": "A 14-year-old boy presents with colicky abdominal pain, currant-jelly stools from jejunal intussusception, and dark hyperpigmented macules on his lips and buccal mucosa. Resected polyps show arborizing smooth-muscle cores covered by normal intestinal epithelium (hamartomatous polyps). What is the diagnosis and genetic cause?",
+      "clue": "Pigmented lips/buccal mucosa + GI hamartomatous polyps + intussusception.",
+      "choices": [
+        "Peutz-Jeghers syndrome; germline STK11 (LKB1) mutation",
+        "FAP; germline APC mutation",
+        "Juvenile polyposis; SMAD4 mutation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Peutz-Jeghers syndrome is an autosomal dominant hamartomatous polyposis syndrome caused by germline STK11 (LKB1) mutations, presenting with mucocutaneous melanotic macules (lips, oral mucosa, palms), small-bowel hamartomatous polyps (causing intussusception), and increased risk of GI, breast, pancreatic, and gonadal cancers.<br>Distractor exclusion: FAP causes adenomatous polyps (APC); juvenile polyposis lacks oral pigmentation.",
+      "secondOrderClue": "Pigmented lips/buccal mucosa + GI hamartomas + intussusception = Peutz-Jeghers (STK11/LKB1).",
+      "phase1Pearl": "STK11 is a serine/threonine kinase tumor suppressor regulating AMPK and mTOR polarity/growth control.",
+      "phase2Hallmark": "Arborizing ('Christmas-tree') bundles of smooth muscle extending into hamartomatous polyp fronds.",
+      "phase3Secret": "Perform regular upper/lower endoscopy, video capsule endoscopy (remove large polyps to prevent intussusception), and breast/pancreatic/gonadal surveillance.",
+      "dossierBullets": {
+        "p1": [
+          "STK11 (LKB1) tumor suppressor on 19p13",
+          "Hamartomas themselves rarely turn malignant, but ↑ GI/breast/pancreas CA",
+          "Small bowel intussusception is classic presentation"
+        ],
+        "p2": [
+          "Hyperpigmented macules on lips & buccal mucosa",
+          "Arborizing smooth muscle in hamartomatous polyps",
+          "Target sign on ultrasound (intussusception)"
+        ],
+        "p3": [
+          "Endoscopic polypectomy to prevent intussusception",
+          "Multi-organ cancer surveillance (GI, breast, pancreas, testes/ovary)",
+          "Genetic testing for STK11"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Tumor Markers & Hereditary Syndromes",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cowden_Syndrome",
+        "PTEN_Hamartoma",
+        "Breast_Thyroid_Endometrial"
+      ],
+      "shortAnswer": "Loss-of-function PTEN mutation leaves PI3K-AKT-mTOR signaling constitutively active",
+      "stem": "A 36-year-old woman with macrocephaly, facial papules (trichilemmomas), and oral mucosal papillomatosis develops follicular thyroid carcinoma and invasive breast cancer. Genetic testing identifies a germline PTEN mutation (Cowden syndrome). How does PTEN normally suppress tumorigenesis?",
+      "clue": "PTEN is a lipid phosphatase that turns OFF the PI3K-AKT survival pathway.",
+      "choices": [
+        "PTEN dephosphorylates PIP3 back to PIP2, inhibiting PI3K-AKT-mTOR growth and survival signaling",
+        "PTEN degrades β-catenin in the Wnt pathway",
+        "PTEN repairs pyrimidine dimers in skin cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: PTEN is a tumor suppressor lipid phosphatase that removes the 3'-phosphate from PIP3 (converting PIP3 -> PIP2) to inhibit PI3K-AKT-mTOR signaling; germline PTEN loss (Cowden syndrome) causes macrocephaly, trichilemmomas, and high risk of breast, follicular thyroid, and endometrial cancers.<br>Distractor exclusion: APC degrades β-catenin; NER repairs pyrimidine dimers.",
+      "secondOrderClue": "Cowden syndrome (PTEN loss) = ↑ PIP3/AKT/mTOR -> macrocephaly + trichilemmomas + breast/thyroid/endometrial CA.",
+      "phase1Pearl": "Loss of PTEN phosphatase leaves PIP3 elevated at the plasma membrane, constitutively activating AKT and mTOR.",
+      "phase2Hallmark": "Facial trichilemmomas (benign hair follicle hamartomas), acral keratoses, and cobble-stone oral papillomas.",
+      "phase3Secret": "Start early breast MRI/mammography, annual thyroid ultrasound, and endometrial surveillance.",
+      "dossierBullets": {
+        "p1": [
+          "Cowden = PTEN (also mutated in Type I endometrial CA & GBM)",
+          "Macrocephaly + facial trichilemmomas + oral papillomas",
+          "High risk of Breast, Thyroid (follicular), Endometrial CA"
+        ],
+        "p2": [
+          "Facial trichilemmomas on skin biopsy",
+          "Elevated phospho-AKT / loss of PTEN IHC",
+          "Macrocephaly (>97th percentile)"
+        ],
+        "p3": [
+          "Early breast MRI + mammogram (age 30)",
+          "Annual thyroid ultrasound",
+          "Endometrial screening + genetic counseling"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Tumor Markers & Hereditary Syndromes",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Tumor_Marker_Specificity",
+        "AFP_hCG_CA125",
+        "False_Positives"
+      ],
+      "shortAnswer": "CA-125 is elevated by benign peritoneal inflammation (endometriosis, PID, cirrhosis, Meigs), limiting its use as a screening test",
+      "stem": "Why does the USPSTF recommend AGAINST routine screening of asymptomatic average-risk women with serum CA-125 and pelvic ultrasound?",
+      "clue": "A test with high false positives in benign conditions leads to unnecessary oophorectomies.",
+      "choices": [
+        "CA-125 has poor specificity (elevated in endometriosis, fibroids, pregnancy, cirrhosis, PID), causing high false-positive rates and unnecessary surgery",
+        "CA-125 is only elevated in male germ cell tumors",
+        "CA-125 is undetectable in serous ovarian carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: CA-125 is expressed by any irritated mesothelial/coelomic epithelium (endometriosis, PID, pregnancy, cirrhosis, menstruation, Meigs syndrome), giving poor specificity and positive predictive value in average-risk screening without reducing ovarian cancer mortality.<br>Distractor exclusion: CA-125 is elevated in ~80% of serous ovarian cancers (useful for monitoring treatment/recurrence and evaluating postmenopausal adnexal masses).",
+      "secondOrderClue": "Never screen average-risk women with CA-125 (many benign false positives: endometriosis, cirrhosis, PID, pregnancy).",
+      "phase1Pearl": "Mesothelial irritation upregulates MUC16 (CA-125) shedding into serum.",
+      "phase2Hallmark": "Elevated CA-125 in a premenopausal woman with an endometrioma vs postmenopausal woman with a complex ovarian mass.",
+      "phase3Secret": "Use CA-125 to evaluate postmenopausal pelvic masses and monitor response/recurrence in known ovarian cancer.",
+      "dossierBullets": {
+        "p1": [
+          "CA-125 = MUC16 shed by coelomic/mesothelial lining",
+          "Benign elevations: endometriosis, PID, pregnancy, cirrhosis",
+          "Screening average-risk women increases surgical harms without survival benefit"
+        ],
+        "p2": [
+          "Mildly elevated CA-125 in premenopausal endometriosis",
+          "Markedly elevated CA-125 in stage III/IV serous CA",
+          "Normal CBC/LFTs"
+        ],
+        "p3": [
+          "Do NOT use CA-125 for average-risk screening",
+          "Use CA-125 + TVUS for postmenopausal adnexal mass",
+          "Track CA-125 serial trend during ovarian chemo"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Tumor Markers & Hereditary Syndromes",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "PSA_Screening_Interpretation",
+        "PSA_Velocity_BPH",
+        "Prostate_Workup"
+      ],
+      "shortAnswer": "Repeat PSA after treating prostatitis/avoiding ejaculation or obtain multiparametric prostate MRI + transrectal US-guided biopsy",
+      "stem": "A 61-year-old man undergoes shared-decision PSA screening, revealing a serum PSA of 6.8 ng/mL (up from 2.1 ng/mL 1 year ago) and a firm nodule on the posterior lobe of the prostate on DRE. What is the appropriate next step?",
+      "clue": "Elevated PSA (>4.0) + rapid velocity + firm posterior nodule -> tissue diagnosis (MRI/biopsy).",
+      "choices": [
+        "Multiparametric prostate MRI and/or transrectal ultrasound-guided prostate biopsy",
+        "Start finasteride and recheck PSA in 3 years",
+        "Immediate radical prostatectomy without biopsy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A firm posterior prostate nodule with rising PSA >4.0 ng/mL requires multiparametric MRI and transrectal/transperineal ultrasound-guided biopsy to establish histologic diagnosis and Gleason grade before treatment.<br>Distractor exclusion: Finasteride halves PSA and masks cancer; surgery is never done without biopsy confirmation.",
+      "secondOrderClue": "Firm posterior prostate nodule + PSA >4.0 = multiparametric MRI + prostate biopsy (prostate CA = peripheral/posterior zone!).",
+      "phase1Pearl": "PSA (kallikrein-3) leaks into serum when malignant glands disrupt the basal cell layer (p63-) and basement membrane.",
+      "phase2Hallmark": "Small crowded infiltrative glands with prominent nucleoli and ABSENT basal cell layer (p63-/HMWCK-).",
+      "phase3Secret": "Use shared decision-making for PSA screening (ages 55–69); active surveillance for low-risk Gleason 6.",
+      "dossierBullets": {
+        "p1": [
+          "Prostate CA: peripheral/posterior zone (palpable on DRE)",
+          "BPH: transitional/central zone (urinary obstruction)",
+          "Finasteride lowers PSA by ~50% (double measured PSA!)"
+        ],
+        "p2": [
+          "Absent basal cell layer (p63-negative) on biopsy",
+          "Prominent nucleoli in malignant acini",
+          "PSA 6.8 ng/mL (>4.0 ng/mL)"
+        ],
+        "p3": [
+          "Multiparametric MRI + prostate biopsy",
+          "Bone scan if PSA >20 or Gleason >=8",
+          "Active surveillance for low-risk Gleason 3+3=6"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Tumor Markers & Hereditary Syndromes",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Tumor_Marker_Match",
+        "AFP_hCG_CA19_9",
+        "Diagnostic_Panel"
+      ],
+      "shortAnswer": "AFP (HCC & yolk sac tumor); β-hCG (choriocarcinoma & hydatidiform mole); CA 19-9 (pancreatic/cholangiocarcinoma)",
+      "stem": "A 31-year-old man has a 3.5 cm painless left testicular mass. Before radical inguinal orchiectomy, serum AFP is 640 ng/mL, β-hCG is 45 mIU/mL, and LDH is 420 U/L. How does the elevated AFP immediately alter tumor classification?",
+      "clue": "Pure seminoma NEVER elevates AFP—any AFP elevation proves a non-seminomatous germ cell tumor!",
+      "choices": [
+        "Elevated AFP proves a non-seminomatous germ cell tumor (yolk sac component), even if biopsy looks like seminoma",
+        "Elevated AFP confirms pure seminoma with excellent radiosensitivity",
+        "Elevated AFP confirms benign Leydig cell tumor"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pure seminoma can mildly elevate β-hCG (~15%) and LDH, but NEVER elevates AFP; any elevation of serum AFP proves the presence of a non-seminomatous germ cell tumor (NSGCT, yolk sac component), which is less radiosensitive and staged/treated as NSGCT.<br>Distractor exclusion: Pure seminoma has strictly normal AFP; Leydig cell tumors elevate testosterone/estrogen, not AFP.",
+      "secondOrderClue": "Testicular mass + ↑ AFP = ALWAYS Non-Seminomatous Germ Cell Tumor (pure seminoma NEVER makes AFP!).",
+      "phase1Pearl": "Yolk sac differentiation recapitulates fetal endodermal AFP synthesis.",
+      "phase2Hallmark": "Schiller-Duval bodies (yolk sac) alongside or without seminoma 'fried-egg' cells.",
+      "phase3Secret": "Perform radical inguinal orchiectomy (NEVER transscrotal biopsy!) and monitor AFP/β-hCG/LDH post-op for staging/BEP chemo.",
+      "dossierBullets": {
+        "p1": [
+          "Pure seminoma: normal AFP, may have ↑ LDH / mild ↑ β-hCG",
+          "Yolk sac tumor: ↑↑ AFP; Choriocarcinoma: ↑↑ β-hCG",
+          "AFP also marks hepatocellular carcinoma (HCC)"
+        ],
+        "p2": [
+          "Serum AFP 640 ng/mL (rules out pure seminoma)",
+          "Schiller-Duval bodies on histology",
+          "Hypoechoic intratesticular mass on US"
+        ],
+        "p3": [
+          "Radical inguinal orchiectomy (never transscrotal)",
+          "Bank sperm prior to BEP chemotherapy",
+          "Follow AFP (t1/2 ~5-7d) and β-hCG (t1/2 ~1-3d) post-op"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Tumor Markers",
+          "name": "Serum AFP",
+          "value": "640 ng/mL",
+          "ref": "<10 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Tumor Markers",
+          "name": "Serum β-hCG / LDH",
+          "value": "45 mIU/mL / 420 U/L",
+          "ref": "<5 / 140-280",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Paraneoplastic Syndromes & Cachexia",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Trousseau_Syndrome",
+        "Migratory_Thrombophlebitis",
+        "Pancreatic_Mucin"
+      ],
+      "shortAnswer": "Trousseau syndrome (migratory superficial thrombophlebitis); anticoagulate with LMWH (NOT warfarin)",
+      "stem": "A 65-year-old man presents with recurrent, tender, erythematous cords along superficial veins of his left forearm, then his right calf 2 weeks later, accompanied by 9-kg weight loss and epigastric pain. CT abdomen shows a 4 cm mass in the tail of the pancreas. What is this paraneoplastic phenomenon, and what is the preferred anticoagulant?",
+      "clue": "Recurrent migrating superficial vein clots + pancreatic/visceral mucinous adenocarcinoma.",
+      "choices": [
+        "Trousseau syndrome (migratory thrombophlebitis); treat with low-molecular-weight heparin (LMWH)",
+        "Polyarteritis nodosa; treat with cyclophosphamide",
+        "Buerger disease; treat with aspirin alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Trousseau syndrome is a paraneoplastic hypercoagulable state (migratory superficial thrombophlebitis) classically caused by mucin-producing adenocarcinomas (pancreas, lung, stomach); treat with LMWH (or DOAC in select patients), as warfarin is notoriously ineffective.<br>Distractor exclusion: PAN causes medium-vessel necrotizing arteritis; Buerger disease occurs in young heavy smokers with distal digital ischemia.",
+      "secondOrderClue": "Migratory thrombophlebitis + pancreatic/lung mucinous CA = Trousseau syndrome -> LMWH (warfarin fails!).",
+      "phase1Pearl": "Tumor-released mucins and tissue factor-bearing microvesicles activate Factor X/thrombin directly.",
+      "phase2Hallmark": "Intraluminal fibrin thrombi in superficial/deep veins; pancreatic adenocarcinoma with mucin.",
+      "phase3Secret": "Start therapeutic LMWH (e.g., enoxaparin) and evaluate for non-bacterial thrombotic (marantic) endocarditis if embolic stroke occurs.",
+      "dossierBullets": {
+        "p1": [
+          "Mucinous adenocarcinomas (pancreas, lung, GI) release mucin/TF",
+          "Warfarin has high recurrence rate in Trousseau",
+          "Also predisposes to marantic (NBTE) vegetations"
+        ],
+        "p2": [
+          "Migrating tender venous cords",
+          "Elevated D-dimer",
+          "Pancreatic tail mass on CT"
+        ],
+        "p3": [
+          "Therapeutic LMWH (enoxaparin/dalteparin)",
+          "Avoid warfarin monotherapy",
+          "Screen for DVT/PE or marantic endocarditis if neuro signs"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Coagulation",
+          "name": "D-Dimer",
+          "value": "3,800 ng/mL",
+          "ref": "<500 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Imaging",
+          "name": "CT Abdomen",
+          "value": "4 cm pancreatic tail mass",
+          "ref": "Normal pancreas",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Paraneoplastic Syndromes & Cachexia",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Leser_Trelat",
+        "Gastric_Adenocarcinoma",
+        "Acanthosis_Nigricans"
+      ],
+      "shortAnswer": "Sign of Leser-Trélat (internal GI/gastric adenocarcinoma)",
+      "stem": "A 68-year-old man presents with the sudden, explosive eruption of dozens of pruritic, 'stuck-on,' waxy brown plaques across his back over 6 weeks, accompanied by velvety hyperpigmentation in his axillae and 10-kg weight loss. What underlying malignancy must be sought?",
+      "clue": "Sudden explosive eruption of multiple seborrheic keratoses + acanthosis nigricans + weight loss.",
+      "choices": [
+        "Internal GI malignancy (especially gastric adenocarcinoma) — Sign of Leser-Trélat",
+        "Basal cell carcinoma",
+        "Cutaneous T-cell lymphoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The sudden appearance of numerous pruritic seborrheic keratoses (Sign of Leser-Trélat), often accompanied by malignant acanthosis nigricans, is a classic paraneoplastic cutaneous marker of internal malignancy—most commonly gastric (or colorectal) adenocarcinoma.<br>Distractor exclusion: Gradual age-related seborrheic keratoses are benign; explosive onset with weight loss points to GI adenocarcinoma.",
+      "secondOrderClue": "Sudden explosive seborrheic keratoses + acanthosis nigricans = Sign of Leser-Trélat -> gastric/GI adenocarcinoma (EGD!).",
+      "phase1Pearl": "Tumor secretion of TGF-α and EGF stimulates epidermal keratinocyte proliferation.",
+      "phase2Hallmark": "Waxy 'stuck-on' seborrheic keratoses with horn pseudocysts + velvety axillary acanthosis nigricans.",
+      "phase3Secret": "Perform upper endoscopy (EGD) and age-appropriate colon/lung cancer workup.",
+      "dossierBullets": {
+        "p1": [
+          "Sign of Leser-Trélat = explosive seborrheic keratoses",
+          "Driven by tumor-secreted TGF-α / EGF",
+          "Gastric adenocarcinoma is #1 associated tumor"
+        ],
+        "p2": [
+          "Horn pseudocysts on seborrheic keratosis biopsy",
+          "Velvety hyperpigmented flexural plaques",
+          "Microcytic anemia / weight loss"
+        ],
+        "p3": [
+          "Upper endoscopy (EGD) + colonoscopy",
+          "CT chest/abdomen if EGD negative",
+          "Lesions often regress after tumor resection"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Paraneoplastic Syndromes & Cachexia",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "LEMS_Vs_MG",
+        "VGCC_Presynaptic",
+        "SCLC_Paraneoplastic"
+      ],
+      "shortAnswer": "Autoantibodies against presynaptic P/Q-type voltage-gated Ca2+ channels (VGCC) impair ACh release; strength IMPROVES with repeated use",
+      "stem": "A 63-year-old smoker presents with proximal leg weakness, dry mouth, and diminished patellar reflexes. Repetitive nerve stimulation shows an incremental (>100%) increase in muscle action potential amplitude after brief exercise, and chest CT shows a central lung mass. What is the mechanism?",
+      "clue": "SCLC + proximal weakness + dry mouth (autonomic) + hyporeflexia + IMPROVES with use.",
+      "choices": [
+        "Autoantibodies against presynaptic voltage-gated Ca2+ channels (LEMS) reduce ACh release; repetitive firing accumulates Ca2+ to improve strength",
+        "Autoantibodies against postsynaptic nicotinic ACh receptors (MG) worsen strength with use",
+        "Botulinum toxin cleaving SNARE proteins"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lambert-Eaton myasthenic syndrome (LEMS, strongly linked to SCLC) is caused by antibodies against presynaptic P/Q-type voltage-gated Ca2+ channels (VGCC); repetitive stimulation accumulates intracellular Ca2+, temporarily restoring ACh exocytosis and improving strength/reflexes.<br>Distractor exclusion: Myasthenia gravis (thymoma) targets postsynaptic AChR and WORSENS with use; botulism causes descending flaccid paralysis with diplopia/dysphagia.",
+      "secondOrderClue": "LEMS (SCLC) = presynaptic VGCC antibodies -> proximal weakness + dry mouth + ↓ reflexes -> IMPROVES with use!",
+      "phase1Pearl": "Reduced presynaptic Ca2+ influx prevents synaptotagmin-triggered SNARE vesicle fusion at both NMJ and autonomic synapses (dry mouth).",
+      "phase2Hallmark": "Central small cell lung carcinoma (oat cells, chromogranin+); normal muscle biopsy.",
+      "phase3Secret": "Treat underlying SCLC; use amifampridine (3,4-DAP, K+-channel blocker that prolongs action potential -> ↑ Ca2+ influx) +/- IVIG.",
+      "dossierBullets": {
+        "p1": [
+          "LEMS (SCLC): presynaptic VGCC, improves with use, dry mouth",
+          "MG (thymoma): postsynaptic AChR, worsens with use, ocular",
+          "Amifampridine blocks presynaptic K+ channels -> ↑ ACh release"
+        ],
+        "p2": [
+          "Incremental response (>100%) on repetitive nerve stimulation",
+          "Anti-P/Q-type VGCC antibodies",
+          "Absent/reduced DTRs that return post-exercise"
+        ],
+        "p3": [
+          "Chest CT to find occult SCLC",
+          "Amifampridine (3,4-DAP) + treat SCLC",
+          "IVIG/plasmapheresis for severe weakness"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Paraneoplastic Syndromes & Cachexia",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "SIADH_SCLC",
+        "Euvolemic_Hyponatremia",
+        "Urine_Osmolality"
+      ],
+      "shortAnswer": "Ectopic ADH secretion causes euvolemic hyponatremia with inappropriately concentrated urine (Uosm >100 mOsm/kg) and elevated urine Na+ (>40 mEq/L)",
+      "stem": "A 66-year-old smoker with small cell lung cancer presents with mild confusion and serum Na+ of 119 mEq/L. He is clinically euvolemic (no edema, normal JVP, normal BUN/Cr). Which urine laboratory profile confirms paraneoplastic SIADH?",
+      "clue": "High ADH concentrates urine and triggers compensatory natriuresis despite low serum Na+.",
+      "choices": [
+        "Low serum osmolality (<275), high urine osmolality (>100 mOsm/kg), and elevated urine Na+ (>40 mEq/L)",
+        "High urine osmolality with urine Na+ <10 mEq/L",
+        "Low urine osmolality (<100 mOsm/kg) with polyuria"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ectopic ADH (SIADH, classic in SCLC) inserts aquaporin-2 channels in the collecting duct, causing free water retention (low serum osmolality) and concentrated urine (Uosm >100 mOsm/kg); volume expansion suppresses aldosterone/RAAS and raises ANP, resulting in UNa >40 mEq/L.<br>Distractor exclusion: UNa <10–20 mEq/L occurs in hypovolemia; Uosm <100 mOsm/kg occurs in diabetes insipidus or primary polydipsia.",
+      "secondOrderClue": "SCLC + euvolemic ↓ Na+ = SIADH -> ↓ Serum Osm + ↑ Urine Osm (>100) + ↑ Urine Na+ (>40).",
+      "phase1Pearl": "Euvolemic water retention triggers natriuresis (UNa >40) so edema does NOT develop.",
+      "phase2Hallmark": "Normal TSH/cortisol (must exclude hypothyroidism and adrenal insufficiency before diagnosing SIADH).",
+      "phase3Secret": "Fluid restrict (<800–1,000 mL/day) +/- salt tabs/loop diuretic/tolvaptan; if severe CNS symptoms (seizures), give 3% hypertonic saline (limit correction <=6–8 mEq/L/24h to avoid ODS!).",
+      "dossierBullets": {
+        "p1": [
+          "SCLC is #1 paraneoplastic cause of SIADH",
+          "Must rule out hypothyroidism & adrenal insufficiency",
+          "Limit Na+ correction <=6-8 mEq/L per 24h (ODS risk!)"
+        ],
+        "p2": [
+          "Serum Osm <275 mOsm/kg + Urine Osm >100 mOsm/kg",
+          "Urine Na+ >40 mEq/L (euvolemic natriuresis)",
+          "Low serum uric acid (<4 mg/dL)"
+        ],
+        "p3": [
+          "Fluid restriction for mild/asymptomatic SIADH",
+          "3% hypertonic saline if seizures/coma (slowly!)",
+          "Treat SCLC (chemotherapy resolves SIADH)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Serum Na+ / Osm",
+          "value": "119 mEq/L / 252",
+          "ref": "135-145 / 275-295",
+          "status": "low"
+        },
+        {
+          "category": "Urine",
+          "name": "Urine Osm / Urine Na+",
+          "value": "540 mOsm/kg / 68 mEq/L",
+          "ref": "Variable",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Paraneoplastic Syndromes & Cachexia",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Hypercalcemia_Tx",
+        "Saline_Calcitonin_Bisphosphonate",
+        "Avoid_Thiazides"
+      ],
+      "shortAnswer": "Aggressive IV normal saline hydration FIRST, followed by SC/IM calcitonin and IV zoledronic acid",
+      "stem": "A 64-year-old man with squamous cell carcinoma of the lung presents with lethargy, constipation, polyuria, and corrected serum calcium of 14.8 mg/dL. What is the correct sequence of acute medical management?",
+      "clue": "Hypercalcemia causes profound osmotic diuresis/dehydration—restore intravascular volume BEFORE using bone-resorption inhibitors.",
+      "choices": [
+        "IV normal saline hydration FIRST, then SC calcitonin (rapid) + IV zoledronic acid (sustained)",
+        "Immediate IV furosemide alone without IV fluids",
+        "Oral hydrochlorothiazide and calcium carbonate"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hypercalcemia induces nephrogenic DI and severe volume depletion; start aggressive IV 0.9% normal saline FIRST (restores GFR and calciuresis), add SC/IM calcitonin for rapid onset (hours, tachyphylaxis in 48h), and give IV zoledronic acid/pamidronate (or denosumab if renal failure) for durable 2–4 week control.<br>Distractor exclusion: Furosemide before volume resuscitation worsens dehydration/AKI; thiazides increase renal Ca2+ reabsorption.",
+      "secondOrderClue": "Severe hypercalcemia (>14 mg/dL) = IV Normal Saline FIRST -> Calcitonin (fast) + Zoledronic acid (durable).",
+      "phase1Pearl": "Volume expansion restores GFR and reduces proximal tubular Na+/Ca2+ reabsorption.",
+      "phase2Hallmark": "Shortened QT interval on ECG; suppressed intact PTH + elevated PTHrP.",
+      "phase3Secret": "Avoid thiazides, vitamin D, and calcium; use denosumab instead of zoledronic acid if CrCl <30 mL/min.",
+      "dossierBullets": {
+        "p1": [
+          "NS FIRST (never loop diuretic unless volume-overloaded!)",
+          "Calcitonin works in hours (tachyphylaxis by day 3)",
+          "Zoledronate takes 2-4 days (use denosumab if severe CKD)"
+        ],
+        "p2": [
+          "Corrected Ca2+ 14.8 mg/dL + short QT",
+          "Suppressed PTH + elevated PTHrP",
+          "Elevated BUN/Cr from volume depletion"
+        ],
+        "p3": [
+          "Aggressive IV 0.9% NS (200-300 mL/hr)",
+          "Add calcitonin + IV zoledronic acid (or denosumab)",
+          "Use steroids ONLY for lymphoma/sarcoid 1,25-(OH)2-D"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Corrected Calcium",
+          "value": "14.8 mg/dL",
+          "ref": "8.5-10.2 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Endocrine",
+          "name": "PTH / PTHrP",
+          "value": "5 pg/mL / Elevated",
+          "ref": "15-65 / Undetectable",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Paraneoplastic Syndromes & Cachexia",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Paraneoplastic_Polycythemia",
+        "RCC_HCC_Cerebellar",
+        "EPO_Secretion"
+      ],
+      "shortAnswer": "Renal cell carcinoma, hepatocellular carcinoma, and cerebellar hemangioblastoma",
+      "stem": "A 59-year-old non-smoker with normal SpO2 (98%) has a hemoglobin of 19.6 g/dL, normal WBC/platelets, and an elevated serum erythropoietin (EPO) of 82 mIU/mL. Which three neoplasms classically cause paraneoplastic EPO-mediated secondary polycythemia?",
+      "clue": "Contrast with JAK2+ polycythemia vera (which has LOW EPO and high WBC/platelets).",
+      "choices": [
+        "Renal cell carcinoma, hepatocellular carcinoma, and cerebellar hemangioblastoma",
+        "Small cell lung carcinoma, thymoma, and melanoma",
+        "Multiple myeloma, CLL, and gastric MALToma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ectopic EPO secretion causing secondary polycythemia (high Hb + HIGH EPO + normal WBC/platelets) classically occurs in renal cell carcinoma (RCC), hepatocellular carcinoma (HCC), and cerebellar hemangioblastoma (often VHL-associated).<br>Distractor exclusion: SCLC/thymoma/melanoma and myeloma/CLL do not classically secrete EPO.",
+      "secondOrderClue": "↑ Hb + ↑ EPO + normal WBC/Plt = Paraneoplastic EPO from RCC, HCC, or Cerebellar Hemangioblastoma (vs PV = ↓ EPO!).",
+      "phase1Pearl": "Loss of VHL (RCC/hemangioblastoma) stabilizes HIF-1α -> constitutive EPO transcription.",
+      "phase2Hallmark": "Elevated RBC mass with normal WBC/platelet counts and elevated serum EPO.",
+      "phase3Secret": "Obtain abdominal CT/US (for RCC/HCC) and brain MRI if cerebellar signs.",
+      "dossierBullets": {
+        "p1": [
+          "Secondary polycythemia (↑ EPO): hypoxia, RCC, HCC, hemangioblastoma",
+          "Primary PV (↓ EPO): JAK2 V617F + panmyelosis",
+          "Leiomyoma/pheo can also rarely secrete EPO"
+        ],
+        "p2": [
+          "Elevated Hb/Hct + HIGH serum EPO",
+          "Normal WBC and platelet counts",
+          "Normal SpO2 (rules out hypoxic COPD/OSA)"
+        ],
+        "p3": [
+          "CT abdomen/pelvis for RCC and HCC",
+          "Brain MRI if ataxia/headache (hemangioblastoma)",
+          "Resect primary tumor -> Hb normalizes"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Chemo Toxicities, Antidotes & OMT Safety",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cyclophosphamide_Mesna",
+        "Acrolein_Cystitis",
+        "Hemorrhagic_Cystitis"
+      ],
+      "shortAnswer": "Acrolein metabolite; prevent with vigorous IV hydration and mesna (binds acrolein in urine)",
+      "stem": "A 45-year-old man receiving high-dose cyclophosphamide for sarcoma develops gross hematuria, dysuria, and suprapubic pain. What toxic urinary metabolite caused his hemorrhagic cystitis, and which antidote prevents it?",
+      "clue": "Alkylating nitrogen mustard -> toxic bladder metabolite -> sulfhydryl-binding antidote.",
+      "choices": [
+        "Acrolein; prevent with vigorous IV hydration and mesna",
+        "NAPQI; prevent with N-acetylcysteine",
+        "Chloroacetaldehyde; prevent with methylene blue"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cyclophosphamide and ifosfamide are metabolized to acrolein, which concentrates in urine and causes chemical necrosis of the bladder urothelium (hemorrhagic cystitis) and late bladder cancer; prevent with aggressive hydration and mesna (which binds acrolein's double bond via its sulfhydryl group in urine).<br>Distractor exclusion: NAPQI is acetaminophen hepatotoxicity (NAC); chloroacetaldehyde is ifosfamide encephalopathy (methylene blue).",
+      "secondOrderClue": "Cyclophosphamide / Ifosfamide -> Acrolein -> hemorrhagic cystitis -> prevent with IV hydration + Mesna!",
+      "phase1Pearl": "Mesna is rapidly oxidized in plasma (inactive) and reduced back to active free thiol exclusively in renal tubules/urine.",
+      "phase2Hallmark": "Urothelial necrosis, hemorrhage, and sloughing; late risk of urothelial carcinoma.",
+      "phase3Secret": "Co-administer mesna + aggressive IV hydration with high-dose cyclophosphamide/ifosfamide.",
+      "dossierBullets": {
+        "p1": [
+          "Acrolein causes hemorrhagic cystitis & bladder CA",
+          "Mesna = sulfhydryl compound active in urine",
+          "Ifosfamide causes BOTH cystitis (mesna) & encephalopathy (methylene blue)"
+        ],
+        "p2": [
+          "Gross hematuria + sterile urine culture",
+          "Bladder mucosal ulceration/bleeding",
+          "Normal platelet count (chemical cystitis)"
+        ],
+        "p3": [
+          "Vigorous IV hydration + mesna prophylaxis",
+          "Continuous bladder irrigation if severe clot retention",
+          "Monitor for late urothelial carcinoma"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Chemo Toxicities, Antidotes & OMT Safety",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Doxorubicin_Cardiotoxicity",
+        "Dexrazoxane_Iron",
+        "Dilated_Cardiomyopathy"
+      ],
+      "shortAnswer": "Doxorubicin (anthracycline) ROS-mediated dilated cardiomyopathy; prevent with dexrazoxane (iron chelator)",
+      "stem": "A 56-year-old woman who completed cumulative high-dose doxorubicin for breast cancer develops dyspnea on exertion, orthopnea, S3 gallop, and an echocardiogram showing global LV hypokinesis with LVEF 32% (was 62% pre-chemo). Which mechanism and cardioprotective chelator apply to this toxicity?",
+      "clue": "Anthracycline + Fe2+ -> reactive oxygen species -> irreversible dilated cardiomyopathy.",
+      "choices": [
+        "Iron-catalyzed free radical (ROS) myocyte injury & Topo IIβ damage; prevent with dexrazoxane",
+        "Reversible HER2 receptor blockade; prevent with mesna",
+        "Coronary vasospasm; prevent with atropine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Doxorubicin (and daunorubicin/idarubicin) chelates intracellular iron to generate reactive oxygen species (ROS) and inhibits Topoisomerase IIβ in cardiomyocytes, causing cumulative dose-dependent, largely irreversible dilated cardiomyopathy; dexrazoxane (intracellular iron chelator) prevents this.<br>Distractor exclusion: Trastuzumab causes reversible HER2 cardiotoxicity; mesna prevents acrolein cystitis.",
+      "secondOrderClue": "Doxorubicin = Fe2+-ROS dilated cardiomyopathy (dose-dependent, irreversible) -> prevent with Dexrazoxane!",
+      "phase1Pearl": "Cardiomyocytes have low catalase/glutathione peroxidase, making them uniquely susceptible to anthracycline ROS.",
+      "phase2Hallmark": "Myofibrillar loss and cytoplasmic vacuolization on endomyocardial biopsy; eccentric LV dilation.",
+      "phase3Secret": "Monitor baseline/serial LVEF, cap lifetime cumulative doxorubicin dose (<450–550 mg/m2), and start GDMT (ACEi/ARB + β-blocker) if LVEF drops.",
+      "dossierBullets": {
+        "p1": [
+          "Doxorubicin: irreversible, dose-dependent (dexrazoxane)",
+          "Trastuzumab: reversible, dose-independent (hold drug)",
+          "Avoid concurrent doxorubicin + trastuzumab"
+        ],
+        "p2": [
+          "LVEF drop from 62% -> 32% + S3 gallop",
+          "Global LV dilation and systolic dysfunction",
+          "Elevated BNP"
+        ],
+        "p3": [
+          "Baseline & serial echocardiograms",
+          "Dexrazoxane for high-risk cumulative anthracycline",
+          "Standard HFrEF GDMT if cardiomyopathy develops"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Cardiology",
+          "name": "LVEF (Echo)",
+          "value": "32% (global hypokinesis)",
+          "ref": ">55% (was 62%)",
+          "status": "low"
+        },
+        {
+          "category": "Cardiology",
+          "name": "Serum BNP",
+          "value": "1,120 pg/mL",
+          "ref": "<100 pg/mL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Chemo Toxicities, Antidotes & OMT Safety",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Vincristine_Tubulin",
+        "Microtubule_Comparison",
+        "No_Myelosuppression"
+      ],
+      "shortAnswer": "Vincristine binds β-tubulin to inhibit microtubule polymerization (M-phase arrest); causes neuropathy/ileus while sparing bone marrow",
+      "stem": "A 10-year-old boy on vincristine for ALL develops loss of Achilles reflexes, foot drop, and severe constipation/paralytic ileus, yet his ANC and platelets remain robust. How do vinca alkaloids differ mechanistically from taxanes, and why is vincristine's toxicity profile unique?",
+      "clue": "Vinca alkaloids block assembly; taxanes block disassembly—and vincristine uniquely spares the bone marrow!",
+      "choices": [
+        "Vincristine inhibits microtubule polymerization (sparing bone marrow); paclitaxel hyperstabilizes microtubules (preventing depolymerization)",
+        "Vincristine hyperstabilizes microtubules; paclitaxel inhibits DHFR",
+        "Vincristine causes severe myelosuppression while sparing peripheral nerves"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vincristine (and vinblastine) binds β-tubulin to prevent microtubule polymerization (arresting cells in M phase), whereas paclitaxel/docetaxel hyperstabilize polymerized microtubules (preventing breakdown). Uniquely, vincristine causes dose-limiting peripheral neuropathy, autonomic ileus, and SIADH while SPARING bone marrow (unlike vinblastine, which blasts bone marrow!).<br>Distractor exclusion: Taxanes (not vinca alkaloids) stabilize microtubules; vincristine is famously marrow-sparing.",
+      "secondOrderClue": "Vincristine = blocks microtubule polymerization -> neuropathy + ileus + SIADH (SPARES marrow; vinBLASTine blasts marrow!).",
+      "phase1Pearl": "Axonal transport relies on intact microtubules; disrupting polymerization starves distal motor/sensory/autonomic axons.",
+      "phase2Hallmark": "Distal axonal degeneration; M-phase metaphase arrest.",
+      "phase3Secret": "Give prophylactic bowel regimen (senna/PEG) with vincristine, hold/reduce dose for foot drop, and NEVER give vincristine intrathecally (fatal!).",
+      "dossierBullets": {
+        "p1": [
+          "VinCRISTine = CRystal/nerve neuropathy (spares marrow)",
+          "VinBLASTine = BLASTs bone marrow",
+          "PacliTAXel = TAXes/stabilizes microtubules (neuropathy + marrow)"
+        ],
+        "p2": [
+          "Absent ankle jerks + foot drop",
+          "Paralytic ileus / constipation",
+          "Normal ANC & platelets"
+        ],
+        "p3": [
+          "Prophylactic bowel regimen with every dose",
+          "Dose-reduce/hold if motor neuropathy (foot drop)",
+          "CRITICAL: Never administer vincristine intrathecally"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Chemo Toxicities, Antidotes & OMT Safety",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Cisplatin_Nephrotoxicity",
+        "Amifostine_Saline",
+        "Mg_K_Wasting"
+      ],
+      "shortAnswer": "Cisplatin cross-links DNA (causing PCT necrosis, Mg2+/K+ wasting, and CN VIII ototoxicity); prevent with vigorous IV saline + amifostine",
+      "stem": "A 52-year-old man receiving cisplatin for head and neck SCC develops tinnitus, high-frequency sensorineural hearing loss, serum Cr 2.2 mg/dL, Mg2+ 1.1 mg/dL, and K+ 2.9 mEq/L. What is the mechanism of cisplatin, and how is nephrotoxicity prevented?",
+      "clue": "Platinum cross-links guanine DNA -> renal proximal tubule necrosis + CN VIII toxicity.",
+      "choices": [
+        "Intra-/inter-strand DNA cross-linking at guanine; prevent nephrotoxicity with aggressive IV normal saline (+/- amifostine)",
+        "Inhibition of ribonucleotide reductase; prevent with leucovorin",
+        "Blockade of topoisomerase I; prevent with atropine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cisplatin forms intrastrand/interstrand DNA cross-links (especially between adjacent guanines), causing dose-limiting proximal tubular nephrotoxicity (Mg2+/K+ wasting) and irreversible high-frequency ototoxicity; prevent nephrotoxicity with vigorous IV normal saline hydration and amifostine (free-radical scavenger).<br>Distractor exclusion: Hydroxyurea inhibits ribonucleotide reductase; irinotecan inhibits Topo I (acute cholinergic diarrhea -> atropine).",
+      "secondOrderClue": "Cisplatin = DNA cross-linking -> AKI (↓ Mg2+/K+) + CN VIII ototoxicity -> prevent with IV saline + amifostine!",
+      "phase1Pearl": "High urinary chloride prevents premature aquation of cisplatin until intracellular low Cl- activates it; saline diuresis flushes tubules.",
+      "phase2Hallmark": "Proximal convoluted tubule (PCT) necrosis with muddy brown granular casts and cochlear outer hair cell loss.",
+      "phase3Secret": "Hydrate aggressively with IV normal saline before/after cisplatin, replete Mg2+/K+, or switch to carboplatin (less nephrotoxic/ototoxic, more myelosuppressive).",
+      "dossierBullets": {
+        "p1": [
+          "Cisplatin: nephrotoxic (↓ Mg2+/K+) + ototoxic + severe emesis",
+          "Carboplatin: less renal/ear toxicity, more thrombocytopenia",
+          "Amifostine = thiol cytoprotective scavenger"
+        ],
+        "p2": [
+          "Hypomagnesemia (1.1) + hypokalemia (2.9) + ↑ Cr",
+          "High-frequency SNHL on audiogram",
+          "Muddy brown granular casts (ATN)"
+        ],
+        "p3": [
+          "Aggressive IV 0.9% NS pre- and post-hydration",
+          "Replete Mg2+ and K+ routinely",
+          "Consider carboplatin if CrCl declines or tinnitus starts"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Renal",
+          "name": "Serum Creatinine",
+          "value": "2.2 mg/dL",
+          "ref": "0.7-1.3 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Electrolytes",
+          "name": "Serum Mg2+ / K+",
+          "value": "1.1 mg/dL / 2.9 mEq/L",
+          "ref": "1.7-2.2 / 3.5-5.0",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "GPC10-08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Chemo Toxicities, Antidotes & OMT Safety",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "MTX_5FU_Rescue",
+        "Leucovorin_DHFR",
+        "Thymidylate_Synthase"
+      ],
+      "shortAnswer": "Leucovorin (folinic acid, N5-formyl-THF) bypasses MTX-blocked DHFR to rescue normal host cells",
+      "stem": "A 19-year-old man receives high-dose methotrexate (MTX) for osteosarcoma. Twenty-four hours later, his MTX level is supratherapeutic and serum creatinine has risen. Why is IV leucovorin (folinic acid) administered as 'rescue' therapy, and how does it contrast with 5-fluorouracil (5-FU)?",
+      "clue": "MTX blocks DHFR (preventing THF regeneration); leucovorin provides reduced folate directly; 5-FU is ENHANCED (not rescued) by leucovorin!",
+      "choices": [
+        "Leucovorin supplies reduced tetrahydrofolate (THF) directly, bypassing DHFR blockade to rescue normal cells (whereas with 5-FU, leucovorin potentiates thymidylate synthase inhibition)",
+        "Leucovorin inhibits xanthine oxidase to lower uric acid",
+        "Leucovorin binds acrolein in the bladder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Methotrexate inhibits dihydrofolate reductase (DHFR), depleting reduced THF needed for purine and dTMP synthesis; leucovorin (folinic acid) enters cells and supplies reduced THF directly to rescue normal marrow/mucosa (plus glucarpidase if severe AKI). Conversely, leucovorin stabilizes 5-FU's ternary complex with thymidylate synthase, ENHANCING 5-FU cytotoxicity.<br>Distractor exclusion: Allopurinol inhibits xanthine oxidase; mesna binds acrolein.",
+      "secondOrderClue": "MTX + Leucovorin = RESCUE (bypasses DHFR); 5-FU + Leucovorin = POTENTIATION (stabilizes TS ternary complex)!",
+      "phase1Pearl": "Because MTX inhibits DHFR, folic acid alone cannot be reduced—only pre-reduced folinic acid (leucovorin) works.",
+      "phase2Hallmark": "MTX crystal nephropathy (precipitates in acidic urine) + mucositis + pancytopenia.",
+      "phase3Secret": "Give aggressive IV hydration + urinary alkalinization (NaHCO3, pH >7.0) + leucovorin rescue (and glucarpidase if delayed clearance/AKI).",
+      "dossierBullets": {
+        "p1": [
+          "MTX = DHFR inhibitor (rescued by leucovorin)",
+          "5-FU = thymidylate synthase inhibitor (potentiated by leucovorin)",
+          "Urinary alkalinization (NaHCO3) prevents MTX crystals"
+        ],
+        "p2": [
+          "Supratherapeutic 24h MTX level + rising Cr",
+          "Mucositis + cytopenias if rescue delayed",
+          "Needle-shaped MTX crystals in acidic urine"
+        ],
+        "p3": [
+          "IV leucovorin rescue + IV NaHCO3 alkalinization",
+          "Glucarpidase (cleaves MTX) if severe renal failure",
+          "Avoid NSAIDs/PPIs/penicillins during high-dose MTX"
+        ]
+      }
+    },
+    {
+      "id": "GPC10-08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Chemo Toxicities, Antidotes & OMT Safety",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "General_Oncology_OMT",
+        "Safety_Checklist",
+        "Contraindications"
+      ],
+      "shortAnswer": "Absolute/strong contraindications: HVLA over bone/spine mets, lymphatic pumps in active/unexcluded cancer, and OMT without consent/cooperation",
+      "stem": "A 63-year-old man with active metastatic lung cancer (known L2 vertebral metastasis, mild thrombocytopenia 38,000/mm3, and mild lower-extremity edema) asks for osteopathic manipulative treatment. Which comprehensive OMT safety rule applies across general oncology?",
+      "clue": "Check the 3 big oncology red flags: bone metastases (fracture), active malignancy/splenomegaly (pumps), and severe thrombocytopenia/anticoagulation (bleeding).",
+      "choices": [
+        "Defer HVLA over bone metastases and defer vigorous lymphatic pumps in active malignancy; obtain imaging/oncology clearance and use only gentle indirect comfort care if safe",
+        "Perform lumbar HVLA at L2 to relieve vertebral metastasis pain",
+        "Perform vigorous pedal lymphatic pumps to push fluid through active tumor nodes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In general oncology, HVLA is strictly contraindicated over known or suspected bone metastases (pathologic fracture/cord compression risk), vigorous lymphatic pumps are contraindicated in active malignancy (and DVT/sepsis), and deep/forceful soft-tissue work is avoided in severe thrombocytopenia; only gentle, cleared indirect comfort techniques (away from tumor/met sites) are appropriate.<br>Distractor exclusion: Lumbar HVLA over an L2 metastasis or vigorous lymphatic pumps in active cancer risk severe harm.",
+      "secondOrderClue": "General Oncology OMT Rule: NO HVLA over bone mets, NO lymphatic pumps in active cancer, watch platelets/DVT; gentle indirect only if cleared.",
+      "phase1Pearl": "Osteolytic/blastic bone weakens trabecular architecture; thrombocytopenia (<50k, esp <20k) risks soft-tissue hematoma.",
+      "phase2Hallmark": "Lytic/blastic L2 metastasis on MRI; platelets 38,000/mm3.",
+      "phase3Secret": "Coordinate oncology care (L2 XRT/zoledronate) and avoid manipulative stress to the spine and lymphatics.",
+      "dossierBullets": {
+        "p1": [
+          "Never HVLA over bone mets, myeloma, or osteopenia/fracture",
+          "Never lymphatic pumps in active cancer, DVT, or sepsis",
+          "Check platelets/ANC/DVT status before manual therapy"
+        ],
+        "p2": [
+          "L2 vertebral metastasis on MRI",
+          "Platelets 38,000/mm3 (hematoma risk with deep MFR)",
+          "Active metastatic NSCLC"
+        ],
+        "p3": [
+          "Defer HVLA and lymphatic pumps",
+          "Avoid deep myofascial/forceful techniques if platelets <50k",
+          "Use gentle distant positional comfort only with clearance"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

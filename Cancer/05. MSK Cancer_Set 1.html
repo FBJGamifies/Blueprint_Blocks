@@ -1,0 +1,2434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>05. MSK Cancer — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  "config": {
+    "title": "05. MSK Cancer — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-5 // Interactive XR Raid",
+    "lectureTag": "Block_05_MSK_Cancer_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Benign & Malignant Bone Tumors"
+    },
+    {
+      "id": "cat_2",
+      "label": "Soft Tissue Sarcomas, Myeloma & Mets"
+    },
+    {
+      "id": "cat_3",
+      "label": "Skin Neoplasms & MSK OMT Safety"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "OSTEOMA, OSTEOID OSTEOMA & BLASTOMA",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "OSTEOCHONDROMA, CHONDROMA & GCT",
+      "particleColor": "#ffa502",
+      "gridRgb": "160, 105, 45",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "OSTEOSARCOMA (CODMAN & SUNBURST)",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 80, 120",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "EWING SARCOMA & CHONDROSARCOMA",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "SOFT TISSUE SARCOMAS",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "MYELOMA & BONE METASTASES",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "CUTANEOUS MALIGNANCIES (BCC/SCC/MEL)",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 60",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "CORD COMPRESSION & MSK OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Osteoma, Osteoid Osteoma & Osteoblastoma",
+      "badgeMeta": "CP 5.1 • Benign Bone",
+      "etiology": "Osteoma: facial/skull bones, Gardner syndrome (FAP). Osteoid osteoma: young males <25y, cortex of long bones (femur/tibia). Osteoblastoma: vertebrae, >2 cm.",
+      "pathogenesis": "Benign osteoblastic proliferation producing unmineralized osteoid surrounded by a rim of reactive cortical bone (osteoid osteoma secretes PGE2 -> nocturnal pain).",
+      "hallmarks": "Osteoid osteoma: <2 cm radiolucent nidus with surrounding sclerotic cortex; pain resolves dramatically with aspirin/NSAIDs. Osteoblastoma: >2 cm, vertebral posterior elements, aspirin-resistant.",
+      "clinical": "Osteoid osteoma: severe nocturnal bone pain relieved by aspirin/ibuprofen. Osteoblastoma: dull back pain unresponsive to NSAIDs.",
+      "management": "NSAIDs or CT-guided radiofrequency ablation (RFA) for osteoid osteoma; surgical excision for osteoblastoma. Guild Master's Secret: Night bone pain <2 cm in femur cortex relieved by aspirin = Osteoid osteoma; >2 cm in vertebra unresponsive to aspirin = Osteoblastoma."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Osteochondroma, Enchondroma & Giant Cell Tumor",
+      "badgeMeta": "CP 5.2 • Cartilage/GCT",
+      "etiology": "Osteochondroma: #1 benign bone tumor (young males, metaphysis). Enchondroma: medulla of hands/feet (Ollier/Maffucci). Giant cell tumor (GCT): young adults (20–40y), epiphysis around knee.",
+      "pathogenesis": "Osteochondroma: lateral growth-plate projection continuous with marrow space + hyaline cartilage cap (rare chondrosarcoma transformation). GCT: RANKL-expressing stromal cells recruit multinucleated osteoclast-like giant cells.",
+      "hallmarks": "Osteochondroma: pedunculated/sessile metaphyseal exostosis pointing away from joint. GCT: epiphyseal 'soap-bubble' lytic lesion at distal femur/proximal tibia.",
+      "clinical": "Osteochondroma: painless bony bump near knee (excise if growing after puberty/thick cap >1.5–2 cm). GCT: knee pain/swelling, locally aggressive with high recurrence.",
+      "management": "Observe asymptomatic osteochondroma; curettage + bone cement (or denosumab) for GCT. Guild Master's Secret: Epiphysis of knee + 'soap-bubble' X-ray in young adult = Giant cell tumor."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Osteosarcoma (Osteogenic Sarcoma)",
+      "badgeMeta": "CP 5.3 • Metaphysis",
+      "etiology": "Most common primary malignant bone tumor overall (excluding myeloma). Bimodal: teenagers (75%) and elderly (>65y). Risks: familial RB1, Li-Fraumeni (TP53), Paget disease of bone, prior radiation.",
+      "pathogenesis": "Malignant osteoblast proliferation in the metaphysis of long bones (distal femur > proximal tibia > proximal humerus) invading cortex and lifting periosteum.",
+      "hallmarks": "X-ray: destructive lytic/blastic metaphyseal mass with 'sunburst' pattern and elevated periosteum ('Codman triangle'). Histology: pleomorphic spindle cells producing lacy eosinophilic osteoid.",
+      "clinical": "Teenager with progressive knee pain/swelling (worse at night) or pathologic fracture; ↑ serum alkaline phosphatase and LDH.",
+      "management": "Neoadjuvant chemotherapy + wide limb-salvage surgical resection + adjuvant chemo. Guild Master's Secret: Teenager + knee metaphysis + Codman triangle/'sunburst' + malignant osteoid = Osteosarcoma."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_1",
+      "entity": "Ewing Sarcoma & Chondrosarcoma",
+      "badgeMeta": "CP 5.4 • Diaphysis/Pelvis",
+      "etiology": "Ewing sarcoma: boys <15y, t(11;22)(q24;q12) EWSR1-FLI1 fusion, neuroectodermal origin. Chondrosarcoma: adults >40y, pelvis/ribs/proximal femur/shoulder.",
+      "pathogenesis": "Ewing: EWSR1-FLI1 aberrant transcription factor drives small round blue cell proliferation in diaphysis of long bones/pelvis. Chondrosarcoma: malignant hyaline cartilage-forming tumor in axial medulla.",
+      "hallmarks": "Ewing: diaphyseal 'onion-skin' periosteal reaction, sheets of small round blue cells (CD99+, PAS+ glycogen), mimics osteomyelitis. Chondrosarcoma: lobules of atypical chondrocytes in lacunae.",
+      "clinical": "Ewing: boy <15y with bone pain, fever, leukocytosis, ↑ ESR (easily mistaken for osteomyelitis). Chondrosarcoma: older adult with deep pelvic/axial pain.",
+      "management": "Ewing: systemic chemotherapy + surgery/radiation (highly chemosensitive). Chondrosarcoma: wide surgical resection (resistant to chemo/radiation). Guild Master's Secret: Boy <15y + diaphysis + 'onion-skin' X-ray + fever/↑ESR + t(11;22) = Ewing sarcoma."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Soft Tissue Sarcomas (Rhabdomyo-, Lipo-, Leiomyosarcoma)",
+      "badgeMeta": "CP 5.5 • Soft Tissue",
+      "etiology": "Rhabdomyosarcoma: #1 childhood soft tissue sarcoma (head/neck, GU, extremity). Liposarcoma: adults (retroperitoneum/thigh, MDM2). Leiomyosarcoma: adults (uterus/retroperitoneum). Synovial sarcoma: t(X;18).",
+      "pathogenesis": "Malignant mesenchymal transformation with hematogenous spread (lungs #1). Embryonal rhabdomyosarcoma (sarcoma botryoides) forms polypoid submucosal masses.",
+      "hallmarks": "Rhabdomyosarcoma: desmin+, MyoD1+, myogenin+, strap cells with cross-striations; sarcoma botryoides = 'grape-like' vaginal/nasal mass. Liposarcoma: lipoblasts (scalloped nuclei). Leiomyosarcoma: SMA+, desmin+.",
+      "clinical": "Child with blood-tinged vaginal 'grape-like' mass or proptosis; adult with large painless deep retroperitoneal/thigh mass (>5 cm).",
+      "management": "MRI + core needle biopsy -> wide excision + radiation/chemo (vincristine/dactinomycin/cyclophosphamide for rhabdomyosarcoma). Guild Master's Secret: Young girl with 'grape-like' vaginal mass + desmin+ = Sarcoma botryoides (embryonal rhabdomyosarcoma)."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Multiple Myeloma & Skeletal Metastases",
+      "badgeMeta": "CP 5.6 • Marrow/Mets",
+      "etiology": "Skeletal metastases >> primary bone tumors (Breast, Lung, Prostate, Kidney, Thyroid = 'BLT with a Kosher Pickle'). Multiple myeloma: clonal plasma cell neoplasm (avg age 65–70).",
+      "pathogenesis": "Myeloma: IL-6 drives plasma cells -> RANKL activates osteoclasts + DKK1 inhibits osteoblasts -> punched-out lytic lesions with NORMAL Alk Phos (cold bone scan). Prostate mets: osteoblastic -> ↑ Alk Phos.",
+      "hallmarks": "Myeloma (CRAB): HyperCalcemia, Renal failure (Bence Jones cast nephropathy), Anemia (rouleaux), Bone pain (punched-out lytic lesions); M-spike on SPEP, >10% clonal plasma cells.",
+      "clinical": "Older adult with back pain, lytic skull/rib lesions, ↑ total protein with normal albumin (high gamma gap), and normal Alk Phos.",
+      "management": "Myeloma: bortezomib + lenalidomide + dexamethasone + bisphosphonate. Metastatic bone pain: XRT + zoledronate/denosumab. Guild Master's Secret: Multiple myeloma suppresses osteoblasts -> NORMAL Alk Phos and COLD technetium bone scan."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Cutaneous Malignancies (BCC, SCC, Melanoma)",
+      "badgeMeta": "CP 5.7 • Skin/Soft Tissue",
+      "etiology": "UVB radiation (#1 risk for BCC, SCC, Melanoma); arsenic/immunosuppression/chronic burns (Marjolin ulcer) for SCC; fair skin/dysplastic nevi/CDKN2A/BRAF V600E for melanoma.",
+      "pathogenesis": "BCC: PTCH1/Sonic Hedgehog loss (basaloid). SCC: TP53 loss -> actinic keratosis -> invasive SCC. Melanoma: radial -> vertical growth phase.",
+      "hallmarks": "BCC: pearly rolled papule with telangiectasias on upper face, peripheral palisading nuclei, rarely metastasizes. SCC: keratin pearls, lower lip/ear. Melanoma: ABCDE, S-100+/HMB-45+, Breslow depth = #1 prognostic factor.",
+      "clinical": "Non-healing pearly ulcer (BCC); hyperkeratotic nodule in chronic burn scar (Marjolin SCC); asymmetric variegated pigmented lesion (melanoma).",
+      "management": "Mohs micrographic surgery for facial BCC/high-risk SCC; wide local excision (+ sentinel LN biopsy if Breslow >=0.8–1 mm) + BRAF/MEK or PD-1 for melanoma. Guild Master's Secret: Breslow thickness (depth of invasion in mm) is the #1 prognostic factor in melanoma."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Epidural Cord Compression & MSK OMT Safety",
+      "badgeMeta": "CP 5.8 • Integration",
+      "etiology": "Malignant spinal cord compression: breast, lung, prostate, myeloma, lymphoma (thoracic spine #1). Bone biopsy tracts must be planned in line with future surgical incision.",
+      "pathogenesis": "Vertebral body metastasis collapses or extends into epidural space -> mechanical compression + venous/arterial ischemia of spinal cord.",
+      "hallmarks": "New/worsening back pain (earliest symptom) -> bilateral leg weakness, sensory level, hyperreflexia, bowel/bladder dysfunction.",
+      "clinical": "Back pain in any cancer patient = vertebral metastasis / cord compression until proven otherwise.",
+      "management": "Emergent IV dexamethasone + whole-spine MRI + neurosurgery/radiation oncology. NEVER perform HVLA, articulatory thrusting, or lymphatic pumps over bone metastases, myeloma, or primary sarcomas. Guild Master's Secret: Cancer + new back pain + leg weakness -> Immediate IV dexamethasone + emergent MRI whole spine (NEVER HVLA!)."
+    }
+  ],
+  "questions": [
+    {
+      "id": "MC5-01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Osteoma, Osteoid Osteoma & Blastoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osteoid_Osteoma",
+        "Aspirin_Relief",
+        "Nocturnal_Bone_Pain"
+      ],
+      "shortAnswer": "Osteoid osteoma",
+      "stem": "A 19-year-old man presents with 4 months of dull, aching pain in his right anterior thigh that awakens him from sleep every night and resolves completely within 30 minutes of taking aspirin. X-ray of the femur shows a 1.1-cm radiolucent cortical nidus surrounded by dense reactive sclerosis. What is the diagnosis?",
+      "clue": "Young man + nocturnal long-bone pain relieved by aspirin + <2 cm cortical nidus.",
+      "choices": [
+        "Osteoid osteoma",
+        "Osteoblastoma",
+        "Osteosarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteoid osteoma is a benign bone-forming tumor in young adults (<25 years, M>F) arising in the cortex of long bones (femur/tibia), producing PGE2-mediated nocturnal pain dramatically relieved by aspirin/NSAIDs and a <2 cm radiolucent nidus.<br>Distractor exclusion: Osteoblastoma is >2 cm, arises in vertebrae, and does not respond to aspirin; osteosarcoma shows Codman triangle/'sunburst' and fails to resolve with aspirin.",
+      "secondOrderClue": "Young man + femur cortex <2 cm nidus + night pain relieved by aspirin = Osteoid osteoma.",
+      "phase1Pearl": "Tumor osteoblasts secrete high levels of prostaglandin E2 (PGE2), sensitizing periosteal nociceptors.",
+      "phase2Hallmark": "Radiolucent osteoid nidus (<2 cm) rimmed by reactive cortical sclerosis.",
+      "phase3Secret": "Treat with NSAIDs or CT-guided radiofrequency ablation (RFA) for definitive cure.",
+      "dossierBullets": {
+        "p1": [
+          "Osteoid osteoma = <2 cm, long bone cortex, aspirin-responsive",
+          "PGE2 mediates nocturnal bone pain"
+        ],
+        "p2": [
+          "Normal CBC, ESR, and normal alkaline phosphatase",
+          "1.1-cm radiolucent nidus with surrounding cortical sclerosis"
+        ],
+        "p3": [
+          "CT-guided radiofrequency ablation (RFA) is curative",
+          "NSAIDs control pain via COX inhibition"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Inflammatory",
+          "name": "ESR / WBC",
+          "value": "8 mm/hr / 6,800/mm3",
+          "ref": "0-20 / 4,500-11,000",
+          "status": "normal"
+        },
+        {
+          "category": "Bone",
+          "name": "Alkaline Phosphatase",
+          "value": "82 U/L",
+          "ref": "30-120 U/L",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "MC5-01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Osteoma, Osteoid Osteoma & Blastoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Osteoblastoma_Vertebra",
+        "Size_Over_2cm",
+        "Aspirin_Resistant"
+      ],
+      "shortAnswer": "Osteoblastoma",
+      "stem": "A 22-year-old man presents with 6 months of progressive thoracic back pain that fails to improve with aspirin or ibuprofen. Spine CT reveals a 3.4-cm expansile lytic lesion in the posterior elements (pedicle and lamina) of T8 with internal ossification. Biopsy shows interlacing osteoid trabeculae rimmed by benign osteoblasts. What is the diagnosis?",
+      "clue": "Vertebral posterior elements + >2 cm + NO relief with aspirin.",
+      "choices": [
+        "Osteoblastoma",
+        "Osteoid osteoma",
+        "Ewing sarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteoblastoma is histologically identical to osteoid osteoma, but it is larger (>2 cm), classically arises in the posterior elements of the vertebrae, and causes pain that does NOT respond to aspirin.<br>Distractor exclusion: Osteoid osteoma is <2 cm in long-bone cortex and responds to aspirin; Ewing sarcoma shows small round blue cells rather than osteoid-producing osteoblasts.",
+      "secondOrderClue": "Vertebra + >2 cm + pain NOT relieved by aspirin = Osteoblastoma.",
+      "phase1Pearl": "Benign osteoblastic proliferation >2 cm causes local mechanical expansion and nerve root irritation.",
+      "phase2Hallmark": "Interlacing woven bone/osteoid trabeculae lined by plump benign osteoblasts with vascularized stroma.",
+      "phase3Secret": "Surgical excision/curettage is required due to progressive growth and spinal cord/nerve compression risk.",
+      "dossierBullets": {
+        "p1": [
+          "Osteoblastoma: >2 cm, vertebral posterior elements, aspirin-resistant",
+          "Osteoid osteoma: <2 cm, long bone cortex, aspirin-responsive"
+        ],
+        "p2": [
+          "3.4-cm expansile posterior vertebral lesion",
+          "Benign osteoid trabeculae without cellular pleomorphism"
+        ],
+        "p3": [
+          "Surgical curettage/excision",
+          "Assess for spinal canal encroachment on MRI"
+        ]
+      }
+    },
+    {
+      "id": "MC5-01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Osteoma, Osteoid Osteoma & Blastoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Osteoma_Gardner_Syndrome",
+        "Facial_Bones",
+        "APC_Gene"
+      ],
+      "shortAnswer": "Gardner syndrome (FAP variant due to germline APC mutation)",
+      "stem": "A 20-year-old man presents with two hard, painless bony growths on his mandible and frontal bone, impacted supernumerary teeth, and a subcutaneous epidermal inclusion cyst on his back. Biopsy of a jaw lesion shows dense mature lamellar bone (osteoma). Which underlying genetic syndrome must be excluded?",
+      "clue": "Facial/mandibular osteomas + impacted teeth + soft-tissue tumors.",
+      "choices": [
+        "Gardner syndrome (APC mutation / familial adenomatous polyposis)",
+        "Tuberous sclerosis (TSC1/TSC2)",
+        "Von Hippel-Lindau (VHL)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Multiple osteomas of the skull/facial bones alongside supernumerary/impacted teeth, desmoid tumors, and epidermal cysts define Gardner syndrome—a variant of FAP (APC 5q21 mutation) carrying ~100% risk of colorectal cancer.<br>Distractor exclusion: Tuberous sclerosis causes ash-leaf spots and rhabdomyomas; VHL causes hemangioblastomas and RCC.",
+      "secondOrderClue": "Mandibular/skull osteomas + supernumerary teeth + desmoids = Gardner syndrome (FAP) -> Colonoscopy.",
+      "phase1Pearl": "APC loss activates β-catenin/WNT signaling in both colonic epithelium and craniofacial osteoblasts.",
+      "phase2Hallmark": "Dense, mature cortical lamellar bone forming a sessile surface mass (osteoma).",
+      "phase3Secret": "Perform urgent screening colonoscopy and refer for genetic counseling (prophylactic colectomy if polyposis confirmed).",
+      "dossierBullets": {
+        "p1": [
+          "Osteoma = benign mature bone on skull/facial bones",
+          "Gardner = FAP + osteomas + desmoids + supernumerary teeth"
+        ],
+        "p2": [
+          "Dense mature lamellar bone",
+          "Mandibular osteomas + impacted teeth"
+        ],
+        "p3": [
+          "Screening colonoscopy mandatory for FAP/Gardner",
+          "Prophylactic colectomy prevents inevitable CRC"
+        ]
+      }
+    },
+    {
+      "id": "MC5-01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Osteoma, Osteoid Osteoma & Blastoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Osteoid_Osteoma_PGE2",
+        "COX_Inhibition",
+        "Reactive_Sclerosis"
+      ],
+      "shortAnswer": "Local tumor synthesis of prostaglandin E2 (PGE2) blocked by COX inhibition",
+      "stem": "A 17-year-old boy with an osteoid osteoma of the proximal tibia experiences excruciating nocturnal bone pain that reliably disappears within 20 minutes of taking ibuprofen. What is the molecular mechanism of his pain and its rapid relief?",
+      "clue": "Why do NSAIDs specifically abolish osteoid osteoma pain?",
+      "choices": [
+        "Tumor osteoblasts synthesize high levels of PGE2, which sensitizes periosteal nerve fibers and is blocked by COX inhibitors",
+        "Aspirin induces immediate apoptosis of the tumor cells",
+        "Aspirin chelates calcium from the sclerotic rim"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteoid osteoma nidus cells express high levels of COX-2 and secrete prostaglandin E2 (PGE2), which causes vasodilation and sensitizes unmyelinated nerve fibers inside the nidus; aspirin/NSAIDs inhibit COX and immediately relieve pain.<br>Distractor exclusion: NSAIDs do not kill the tumor or chelate bone calcium.",
+      "secondOrderClue": "Osteoid osteoma night pain = ↑ PGE2 -> relieved rapidly by aspirin/NSAIDs (COX inhibition).",
+      "phase1Pearl": "Intracortical PGE2-mediated hyperemia inside a rigid sclerotic shell increases intraosseous pressure and pain.",
+      "phase2Hallmark": "Vascularized osteoid nidus surrounded by dense reactive cortical bone.",
+      "phase3Secret": "Use NSAIDs for symptom control while scheduling CT-guided radiofrequency ablation.",
+      "dossierBullets": {
+        "p1": [
+          "COX-2 overexpression -> ↑ PGE2 in osteoid osteoma nidus",
+          "Symptoms often recur once NSAID wears off"
+        ],
+        "p2": [
+          "Tiny (<2 cm) radiolucent nidus with thick sclerotic halo",
+          "Intense uptake on bone scan ('double-density' sign)"
+        ],
+        "p3": [
+          "CT-guided RFA is minimally invasive and curative",
+          "Avoid long-term high-dose NSAID nephrotoxicity/GI ulcers"
+        ]
+      }
+    },
+    {
+      "id": "MC5-01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Osteoma, Osteoid Osteoma & Blastoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Osteoid_Osteoma_CT",
+        "Nidus_Localization",
+        "Sclerosis_Mimic"
+      ],
+      "shortAnswer": "Thin-slice CT scan of the femur to visualize the small radiolucent nidus",
+      "stem": "A 21-year-old man has classic nocturnal left hip pain relieved by naproxen, but plain radiographs show only vague cortical thickening of the femoral neck without a clear nidus. Which imaging study is best to localize the nidus and guide treatment?",
+      "clue": "Thick reactive sclerosis on X-ray often obscures a tiny <1 cm nidus.",
+      "choices": [
+        "Thin-slice CT scan of the hip/femur",
+        "Serum parathyroid hormone and vitamin D levels",
+        "Chest X-ray alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Thin-slice CT is the imaging modality of choice to precisely visualize the small (<2 cm) radiolucent nidus obscured by reactive cortical sclerosis on plain radiographs and to guide radiofrequency ablation.<br>Distractor exclusion: PTH/vitamin D and CXR do not localize a cortical bone nidus.",
+      "secondOrderClue": "Suspected osteoid osteoma with equivocal X-ray -> Thin-slice CT (localizes nidus & guides RFA).",
+      "phase1Pearl": "Thick periosteal/endosteal reactive bone sclerosis masks the central radiolucent nidus on 2D X-ray.",
+      "phase2Hallmark": "Well-demarcated round radiolucent nidus (<2 cm) with central calcification and surrounding sclerosis on CT.",
+      "phase3Secret": "Perform CT-guided radiofrequency ablation directly into the nidus.",
+      "dossierBullets": {
+        "p1": [
+          "CT is superior to MRI for cortical nidus visualization",
+          "MRI marrow edema can mimic osteomyelitis or Ewing sarcoma"
+        ],
+        "p2": [
+          "<2 cm radiolucent nidus with central punctate mineralization",
+          "Dense surrounding cortical sclerosis"
+        ],
+        "p3": [
+          "Thin-slice CT -> CT-guided RFA",
+          "Complete cure in >90% after single RFA"
+        ]
+      }
+    },
+    {
+      "id": "MC5-01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Osteoma, Osteoid Osteoma & Blastoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osteoid_Osteoma_RFA",
+        "Conservative_vs_RFA",
+        "Abstinence_Followup"
+      ],
+      "shortAnswer": "CT-guided percutaneous radiofrequency ablation (RFA)",
+      "stem": "A 20-year-old college runner has a 0.9-cm osteoid osteoma of the tibial diaphysis confirmed on CT. After 6 months of daily ibuprofen, she develops gastritis and wants definitive curative treatment with minimal downtime. What is the gold-standard definitive therapy?",
+      "clue": "Minimally invasive thermal ablation of the <2 cm nidus.",
+      "choices": [
+        "CT-guided percutaneous radiofrequency ablation (RFA)",
+        "Neoadjuvant doxorubicin-cisplatin chemotherapy",
+        "Wide en bloc amputation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: CT-guided percutaneous radiofrequency ablation (RFA) is the gold-standard definitive treatment for osteoid osteoma, thermally destroying the small nidus with >90% cure rate and rapid return to activity.<br>Distractor exclusion: Chemotherapy and amputation are for malignant sarcomas, never benign osteoid osteoma.",
+      "secondOrderClue": "Definitive treatment for osteoid osteoma = CT-guided radiofrequency ablation (RFA).",
+      "phase1Pearl": "Thermal probe placed into the nidus coagulates the PGE2-secreting tumor osteoblasts without weakening the cortex.",
+      "phase2Hallmark": "0.9-cm cortical nidus in tibial diaphysis.",
+      "phase3Secret": "Perform CT-guided RFA and discontinue chronic NSAIDs.",
+      "dossierBullets": {
+        "p1": [
+          "NSAIDs can be used conservatively (some osteoid osteomas burn out over years)",
+          "RFA cures >90% with minimal morbidity"
+        ],
+        "p2": [
+          "Confirmed 0.9-cm nidus on thin-slice CT",
+          "Normal inflammatory markers"
+        ],
+        "p3": [
+          "CT-guided RFA",
+          "Stop chronic ibuprofen to heal gastritis"
+        ]
+      }
+    },
+    {
+      "id": "MC5-02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Osteochondroma, Chondroma & GCT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osteochondroma_Benign",
+        "Cartilage_Cap",
+        "Metaphysis_Exostosis"
+      ],
+      "shortAnswer": "Osteochondroma (most common benign bone tumor)",
+      "stem": "A 16-year-old boy notices a painless, hard, immobile bump on his medial distal thigh just above the knee that has grown slowly with his height and recently stopped growing. X-ray shows a pedunculated bony stalk projecting laterally from the distal femoral metaphysis away from the joint, with its cortex and marrow space continuous with the host bone. What is the diagnosis?",
+      "clue": "Most common benign bone tumor; metaphyseal stalk continuous with marrow space + cartilage cap.",
+      "choices": [
+        "Osteochondroma",
+        "Osteosarcoma",
+        "Giant cell tumor of bone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteochondroma is the most common benign tumor of bone; it arises as a lateral metaphyseal projection whose cortex and marrow cavity are continuous with the underlying bone, capped by benign hyaline cartilage.<br>Distractor exclusion: Osteosarcoma is a painful destructive lesion with Codman triangle/'sunburst' pattern; giant cell tumor arises in the epiphysis with a 'soap-bubble' lytic appearance.",
+      "secondOrderClue": "#1 benign bone tumor = Osteochondroma (metaphysis, marrow continuity, cartilage cap).",
+      "phase1Pearl": "Misplaced epiphyseal growth-plate cartilage herniates laterally and undergoes endochondral ossification.",
+      "phase2Hallmark": "Bony stalk continuous with host marrow cavity, covered by a thin (<1.5 cm) benign hyaline cartilage cap.",
+      "phase3Secret": "Observe asymptomatic lesions; excise only if painful, compressing neurovascular structures, or if the cartilage cap thickens (>1.5–2 cm) after puberty (concern for chondrosarcoma).",
+      "dossierBullets": {
+        "p1": [
+          "Most common benign bone tumor",
+          "Rare (<1%) transformation to chondrosarcoma (higher in hereditary multiple exostoses)"
+        ],
+        "p2": [
+          "Cortex and marrow continuous with host bone",
+          "Stalk points away from the adjacent joint"
+        ],
+        "p3": [
+          "Observe if asymptomatic and stable",
+          "Excise if growing after skeletal maturity or cap >2 cm"
+        ]
+      }
+    },
+    {
+      "id": "MC5-02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Osteochondroma, Chondroma & GCT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Giant_Cell_Tumor",
+        "Soap_Bubble_Epiphysis",
+        "Knee_Young_Adult"
+      ],
+      "shortAnswer": "Giant cell tumor of bone (osteoclastoma)",
+      "stem": "A 29-year-old woman presents with 4 months of progressive right knee pain and swelling. Radiograph demonstrates an eccentric, expansile, multilocular 'soap-bubble' lytic lesion in the epiphysis of the distal femur extending right up to the subchondral articular cartilage. Biopsy shows multinucleated osteoclast-like giant cells in a background of mononuclear stromal cells. What is the diagnosis?",
+      "clue": "Young adult (20–40y) + epiphysis of knee + 'soap-bubble' X-ray + multinucleated giant cells.",
+      "choices": [
+        "Giant cell tumor of bone",
+        "Osteosarcoma",
+        "Ewing sarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Giant cell tumor (GCT) of bone occurs in young adults (20–40y, closed physes) in the EPIPHYSIS of long bones around the knee (distal femur/proximal tibia), producing a 'soap-bubble' lytic appearance and multinucleated giant cells.<br>Distractor exclusion: Osteosarcoma arises in the metaphysis of teenagers; Ewing sarcoma arises in the diaphysis of boys <15y.",
+      "secondOrderClue": "Young adult + knee epiphysis + 'soap-bubble' X-ray = Giant cell tumor.",
+      "phase1Pearl": "Neoplastic stromal cells express high RANKL, recruiting and fusing monocytes into giant osteoclastic cells that resorb epiphyseal bone.",
+      "phase2Hallmark": "Numerous large multinucleated osteoclast-like giant cells evenly distributed among plump mononuclear stromal cells.",
+      "phase3Secret": "Treat with intralesional curettage + bone cement/adjuvant; denosumab (anti-RANKL) shrinks unresectable lesions.",
+      "dossierBullets": {
+        "p1": [
+          "Epiphysis = Giant cell tumor (or chondroblastoma if open physis)",
+          "Locally aggressive with ~20-40% local recurrence after simple curettage"
+        ],
+        "p2": [
+          "'Soap-bubble' eccentric epiphyseal lytic lesion",
+          "Normal serum calcium and alkaline phosphatase"
+        ],
+        "p3": [
+          "Intralesional curettage + PMMA cement",
+          "Denosumab (anti-RANKL) for unresectable/pelvic GCT"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Serum Calcium",
+          "value": "9.4 mg/dL",
+          "ref": "8.5-10.5 mg/dL",
+          "status": "normal"
+        },
+        {
+          "category": "Bone",
+          "name": "Alkaline Phosphatase",
+          "value": "76 U/L",
+          "ref": "30-120 U/L",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "MC5-02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Osteochondroma, Chondroma & GCT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "GCT_RANKL_Denosumab",
+        "Osteoclast_Giant_Cells",
+        "Epiphyseal_Lysis"
+      ],
+      "shortAnswer": "RANKL overexpression by mononuclear stromal cells recruits osteoclast-like giant cells (blocked by denosumab)",
+      "stem": "A 31-year-old man with an unresectable giant cell tumor of the sacrum is started on denosumab, resulting in marked pain relief and ossification of the lytic lesion. What is the molecular target of denosumab in giant cell tumor?",
+      "clue": "Denosumab is a monoclonal antibody that mimics osteoprotegerin (OPG).",
+      "choices": [
+        "Monoclonal antibody against RANKL, preventing stromal-cell activation of osteoclast-like giant cells",
+        "Tyrosine kinase inhibitor targeting c-KIT",
+        "Bisphosphonate inhibiting farnesyl pyrophosphate synthase"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The neoplastic mononuclear stromal cells in giant cell tumor overexpress RANKL, driving osteoclastic giant-cell bone resorption; denosumab binds and neutralizes RANKL, halting osteolysis.<br>Distractor exclusion: Imatinib targets c-KIT; bisphosphonates inhibit farnesyl pyrophosphate synthase inside osteoclasts.",
+      "secondOrderClue": "Giant cell tumor -> stromal RANKL -> giant osteoclasts -> Denosumab (anti-RANKL).",
+      "phase1Pearl": "Blocking RANKL–RANK binding prevents osteoclast differentiation and bone destruction.",
+      "phase2Hallmark": "Reduction in multinucleated giant cells and new woven bone formation post-denosumab.",
+      "phase3Secret": "Monitor serum calcium and supplement vitamin D/calcium during denosumab therapy (hypocalcemia risk).",
+      "dossierBullets": {
+        "p1": [
+          "Denosumab = anti-RANKL mAb (used in osteoporosis, bone mets, and GCT)",
+          "Check dental status before denosumab/zoledronate (ONJ risk)"
+        ],
+        "p2": [
+          "RANKL-driven osteoclastic bone resorption",
+          "Eccentric epiphyseal lysis"
+        ],
+        "p3": [
+          "Supplement Ca2+ and Vitamin D on denosumab",
+          "Surgical curettage/resection when feasible"
+        ]
+      }
+    },
+    {
+      "id": "MC5-02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Osteochondroma, Chondroma & GCT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Enchondroma_Hands_Feet",
+        "Ollier_Maffucci",
+        "Chondrosarcoma_Risk"
+      ],
+      "shortAnswer": "Benign enchondroma (medullary hyaline cartilage tumor of small tubular bones)",
+      "stem": "A 33-year-old woman sustains a minor fall and fractures her 4th proximal phalanx. X-ray shows a well-defined central lytic lesion in the medullary cavity with stippled 'rings-and-arcs' calcifications and cortical thinning. Biopsy shows lobules of benign hyaline cartilage. What is the diagnosis?",
+      "clue": "Central medullary lesion in small bones of hands/feet + hyaline cartilage.",
+      "choices": [
+        "Enchondroma (chondroma)",
+        "Osteoid osteoma",
+        "Ewing sarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Enchondroma (chondroma) is a benign intramedullary cartilage tumor that classically arises in the small tubular bones of the hands and feet, often discovered incidentally or after a pathologic fracture.<br>Distractor exclusion: Osteoid osteoma is cortical in long bones (femur/tibia); Ewing sarcoma is a malignant small round blue cell tumor in children.",
+      "secondOrderClue": "Medulla of small bones of hands/feet + benign hyaline cartilage = Enchondroma.",
+      "phase1Pearl": "Persistent islands of unossified growth-plate hyaline cartilage in the medullary canal.",
+      "phase2Hallmark": "Lobules of mature hyaline cartilage with small uniform chondrocytes in lacunae.",
+      "phase3Secret": "Curettage and bone grafting for symptomatic/fractured hand enchondromas; screen for Ollier disease or Maffucci syndrome if multiple.",
+      "dossierBullets": {
+        "p1": [
+          "Ollier disease = multiple enchondromas (↑ chondrosarcoma risk)",
+          "Maffucci syndrome = multiple enchondromas + soft-tissue hemangiomas (high malignancy risk)"
+        ],
+        "p2": [
+          "Central medullary lytic lesion in phalanx/metacarpal",
+          "'Rings-and-arcs' chondroid matrix calcifications"
+        ],
+        "p3": [
+          "Curettage + bone graft if pathologic fracture",
+          "Observe asymptomatic solitary hand enchondroma"
+        ]
+      }
+    },
+    {
+      "id": "MC5-02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Osteochondroma, Chondroma & GCT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Osteochondroma_Malignant_Sign",
+        "Thick_Cartilage_Cap",
+        "Chondrosarcoma_Transform"
+      ],
+      "shortAnswer": "Enlarging cartilage cap (>1.5–2 cm) or renewed growth/pain after skeletal maturity signals transformation to chondrosarcoma",
+      "stem": "A 34-year-old man with hereditary multiple exostoses (multiple osteochondromas) notices that a previously stable osteochondroma on his proximal humerus has begun growing rapidly and causing deep aching pain over 4 months. MRI reveals a hyaline cartilage cap measuring 3.2 cm in thickness. What does this signify?",
+      "clue": "After puberty/physeal closure, a benign osteochondroma should STOP growing and have a thin (<1.5 cm) cap.",
+      "choices": [
+        "Malignant transformation of the cartilage cap into secondary chondrosarcoma",
+        "Benign spontaneous fracture of the stalk",
+        "Conversion into osteoid osteoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Benign osteochondromas stop growing at skeletal maturity and maintain a thin (<1.5 cm) cartilage cap; renewed growth, pain, or a cartilage cap >1.5–2 cm in an adult indicates malignant transformation into secondary chondrosarcoma.<br>Distractor exclusion: Stalk fracture causes acute trauma pain without a 3.2-cm thickened cartilage cap; osteochondromas do not convert to osteoid osteoma.",
+      "secondOrderClue": "Adult osteochondroma + new growth/pain + cartilage cap >2 cm = Secondary Chondrosarcoma.",
+      "phase1Pearl": "Loss of EXT1/EXT2 tumor suppressors in hereditary multiple exostoses predisposes cartilage cap cells to malignant transformation.",
+      "phase2Hallmark": "Thickened (>2 cm) irregular hyaline cartilage cap with hypercellularity and binucleate chondrocytes.",
+      "phase3Secret": "Perform wide en bloc surgical resection (chondrosarcoma is chemo/radiation-resistant).",
+      "dossierBullets": {
+        "p1": [
+          "Hereditary multiple exostoses (EXT1/EXT2) has ~5-10% chondrosarcoma risk (vs <1% solitary)",
+          "Cap thickness >1.5-2 cm on MRI = red flag"
+        ],
+        "p2": [
+          "3.2-cm cartilage cap on MRI",
+          "Renewed growth after physeal closure"
+        ],
+        "p3": [
+          "Wide surgical resection (no chemo/radiation)",
+          "Baseline imaging of all lesions in hereditary multiple exostoses"
+        ]
+      }
+    },
+    {
+      "id": "MC5-02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Osteochondroma, Chondroma & GCT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "GCT_Curettage",
+        "Bone_Location_Table",
+        "Knee_Epiphysis"
+      ],
+      "shortAnswer": "Extended intralesional curettage with local adjuvant (phenol/liquid nitrogen) and PMMA bone cement packing",
+      "stem": "A 27-year-old woman has a biopsy-proven benign giant cell tumor of the distal femoral epiphysis without cortical breakthrough or metastasis. What is the standard surgical treatment to preserve joint function while minimizing local recurrence?",
+      "clue": "GCT is locally aggressive (~25–40% recurrence with simple curettage alone), so we use extended curettage + cement.",
+      "choices": [
+        "Extended intralesional curettage with local adjuvant and polymethylmethacrylate (PMMA) bone cement",
+        "Above-knee amputation",
+        "Systemic cisplatin-doxorubicin chemotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Standard treatment for localized epiphyseal giant cell tumor is extended intralesional curettage (high-speed burr + adjuvant) packed with PMMA bone cement (whose exothermic heat kills residual tumor cells and provides immediate structural support).<br>Distractor exclusion: Amputation is overly radical for benign GCT; cytotoxic chemotherapy is ineffective.",
+      "secondOrderClue": "Localized epiphyseal GCT -> Extended curettage + PMMA bone cement (preserves joint, ↓ recurrence).",
+      "phase1Pearl": "PMMA polymerization heat (~70°C) induces thermal necrosis of microscopic residual tumor cells.",
+      "phase2Hallmark": "Eccentric epiphyseal lytic lesion without soft-tissue extension.",
+      "phase3Secret": "Perform extended curettage + PMMA packing and follow with serial knee X-rays (and chest X-ray, as ~2–3% can have benign lung implants).",
+      "dossierBullets": {
+        "p1": [
+          "GCT is locally aggressive despite benign histology",
+          "Chest X-ray follow-up recommended (~2% lung metastasis rate)"
+        ],
+        "p2": [
+          "Intact subchondral bone and cortex",
+          "Multinucleated giant cells + RANKL+ stromal cells"
+        ],
+        "p3": [
+          "Extended curettage + PMMA cement",
+          "Denosumab if unresectable or near neurovascular structures"
+        ]
+      }
+    },
+    {
+      "id": "MC5-03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Osteosarcoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osteosarcoma_Teen",
+        "Codman_Triangle_Sunburst",
+        "Knee_Metaphysis"
+      ],
+      "shortAnswer": "Osteosarcoma (osteogenic sarcoma)",
+      "stem": "A 15-year-old boy presents with 2 months of worsening right knee pain (especially at night) and a firm, warm distal thigh mass. Serum alkaline phosphatase is 640 U/L. X-ray of the distal femur reveals a destructive mixed lytic/blastic metaphyseal lesion with radiating bone spicules ('sunburst' pattern) and periosteal elevation ('Codman triangle'). What is the diagnosis?",
+      "clue": "Teenager + distal femur metaphysis + 'sunburst' + Codman triangle + ↑ Alk Phos.",
+      "choices": [
+        "Osteosarcoma",
+        "Ewing sarcoma",
+        "Osteoid osteoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteosarcoma is the most common primary malignant bone tumor in teenagers, arising in the metaphysis around the knee (distal femur/proximal tibia) with classic 'sunburst' periosteal reaction, Codman triangle, and elevated alkaline phosphatase.<br>Distractor exclusion: Ewing sarcoma arises in the diaphysis with an 'onion-skin' pattern; osteoid osteoma is a <2 cm benign cortical nidus.",
+      "secondOrderClue": "Teenager + knee metaphysis + 'sunburst' + Codman triangle = Osteosarcoma.",
+      "phase1Pearl": "Malignant osteoblasts invade through the cortex, lifting the periosteum (Codman triangle) and ossifying along Sharpey fibers (sunburst).",
+      "phase2Hallmark": "Pleomorphic malignant spindle cells producing lacy eosinophilic osteoid.",
+      "phase3Secret": "Obtain MRI of the entire femur (to check for skip lesions) + chest CT -> neoadjuvant chemo + limb-salvage resection.",
+      "dossierBullets": {
+        "p1": [
+          "75% occur in teenagers; 25% in elderly (Paget disease / radiation)",
+          "Metaphysis of distal femur or proximal tibia (#1 sites)"
+        ],
+        "p2": [
+          "Alkaline phosphatase 640 U/L, LDH 410 U/L",
+          "Codman triangle + 'sunburst' pattern in distal femur metaphysis"
+        ],
+        "p3": [
+          "Neoadjuvant chemo + wide limb-salvage resection + adjuvant chemo",
+          "Chest CT mandatory (lungs #1 metastasis site)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Bone",
+          "name": "Alkaline Phosphatase",
+          "value": "640 U/L",
+          "ref": "50-160 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Tumor Marker",
+          "name": "Serum LDH",
+          "value": "410 U/L",
+          "ref": "120-240 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MC5-03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Osteosarcoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Osteosarcoma_Histology",
+        "Malignant_Osteoid",
+        "Pleomorphic_Cells"
+      ],
+      "shortAnswer": "Pleomorphic malignant cells directly producing lacy eosinophilic osteoid",
+      "stem": "Core needle biopsy of a destructive proximal tibial metaphyseal mass in a 16-year-old girl shows hyperchromatic, bizarre pleomorphic spindle cells with atypical mitoses surrounded by delicate, lacy pink extracellular matrix (unmineralized osteoid). What histologic hallmark defines osteosarcoma?",
+      "clue": "The defining feature of osteosarcoma is malignant cells directly making bone matrix (osteoid).",
+      "choices": [
+        "Pleomorphic anaplastic cells directly producing lacy eosinophilic osteoid",
+        "Sheets of uniform small round blue cells without matrix",
+        "Mature hyaline cartilage lobules with binucleate chondrocytes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteosarcoma is defined histologically by malignant, pleomorphic mesenchymal cells that directly synthesize osteoid (unmineralized pink bone matrix) without an intervening cartilage phase.<br>Distractor exclusion: Small round blue cells without osteoid define Ewing sarcoma; hyaline cartilage lobules define chondrosarcoma.",
+      "secondOrderClue": "Osteosarcoma histology = Pleomorphic malignant cells directly producing lacy osteoid.",
+      "phase1Pearl": "Osteoblastic lineage commitment drives malignant deposition of type I collagen osteoid.",
+      "phase2Hallmark": "Lacy pink osteoid trabeculae intimately surrounded by pleomorphic hyperchromatic cells.",
+      "phase3Secret": "Grade and necrosis percentage after neoadjuvant chemotherapy strongly predict survival.",
+      "dossierBullets": {
+        "p1": [
+          "Presence of malignant osteoid confirms osteosarcoma even if focal",
+          ">90% tumor necrosis post-neoadjuvant chemo predicts excellent prognosis"
+        ],
+        "p2": [
+          "Lacy eosinophilic osteoid produced by anaplastic cells",
+          "Atypical mitotic figures"
+        ],
+        "p3": [
+          "Core biopsy planned along future surgical incision tract",
+          "Neoadjuvant MAP chemo (MTX, doxorubicin, cisplatin)"
+        ]
+      }
+    },
+    {
+      "id": "MC5-03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Osteosarcoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "RB1_Osteosarcoma",
+        "Familial_Retinoblastoma",
+        "Knudson_Two_Hit"
+      ],
+      "shortAnswer": "Germline loss of RB1 tumor suppressor (disinhibiting E2F and G1->S cell-cycle progression)",
+      "stem": "An 14-year-old boy who was cured of bilateral retinoblastoma in infancy presents with a distal femoral osteosarcoma. How does his underlying germline mutation predispose him to osteosarcoma?",
+      "clue": "Familial retinoblastoma survivors have a markedly elevated risk of secondary osteosarcoma.",
+      "choices": [
+        "Germline RB1 loss-of-function (plus somatic second hit) removes E2F inhibition, allowing unchecked G1->S progression",
+        "Germline VHL loss stabilizes HIF-1α",
+        "Germline APC loss activates WNT/β-catenin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Germline RB1 mutation (13q14, autosomal dominant familial retinoblastoma) confers a >100-fold risk of osteosarcoma (even outside radiation fields) because loss of the second RB1 allele releases E2F transcription factors, driving unchecked G1->S entry.<br>Distractor exclusion: VHL causes RCC; APC causes FAP/osteomas.",
+      "secondOrderClue": "Familial retinoblastoma (RB1) survivor -> High risk of Osteosarcoma (G1->S E2F disinhibition).",
+      "phase1Pearl": "Hypophosphorylated Rb normally binds and sequesters E2F at the G1/S restriction point.",
+      "phase2Hallmark": "Osteosarcoma arising in distal femur/proximal tibia metaphysis.",
+      "phase3Secret": "Perform prompt imaging for any persistent bone pain in RB1 or Li-Fraumeni (TP53) survivors.",
+      "dossierBullets": {
+        "p1": [
+          "Osteosarcoma risk factors: RB1 (retinoblastoma), TP53 (Li-Fraumeni), Paget disease, radiation",
+          "Knudson 2-hit hypothesis applies to RB1"
+        ],
+        "p2": [
+          "Loss of RB1 expression; osteoid-producing sarcoma",
+          "Metaphyseal long-bone location"
+        ],
+        "p3": [
+          "Avoid unnecessary radiation in RB1 carriers",
+          "Neoadjuvant chemo + wide surgical resection"
+        ]
+      }
+    },
+    {
+      "id": "MC5-03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Osteosarcoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Paget_Osteosarcoma",
+        "Elderly_Bimodal",
+        "Secondary_Osteosarcoma"
+      ],
+      "shortAnswer": "Paget disease of bone (osteitis deformans)",
+      "stem": "A 74-year-old man with a 15-year history of skull enlargement, hearing loss, chalk-stick tibial fractures, and markedly elevated alkaline phosphatase (920 U/L, normal Ca2+/PO4) develops sudden severe worsening pain and a rapidly growing lytic mass in his pelvis. What underlying condition predisposed him to this secondary osteosarcoma?",
+      "clue": "Bimodal osteosarcoma: teenagers (primary) and elderly (Paget disease or prior radiation).",
+      "choices": [
+        "Paget disease of bone (osteitis deformans)",
+        "Osteomalacia",
+        "Osteopetrosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Paget disease of bone (mosaic woven-lamellar bone from frantic osteoclastic/osteoblastic remodeling) is the leading cause of secondary osteosarcoma in elderly patients (~1% of Paget patients), heralded by sudden worsening pain and spiking Alk Phos.<br>Distractor exclusion: Osteomalacia (↓ vit D/PO4) and osteopetrosis (carbonic anhydrase II) do not classically transform into osteosarcoma.",
+      "secondOrderClue": "Elderly + skull/hearing loss + mosaic bone + sudden pelvic mass = Secondary Osteosarcoma from Paget disease.",
+      "phase1Pearl": "Decades of accelerated osteoblastic turnover in Paget disease accumulate somatic TP53/RB1 mutations.",
+      "phase2Hallmark": "Mosaic ('jigsaw-puzzle') cement lines in adjacent bone alongside pleomorphic osteoid-producing sarcoma.",
+      "phase3Secret": "Secondary Pagetic osteosarcoma carries a poorer prognosis than teenage primary osteosarcoma; manage with chemo + wide resection.",
+      "dossierBullets": {
+        "p1": [
+          "Paget disease = normal Ca2+, normal PO4, ↑↑ Alk Phos, mosaic bone",
+          "~1% of Paget patients develop secondary osteosarcoma"
+        ],
+        "p2": [
+          "Mosaic bone cement lines adjacent to malignant osteoid",
+          "Sudden lytic destruction in previously sclerotic Pagetic bone"
+        ],
+        "p3": [
+          "Biopsy any sudden bone pain/lytic change in Paget disease",
+          "Multimodal chemo + wide surgical resection"
+        ]
+      }
+    },
+    {
+      "id": "MC5-03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Osteosarcoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Codman_Triangle_Mechanism",
+        "Periosteal_Elevation",
+        "Xray_Hallmarks"
+      ],
+      "shortAnswer": "Rapid tumor breakthrough of cortex lifts the periosteum, forming a triangular wedge of reactive subperiosteal bone",
+      "stem": "A 17-year-old girl has an osteosarcoma of the proximal tibia. Radiographs show an acute triangular tenting of new periosteal bone at the margin of the soft-tissue mass ('Codman triangle'). What does a Codman triangle represent pathologically?",
+      "clue": "What creates the triangular cuff of reactive bone at the edge of an aggressive bone tumor?",
+      "choices": [
+        "Rapid cortical breakthrough lifts the periosteum away from bone, stimulating reactive subperiosteal bone formation at the tumor margin",
+        "Benign cartilaginous cap ossifying away from the joint",
+        "Uniform concentric layers of onion-skin periosteal reaction"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A Codman triangle forms when an aggressive tumor (classically osteosarcoma) breaches the cortex and rapidly elevates the periosteum; the stretched periosteum lays down a triangular cuff of reactive new bone at the edge of the mass.<br>Distractor exclusion: Cartilage cap describes osteochondroma; concentric 'onion-skin' layering is classic for Ewing sarcoma.",
+      "secondOrderClue": "Codman triangle = aggressive cortical breach lifting periosteum -> triangular reactive bone edge (Osteosarcoma).",
+      "phase1Pearl": "Rapid tumor expansion outpaces periosteal ossification in the center, leaving only the peripheral wedge calcified.",
+      "phase2Hallmark": "Triangular elevation of periosteum + radiating 'sunburst' spicules along Sharpey fibers.",
+      "phase3Secret": "Always obtain MRI of the entire affected bone to detect intramedullary skip metastases prior to limb-salvage surgery.",
+      "dossierBullets": {
+        "p1": [
+          "Codman triangle is characteristic of osteosarcoma (though can occur in other aggressive lesions)",
+          "MRI whole-bone rules out skip lesions"
+        ],
+        "p2": [
+          "Triangular periosteal elevation at tumor margin",
+          "Radiating 'sunburst' ossification"
+        ],
+        "p3": [
+          "MRI entire femur/tibia + Chest CT",
+          "Neoadjuvant chemotherapy before limb-salvage surgery"
+        ]
+      }
+    },
+    {
+      "id": "MC5-03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Osteosarcoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Osteosarcoma_Treatment",
+        "Limb_Salvage",
+        "Neoadjuvant_MAP"
+      ],
+      "shortAnswer": "Neoadjuvant multi-agent chemotherapy (methotrexate, doxorubicin, cisplatin) followed by wide limb-salvage resection",
+      "stem": "A 16-year-old boy has a localized high-grade osteosarcoma of the distal femur with negative chest CT and no skip lesions on MRI. What is the standard curative treatment sequence?",
+      "clue": "Unlike chondrosarcoma, osteosarcoma requires systemic chemotherapy BEFORE and AFTER surgery.",
+      "choices": [
+        "Neoadjuvant multi-agent chemotherapy followed by wide limb-salvage surgical resection and adjuvant chemotherapy",
+        "Wide surgical amputation alone without chemotherapy",
+        "Radiation therapy monotherapy (no surgery)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Even localized osteosarcoma harbors occult pulmonary micrometastases in >80% of patients; therefore, standard treatment is neoadjuvant chemotherapy (MAP: high-dose methotrexate, doxorubicin, cisplatin), followed by wide limb-salvage resection and adjuvant chemotherapy.<br>Distractor exclusion: Surgery alone has >80% pulmonary relapse rate; osteosarcoma is relatively radioresistant.",
+      "secondOrderClue": "Localized Osteosarcoma -> Neoadjuvant chemo (MAP) -> Wide limb-salvage resection -> Adjuvant chemo.",
+      "phase1Pearl": "Neoadjuvant chemo eradicates micrometastases, shrinks the soft-tissue mass, and assesses histologic % necrosis.",
+      "phase2Hallmark": "Wide negative surgical margins (R0) with endoprosthetic knee reconstruction.",
+      "phase3Secret": "Complete MAP chemotherapy and perform serial chest CT surveillance for pulmonary metastases.",
+      "dossierBullets": {
+        "p1": [
+          "Osteosarcoma is chemosensitive (MAP) but relatively radioresistant",
+          "Limb-salvage surgery achieves equal survival to amputation in most cases"
+        ],
+        "p2": [
+          "Localized distal femur metaphyseal mass, negative chest CT",
+          "High-grade osteoid-producing sarcoma"
+        ],
+        "p3": [
+          "Neoadjuvant MAP -> wide limb-salvage resection -> adjuvant MAP",
+          "Check baseline Echo (doxorubicin) and Cr (cisplatin/MTX)"
+        ]
+      }
+    },
+    {
+      "id": "MC5-04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Ewing Sarcoma & Chondrosarcoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Ewing_Sarcoma",
+        "Onion_Skin_Diaphysis",
+        "Osteomyelitis_Mimic"
+      ],
+      "shortAnswer": "Ewing sarcoma",
+      "stem": "An 11-year-old boy presents with 4 weeks of progressive left mid-thigh pain, low-grade fever (38.3°C), and localized warmth. Labs show WBC 13,200/mm3 and ESR 68 mm/hr. X-ray of the femoral diaphysis reveals a permeative lytic lesion with concentric 'onion-skin' periosteal layering. Biopsy shows sheets of small round blue cells without osteoid. What is the diagnosis?",
+      "clue": "Boy <15y + diaphysis + 'onion-skin' X-ray + fever/↑ WBC/↑ ESR (mimics osteomyelitis) + small round blue cells.",
+      "choices": [
+        "Ewing sarcoma",
+        "Chronic bacterial osteomyelitis",
+        "Osteosarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ewing sarcoma arises in the diaphysis of long bones (or pelvis) in boys <15 years, producing an 'onion-skin' periosteal reaction, small round blue cells, and systemic fever/↑ WBC/↑ ESR that frequently mimics osteomyelitis.<br>Distractor exclusion: Chronic osteomyelitis shows polymorphonuclear/lymphocytic inflammation and bacterial growth without t(11;22) small blue cells; osteosarcoma affects the metaphysis with osteoid.",
+      "secondOrderClue": "Boy <15y + diaphysis + 'onion-skin' + fever/↑ESR + small round blue cells = Ewing sarcoma.",
+      "phase1Pearl": "Tumor necrosis releases pyrogenic cytokines (IL-6/TNF), causing fever and elevated ESR/WBC.",
+      "phase2Hallmark": "Sheets of uniform small round blue neuroectodermal cells (CD99+, PAS+ glycogen) and Homer-Wright pseudorosettes.",
+      "phase3Secret": "Confirm t(11;22) EWSR1-FLI1 and treat with systemic multi-agent chemotherapy + surgery/radiation.",
+      "dossierBullets": {
+        "p1": [
+          "Ewing = Diaphysis, <15y, 'onion-skin', t(11;22), CD99+",
+          "Always biopsy suspected 'osteomyelitis' that fails antibiotics or has onion-skinning"
+        ],
+        "p2": [
+          "WBC 13,200/mm3, ESR 68 mm/hr (mimics infection)",
+          "CD99+ small round blue cells with t(11;22)"
+        ],
+        "p3": [
+          "Multi-agent chemotherapy + surgery or radiation",
+          "Check bone marrow biopsy and chest CT for staging"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "WBC Count",
+          "value": "13,200 /mm3",
+          "ref": "4,500-11,000 /mm3",
+          "status": "high"
+        },
+        {
+          "category": "Inflammatory",
+          "name": "ESR",
+          "value": "68 mm/hr",
+          "ref": "0-15 mm/hr",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MC5-04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Ewing Sarcoma & Chondrosarcoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Ewing_Translocation_11_22",
+        "CD99_Small_Blue_Cell",
+        "Neuroectoderm"
+      ],
+      "shortAnswer": "t(11;22)(q24;q12) creating the EWSR1-FLI1 fusion oncoprotein; CD99 positive",
+      "stem": "Biopsy of a diaphyseal humeral tumor in a 13-year-old boy shows uniform small round blue cells with scant clear (PAS-positive glycogen) cytoplasm and strong membranous CD99 positivity. Which chromosomal translocation is pathognomonic for this neoplasm?",
+      "clue": "Recall the classic Ewing sarcoma translocation.",
+      "choices": [
+        "t(11;22) EWSR1-FLI1 translocation",
+        "t(9;22) BCR-ABL translocation",
+        "t(14;18) BCL-2 translocation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ewing sarcoma is defined by the t(11;22)(q24;q12) translocation, fusing EWSR1 on chromosome 22 with FLI1 on chromosome 11 to create an aberrant oncogenic transcription factor; cells stain strongly positive for CD99.<br>Distractor exclusion: t(9;22) defines CML; t(14;18) defines follicular lymphoma.",
+      "secondOrderClue": "Ewing sarcoma = t(11;22) EWSR1-FLI1 + CD99+ + PAS+ glycogen + small round blue cells.",
+      "phase1Pearl": "EWSR1-FLI1 transcription factor drives neuroectodermal proliferation and blocks differentiation.",
+      "phase2Hallmark": "Sheets of small round blue cells resembling lymphocytes, CD99+ (MIC2), PAS+ diastase-sensitive glycogen.",
+      "phase3Secret": "Confirm with FISH/RT-PCR for EWSR1-FLI1 before initiating VDC/IE chemotherapy.",
+      "dossierBullets": {
+        "p1": [
+          "Neuroectodermal origin (neural crest/primitive neuroectoderm)",
+          "CD99+ and PAS+ glycogen help distinguish from lymphoma"
+        ],
+        "p2": [
+          "t(11;22) EWSR1-FLI1 on FISH",
+          "Strong membranous CD99 positivity"
+        ],
+        "p3": [
+          "Neoadjuvant chemo (VDC/IE) + local control (surgery/XRT)",
+          "Responsive to both chemo and radiation"
+        ]
+      }
+    },
+    {
+      "id": "MC5-04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Ewing Sarcoma & Chondrosarcoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Chondrosarcoma_Pelvis",
+        "Axial_Skeleton",
+        "Older_Adult_Cartilage"
+      ],
+      "shortAnswer": "Chondrosarcoma (malignant cartilage-forming tumor of the axial medulla)",
+      "stem": "A 58-year-old man presents with 6 months of deep, dull right pelvic pain. Pelvic CT reveals a large, destructive intramedullary mass in the right ilium with cortical breakthrough and flocculent 'popcorn/rings-and-arcs' calcifications. Biopsy shows hypercellular lobules of atypical, binucleate chondrocytes permeating bone trabeculae. What is the diagnosis?",
+      "clue": "Older adult (>40y) + pelvis/axial medulla + malignant hyaline cartilage.",
+      "choices": [
+        "Chondrosarcoma",
+        "Enchondroma",
+        "Ewing sarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chondrosarcoma is a malignant cartilage-forming tumor that classically arises in the medulla of the pelvis, ribs, or proximal femur/shoulder in older adults (>40y), showing hypercellular atypia and bone permeation.<br>Distractor exclusion: Enchondroma occurs in small bones of hands/feet without cortical destruction or cellular atypia; Ewing sarcoma occurs in boys <15y.",
+      "secondOrderClue": "Older adult + pelvis/ribs/proximal femur medulla + malignant cartilage = Chondrosarcoma.",
+      "phase1Pearl": "Malignant transformation of chondrocytes (often IDH1/IDH2 mutations) produces invasive hyaline/myxoid cartilage.",
+      "phase2Hallmark": "Hypercellular lobules of pleomorphic, binucleate chondrocytes within lacunae infiltrating host trabecular bone.",
+      "phase3Secret": "Perform wide en bloc surgical excision (chondrosarcoma is resistant to chemotherapy and radiation).",
+      "dossierBullets": {
+        "p1": [
+          "Chondroma = hands/feet (benign); Chondrosarcoma = pelvis/axial skeleton (malignant)",
+          "2nd most common primary malignant bone tumor in adults (after osteosarcoma/myeloma)"
+        ],
+        "p2": [
+          "Hypercellular binucleate chondrocytes permeating bone",
+          "Flocculent 'rings-and-arcs' calcifications in pelvis"
+        ],
+        "p3": [
+          "Wide surgical resection (chemo/radiation resistant)",
+          "Grade correlates strongly with metastatic risk (lungs)"
+        ]
+      }
+    },
+    {
+      "id": "MC5-04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Ewing Sarcoma & Chondrosarcoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Onion_Skin_Periosteal",
+        "Ewing_Periosteal_Reaction",
+        "Diaphyseal_Spread"
+      ],
+      "shortAnswer": "Cyclic waves of subperiosteal bone deposition alternating with rapid tumor permeation",
+      "stem": "A 12-year-old boy with Ewing sarcoma of the femoral shaft has a classic 'onion-skin' (lamellated) periosteal reaction on X-ray. How does this concentric layering develop?",
+      "clue": "Intermittent waves of periosteal elevation and reactive ossification.",
+      "choices": [
+        "Episodic tumor growth lifts the periosteum in successive waves, producing concentric layers of reactive new bone",
+        "The tumor directly secretes calcified keratin pearls in concentric rings",
+        "Osteoclasts carve concentric rings into the articular cartilage"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: As Ewing sarcoma permeates the diaphyseal cortex in rapid bursts, the periosteum is repeatedly lifted and lays down successive concentric shells of reactive bone, creating the classic 'onion-skin' (lamellated) appearance on X-ray.<br>Distractor exclusion: Keratin pearls occur in SCC; Ewing sarcoma does not involve articular cartilage.",
+      "secondOrderClue": "Ewing 'onion-skin' = episodic cortical permeation lifting periosteum in concentric reactive layers.",
+      "phase1Pearl": "Small round blue cells infiltrate Haversian canals smoothly, triggering lamellated periostitis.",
+      "phase2Hallmark": "Concentric multilamellar periosteal layers along the diaphysis.",
+      "phase3Secret": "Note that acute osteomyelitis can also cause lamellated periostitis—always obtain a tissue biopsy.",
+      "dossierBullets": {
+        "p1": [
+          "Ewing = Diaphysis + 'onion-skin'; Osteosarcoma = Metaphysis + 'sunburst'/Codman",
+          "Biopsy differentiates Ewing from osteomyelitis"
+        ],
+        "p2": [
+          "Lamellated 'onion-skin' periosteal reaction",
+          "Permeative 'moth-eaten' diaphyseal lucency"
+        ],
+        "p3": [
+          "Biopsy + FISH for t(11;22)",
+          "Systemic chemo + local surgical/radiation control"
+        ]
+      }
+    },
+    {
+      "id": "MC5-04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Ewing Sarcoma & Chondrosarcoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Chondrosarcoma_Chemo_Resistant",
+        "Wide_Excision_Cartilage",
+        "Low_Vascularity"
+      ],
+      "shortAnswer": "Wide en bloc surgical resection (chondrosarcoma is resistant to chemotherapy and radiation)",
+      "stem": "A 62-year-old man is diagnosed with a localized, grade 2 chondrosarcoma of the left proximal humerus without distant metastases. Why is wide surgical resection the sole primary treatment modality?",
+      "clue": "Cartilage matrix is avascular and hypocellular with low mitotic fraction.",
+      "choices": [
+        "Chondrosarcoma is largely resistant to conventional chemotherapy and radiation; wide surgical resection with negative margins is curative",
+        "Chondrosarcoma melts away with low-dose methotrexate alone",
+        "Chondrosarcoma is treated with radiofrequency ablation like osteoid osteoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because chondrosarcoma has a dense, avascular hyaline cartilage matrix and low proliferative fraction, it is notoriously resistant to both chemotherapy and radiation; wide en bloc surgical excision with clear margins is the only curative therapy.<br>Distractor exclusion: Methotrexate/chemo and RFA are ineffective for chondrosarcoma.",
+      "secondOrderClue": "Chondrosarcoma -> Wide surgical resection ONLY (chemo/radiation resistant); Ewing -> Chemosensitive & radiosensitive.",
+      "phase1Pearl": "Avascular proteoglycan matrix blocks drug diffusion and hypoxic chondrocytes resist radiation-induced ROS.",
+      "phase2Hallmark": "Lobulated blue-gray glistening hyaline cartilage permeating marrow.",
+      "phase3Secret": "Achieve wide negative surgical margins (R0) and monitor chest CT for lung metastases.",
+      "dossierBullets": {
+        "p1": [
+          "Compare: Ewing = chemo/radiosensitive; Osteosarcoma = chemosensitive/radioresistant; Chondrosarcoma = chemo/radioresistant",
+          "Never do simple curettage for high-grade chondrosarcoma"
+        ],
+        "p2": [
+          "Glistening blue-gray lobulated cartilage eroding cortex",
+          "Binucleate chondrocytes in lacunae"
+        ],
+        "p3": [
+          "Wide en bloc surgical resection",
+          "Follow with serial chest CT"
+        ]
+      }
+    },
+    {
+      "id": "MC5-04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Ewing Sarcoma & Chondrosarcoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Ewing_Management",
+        "Chemosensitive_Ewing",
+        "VDC_IE"
+      ],
+      "shortAnswer": "Systemic multi-agent chemotherapy (VDC/IE) plus surgical resection (or radiation)",
+      "stem": "A 14-year-old girl is diagnosed with localized Ewing sarcoma of the pelvic ilium (t(11;22) positive) with no pulmonary metastases on chest CT. What is the standard curative treatment?",
+      "clue": "Ewing sarcoma is highly sensitive to both chemotherapy and radiation.",
+      "choices": [
+        "Neoadjuvant systemic chemotherapy (vincristine, doxorubicin, cyclophosphamide alternating with ifosfamide/etoposide) plus local control (surgery/radiation)",
+        "Wide surgical resection alone without systemic chemotherapy",
+        "High-dose aspirin and observation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ewing sarcoma is a systemic micrometastatic disease at diagnosis (>90% relapse without chemo) and is highly chemosensitive and radiosensitive; treat with neoadjuvant/adjuvant VDC/IE chemotherapy plus surgery (or radiation if unresectable pelvic site).<br>Distractor exclusion: Surgery alone fails due to micrometastases; aspirin has no effect on Ewing sarcoma.",
+      "secondOrderClue": "Ewing sarcoma -> Systemic VDC/IE chemotherapy + Surgery (or Radiation).",
+      "phase1Pearl": "Rapidly dividing small round blue neuroectodermal cells are highly susceptible to DNA-damaging chemo and radiation.",
+      "phase2Hallmark": "t(11;22)+ CD99+ small round blue cell tumor in pelvic ilium.",
+      "phase3Secret": "Administer Mesna with cyclophosphamide/ifosfamide to prevent hemorrhagic cystitis.",
+      "dossierBullets": {
+        "p1": [
+          "Always give Mesna + hydration with ifosfamide/cyclophosphamide",
+          "Dexrazoxane/echo monitoring for doxorubicin"
+        ],
+        "p2": [
+          "Localized pelvic mass; chest CT and bone marrow negative",
+          "EWSR1-FLI1 fusion confirmed"
+        ],
+        "p3": [
+          "VDC/IE multi-agent chemotherapy + surgery/radiation",
+          "Mesna uroprotection during ifosfamide/cyclophosphamide"
+        ]
+      }
+    },
+    {
+      "id": "MC5-05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Soft Tissue Sarcomas",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Sarcoma_Botryoides",
+        "Rhabdomyosarcoma_Child",
+        "Desmin_MyoD1"
+      ],
+      "shortAnswer": "Embryonal rhabdomyosarcoma (sarcoma botryoides)",
+      "stem": "A 3-year-old girl is brought to the clinic for bloody vaginal spotting and a polypoid, 'grape-like' cluster of edematous tissue protruding from the vaginal introitus. Biopsy reveals a submucosal cambium layer of small spindle/strap cells with eosinophilic cytoplasm and cross-striations that stain positive for desmin and MyoD1. What is the diagnosis?",
+      "clue": "Young girl + 'grape-like' vaginal mass + desmin+/MyoD1+ strap cells.",
+      "choices": [
+        "Embryonal rhabdomyosarcoma (sarcoma botryoides)",
+        "Clear cell adenocarcinoma of the vagina (DES)",
+        "Squamous cell carcinoma of the cervix"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sarcoma botryoides (botryoid embryonal rhabdomyosarcoma) is the most common soft-tissue sarcoma in children, presenting as a 'grape-like' polypoid mass protruding from the vagina (or nasopharynx/bladder) with desmin+ and MyoD1+ rhabdomyoblasts.<br>Distractor exclusion: Clear cell vaginal adenocarcinoma occurs in young women exposed to DES in utero; cervical SCC occurs in adults.",
+      "secondOrderClue": "Young girl + 'grape-like' vaginal mass + desmin+/MyoD1+ = Sarcoma botryoides (rhabdomyosarcoma).",
+      "phase1Pearl": "Malignant skeletal muscle precursors proliferate beneath mucosal epithelium (cambium layer).",
+      "phase2Hallmark": "Subepithelial 'cambium layer' of malignant rhabdomyoblasts with cross-striations, desmin+, MyoD1+, myogenin+.",
+      "phase3Secret": "Treat with multimodal chemotherapy (vincristine, dactinomycin, cyclophosphamide) + conservative surgery/radiation.",
+      "dossierBullets": {
+        "p1": [
+          "Rhabdomyosarcoma = #1 childhood soft tissue sarcoma",
+          "Sites: Head/neck (orbit), GU tract (botryoides), extremities"
+        ],
+        "p2": [
+          "Desmin+ and MyoD1+ rhabdomyoblasts",
+          "Submucosal cambium layer in grape-like polyps"
+        ],
+        "p3": [
+          "VAC chemotherapy + local surgical/radiation control",
+          "Give Mesna with cyclophosphamide"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "IHC",
+          "name": "Desmin / MyoD1",
+          "value": "Strongly Positive",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "10.2 g/dL",
+          "ref": "11.5-13.5 g/dL",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "MC5-05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Soft Tissue Sarcomas",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Liposarcoma_Lipoblasts",
+        "Retroperitoneal_Mass",
+        "MDM2_Amplification"
+      ],
+      "shortAnswer": "Liposarcoma (well-differentiated / dedifferentiated)",
+      "stem": "A 62-year-old man presents with progressive abdominal fullness and early satiety. CT reveals an 18-cm fat-containing retroperitoneal mass displacing the left kidney. Biopsy shows adipocytes of varying sizes admixed with multivacuolated cells whose lipid droplets indent and scallop a hyperchromatic nucleus (lipoblasts), with MDM2 amplification. What is the diagnosis?",
+      "clue": "Large retroperitoneal fatty mass + scalloped-nucleus lipoblasts + MDM2 amplification.",
+      "choices": [
+        "Liposarcoma",
+        "Benign lipoma",
+        "Renal angiomyolipoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Liposarcoma is the most common retroperitoneal sarcoma in adults, characterized histologically by lipoblasts (multivacuolated lipid-laden cells with scalloped, hyperchromatic nuclei) and MDM2 gene amplification.<br>Distractor exclusion: Benign lipoma lacks lipoblasts, atypia, and MDM2 amplification (and is usually superficial/small); angiomyolipoma has thick-walled vessels and HMB-45+ smooth muscle.",
+      "secondOrderClue": "Large deep/retroperitoneal fatty mass + scalloped lipoblasts + MDM2+ = Liposarcoma.",
+      "phase1Pearl": "12q13-15 amplification of MDM2 (which degrades p53) and CDK4 drives adipocytic malignancy.",
+      "phase2Hallmark": "Atypical lipoblasts with scalloped hyperchromatic nuclei; MDM2+ by FISH/IHC.",
+      "phase3Secret": "Perform complete en bloc surgical resection (local recurrence in the retroperitoneum is high).",
+      "dossierBullets": {
+        "p1": [
+          "Most common adult retroperitoneal sarcoma",
+          "MDM2 inhibits p53; CDK4 drives G1->S"
+        ],
+        "p2": [
+          "Multivacuolated lipoblasts with scalloped nuclei",
+          "MDM2 amplification on FISH"
+        ],
+        "p3": [
+          "Complete surgical resection with negative margins",
+          "Deep/retroperitoneal 'lipomas' >5 cm must be biopsied/excised as liposarcoma"
+        ]
+      }
+    },
+    {
+      "id": "MC5-05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Soft Tissue Sarcomas",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Sarcoma_Hematogenous_Lung",
+        "Soft_Tissue_Spread",
+        "Metastasis_Route"
+      ],
+      "shortAnswer": "Hematogenous spread (lungs are the #1 site of distant metastasis)",
+      "stem": "A 54-year-old man undergoes resection of a high-grade 9-cm leiomyosarcoma of the posterior thigh (positive for SMA and desmin). Why is a chest CT mandatory at staging and during follow-up, whereas routine sentinel lymph node biopsy is generally omitted?",
+      "clue": "Contrast the primary metastatic route of carcinomas vs. sarcomas.",
+      "choices": [
+        "Sarcomas spread predominantly hematogenously—making the lungs the #1 metastasis site—whereas carcinomas spread lymphatically",
+        "Sarcomas spread exclusively via CSF seeding",
+        "Leiomyosarcoma never metastasizes outside the thigh"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Mesenchymal sarcomas (osteosarcoma, Ewing, leiomyosarcoma, liposarcoma, synovial sarcoma) classically spread hematogenously rather than lymphatically, with the lungs being the #1 site of distant metastasis.<br>Distractor exclusion: Lymphatic spread is characteristic of carcinomas (though a few sarcomas like synovial/epithelioid can involve nodes).",
+      "secondOrderClue": "Sarcomas -> Hematogenous spread (#1 Lungs); Carcinomas -> Lymphatic spread first (except RCC, HCC, Follicular thyroid, Choriocarcinoma).",
+      "phase1Pearl": "Sarcoma cells directly invade thin-walled intratumoral venules, traveling via IVC to the pulmonary capillary bed.",
+      "phase2Hallmark": "Intersecting fascicles of cigar-shaped spindle cells with high mitoses; SMA+ and desmin+.",
+      "phase3Secret": "Obtain chest CT at initial staging and every 3–6 months post-resection.",
+      "dossierBullets": {
+        "p1": [
+          "Leiomyosarcoma = malignant smooth muscle (SMA+, desmin+)",
+          "Uterine leiomyosarcoma arises de novo (rarely from benign leiomyoma)"
+        ],
+        "p2": [
+          "Cigar-shaped blunt-ended nuclei with high mitotic rate",
+          "SMA+ and desmin+"
+        ],
+        "p3": [
+          "Chest CT mandatory for all high-grade soft tissue sarcomas",
+          "Wide resection + radiation for extremity sarcomas"
+        ]
+      }
+    },
+    {
+      "id": "MC5-05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Soft Tissue Sarcomas",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Synovial_Sarcoma_tX18",
+        "Biphasic_Spindle",
+        "Young_Adult_Knee"
+      ],
+      "shortAnswer": "t(X;18)(p11;q11) creating the SS18-SSX fusion oncogene",
+      "stem": "A 28-year-old man presents with a deep, painful, slowly enlarging 6-cm mass near the popliteal fossa of the knee with stippled calcifications on X-ray. Biopsy reveals a biphasic neoplasm with epithelial-like glands and fascicles of uniform spindle cells. Which chromosomal translocation is diagnostic?",
+      "clue": "Deep periarticular mass near the knee in a young adult (does NOT actually arise from synovium).",
+      "choices": [
+        "t(X;18) SS18-SSX translocation (synovial sarcoma)",
+        "t(11;22) EWSR1-FLI1 translocation (Ewing sarcoma)",
+        "t(8;14) c-MYC translocation (Burkitt lymphoma)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Synovial sarcoma occurs in young adults near large joints (especially the knee/thigh), is driven by the pathognomonic t(X;18)(p11;q11) SS18-SSX fusion, and can be biphasic (spindle + epithelial/glandular) or monophasic.<br>Distractor exclusion: t(11;22) is Ewing sarcoma; t(8;14) is Burkitt lymphoma.",
+      "secondOrderClue": "Young adult + deep mass near knee + biphasic spindle/epithelial + t(X;18) = Synovial sarcoma.",
+      "phase1Pearl": "SS18-SSX fusion alters SWI/SNF chromatin remodeling, driving mesenchymal-to-epithelial transition.",
+      "phase2Hallmark": "Biphasic sheets of uniform spindle cells and cleft-like epithelial glands; TLE1+ / EMA+ / cytokeratin+.",
+      "phase3Secret": "Manage with wide surgical resection + neoadjuvant/adjuvant radiation and ifosfamide-doxorubicin chemo.",
+      "dossierBullets": {
+        "p1": [
+          "Misnomer: Synovial sarcoma arises from primitive mesenchymal cells, NOT true synovium",
+          "TLE1+ is a sensitive IHC marker"
+        ],
+        "p2": [
+          "t(X;18) SS18-SSX fusion on FISH/RT-PCR",
+          "Biphasic spindle and glandular pattern"
+        ],
+        "p3": [
+          "Wide excision + radiation +/- chemotherapy",
+          "Long-term chest CT follow-up (late lung mets)"
+        ]
+      }
+    },
+    {
+      "id": "MC5-05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Soft Tissue Sarcomas",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Soft_Tissue_Biopsy_Rule",
+        "MRI_Before_Biopsy",
+        "Core_Needle_Biopsy"
+      ],
+      "shortAnswer": "Contrast MRI of the extremity followed by a core needle biopsy planned with the orthopedic oncologist",
+      "stem": "A 45-year-old woman presents with a firm, painless, 7-cm deep mass beneath the fascia of her anterior thigh. She has no trauma history. What is the correct diagnostic sequence before definitive excision?",
+      "clue": "Never 'shell out' (excisional biopsy) a large >5 cm deep soft-tissue mass without imaging and planned biopsy.",
+      "choices": [
+        "Contrast MRI of the thigh followed by image-guided core needle biopsy aligned with the future incision",
+        "Immediate office excisional 'shell-out' biopsy under local anesthesia",
+        "Observation with warm compresses for 6 months"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Any deep or >5 cm soft-tissue mass is a sarcoma until proven otherwise; obtain contrast MRI first to define neurovascular/compartmental anatomy, followed by a core needle biopsy placed along the planned surgical excision tract.<br>Distractor exclusion: Premature 'shell-out' excisional biopsy contaminates tissue planes and often forces amputation or wider radiation.",
+      "secondOrderClue": "Deep or >5 cm soft-tissue mass -> Contrast MRI FIRST -> Planned Core Needle Biopsy (NEVER 'shell out'!).",
+      "phase1Pearl": "Unplanned excision spreads sarcoma cells across previously clean fascial compartments and neurovascular bundles.",
+      "phase2Hallmark": "Heterogeneous deep subfascial mass abutting femoral vessels on MRI.",
+      "phase3Secret": "Refer to a specialized sarcoma center prior to biopsy whenever possible.",
+      "dossierBullets": {
+        "p1": [
+          "Red flags for sarcoma: >5 cm, deep to fascia, growing, painless",
+          "Biopsy tract must be excised en bloc during definitive surgery"
+        ],
+        "p2": [
+          "7-cm deep subfascial mass on MRI",
+          "Core needle biopsy preserves architecture for IHC/FISH"
+        ],
+        "p3": [
+          "MRI -> planned core needle biopsy -> wide excision + XRT",
+          "Never shell out a deep >5 cm mass"
+        ]
+      }
+    },
+    {
+      "id": "MC5-05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Soft Tissue Sarcomas",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Desmin_Myogenin_IHC",
+        "Sarcoma_Margins",
+        "Adjuvant_XRT"
+      ],
+      "shortAnswer": "Wide local excision with negative margins plus perioperative radiation therapy (limb-sparing)",
+      "stem": "A 50-year-old man has a localized, high-grade 8-cm undifferentiated pleomorphic sarcoma of the lateral calf without neurovascular encasement or lung metastases. What is the standard limb-sparing treatment?",
+      "clue": "Combining wide resection with radiation preserves the limb while achieving local control.",
+      "choices": [
+        "Wide surgical resection with negative margins plus neoadjuvant or adjuvant radiation therapy",
+        "Simple marginal enucleation without radiation",
+        "Primary below-knee amputation in all cases"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Localized high-grade extremity soft-tissue sarcomas are treated with limb-sparing wide surgical excision (negative R0 margins) combined with neoadjuvant or adjuvant radiation therapy, achieving local control rates equal to amputation.<br>Distractor exclusion: Simple marginal enucleation leaves microscopic satellite cells (~70–90% recurrence); amputation is reserved for unresectable neurovascular invasion.",
+      "secondOrderClue": "High-grade extremity soft-tissue sarcoma -> Wide excision + Radiation therapy (limb-sparing).",
+      "phase1Pearl": "Radiation sterilizes microscopic peritumoral satellite cells at the fascial margin.",
+      "phase2Hallmark": "Pleomorphic high-grade spindle cells with atypical mitoses and necrosis.",
+      "phase3Secret": "Follow with chest CT every 3–6 months to detect early treatable pulmonary oligometastases.",
+      "dossierBullets": {
+        "p1": [
+          "Limb-sparing wide excision + XRT = standard for extremity sarcoma",
+          "Amputation only if major nerve/vessel encasement prevents functional limb"
+        ],
+        "p2": [
+          "Negative (R0) surgical margins",
+          "Chest CT negative for lung metastases"
+        ],
+        "p3": [
+          "Wide excision + perioperative radiation",
+          "Serial chest CT surveillance"
+        ]
+      }
+    },
+    {
+      "id": "MC5-06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Myeloma & Bone Metastases",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Multiple_Myeloma_CRAB",
+        "Cold_Bone_Scan",
+        "Normal_Alk_Phos"
+      ],
+      "shortAnswer": "Multiple myeloma (normal Alk Phos and cold bone scan due to osteoblast inhibition)",
+      "stem": "A 68-year-old man presents with worsening thoracic back pain, fatigue, and bone tenderness. Labs show Hb 8.9 g/dL, Ca2+ 12.1 mg/dL, creatinine 2.4 mg/dL, total protein 10.4 g/dL, albumin 3.1 g/dL, and alkaline phosphatase 68 U/L (normal). Skull X-ray shows multiple 'punched-out' lytic lesions, yet a technetium bone scan is completely normal ('cold'). What is the diagnosis?",
+      "clue": "CRAB + elevated gamma gap + punched-out lytic lesions + NORMAL Alk Phos + COLD bone scan.",
+      "choices": [
+        "Multiple myeloma",
+        "Metastatic prostate adenocarcinoma",
+        "Paget disease of bone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Multiple myeloma causes CRAB (hyperCalcemia, Renal failure, Anemia, Bone pain with punched-out lytic lesions) and a high total-protein/albumin gap; because myeloma secretes DKK1 to inhibit osteoblasts, alkaline phosphatase is NORMAL and technetium bone scans are 'cold' (negative).<br>Distractor exclusion: Prostate mets and Paget disease activate osteoblasts, producing markedly elevated Alk Phos and 'hot' bone scans.",
+      "secondOrderClue": "CRAB + punched-out lytic lesions + NORMAL Alk Phos + COLD bone scan = Multiple myeloma.",
+      "phase1Pearl": "Myeloma cells secrete IL-6 (autocrine growth), RANKL (osteoclast activation), and DKK1 (osteoblast inhibition).",
+      "phase2Hallmark": "Rouleaux RBCs, >10% clonal plasma cells (clock-face chromatin, eccentric nucleus, perinuclear halo), M-spike on SPEP.",
+      "phase3Secret": "Confirm with SPEP/UPEP, serum free light chains, and bone marrow biopsy -> bortezomib + lenalidomide + dexamethasone.",
+      "dossierBullets": {
+        "p1": [
+          "Myeloma: Normal Alk Phos, COLD bone scan -> use skeletal survey / low-dose whole-body CT",
+          "High gamma gap (Total Protein - Albumin >4 g/dL)"
+        ],
+        "p2": [
+          "Ca2+ 12.1, Cr 2.4, Hb 8.9, Protein 10.4/Alb 3.1, Alk Phos 68",
+          "Punched-out lytic skull/spine lesions"
+        ],
+        "p3": [
+          "Bortezomib + lenalidomide + dexamethasone + zoledronate",
+          "Hydrate aggressively for hypercalcemia and Bence Jones cast nephropathy"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Chemistry",
+          "name": "Total Protein / Albumin",
+          "value": "10.4 / 3.1 g/dL",
+          "ref": "6.0-8.3 / 3.5-5.0",
+          "status": "high"
+        },
+        {
+          "category": "Bone",
+          "name": "Alkaline Phosphatase / Ca2+",
+          "value": "68 U/L / 12.1 mg/dL",
+          "ref": "30-120 / 8.5-10.5",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MC5-06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Myeloma & Bone Metastases",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Bence_Jones_Kidney",
+        "Myeloma_Cast_Nephropathy",
+        "Rouleaux"
+      ],
+      "shortAnswer": "Bence Jones (monoclonal free light chain) tubular casts with giant cell reaction and rouleaux formation",
+      "stem": "A 70-year-old man with multiple myeloma develops acute-on-chronic renal failure (Cr 3.8 mg/dL) with minimal albuminuria on urine dipstick, despite 3.5 g/day of total urine protein. Peripheral smear shows stacked 'coin-like' RBCs. What renal pathology explains his kidney injury?",
+      "clue": "Dipstick detects albumin, NOT Bence Jones light chains; RBCs stack like coins.",
+      "choices": [
+        "Monoclonal free light chains (Bence Jones proteins) precipitate with Tamm-Horsfall protein to form obstructing tubular casts",
+        "Anti-GBM IgG linear deposits causing crescentic glomerulonephritis",
+        "Immune-complex subepithelial humps post-infection"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Monoclonal κ/λ free light chains (Bence Jones proteins) are filtered by glomeruli, overwhelm PCT reabsorption, and co-precipitate with Tamm-Horsfall mucoprotein in distal tubules—forming fractured eosinophilic casts surrounded by multinucleated giant cells (myeloma cast nephropathy).<br>Distractor exclusion: Urine dipstick misses light chains; anti-GBM and PSGN are glomerular diseases.",
+      "secondOrderClue": "Myeloma kidney = Bence Jones light chains + Tamm-Horsfall protein -> obstructing distal tubular casts (dipstick-negative proteinuria!).",
+      "phase1Pearl": "Excess IgG/IgA paraprotein also neutralizes RBC surface charge, causing rouleaux stacking on smear.",
+      "phase2Hallmark": "Fractured eosinophilic/polychromatic tubular casts with multinucleated giant cell reaction; rouleaux on smear.",
+      "phase3Secret": "Hydrate with IV normal saline, treat myeloma rapidly (bortezomib/dexamethasone), and avoid NSAIDs/IV contrast.",
+      "dossierBullets": {
+        "p1": [
+          "Urine dipstick only detects albumin -> use UPEP/sulfosalicylic acid for Bence Jones",
+          "AL amyloidosis (apple-green birefringence) can also occur in myeloma"
+        ],
+        "p2": [
+          "Fractured light-chain casts + giant cells in renal tubules",
+          "Rouleaux RBC stacks on peripheral smear"
+        ],
+        "p3": [
+          "IV hydration + bortezomib/dexamethasone",
+          "Strictly avoid NSAIDs, aminoglycosides, and iodinated contrast"
+        ]
+      }
+    },
+    {
+      "id": "MC5-06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Myeloma & Bone Metastases",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Myeloma_IL6_RANKL",
+        "Osteoblast_Suppression",
+        "DKK1"
+      ],
+      "shortAnswer": "Osteoclast activation via RANKL/IL-6 combined with osteoblast suppression via DKK1",
+      "stem": "Why does multiple myeloma produce purely osteolytic 'punched-out' bone lesions with hypercalcemia yet leave serum alkaline phosphatase normal?",
+      "clue": "Dual mechanism: osteoclasts are turned ON while osteoblasts are turned OFF.",
+      "choices": [
+        "Myeloma cells upregulate RANKL (activating osteoclasts) while secreting DKK1/sclerostin (inhibiting osteoblast WNT signaling)",
+        "Myeloma cells directly calcify bone marrow sinusoids",
+        "Myeloma secretes calcitonin to suppress bone turnover"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Myeloma plasma cells stimulate osteoclasts via RANKL (and IL-6/MIP-1α) while simultaneously secreting Dickkopf-1 (DKK1) to inhibit osteoblast differentiation—causing uncoupled bone resorption without new bone formation (normal Alk Phos).<br>Distractor exclusion: Calcitonin lowers serum calcium and inhibits osteoclasts.",
+      "secondOrderClue": "Myeloma bone = ↑ RANKL (osteoclasts ON) + ↑ DKK1 (osteoblasts OFF) -> pure lytic lesions + normal Alk Phos.",
+      "phase1Pearl": "Because osteoblasts are suppressed, 99mTc-MDP (which binds sites of active osteoblastic mineralization) fails to accumulate.",
+      "phase2Hallmark": "Sharply demarcated ('punched-out') lytic defects without sclerotic rims.",
+      "phase3Secret": "Administer IV bisphosphonates (zoledronic acid) or denosumab to reduce skeletal-related events.",
+      "dossierBullets": {
+        "p1": [
+          "Skeletal survey or low-dose whole-body CT/PET-CT detects myeloma lesions (NOT bone scan)",
+          "Zoledronate reduces fractures and hypercalcemia"
+        ],
+        "p2": [
+          "Punched-out lytic lesions without reactive sclerosis",
+          "Normal Alk Phos despite severe hypercalcemia"
+        ],
+        "p3": [
+          "IV zoledronic acid (or denosumab if renal failure)",
+          "Use whole-body low-dose CT or MRI instead of bone scan"
+        ]
+      }
+    },
+    {
+      "id": "MC5-06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Myeloma & Bone Metastases",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Bone_Metastasis_Sources",
+        "Lytic_vs_Blastic",
+        "BLT_Kosher_Pickle"
+      ],
+      "shortAnswer": "Metastatic carcinoma (Breast, Lung, Prostate, Kidney, Thyroid) is far more common than primary bone malignancy",
+      "stem": "A 67-year-old woman with a history of breast cancer presents with new right hip pain. X-ray shows a 3.5-cm lytic lesion in the proximal femur. Overall in adults, which category of bone tumor is most common, and which primary cancers most frequently metastasize to bone?",
+      "clue": "Mnemonic: 'BLT with a Kosher Pickle' (Breast, Lung, Thyroid, Kidney, Prostate).",
+      "choices": [
+        "Metastatic bone tumors >> primary bone tumors; top sources are Breast, Lung, Prostate, Kidney (RCC), and Thyroid",
+        "Primary osteosarcoma >> metastatic bone tumors",
+        "Primary chondroma >> metastatic bone tumors"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In adults, metastatic tumors to bone are >25x more common than primary bone sarcomas; the classic primary sites are Breast, Lung, Thyroid, Kidney (RCC), and Prostate (all predominantly osteolytic except prostate, which is osteoblastic, and breast, which is mixed).<br>Distractor exclusion: Primary osteosarcoma and chondroma are far rarer than skeletal metastases in older adults.",
+      "secondOrderClue": "Adult bone tumors: Metastases >> Primary; Sources = Breast, Lung, Thyroid, Kidney, Prostate (Prostate = blastic; others = lytic/mixed).",
+      "phase1Pearl": "Valveless Batson vertebral venous plexus and marrow sinusoidal fenestrations facilitate axial skeletal seeding.",
+      "phase2Hallmark": "Osteolytic or mixed lytic/blastic destructive lesions in axial skeleton (vertebrae, pelvis, ribs, proximal femur/humerus).",
+      "phase3Secret": "Evaluate impending pathologic fracture (Mirels score) for prophylactic intramedullary nailing + palliative radiation + bisphosphonate.",
+      "dossierBullets": {
+        "p1": [
+          "Prostate = osteoblastic (↑ Alk Phos); RCC/Lung/Thyroid/Myeloma = osteolytic; Breast = mixed",
+          "Axial skeleton (vertebrae/pelvis/proximal femur) is #1 target"
+        ],
+        "p2": [
+          "Lytic lesion in proximal femur (>50% cortical destruction = fracture risk)",
+          "Elevated Alk Phos in blastic/mixed mets"
+        ],
+        "p3": [
+          "Orthopedic evaluation for prophylactic fixation if high fracture risk",
+          "Palliative radiation + zoledronic acid/denosumab"
+        ]
+      }
+    },
+    {
+      "id": "MC5-06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Myeloma & Bone Metastases",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "MGUS_vs_Myeloma",
+        "M_Spike_Thresholds",
+        "No_CRAB"
+      ],
+      "shortAnswer": "Monoclonal gammopathy of undetermined significance (MGUS) — observe without chemotherapy",
+      "stem": "A 66-year-old asymptomatic man has a routine physical showing mildly elevated total protein. SPEP reveals a small IgG κ M-protein spike of 1.6 g/dL. Bone marrow biopsy shows 6% clonal plasma cells. Calcium, creatinine, hemoglobin, and whole-body low-dose CT are all completely normal. What is the diagnosis and management?",
+      "clue": "<3 g/dL M-spike + <10% marrow plasma cells + NO CRAB end-organ damage.",
+      "choices": [
+        "MGUS (monoclonal gammopathy of undetermined significance); active observation without chemotherapy",
+        "Active multiple myeloma; start bortezomib-lenalidomide-dexamethasone",
+        "Waldenström macroglobulinemia; start plasmapheresis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: MGUS is defined by serum M-protein <3 g/dL, <10% clonal marrow plasma cells, and ABSENCE of CRAB end-organ damage; it requires no chemotherapy, only periodic monitoring (~1%/year progression risk to myeloma).<br>Distractor exclusion: Multiple myeloma requires >=10% plasma cells + CRAB (or myeloma-defining biomarkers); Waldenström has IgM >10% lymphoplasmacytic infiltrate and hyperviscosity.",
+      "secondOrderClue": "M-spike <3 g/dL + <10% plasma cells + NO CRAB = MGUS -> Observe only (~1%/yr progression).",
+      "phase1Pearl": "Early premalignant clonal plasma cell expansion without IL-6/RANKL-driven end-organ injury.",
+      "phase2Hallmark": "6% clonal plasma cells in normocellular marrow; no lytic lesions.",
+      "phase3Secret": "Monitor annually with SPEP, CBC, Ca2+, and creatinine.",
+      "dossierBullets": {
+        "p1": [
+          "MGUS: <3 g/dL, <10% plasma cells, no CRAB -> observe",
+          "Smoldering myeloma: >=3 g/dL or 10-59% plasma cells, no CRAB -> close observation"
+        ],
+        "p2": [
+          "Normal Ca2+, Cr, Hb; normal skeletal CT",
+          "M-spike 1.6 g/dL and 6% plasma cells"
+        ],
+        "p3": [
+          "Reassure and monitor annually (no chemo)",
+          "Educate patient on bone pain/fatigue red flags"
+        ]
+      }
+    },
+    {
+      "id": "MC5-06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Myeloma & Bone Metastases",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Prostate_Blastic_Mets",
+        "Alkaline_Phosphatase_High",
+        "Hot_Bone_Scan"
+      ],
+      "shortAnswer": "Metastatic prostate adenocarcinoma (osteoblastic metastases)",
+      "stem": "A 73-year-old man presents with pelvic pain. Pelvic X-ray shows multiple dense, sclerotic (white) lesions in the sacrum and iliac bones, and a 99mTc bone scan shows intense 'hot' uptake throughout the spine and pelvis. Labs reveal Alk Phos 610 U/L, Ca2+ 8.6 mg/dL, and PSA 94 ng/mL. Which malignancy produces this osteoblastic pattern?",
+      "clue": "Sclerotic (osteoblastic) lesions + 'hot' bone scan + ↑↑ Alk Phos + ↑ PSA.",
+      "choices": [
+        "Metastatic prostate adenocarcinoma",
+        "Multiple myeloma",
+        "Clear cell renal cell carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Metastatic prostate adenocarcinoma classically produces osteoblastic (sclerotic) bone metastases that markedly elevate alkaline phosphatase and light up brightly ('hot') on 99mTc bone scan.<br>Distractor exclusion: Multiple myeloma and clear cell RCC produce osteolytic lesions (and myeloma has normal Alk Phos and a cold bone scan).",
+      "secondOrderClue": "Sclerotic bone lesions + 'hot' bone scan + ↑↑ Alk Phos + ↑ PSA = Prostate CA (osteoblastic).",
+      "phase1Pearl": "Prostate cancer cells secrete endothelin-1 and BMPs that stimulate osteoblast mineralization.",
+      "phase2Hallmark": "Dense woven bone trabeculae surrounding infiltrating PSA+ prostatic adenocarcinoma glands.",
+      "phase3Secret": "Treat with androgen deprivation therapy (ADT: leuprolide + flutamide/enzalutamide) +/- abiraterone/docetaxel.",
+      "dossierBullets": {
+        "p1": [
+          "Osteoblastic = Prostate CA (↑ Alk Phos, 'hot' bone scan)",
+          "Osteolytic = Myeloma, RCC, Lung, Thyroid"
+        ],
+        "p2": [
+          "PSA 94 ng/mL, Alk Phos 610 U/L, Ca2+ 8.6 mg/dL",
+          "Dense sclerotic lesions on X-ray; 'hot' bone scan"
+        ],
+        "p3": [
+          "Androgen deprivation therapy (pair leuprolide with flutamide initially)",
+          "Assess spine MRI if any neurologic deficits"
+        ]
+      }
+    },
+    {
+      "id": "MC5-07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Cutaneous Malignancies",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Melanoma_Breslow",
+        "ABCDE_Criteria",
+        "Sentinel_LN"
+      ],
+      "shortAnswer": "Malignant melanoma; Breslow tumor thickness (depth of invasion in mm) is the #1 prognostic factor",
+      "stem": "A 46-year-old fair-skinned man with a history of blistering sunburns presents with a 1.2-cm asymmetric, dark brown-to-black macule with irregular notched borders on his upper back. Excisional biopsy confirms superficial spreading melanoma staining S-100+ and HMB-45+. Which histologic parameter is the single most important determinant of prognosis and need for sentinel lymph node biopsy?",
+      "clue": "Depth of vertical invasion in millimeters determines melanoma staging and survival.",
+      "choices": [
+        "Breslow thickness (depth of invasion in millimeters)",
+        "Horizontal diameter of the lesion in centimeters",
+        "Presence of seborrheic horn pseudocysts"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Breslow thickness (vertical depth of invasion in mm from the granular layer to deepest tumor cell) is the most important prognostic indicator in localized cutaneous melanoma and guides wide excision margins and sentinel lymph node biopsy (>=0.8–1.0 mm).<br>Distractor exclusion: Horizontal diameter is part of ABCDE screening but not the primary prognostic index; horn pseudocysts belong to benign seborrheic keratosis.",
+      "secondOrderClue": "Melanoma #1 prognostic factor = Breslow depth (mm); IHC = S-100+ & HMB-45+.",
+      "phase1Pearl": "Vertical growth phase penetrates dermal lymphatics and blood vessels, enabling nodal and distant metastasis.",
+      "phase2Hallmark": "Atypical melanocytes invading dermis with prominent cherry-red nucleoli, melanin, S-100+, HMB-45+.",
+      "phase3Secret": "Perform wide local excision (1–2 cm margin based on Breslow depth) + sentinel lymph node biopsy if >=0.8–1 mm.",
+      "dossierBullets": {
+        "p1": [
+          "Melanoma subtypes: Superficial spreading (#1), Nodular (worst prognosis/early vertical growth), Lentigo maligna (sun-damaged face), Acral lentiginous (palms/soles/subungual)",
+          "S-100 = most sensitive; HMB-45/Melan-A = more specific"
+        ],
+        "p2": [
+          "S-100+ and HMB-45+ atypical melanocytes",
+          "Breslow depth 1.8 mm -> warrants sentinel LN biopsy"
+        ],
+        "p3": [
+          "Wide local excision + sentinel lymph node biopsy",
+          "Test advanced melanoma for BRAF V600E"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Pathology",
+          "name": "Breslow Depth",
+          "value": "1.8 mm",
+          "ref": "0 mm (in situ)",
+          "status": "high"
+        },
+        {
+          "category": "IHC",
+          "name": "S-100 / HMB-45",
+          "value": "Strongly Positive",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MC5-07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Cutaneous Malignancies",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Basal_Cell_Carcinoma",
+        "Palisading_Nuclei",
+        "Pearly_Telangiectasia"
+      ],
+      "shortAnswer": "Basal cell carcinoma (BCC)",
+      "stem": "A 67-year-old retired lifeguard presents with a slowly growing, painless 9-mm pearly, translucent papule with rolled borders, central ulceration, and fine surface telangiectasias on the bridge of his nose. Biopsy shows nests of basaloid cells with peripheral palisading nuclei and retraction clefts. What is the diagnosis?",
+      "clue": "Sun-exposed upper face + pearly rolled telangiectatic papule + peripheral palisading.",
+      "choices": [
+        "Basal cell carcinoma (BCC)",
+        "Squamous cell carcinoma (SCC)",
+        "Actinic keratosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Basal cell carcinoma (#1 skin cancer overall) classically presents on sun-exposed upper face/nose as a pearly papule with rolled borders and telangiectasias; histology shows basaloid nests with peripheral palisading nuclei and retraction artifact.<br>Distractor exclusion: SCC forms hyperkeratotic plaques/nodules with keratin pearls on lower lip/ears; actinic keratosis is a rough scaly premalignant papule.",
+      "secondOrderClue": "Upper face + pearly telangiectatic papule + peripheral palisading = Basal cell carcinoma (rarely metastasizes).",
+      "phase1Pearl": "UVB pyrimidine dimers + PTCH1 loss-of-function activate the Sonic Hedgehog (SMO/GLI) signaling pathway.",
+      "phase2Hallmark": "Nests of dark basaloid cells with peripheral palisading and stromal retraction clefts.",
+      "phase3Secret": "Treat facial BCC with Mohs micrographic surgery (tissue-sparing); vismodegib (SMO inhibitor) for rare metastatic/unresectable BCC.",
+      "dossierBullets": {
+        "p1": [
+          "BCC = #1 skin cancer; locally invasive ('rodent ulcer') but rarely metastasizes",
+          "Gorlin syndrome = germline PTCH1 -> multiple BCCs + jaw keratocysts"
+        ],
+        "p2": [
+          "Peripheral palisading basaloid nuclei",
+          "Retraction clefting artifact around tumor nests"
+        ],
+        "p3": [
+          "Mohs micrographic surgery for high-risk facial areas",
+          "Sunscreen/sun avoidance"
+        ]
+      }
+    },
+    {
+      "id": "MC5-07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Cutaneous Malignancies",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Marjolin_Ulcer_SCC",
+        "Chronic_Burn_Scar",
+        "Keratin_Pearls"
+      ],
+      "shortAnswer": "Squamous cell carcinoma (Marjolin ulcer) arising in chronic burn/scar inflammation",
+      "stem": "A 61-year-old man who sustained a deep thermal burn to his left lower leg 25 years ago develops a non-healing, heaped-up, crusted ulcer within the old burn scar. Biopsy shows invasive nests of atypical squamous cells with keratin pearls. What is this lesion and its pathogenesis?",
+      "clue": "Chronic non-healing wound/burn scar/sinus tract -> invasive SCC.",
+      "choices": [
+        "Marjolin ulcer (squamous cell carcinoma arising from chronic scar inflammation and repetitive epithelial regeneration)",
+        "Basal cell carcinoma from PTCH1 mutation",
+        "Kaposi sarcoma from HHV-8"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A Marjolin ulcer is an aggressive squamous cell carcinoma that arises within chronic burn scars, non-healing venous ulcers, or chronic osteomyelitis sinus tracts due to persistent inflammation and impaired local immune surveillance.<br>Distractor exclusion: BCC and Kaposi sarcoma are not classic complications of chronic burn scars.",
+      "secondOrderClue": "Chronic burn scar / draining sinus tract + non-healing ulcer = Marjolin ulcer (SCC).",
+      "phase1Pearl": "Chronic inflammation, ROS, and continuous keratinocyte turnover drive TP53 mutations and malignant transformation.",
+      "phase2Hallmark": "Keratin pearls and intercellular bridges invading dermis beneath scar tissue.",
+      "phase3Secret": "Perform wide surgical excision (or Mohs) and palpate regional lymph nodes (Marjolin SCC has higher metastatic risk than sun-induced SCC).",
+      "dossierBullets": {
+        "p1": [
+          "SCC risks: UVB, actinic keratosis, arsenic, immunosuppression (transplant!), chronic scars/burns (Marjolin)",
+          "Lower lip, ears, and dorsal hands are classic sun-induced SCC sites"
+        ],
+        "p2": [
+          "Keratin pearls + intercellular bridges",
+          "Invasive squamous nests within dense dermal scar"
+        ],
+        "p3": [
+          "Wide surgical excision + regional lymph node exam",
+          "Biopsy any chronic non-healing ulcer/scar that changes"
+        ]
+      }
+    },
+    {
+      "id": "MC5-07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Cutaneous Malignancies",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Melanoma_BRAF_V600E",
+        "Vemurafenib_Trametinib",
+        "MAPK_Pathway"
+      ],
+      "shortAnswer": "BRAF V600E mutation activating MAPK/ERK; treat with BRAF + MEK inhibitor (dabrafenib + trametinib) or anti-PD-1",
+      "stem": "A 52-year-old man with metastatic cutaneous melanoma (lung and liver metastases) undergoes molecular testing, which reveals a BRAF V600E activating mutation. How does this mutation drive melanoma growth, and what targeted combination therapy is indicated?",
+      "clue": "BRAF is a serine/threonine kinase in the RAS-RAF-MEK-ERK pathway (~50% of melanomas).",
+      "choices": [
+        "Constitutive BRAF activation of MEK/ERK signaling; treat with a BRAF inhibitor + MEK inhibitor (dabrafenib + trametinib)",
+        "EGFR exon 19 deletion; treat with erlotinib",
+        "PTCH1 loss; treat with vismodegib"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ~50% of cutaneous melanomas harbor a BRAF V600E mutation that constitutively activates the MAPK (RAF-MEK-ERK) pathway; combining a BRAF inhibitor (dabrafenib/vemurafenib) with a MEK inhibitor (trametinib/cobimetinib) improves survival and prevents paradoxical SCCs.<br>Distractor exclusion: EGFR mutations occur in lung adenocarcinoma; PTCH1 loss occurs in BCC.",
+      "secondOrderClue": "Metastatic melanoma with BRAF V600E -> BRAF inhibitor + MEK inhibitor (or anti-PD-1/CTLA-4 immunotherapy).",
+      "phase1Pearl": "V600E substitution locks BRAF kinase in an active monomer state independent of upstream RAS.",
+      "phase2Hallmark": "S-100+ / HMB-45+ pleomorphic melanocytes; BRAF V600E detected by PCR/NGS.",
+      "phase3Secret": "Add MEK inhibitor to BRAF inhibitor (monotherapy BRAF inhibition causes paradoxical MAPK activation and keratoacanthomas/SCCs).",
+      "dossierBullets": {
+        "p1": [
+          "BRAF + MEK combo prevents resistance and paradoxical cutaneous SCC",
+          "Checkpoint inhibitors (nivolumab + ipilimumab) also used in metastatic melanoma"
+        ],
+        "p2": [
+          "BRAF V600E positive on molecular testing",
+          "S-100+ / HMB-45+ metastatic melanoma"
+        ],
+        "p3": [
+          "Dabrafenib + trametinib (BRAF + MEK) or nivolumab/ipilimumab",
+          "Check baseline Echo/eyes on MEK inhibitors"
+        ]
+      }
+    },
+    {
+      "id": "MC5-07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Cutaneous Malignancies",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Acral_Lentiginous_Melanoma",
+        "Darker_Skin_Melanoma",
+        "Subungual_Hutchinson"
+      ],
+      "shortAnswer": "Acral lentiginous melanoma (palms, soles, and subungual nail beds)",
+      "stem": "A 62-year-old Black man presents with a widening, dark brown-black longitudinal band under his right thumbnail that has spread onto the proximal nail fold (Hutchinson sign). Biopsy shows atypical melanocytes proliferating along the basal epidermis. Which melanoma subtype is this, and how does its etiology differ from superficial spreading melanoma?",
+      "clue": "Palms, soles, and subungual nail bed (Hutchinson sign) in darker-skinned individuals.",
+      "choices": [
+        "Acral lentiginous melanoma; NOT strongly related to UV sun exposure",
+        "Lentigo maligna melanoma; caused by chronic UV exposure on the face",
+        "Nodular melanoma; benign pigmented nevus variant"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acral lentiginous melanoma occurs on the palms, soles, and subungual nail beds (Hutchinson sign = pigment extending onto proximal nail fold), is the most common melanoma subtype in darker-skinned individuals, and is NOT UV-related.<br>Distractor exclusion: Lentigo maligna occurs on chronically sun-exposed facial skin; nodular melanoma is an aggressive vertical-growth variant.",
+      "secondOrderClue": "Palms/soles/subungual + Hutchinson sign + darker skin = Acral lentiginous melanoma (NOT UV-related).",
+      "phase1Pearl": "Arises from acral melanocytes (often KIT mutations rather than BRAF/UV signature).",
+      "phase2Hallmark": "Lentiginous proliferation of atypical melanocytes along the dermoepidermal junction on acral skin.",
+      "phase3Secret": "Biopsy the nail matrix for any new, widening (>3 mm), or Hutchinson-sign-positive longitudinal melanonychia.",
+      "dossierBullets": {
+        "p1": [
+          "Acral lentiginous = #1 melanoma in Asian/Black patients, NOT UV-induced",
+          "Hutchinson sign = pigment spilling onto proximal/lateral nail fold"
+        ],
+        "p2": [
+          "Longitudinal melanonychia with Hutchinson sign",
+          "Atypical basal melanocytes on acral skin biopsy"
+        ],
+        "p3": [
+          "Nail matrix biopsy (avoid delay as benign-appearing subungual hematoma mimic)",
+          "Wide excision/amputation of distal phalanx + sentinel LN biopsy"
+        ]
+      }
+    },
+    {
+      "id": "MC5-07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Cutaneous Malignancies",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Mohs_Surgery_Indication",
+        "Actinic_Keratosis_Precursor",
+        "Skin_Prevention"
+      ],
+      "shortAnswer": "Mohs micrographic surgery (real-time 100% margin control with maximal normal tissue preservation)",
+      "stem": "A 69-year-old woman has a 1.3-cm infiltrative basal cell carcinoma on the right nasal ala. Which surgical technique offers the highest cure rate while maximally preserving cosmetic nasal tissue?",
+      "clue": "High-risk facial 'H-zone' (nose, eyelids, ears, lips) BCC or SCC.",
+      "choices": [
+        "Mohs micrographic surgery",
+        "Topical 5-fluorouracil cream alone",
+        "Cryotherapy with liquid nitrogen alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Mohs micrographic surgery provides horizontal frozen-section evaluation of 100% of the peripheral and deep surgical margins in real time, achieving the highest cure rate (~99%) while sparing healthy tissue in cosmetically sensitive H-zone areas (nose, eyelids, ears, lips).<br>Distractor exclusion: Topical 5-FU and cryotherapy treat superficial actinic keratoses or low-risk superficial BCCs, NOT infiltrative nasal ala BCC.",
+      "secondOrderClue": "Facial H-zone (nose/eyelid/ear/lip) or infiltrative BCC/SCC -> Mohs micrographic surgery.",
+      "phase1Pearl": "Infiltrative BCC strands extend subclinically beyond visible borders, requiring microscopic margin mapping.",
+      "phase2Hallmark": "Basaloid strands infiltrating nasal dermis.",
+      "phase3Secret": "Perform Mohs surgery and counsel on daily broad-spectrum SPF 30+ sunscreen.",
+      "dossierBullets": {
+        "p1": [
+          "Actinic keratosis (rough scaly papule) = SCC precursor -> treat with cryotherapy, 5-FU, or imiquimod",
+          "Mohs = best for H-zone, recurrent, or large/infiltrative BCC/SCC"
+        ],
+        "p2": [
+          "Infiltrative BCC on nasal ala (H-zone)",
+          "100% margin assessment via horizontal frozen sections"
+        ],
+        "p3": [
+          "Mohs micrographic surgery",
+          "Annual full-body skin exams"
+        ]
+      }
+    },
+    {
+      "id": "MC5-08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Cord Compression & MSK OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Epidural_Cord_Compression",
+        "Emergent_Dexamethasone",
+        "MRI_Whole_Spine"
+      ],
+      "shortAnswer": "Administer IV dexamethasone immediately and obtain emergent MRI of the entire spine",
+      "stem": "A 66-year-old man with metastatic prostate cancer presents with 10 days of progressive mid-thoracic back pain and 12 hours of bilateral leg weakness, brisk patellar reflexes, upgoing plantar responses, and urinary retention. What is the immediate medical management?",
+      "clue": "Cancer + back pain + acute UMN leg weakness + urinary retention = Malignant epidural spinal cord compression.",
+      "choices": [
+        "Administer IV dexamethasone immediately and obtain emergent MRI of the entire spine (plus neurosurgery/radiation consult)",
+        "Perform thoracic HVLA manipulation to relieve paraspinal muscle spasm",
+        "Order an outpatient lumbar spine X-ray for next week"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Malignant epidural spinal cord compression (thoracic spine #1) is an oncologic emergency; immediately administer IV dexamethasone to reduce cord edema and obtain an emergent MRI of the entire spine (to catch synchronous epidural lesions), followed by urgent radiation or surgical decompression.<br>Distractor exclusion: HVLA is an absolute contraindication over vertebral metastases and can sever the spinal cord; outpatient X-rays cause irreversible paraplegia.",
+      "secondOrderClue": "Cancer + back pain + leg weakness/hyperreflexia/retention = Cord compression -> Immediate IV dexamethasone + Emergent MRI whole spine.",
+      "phase1Pearl": "Vertebral body tumor collapses posteriorly or extends into epidural space, compressing cord tracts and venous plexus.",
+      "phase2Hallmark": "Epidural soft-tissue mass compressing the thoracic spinal cord on sagittal T2 MRI.",
+      "phase3Secret": "Give IV dexamethasone immediately -> emergent whole-spine MRI -> urgent surgical decompression/radiation.",
+      "dossierBullets": {
+        "p1": [
+          "Thoracic spine (~60-70%) is #1 site of malignant cord compression",
+          "Back pain precedes neurologic deficits by weeks—investigate early!"
+        ],
+        "p2": [
+          "Bilateral UMN signs (hyperreflexia, Babinski+) + urinary retention",
+          "Emergent MRI whole spine shows epidural cord compression"
+        ],
+        "p3": [
+          "Immediate IV dexamethasone + emergent whole-spine MRI",
+          "NEVER perform HVLA on vertebral metastases"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Tumor Marker",
+          "name": "Serum PSA",
+          "value": "142 ng/mL",
+          "ref": "<4.0 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Bone",
+          "name": "Alkaline Phosphatase",
+          "value": "490 U/L",
+          "ref": "30-120 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MC5-08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Cord Compression & MSK OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Myeloma_OMT_Contraindication",
+        "Osteolytic_Fracture_Risk",
+        "HVLA_Safety"
+      ],
+      "shortAnswer": "HVLA, articulatory thrusting, and vigorous rib-raising/lymphatic pumps are strictly contraindicated",
+      "stem": "A 68-year-old woman with multiple myeloma has diffuse osteolytic lesions across her ribs, sternum, and lumbar spine. She asks if she can receive lumbar HVLA and vigorous rib-springing for her back pain. What is the osteopathic rule?",
+      "clue": "Multiple myeloma weakens cortical bone throughout the axial skeleton.",
+      "choices": [
+        "HVLA, articulatory thrusting, and vigorous rib springing/lymphatic pumps are contraindicated due to pathologic fracture and active malignancy",
+        "Lumbar HVLA is safe as long as you avoid the cervical spine",
+        "Vigorous thoracic lymphatic pumps should be performed daily to clear M-protein"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Multiple myeloma causes diffuse osteolytic bone destruction (fracture risk) and is an active hematologic malignancy; HVLA, articulatory thrusting, and vigorous rib springing/lymphatic pumps are contraindicated.<br>Distractor exclusion: Lumbar HVLA risks vertebral crush fracture and cord compression; lymphatic pumps are contraindicated in active malignancy.",
+      "secondOrderClue": "Multiple myeloma / bone metastases -> NO HVLA, NO vigorous rib springing, NO lymphatic pumps (pathologic fracture & active cancer).",
+      "phase1Pearl": "RANKL-activated osteoclasts thin vertebral and rib cortices, predisposing to compression fractures under minimal force.",
+      "phase2Hallmark": "Diffuse osteopenia and 'punched-out' lytic lesions in ribs and vertebrae.",
+      "phase3Secret": "Use gentle positioning, pharmacologic analgesia, bisphosphonates, and medical oncology management.",
+      "dossierBullets": {
+        "p1": [
+          "Absolute HVLA contraindications: bone mets, myeloma, severe osteoporosis, fracture, RA AA instability",
+          "Rib fractures are extremely common in multiple myeloma"
+        ],
+        "p2": [
+          "Diffuse lytic lesions in ribs and lumbar spine",
+          "Normal Alk Phos despite extensive bone lysis"
+        ],
+        "p3": [
+          "Defer HVLA, rib springing, and lymphatic pumps",
+          "Zoledronic acid + bortezomib-based myeloma therapy"
+        ]
+      }
+    },
+    {
+      "id": "MC5-08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Cord Compression & MSK OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Sarcoma_Biopsy_Tract",
+        "Orthopedic_Oncology",
+        "Limb_Salvage_Planning"
+      ],
+      "shortAnswer": "Unplanned transverse incisions contaminate wide fascial planes and force amputation during definitive resection",
+      "stem": "A 17-year-old boy has a suspected osteosarcoma of the distal femur. Why must the orthopedic oncologist who will perform the definitive limb-salvage resection plan the exact location and longitudinal orientation of the initial core needle biopsy?",
+      "clue": "The biopsy tract is assumed to be seeded with tumor cells and must be excised en bloc.",
+      "choices": [
+        "The biopsy tract contains seeded tumor cells and must be excised en bloc with the specimen; a poorly placed transverse incision can ruin limb salvage",
+        "Biopsy orientation determines whether osteosarcoma is chemosensitive",
+        "Transverse incisions prevent the Codman triangle from healing"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tumor cells seed along the biopsy needle/incision tract, so the entire biopsy tract must be excised en bloc during definitive surgery; a poorly placed or transverse biopsy contaminates neurovascular bundles or compartments and can force amputation.<br>Distractor exclusion: Biopsy orientation does not alter chemosensitivity or Codman triangle healing.",
+      "secondOrderClue": "Suspected bone/soft-tissue sarcoma -> Plan longitudinal core biopsy along future surgical incision so tract is excised en bloc.",
+      "phase1Pearl": "Tracking hematoma and needle-tract seeding spread malignant cells along the biopsy path.",
+      "phase2Hallmark": "Longitudinal core biopsy tract aligned with the planned limb-salvage incision.",
+      "phase3Secret": "Refer to a musculoskeletal oncology center BEFORE biopsying suspected primary bone or soft-tissue sarcomas.",
+      "dossierBullets": {
+        "p1": [
+          "Always use longitudinal incisions on extremities (aligned with future excision)",
+          "Core needle biopsy preferred over open incisional biopsy when possible"
+        ],
+        "p2": [
+          "Distal femur metaphyseal mass on MRI",
+          "Biopsy tract excised en bloc at definitive resection"
+        ],
+        "p3": [
+          "Refer to orthopedic oncology before biopsy",
+          "Avoid tourniquet exsanguination with Esmarch bandage (can push tumor cells proximally)"
+        ]
+      }
+    },
+    {
+      "id": "MC5-08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Cord Compression & MSK OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Mirels_Score_Fracture",
+        "Impending_Fracture",
+        "Prophylactic_Fixation"
+      ],
+      "shortAnswer": "Lesions >2/3 of cortical diameter (or >50% cortical destruction) in weight-bearing peritrochanteric femur with pain",
+      "stem": "A 64-year-old woman with metastatic breast cancer has a 4-cm painful osteolytic lesion in the left femoral neck/intertrochanteric region destroying 60% of the cortex on X-ray. Why is prophylactic intramedullary nailing/arthroplasty indicated BEFORE radiation therapy?",
+      "clue": "Preventing a catastrophic pathologic hip fracture is far safer than fixing one after it snaps.",
+      "choices": [
+        "Weight-bearing peritrochanteric lesions destroying >50% of the cortex carry an extremely high risk of pathologic fracture and require prophylactic fixation",
+        "Prophylactic nailing cures metastatic breast cancer systemically",
+        "Radiation therapy immediately strengthens bone cortex within 24 hours"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Painful osteolytic metastases in weight-bearing long bones (especially peritrochanteric/femoral neck) involving >50% of cortical diameter (high Mirels score >=9) require prophylactic surgical fixation prior to palliative radiation to prevent catastrophic pathologic fracture.<br>Distractor exclusion: Nailing is mechanical stabilization (not systemic cure), and radiation weakens bone acutely before remineralization.",
+      "secondOrderClue": "Weight-bearing lytic met (>50% cortex / peritrochanteric + pain) -> Prophylactic surgical fixation BEFORE XRT.",
+      "phase1Pearl": "Cyclical weight-bearing torsion across >50% cortical loss exceeds bone tensile strength.",
+      "phase2Hallmark": "Lytic lesion destroying >50% of femoral neck/intertrochanteric cortex.",
+      "phase3Secret": "Keep patient non-weight-bearing on crutches, perform prophylactic internal fixation/arthroplasty, then administer postoperative radiation + zoledronate.",
+      "dossierBullets": {
+        "p1": [
+          "Mirels score criteria: Site (peritrochanteric=3), Pain (functional=3), Lesion (lytic=3), Size (>2/3=3); >=9 -> prophylactic fixation",
+          "Non-weight-bearing immediately until fixed"
+        ],
+        "p2": [
+          "60% cortical destruction in peritrochanteric femur",
+          "Functional weight-bearing pain"
+        ],
+        "p3": [
+          "Non-weight-bearing + prophylactic orthopedic fixation -> post-op XRT",
+          "Start zoledronic acid or denosumab"
+        ]
+      }
+    },
+    {
+      "id": "MC5-08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Cord Compression & MSK OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cancer_Survivor_OMT",
+        "Lymphedema_Post_Mastectomy",
+        "Thoracic_Inlet_First"
+      ],
+      "shortAnswer": "Verify absence of active cancer/DVT/infection, then release the thoracic inlet FIRST before gentle effleurage",
+      "stem": "A 56-year-old breast cancer survivor—now 4 years cancer-free after left axillary lymph node dissection and radiation—presents with chronic mild left arm lymphedema and shoulder myofascial restriction. Doppler ultrasound is negative for DVT, and oncology confirms no active disease. What is the safest osteopathic lymphatic approach?",
+      "clue": "Cancer-free survivor + negative DVT + chronic lymphedema.",
+      "choices": [
+        "Confirm no active cancer/DVT, release the thoracic inlet FIRST, and apply gentle proximal-to-distal myofascial/effleurage drainage",
+        "Apply vigorous HVLA to the left ribs and distal-to-proximal squeezing without opening the thoracic inlet",
+        "Perform splenic pump to boost immune clearance of the arm"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In a confirmed cancer-free survivor with negative DVT/cellulitis, osteopathic lymphatic care opens the central drainage pathway (thoracic inlet) FIRST, followed by gentle proximal-to-distal myofascial release and effleurage.<br>Distractor exclusion: Squeezing distal fluid against a closed thoracic inlet worsens congestion; HVLA and splenic pumps are unnecessary/unsafe.",
+      "secondOrderClue": "Post-cancer lymphedema (tumor-free, DVT-negative) -> Thoracic inlet FIRST -> gentle proximal-to-distal drainage.",
+      "phase1Pearl": "Clearing central fascia at the jugulosubclavian junction restores the pressure gradient for collateral lymphatic drainage.",
+      "phase2Hallmark": "Soft pitting/non-pitting arm edema with pectoral/axillary scar restriction.",
+      "phase3Secret": "Combine gentle OMT with compression sleeve therapy and range-of-motion exercises; avoid blood draws/BP cuffs on the affected arm.",
+      "dossierBullets": {
+        "p1": [
+          "Never do lymphatic OMT over active cancer, DVT, or acute cellulitis",
+          "Always open thoracic inlet first"
+        ],
+        "p2": [
+          "Negative upper-extremity venous Doppler",
+          "Confirmed remission >4 years"
+        ],
+        "p3": [
+          "Thoracic inlet release first -> gentle proximal-to-distal effleurage",
+          "Compression garment + physical therapy"
+        ]
+      }
+    },
+    {
+      "id": "MC5-08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Cord Compression & MSK OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bone_Met_Bisphosphonate",
+        "Denosumab_ONJ",
+        "Dental_Clearance"
+      ],
+      "shortAnswer": "Perform a baseline dental exam before starting IV zoledronic acid or denosumab to reduce osteonecrosis of the jaw (ONJ) risk",
+      "stem": "A 65-year-old woman with breast cancer and painful thoracic vertebral bone metastases is scheduled to start monthly high-dose IV zoledronic acid (or denosumab) to prevent skeletal-related events. What preventive step is recommended prior to initiating potent antiresorptive therapy?",
+      "clue": "High-dose IV bisphosphonates and denosumab carry a specific jaw complication.",
+      "choices": [
+        "Complete a dental evaluation and any needed invasive dental extractions BEFORE starting therapy to prevent osteonecrosis of the jaw (ONJ)",
+        "Start high-dose oral vitamin A to thicken mandibular bone",
+        "Perform mandibular HVLA prior to each infusion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: High-dose IV bisphosphonates (zoledronic acid) and RANKL inhibitors (denosumab) strongly suppress bone remodeling, carrying a risk of medication-related osteonecrosis of the jaw (ONJ)—especially after dental extractions; complete dental work BEFORE starting therapy.<br>Distractor exclusion: Vitamin A and mandibular HVLA do not prevent ONJ.",
+      "secondOrderClue": "Pre-IV zoledronate / denosumab -> Dental exam & extractions FIRST (prevent osteonecrosis of the jaw, ONJ).",
+      "phase1Pearl": "Potent osteoclast inhibition impairs alveolar bone turnover and healing after dental trauma/infection.",
+      "phase2Hallmark": "Exposed necrotic mandibular or maxillary bone failing to heal >8 weeks.",
+      "phase3Secret": "Obtain dental clearance, check baseline serum creatinine and Ca2+/vitamin D, and supplement calcium + vitamin D.",
+      "dossierBullets": {
+        "p1": [
+          "ONJ risk: IV zoledronate / denosumab in cancer >> oral bisphosphonates in osteoporosis",
+          "Also check Ca2+ and Cr before each infusion (denosumab causes hypocalcemia; zoledronate is nephrotoxic)"
+        ],
+        "p2": [
+          "Check baseline Cr (avoid zoledronate if CrCl <30-35)",
+          "Check Ca2+ and 25-OH Vitamin D"
+        ],
+        "p3": [
+          "Complete invasive dental work BEFORE starting therapy",
+          "Supplement Ca2+ and Vitamin D daily"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

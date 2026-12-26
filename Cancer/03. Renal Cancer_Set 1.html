@@ -1,0 +1,2434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>03. Renal Cancer — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  "config": {
+    "title": "03. Renal Cancer — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-3 // Interactive XR Raid",
+    "lectureTag": "Block_03_Renal_Cancer_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Kidney & Bladder Malignancies"
+    },
+    {
+      "id": "cat_2",
+      "label": "Prostate & Testicular Neoplasms"
+    },
+    {
+      "id": "cat_3",
+      "label": "Benign Mimics, Nodes & Renal OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "RENAL CELL CARCINOMA",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "WILMS TUMOR & SYNDROMES",
+      "particleColor": "#ffa502",
+      "gridRgb": "160, 105, 45",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "BLADDER: UROTHELIAL, SCC, ADENO",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 80, 120",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "PROSTATE ADENOCARCINOMA",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "TESTICULAR GERM CELL TUMORS",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "SEX CORD-STROMAL & ORCHIECTOMY",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "BENIGN RENAL & DIALYSIS CYSTS",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 60",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "GU LYMPHATICS & RENAL OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Renal Cell Carcinoma (Clear Cell & VHL)",
+      "badgeMeta": "CP 3.1 • Kidney",
+      "etiology": "Most common primary adult renal malignancy (avg age 60, M>F). Major risk: cigarette smoking, obesity, hypertension, analgesic abuse. Hereditary: Von Hippel-Lindau (AD 3p VHL loss -> bilateral).",
+      "pathogenesis": "Originates from proximal convoluted tubule (PCT) epithelium. VHL loss prevents HIF-1α degradation -> ↑ VEGF, PDGF, IGF-1, and EPO. Invades renal vein -> IVC -> hematogenous spread to lung/bone.",
+      "hallmarks": "Grossly golden-yellow upper pole mass; microscopy shows polygonal clear cells filled with lipid and glycogen. Left renal vein invasion blocks left gonadal vein -> left-sided varicocele.",
+      "clinical": "Classic triad: hematuria (#1), flank mass, flank pain (all 3 rare together). Paraneoplastic: polycythemia (EPO), hypercalcemia (PTHrP), HTN (renin), Cushing (ACTH).",
+      "management": "Partial or radical nephrectomy (resistant to standard chemo/radiation); checkpoint/VEGF-TKI immunotherapy for metastatic disease. Guild Master's Secret: Adult smoker + hematuria + left varicocele + ↑ Hct = Clear cell RCC invading left renal vein."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Wilms Tumor (Nephroblastoma) & Syndromes",
+      "badgeMeta": "CP 3.2 • Pediatric",
+      "etiology": "Most common malignant renal tumor of childhood (ages 2–4). 90% sporadic; 10% syndromic: WAGR (WT1 deletion 11p13), Denys-Drash (WT1 mutation), Beckwith-Wiedemann (WT2/IGF-2 11p15.5).",
+      "pathogenesis": "Failure of metanephric blastema differentiation -> triphasic proliferation of immature blastema, primitive glomeruli/tubules, and spindle-cell stroma.",
+      "hallmarks": "Large, well-circumscribed unilateral flank mass; triphasic histology (blastema + primitive tubules/glomeruli + stroma).",
+      "clinical": "Painless huge abdominal/flank mass (does NOT usually cross midline, unlike neuroblastoma), hematuria, and renin-mediated hypertension.",
+      "management": "Nephrectomy + chemotherapy (vincristine, dactinomycin, doxorubicin). Guild Master's Secret: Never palpate a Wilms tumor aggressively (capsule rupture risk); WAGR = Wilms, Aniridia, Genital anomalies, Retardation (11p13 WT1)."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Bladder Cancer (Urothelial, SCC, Adenocarcinoma)",
+      "badgeMeta": "CP 3.3 • Bladder",
+      "etiology": "Urothelial (#1): cigarette smoking (#1), aromatic amines (naphthylamine, benzidine, azo dyes), cyclophosphamide, phenacetin. SCC: Schistosoma haematobium, chronic cystitis/stones. Adeno: urachal remnant, exstrophy.",
+      "pathogenesis": "Urothelial arises via two pathways: Flat carcinoma in situ (early TP53 loss -> high-grade invasive) or Papillary (low-grade -> high-grade -> invasive). Multifocal 'field defect' causes high recurrence.",
+      "hallmarks": "Urothelial: painless hematuria in older adults. SCC: keratin pearls after squamous metaplasia. Urachal adenocarcinoma: mucinous glands at the dome of the bladder.",
+      "clinical": "Painless gross or microscopic hematuria; irritative voiding symptoms in flat CIS.",
+      "management": "Cystoscopy + TURBT; intravesical BCG for non-muscle-invasive high-grade/CIS; radical cystectomy for muscle-invasive disease. Guild Master's Secret: Egyptian male with painless hematuria = Schistosoma haematobium -> Bladder Squamous Cell Carcinoma."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Prostate Adenocarcinoma",
+      "badgeMeta": "CP 3.4 • Prostate",
+      "etiology": "Most common non-skin cancer in US men; risk factors: age >50, African ancestry, family history (BRCA2), high-fat diet. Arises in the POSTERIOR/PERIPHERAL zone (unlike BPH in transitional zone).",
+      "pathogenesis": "Androgen-driven glandular proliferation; loss of basal cell layer + prominent nucleoli + invasion into prostatic stroma/capsule -> perineural and hematogenous spread to axial skeleton.",
+      "hallmarks": "PSA+, small crowded glands lacking basal layer, prominent nucleoli; Gleason grading (sum of 2 most common patterns). Metastases to lumbar spine/pelvis are OSTEOBLASTIC (↑ Alk Phos).",
+      "clinical": "Usually asymptomatic early (peripheral zone -> late LUTS); hard, nodular, asymmetric prostate on DRE; bone pain from osteoblastic vertebral metastases.",
+      "management": "PSA + DRE -> TRUS/MRI-guided needle biopsy; radical prostatectomy or radiation for localized; GnRH agonist (leuprolide) + androgen receptor blocker (flutamide/enzalutamide) for metastatic. Guild Master's Secret: Prostate CA = Peripheral zone + Osteoblastic bone mets (↑ Alk Phos); always pair GnRH agonist with flutamide initially to prevent flare."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Testicular Germ Cell Tumors (Seminoma vs. NSGCT)",
+      "badgeMeta": "CP 3.5 • Testis GCT",
+      "etiology": "Cryptorchidism (#1 modifiable risk; orchiopexy reduces risk/allows exam) and Klinefelter syndrome (47,XXY). Germ cell tumors = 95% of testicular tumors.",
+      "pathogenesis": "Germ cell neoplasia in situ progresses to Seminoma (most common; analogous to ovarian dysgerminoma) or Nonseminomatous GCTs (Yolk sac, Choriocarcinoma, Embryonal, Teratoma).",
+      "hallmarks": "Seminoma: 'fried-egg' clear glycogen cells + lymphocytic infiltrate, PLAP+, normal AFP, ↑ LDH, rarely mild ↑ hCG. Yolk sac: Schiller-Duval bodies, ↑ AFP. Choriocarcinoma: ↑↑ hCG (hyperthyroidism/gynecomastia). Embryonal: painful/hemorrhagic.",
+      "clinical": "Painless, firm, non-transilluminating testicular mass in a young man (ages 15–35); choriocarcinoma spreads hematogenously early ('cannonball' lung mets).",
+      "management": "Radical inguinal orchiectomy (NEVER transscrotal biopsy); seminoma is exquisitely radiosensitive. Guild Master's Secret: Young man with painless testicular mass -> Scrotal US -> Radical INGUINAL orchiectomy (never transscrotal biopsy)."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Sex Cord-Stromal Tumors & Scrotal Differential",
+      "badgeMeta": "CP 3.6 • Stromal/Misc",
+      "etiology": "Sex cord-stromal tumors = 5% of testicular neoplasms (mostly benign): Leydig cell tumor and Sertoli cell tumor. Men >60yo with testicular mass: think Diffuse Large B-Cell Lymphoma.",
+      "pathogenesis": "Leydig cells secrete excess testosterone/estrogen -> precocious puberty in boys or gynecomastia in men. Sertoli cells are usually clinically silent.",
+      "hallmarks": "Leydig cell tumor: golden-brown circumscribed nodule with rod-shaped intracytoplasmic Reinke crystals. Lymphoma: bilateral testicular involvement in older men.",
+      "clinical": "Boy with early pubic hair/virilization or adult man with gynecomastia + testicular nodule (Leydig); >60yo bilateral painless enlargement (lymphoma).",
+      "management": "Radical inguinal orchiectomy (or testis-sparing excision if benign stromal). Guild Master's Secret: Reinke crystals + gynecomastia/precocious puberty = Leydig cell tumor."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Benign Renal Neoplasms & Dialysis Cysts",
+      "badgeMeta": "CP 3.7 • Renal Mimics",
+      "etiology": "Renal oncocytoma (benign collecting-duct intercalated cell tumor), Angiomyolipoma (hamartoma strongly linked to Tuberous Sclerosis), Acquired cystic kidney disease (long-term dialysis).",
+      "pathogenesis": "Oncocytoma accumulates abundant dysfunctional mitochondria. Angiomyolipoma contains abnormal thick-walled blood vessels, smooth muscle, and fat (risk of spontaneous retroperitoneal hemorrhage). Dialysis cysts undergo malignant transformation to RCC.",
+      "hallmarks": "Oncocytoma: mahogany-brown mass with central stellate scar; eosinophilic granular cytoplasm packed with mitochondria. Angiomyolipoma: macroscopic fat on CT/MRI (HMB-45+).",
+      "clinical": "Incidental renal mass; oncocytoma mimics RCC on imaging (often resected to exclude RCC). Angiomyolipoma >4 cm risks Wunderlich hemorrhage.",
+      "management": "Partial nephrectomy for oncocytoma (cannot exclude RCC radiographically); embolization/everolimus for large angiomyolipoma. Guild Master's Secret: Mahogany-brown renal mass with central scar + abundant mitochondria = Oncocytoma (resected because it mimics RCC)."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "GU Lymphatic Drainage & Renal OMT Safety",
+      "badgeMeta": "CP 3.8 • Integration",
+      "etiology": "Testis (retroperitoneal origin) -> para-aortic/retroperitoneal lymph nodes. Scrotum/superficial perineum -> superficial inguinal nodes. Kidney/bladder/prostate -> para-aortic / iliac nodes.",
+      "pathogenesis": "Embryologic descent of the testes from the posterior abdominal wall drags gonadal vessels and lymphatics from L1–L2. Renal sympathetics: T10–L1; upper ureter T10–L1; lower ureter/bladder T12–L2.",
+      "hallmarks": "Transscrotal biopsy violates the scrotal lymphatic plane, seeding superficial inguinal nodes. Renal viscerosomatic reflexes localize to T10–L1 paraspinal segments.",
+      "clinical": "Testicular cancer metastasis presents with retroperitoneal back pain/mass rather than inguinal adenopathy (unless scrotal skin was violated).",
+      "management": "Never perform deep renal/abdominal palpation or lymphatic pumps over Wilms tumor or RCC; use gentle T10–L1/rib-raising comfort care only if tumor-free/stable. Guild Master's Secret: Testes drain to PARA-AORTIC nodes (never biopsy through scrotum -> inguinal seeding)."
+    }
+  ],
+  "questions": [
+    {
+      "id": "RC3-01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Renal Cell Carcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "RCC_Left_Varicocele",
+        "RCC_Polycythemia",
+        "Clear_Cell_RCC"
+      ],
+      "shortAnswer": "Clear cell renal cell carcinoma invading the left renal vein",
+      "stem": "A 61-year-old male smoker presents with painless gross hematuria, dull left flank discomfort, and a newly developed left-sided varicocele that fails to decompress when supine. Labs show Hb 19.0 g/dL, Hct 57%, and normal WBC/platelets. What is the most likely diagnosis?",
+      "clue": "Adult smoker + hematuria + non-reducible left varicocele + ↑↑ Hct/Hb.",
+      "choices": [
+        "Clear cell renal cell carcinoma invading the left renal vein",
+        "Polycythemia vera with secondary nephrolithiasis",
+        "Transitional cell carcinoma of the bladder"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clear cell renal cell carcinoma (RCC) classically arises in older male smokers, secretes ectopic EPO (causing paraneoplastic polycythemia), and invades the left renal vein—obstructing the left gonadal vein to produce a non-reducible left varicocele.<br>Distractor exclusion: Polycythemia vera causes panmyelosis and low EPO; bladder urothelial carcinoma does not invade the left renal vein or cause polycythemia.",
+      "secondOrderClue": "Smoker + hematuria + non-reducible left varicocele + ↑ Hct = Clear cell RCC.",
+      "phase1Pearl": "Left testicular vein drains into the left renal vein at a 90° angle (right drains directly into IVC), so left renal vein tumor thrombus causes left varicocele.",
+      "phase2Hallmark": "Golden-yellow cortical mass grossly; polygonal clear cells filled with lipid and glycogen microscopically.",
+      "phase3Secret": "Obtain contrast CT abdomen/pelvis + chest CT for staging and proceed to radical/partial nephrectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Clear cell RCC originates from proximal convoluted tubule (PCT)",
+          "Paraneoplastic syndromes: EPO, PTHrP, renin, ACTH"
+        ],
+        "p2": [
+          "Hb 19.0 g/dL, Hct 57% (paraneoplastic EPO)",
+          "Polygonal clear cells rich in lipid and glycogen"
+        ],
+        "p3": [
+          "Nephrectomy is primary curative therapy (chemo/radiation-resistant)",
+          "Check chest CT for hematogenous lung metastases"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin / Hematocrit",
+          "value": "19.0 g/dL / 57%",
+          "ref": "13.5-17.5 / 41-50%",
+          "status": "high"
+        },
+        {
+          "category": "Urinalysis",
+          "name": "Urine RBCs",
+          "value": "3+ (No Casts)",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC3-01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Renal Cell Carcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "RCC_Gross_Micro",
+        "PCT_Origin",
+        "Clear_Cell_Morphology"
+      ],
+      "shortAnswer": "Polygonal clear cells filled with lipid and glycogen originating from the proximal convoluted tubule",
+      "stem": "A 59-year-old man undergoes nephrectomy for a 6-cm upper-pole renal mass. Grossly, the cut surface is bright golden-yellow with focal hemorrhage. Which cellular origin and microscopic appearance define this most common subtype of RCC?",
+      "clue": "Golden-yellow gross appearance comes from abundant intracellular lipids.",
+      "choices": [
+        "Polygonal clear cells filled with lipid and glycogen from the proximal convoluted tubule",
+        "Eosinophilic granular cells packed with mitochondria from collecting duct intercalated cells",
+        "Triphasic blastema, primitive tubules, and stroma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clear cell RCC (~75–85% of RCCs) originates from the proximal convoluted tubule (PCT) and consists of polygonal cells with optically clear cytoplasm due to dissolved lipids and glycogen.<br>Distractor exclusion: Mitochondria-rich eosinophilic cells from intercalated ducts describe benign oncocytoma; triphasic blastema/tubules/stroma describes pediatric Wilms tumor.",
+      "secondOrderClue": "Clear cell RCC = PCT origin + golden-yellow gross + lipid/glycogen-filled clear cells.",
+      "phase1Pearl": "VHL loss upregulates metabolic lipid/glycogen storage and HIF-1α-driven angiogenesis.",
+      "phase2Hallmark": "Golden-yellow upper-pole mass; clear cells surrounded by rich capillary network.",
+      "phase3Secret": "Assess renal vein/IVC margin and retroperitoneal nodes on pathology.",
+      "dossierBullets": {
+        "p1": [
+          "RCC originates from PCT (clear cell) or collecting/distal tubules (chromophobe/oncocytoma)",
+          "Golden-yellow color = high lipid content"
+        ],
+        "p2": [
+          "Clear cytoplasm (lipid/glycogen) + delicate capillary stroma",
+          "Vimentin+ and cytokeratin+ on IHC"
+        ],
+        "p3": [
+          "Partial nephrectomy preferred for small (<4 cm) localized tumors",
+          "Monitor for lung/bone metastases"
+        ]
+      }
+    },
+    {
+      "id": "RC3-01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Renal Cell Carcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "VHL_3p_Loss",
+        "HIF_1a_VEGF",
+        "Hereditary_RCC"
+      ],
+      "shortAnswer": "Loss of VHL (3p) prevents HIF-1α degradation, upregulating VEGF, PDGF, and IGF-1",
+      "stem": "A 34-year-old man with a history of cerebellar hemangioblastoma and retinal angiomas develops bilateral clear cell renal cell carcinomas. How does his underlying germline mutation on chromosome 3p drive bilateral renal tumorigenesis?",
+      "clue": "Von Hippel-Lindau (VHL) protein is an E3 ubiquitin ligase targeting which hypoxia transcription factor?",
+      "choices": [
+        "Loss of VHL prevents HIF-1α degradation, driving constitutive VEGF, PDGF, IGF-1, and EPO transcription",
+        "Gain-of-function in TSC2 activates mTOR to form fat-containing angiomyolipomas",
+        "Deletion of WT1 on 11p13 arrests metanephric blastema differentiation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Inactivation of the VHL tumor suppressor (chromosome 3p) prevents ubiquitin-mediated degradation of HIF-1α, causing constitutive upregulation of VEGF, PDGF, IGF-1, and EPO—driving hypervascular clear cell RCC and hemangioblastomas.<br>Distractor exclusion: TSC2 loss causes angiomyolipomas in tuberous sclerosis; WT1 deletion causes Wilms tumor.",
+      "secondOrderClue": "VHL (3p) loss -> ↑ HIF-1α -> ↑ VEGF/PDGF/EPO -> bilateral clear cell RCC + cerebellar hemangioblastoma.",
+      "phase1Pearl": "Normoxic HIF-1α stabilization mimics chronic hypoxia, triggering intense angiogenesis and clear-cell transformation.",
+      "phase2Hallmark": "Bilateral multifocal hypervascular clear cell tumors.",
+      "phase3Secret": "Use Belzutifan (HIF-2α inhibitor) or nephron-sparing surgery in VHL syndrome.",
+      "dossierBullets": {
+        "p1": [
+          "Autosomal dominant VHL (3p): RCC (often bilateral) + cerebellar/retinal hemangioblastoma + pheo",
+          "Sporadic clear cell RCC also harbors somatic 3p/VHL loss"
+        ],
+        "p2": [
+          "Hypervascular clear cell nests",
+          "Bilateral renal involvement in young adults"
+        ],
+        "p3": [
+          "Nephron-sparing surveillance/resection in VHL",
+          "Belzutifan (HIF-2α inhibitor) for VHL-associated RCC"
+        ]
+      }
+    },
+    {
+      "id": "RC3-01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Renal Cell Carcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "RCC_Hematogenous",
+        "Renal_Vein_IVC",
+        "Metastasis_Sites"
+      ],
+      "shortAnswer": "Direct invasion into the renal vein and IVC leading to hematogenous spread to lungs and bone",
+      "stem": "A 65-year-old man with localized clear cell RCC is found on preoperative MRI to have tumor extending into the right renal vein and infrahepatic IVC. Why does RCC frequently metastasize to the lungs and bone before regional lymph nodes are enlarged?",
+      "clue": "RCC is one of the 4 classic carcinomas that spread hematogenously.",
+      "choices": [
+        "Direct invasion of the renal vein and IVC provides immediate access to the systemic venous return and pulmonary capillary bed",
+        "RCC spreads exclusively via peritoneal seeding ('omental caking')",
+        "RCC drains directly into the thoracic duct before entering the kidneys"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: RCC has a marked propensity for invading the renal vein and IVC, enabling direct hematogenous spread to the lungs (#1), bone (lytic lesions), and liver.<br>Distractor exclusion: Peritoneal seeding is classic for ovarian carcinoma; thoracic duct is a lymphatic pathway.",
+      "secondOrderClue": "RCC invades renal vein -> IVC -> hematogenous spread to lungs and bone.",
+      "phase1Pearl": "Tumor thrombus grows intraluminally through the renal vein into the right atrium/pulmonary arteries.",
+      "phase2Hallmark": "Gross tumor thrombus protruding from the renal vein ostium.",
+      "phase3Secret": "Obtain chest CT in every newly diagnosed RCC patient to rule out 'cannonball' lung metastases.",
+      "dossierBullets": {
+        "p1": [
+          "4 hematogenous carcinomas: RCC, HCC, Follicular thyroid, Choriocarcinoma",
+          "Lungs are #1 site of RCC metastasis"
+        ],
+        "p2": [
+          "Tumor thrombus inside renal vein/IVC",
+          "Multiple 'cannonball' pulmonary nodules"
+        ],
+        "p3": [
+          "Chest CT mandatory for RCC staging",
+          "Radical nephrectomy + IVC thrombectomy if non-metastatic"
+        ]
+      }
+    },
+    {
+      "id": "RC3-01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Renal Cell Carcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "RCC_Paraneoplastic_PTHrP",
+        "Hypercalcemia_RCC",
+        "Vimentin_IHC"
+      ],
+      "shortAnswer": "Paraneoplastic PTHrP secretion (and osteolytic bone metastases)",
+      "stem": "A 64-year-old man with a 7-cm right renal mass presents with constipation, polyuria, and confusion. Serum calcium is 13.2 mg/dL, intact PTH is suppressed (<5 pg/mL), and bone scan shows no skeletal metastases. What is the mechanism of his hypercalcemia?",
+      "clue": "Elevated Ca2+ + suppressed PTH + no bone mets in RCC.",
+      "choices": [
+        "Ectopic tumor secretion of parathyroid hormone-related peptide (PTHrP)",
+        "Ectopic 1α-hydroxylase activation of vitamin D by macrophages",
+        "Direct osteoblastic bone formation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: RCC frequently causes humoral hypercalcemia of malignancy via ectopic PTHrP secretion (mimicking PTH at bone/kidney while suppressing endogenous intact PTH).<br>Distractor exclusion: Macrophage 1α-hydroxylase calcitriol excess occurs in lymphomas/sarcoidosis; osteoblastic lesions (prostate) cause hypocalcemia or normocalcemia.",
+      "secondOrderClue": "RCC + ↑ Ca2+ + ↓ PTH + negative bone scan = Paraneoplastic PTHrP.",
+      "phase1Pearl": "PTHrP binds PTH1R on osteoblasts/renal tubules, increasing bone resorption and renal Ca2+ reabsorption.",
+      "phase2Hallmark": "Clear cell RCC; IHC positive for vimentin and PAX8.",
+      "phase3Secret": "Treat acute hypercalcemia with IV normal saline + calcitonin + zoledronic acid, followed by nephrectomy.",
+      "dossierBullets": {
+        "p1": [
+          "RCC paraneoplastics: EPO, PTHrP, Renin, ACTH",
+          "Humoral hypercalcemia = ↑ Ca2+, ↓ PTH, ↑ PTHrP"
+        ],
+        "p2": [
+          "Serum Ca2+ 13.2 mg/dL with suppressed PTH",
+          "Vimentin+ / PAX8+ clear cell carcinoma"
+        ],
+        "p3": [
+          "IV normal saline first for hypercalcemia + bisphosphonate",
+          "Nephrectomy resolves paraneoplastic syndrome"
+        ]
+      }
+    },
+    {
+      "id": "RC3-01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Renal Cell Carcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "RCC_Treatment",
+        "Chemo_Resistant",
+        "Immunotherapy_TKI"
+      ],
+      "shortAnswer": "Surgical resection (nephrectomy) for localized disease; immunotherapy/VEGF-TKI for metastatic",
+      "stem": "A 60-year-old man is diagnosed with a 5.5-cm localized left renal cell carcinoma with no nodal or distant metastases on staging CT. Why is surgical nephrectomy preferred over neoadjuvant conventional cytotoxic chemotherapy?",
+      "clue": "RCC expresses high levels of P-glycoprotein (MDR1) efflux pumps.",
+      "choices": [
+        "RCC is intrinsically resistant to conventional cytotoxic chemotherapy and radiation; surgical resection is primary curative therapy",
+        "RCC rapidly regresses with 6 weeks of oral cyclophosphamide alone",
+        "Transcatheter embolization alone cures all localized RCCs"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clear cell RCC is notoriously resistant to conventional cytotoxic chemotherapy and radiation (partly due to MDR1/P-glycoprotein expression); partial or radical nephrectomy is the mainstay of cure for localized disease, while metastatic RCC uses checkpoint inhibitors and VEGF TKIs.<br>Distractor exclusion: Cyclophosphamide causes urothelial bladder cancer rather than curing RCC; embolization alone is palliative.",
+      "secondOrderClue": "Localized RCC -> Nephrectomy (resistant to standard chemo/radiation); Metastatic -> Checkpoint/VEGF-TKI.",
+      "phase1Pearl": "Proximal tubule cells natively express multidrug-resistance (MDR1/P-glycoprotein) efflux pumps.",
+      "phase2Hallmark": "Well-circumscribed golden-yellow cortical mass.",
+      "phase3Secret": "Perform partial nephrectomy (nephron-sparing if feasible) or radical nephrectomy.",
+      "dossierBullets": {
+        "p1": [
+          "MDR1 (P-glycoprotein) pumps out traditional chemotherapeutics",
+          "Metastatic RCC treated with pembrolizumab/nivolumab + axitinib/sunitinib"
+        ],
+        "p2": [
+          "Clear cell histology; negative margins",
+          "Normal contralateral kidney function"
+        ],
+        "p3": [
+          "Nephrectomy is curative for localized RCC",
+          "Immunotherapy + VEGF-TKI for metastatic disease"
+        ]
+      }
+    },
+    {
+      "id": "RC3-02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Wilms Tumor & Syndromes",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Wilms_Tumor",
+        "Flank_Mass_Child",
+        "Hypertension_Renin"
+      ],
+      "shortAnswer": "Wilms tumor (nephroblastoma)",
+      "stem": "A 3-year-old boy is brought to the clinic after his mother notices a firm, smooth, non-tender mass on the left side of his abdomen while bathing him. He has mild gross hematuria and BP 138/88 mmHg (>99th percentile for age). Abdominal ultrasound shows a 7-cm well-circumscribed intrarenal mass confined to the left renal fossa without crossing the midline. What is the diagnosis?",
+      "clue": "Child ages 2–4 + unilateral flank mass not crossing midline + hematuria + hypertension.",
+      "choices": [
+        "Wilms tumor (nephroblastoma)",
+        "Neuroblastoma",
+        "Polycystic kidney disease"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Wilms tumor (nephroblastoma) is the most common malignant renal tumor of childhood (ages 2–4), presenting with a large unilateral flank mass (typically not crossing the midline), hematuria, and renin-mediated hypertension.<br>Distractor exclusion: Neuroblastoma arises from the adrenal medulla/sympathetic chain, classically crosses the midline, and elevates urine HVA/VMA; PKD causes bilateral cystic enlargement.",
+      "secondOrderClue": "Child (2–4y) + unilateral flank mass (stays lateral) + hematuria + HTN = Wilms tumor.",
+      "phase1Pearl": "Embryonal renal neoplasm secreting excess renin causes secondary hypertension.",
+      "phase2Hallmark": "Triphasic histology: immature blastema, primitive glomeruli/tubules, and stromal cells.",
+      "phase3Secret": "Avoid aggressive abdominal palpation (risk of capsule rupture) and arrange surgical nephrectomy + chemotherapy.",
+      "dossierBullets": {
+        "p1": [
+          "Wilms = unilateral, smooth, stays on one side of midline",
+          "Neuroblastoma = irregular, calcified, crosses midline"
+        ],
+        "p2": [
+          "Urinalysis shows gross hematuria",
+          "Renin elevated causing pediatric hypertension"
+        ],
+        "p3": [
+          "Nephrectomy + vincristine/dactinomycin",
+          "Avoid vigorous palpation to prevent tumor spillage"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Urinalysis",
+          "name": "Urine RBCs",
+          "value": "4+ Gross Hematuria",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Endocrine",
+          "name": "Plasma Renin Activity",
+          "value": "14.2 ng/mL/hr",
+          "ref": "0.5-3.3 ng/mL/hr",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC3-02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Wilms Tumor & Syndromes",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Wilms_Triphasic",
+        "Blastema_Tubules_Stroma",
+        "Embryonic_Glomeruli"
+      ],
+      "shortAnswer": "Triphasic pattern: metanephric blastema, primitive glomeruli/tubules, and spindle stroma",
+      "stem": "A 3-year-old girl undergoes left nephrectomy for a large renal mass. Microscopic examination reveals sheets of small round blue blastemal cells alongside abortive embryonic glomeruloid tubules and spindled mesenchymal stroma. Which histologic description matches this tumor?",
+      "clue": "Three embryonic renal elements recapitulating nephrogenesis.",
+      "choices": [
+        "Triphasic proliferation of blastema, primitive tubules/glomeruli, and stroma",
+        "Sheets of uniform 'fried-egg' cells with lymphocytic septa",
+        "Clear lipid-laden polygonal cells in a capillary network"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Wilms tumor (nephroblastoma) is classically triphasic, containing immature metanephric blastema (small blue cells), epithelial differentiation (primitive tubules/glomeruli), and stromal spindle cells.<br>Distractor exclusion: 'Fried-egg' cells define seminoma/dysgerminoma; clear lipid-rich cells define adult clear cell RCC.",
+      "secondOrderClue": "Wilms histology = Triphasic (blastema + primitive glomeruli/tubules + stroma).",
+      "phase1Pearl": "Arrested nephrogenic rests fail to complete mesenchymal-to-epithelial transition.",
+      "phase2Hallmark": "Blastema + abortive glomeruli/tubules + spindle stroma; anaplasia (TP53) predicts poor prognosis.",
+      "phase3Secret": "Check for anaplastic histology (unfavorable) vs. favorable histology to guide chemotherapy intensity.",
+      "dossierBullets": {
+        "p1": [
+          "Triphasic = Blastema + Epithelial (tubules/glomeruli) + Stroma",
+          "Diffuse anaplasia predicts chemoresistance"
+        ],
+        "p2": [
+          "Abortive embryonic glomerular structures",
+          "Small round blue blastemal sheets"
+        ],
+        "p3": [
+          "Favorable histology has >90% cure rate with surgery + chemo",
+          "Examine contralateral kidney for bilateral Wilms (~5%)"
+        ]
+      }
+    },
+    {
+      "id": "RC3-02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Wilms Tumor & Syndromes",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "WAGR_Syndrome",
+        "WT1_11p13",
+        "Deletion_Microdeletion"
+      ],
+      "shortAnswer": "Contiguous gene deletion of WT1 and PAX6 on chromosome 11p13",
+      "stem": "A 2-year-old boy with bilateral absence of the irides (aniridia), cryptorchidism, hypospadias, and developmental delay presents with a left flank mass. What is the genetic basis of this syndrome?",
+      "clue": "WAGR = Wilms tumor, Aniridia, Genitourinary anomalies, Retardation.",
+      "choices": [
+        "Deletion of WT1 (and adjacent PAX6) on chromosome 11p13 (WAGR syndrome)",
+        "Mutation of imprinted WT2 / IGF-2 cluster on chromosome 11p15.5",
+        "Missense mutation of VHL on chromosome 3p"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: WAGR syndrome (Wilms tumor, Aniridia, Genital abnormalities, intellectual/motor Retardation) is caused by a contiguous deletion on chromosome 11p13 encompassing both WT1 (kidney/genital) and PAX6 (iris/aniridia).<br>Distractor exclusion: 11p15.5 (WT2/IGF-2) causes Beckwith-Wiedemann syndrome; 3p VHL causes adult clear cell RCC.",
+      "secondOrderClue": "WAGR = 11p13 deletion (WT1 + PAX6) -> Wilms + Aniridia + GU + Retardation.",
+      "phase1Pearl": "WT1 encodes a zinc-finger transcription factor essential for urogenital and podocyte development.",
+      "phase2Hallmark": "Triphasic Wilms tumor; absence of iris on exam.",
+      "phase3Secret": "Perform serial renal ultrasounds every 3 months until age 7–8 in children with sporadic aniridia or WAGR.",
+      "dossierBullets": {
+        "p1": [
+          "WAGR = WT1 deletion (11p13); Denys-Drash = WT1 point mutation",
+          "PAX6 loss causes aniridia"
+        ],
+        "p2": [
+          "Aniridia + hypospadias/cryptorchidism + flank mass",
+          "11p13 chromosomal microdeletion"
+        ],
+        "p3": [
+          "Screen with renal US q3 months until age 7-8",
+          "Nephrectomy + chemo if Wilms develops"
+        ]
+      }
+    },
+    {
+      "id": "RC3-02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Wilms Tumor & Syndromes",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Beckwith_Wiedemann",
+        "WT2_IGF2_11p15",
+        "Hemihypertrophy"
+      ],
+      "shortAnswer": "Beckwith-Wiedemann syndrome (11p15.5 WT2 / IGF-2 imprinting defect)",
+      "stem": "A neonate born macrosomic (4.6 kg) has macroglossia, an omphalocele, right-sided muscular hemihypertrophy, and refractory neonatal hypoglycemia from hyperinsulinemia. Which syndrome and chromosomal locus place this infant at high risk for Wilms tumor and hepatoblastoma?",
+      "clue": "Macroglossia + omphalocele + hemihypertrophy + neonatal hypoglycemia.",
+      "choices": [
+        "Beckwith-Wiedemann syndrome (WT2 / IGF-2 locus at 11p15.5)",
+        "Denys-Drash syndrome (WT1 at 11p13)",
+        "Alport syndrome (COL4A5)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Beckwith-Wiedemann syndrome results from imprinting/genetic defects in the WT2 cluster at 11p15.5 (overexpression of IGF-2), causing macrosomia, macroglossia, omphalocele, hemihypertrophy, neonatal hypoglycemia, and Wilms tumor/hepatoblastoma.<br>Distractor exclusion: Denys-Drash causes Wilms + diffuse mesangial sclerosis + male pseudohermaphroditism (11p13); Alport causes hematuria and sensorineural deafness.",
+      "secondOrderClue": "Macrosomia + macroglossia + hemihypertrophy + hypoglycemia = Beckwith-Wiedemann (11p15.5 IGF-2).",
+      "phase1Pearl": "Loss of maternal imprinting (or paternal uniparental disomy) at 11p15.5 doubles IGF-2 growth signaling.",
+      "phase2Hallmark": "Organomegaly, islet cell hyperplasia, and increased risk of Wilms tumor and hepatoblastoma.",
+      "phase3Secret": "Screen with abdominal ultrasound + serum AFP every 3 months throughout early childhood.",
+      "dossierBullets": {
+        "p1": [
+          "11p15.5 = WT2 / IGF-2 (Beckwith-Wiedemann)",
+          "11p13 = WT1 (WAGR and Denys-Drash)"
+        ],
+        "p2": [
+          "Macrosomia, macroglossia, omphalocele, hemihypertrophy",
+          "Neonatal hyperinsulinemic hypoglycemia"
+        ],
+        "p3": [
+          "Serial abdominal US + AFP q3 months",
+          "Monitor blood glucose closely in neonatal period"
+        ]
+      }
+    },
+    {
+      "id": "RC3-02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Wilms Tumor & Syndromes",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Denys_Drash",
+        "WT1_Mutation",
+        "Mesangial_Sclerosis"
+      ],
+      "shortAnswer": "Denys-Drash syndrome (WT1 point mutation)",
+      "stem": "A 2-year-old phenotypic female with a 46,XY karyotype (gonadal dysgenesis/male pseudohermaphroditism) develops nephrotic-range proteinuria progressing to ESRD, with renal biopsy showing diffuse mesangial sclerosis, alongside a left renal mass. Which WT1-related syndrome is this?",
+      "clue": "Wilms tumor + progressive glomerular disease (diffuse mesangial sclerosis) + male pseudohermaphroditism.",
+      "choices": [
+        "Denys-Drash syndrome (dominant-negative WT1 mutation)",
+        "WAGR syndrome (WT1/PAX6 deletion)",
+        "Beckwith-Wiedemann syndrome (11p15.5)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Denys-Drash syndrome is caused by dominant-negative point mutations in WT1 (11p13), presenting with the triad of Wilms tumor, early-onset nephrotic syndrome (diffuse mesangial sclerosis), and 46,XY disorders of sex development.<br>Distractor exclusion: WAGR has aniridia and intellectual disability without diffuse mesangial sclerosis; Beckwith-Wiedemann has macroglossia and hemihypertrophy.",
+      "secondOrderClue": "Wilms + progressive glomerular disease + 46,XY DSD = Denys-Drash (WT1 mutation).",
+      "phase1Pearl": "Mutant WT1 protein disrupts podocyte differentiation and gonadal ridge development.",
+      "phase2Hallmark": "Diffuse mesangial sclerosis in glomeruli + triphasic Wilms tumor.",
+      "phase3Secret": "Manage ESRD (often requires bilateral nephrectomy/transplant after tumor cure) and remove streak gonads (gonadoblastoma risk).",
+      "dossierBullets": {
+        "p1": [
+          "WAGR = WT1 deletion; Denys-Drash = WT1 missense/point mutation",
+          "High risk of gonadoblastoma in dysgenetic 46,XY gonads"
+        ],
+        "p2": [
+          "Diffuse mesangial sclerosis on renal biopsy",
+          "Triphasic Wilms tumor"
+        ],
+        "p3": [
+          "Nephrectomy + chemotherapy for Wilms",
+          "Bilateral gonadectomy if 46,XY gonadal dysgenesis"
+        ]
+      }
+    },
+    {
+      "id": "RC3-02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Wilms Tumor & Syndromes",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Wilms_Management",
+        "Avoid_Palpation",
+        "Chemo_Surgery"
+      ],
+      "shortAnswer": "Nephrectomy combined with systemic chemotherapy (vincristine, dactinomycin); avoid deep palpation",
+      "stem": "A 3-year-old girl has a 6.5-cm favorable-histology unilateral Wilms tumor confined to the right kidney without rupture or distant metastases. What is the standard curative management?",
+      "clue": "Wilms tumor is highly chemosensitive and radiosensitive, unlike adult RCC.",
+      "choices": [
+        "Surgical nephrectomy plus adjuvant chemotherapy (vincristine and dactinomycin)",
+        "Observation alone until age 6 to see if it regresses",
+        "Percutaneous needle biopsy followed by radiation monotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Unlike adult RCC, Wilms tumor is highly chemosensitive; standard curative treatment is radical nephrectomy (avoiding tumor rupture/spillage) plus chemotherapy with vincristine and dactinomycin (adding doxorubicin/radiation for higher stages).<br>Distractor exclusion: Wilms tumor never spontaneously regresses; percutaneous biopsy risks upstaging via needle-tract seeding.",
+      "secondOrderClue": "Wilms tumor -> Nephrectomy + Vincristine/Dactinomycin (avoid vigorous palpation/rupture).",
+      "phase1Pearl": "Avoidance of capsule rupture prevents peritoneal tumor spillage and avoids needing whole-abdomen radiation.",
+      "phase2Hallmark": "Favorable histology lacks diffuse nuclear anaplasia.",
+      "phase3Secret": "Perform radical nephrectomy + lymph node sampling and administer vincristine/dactinomycin.",
+      "dossierBullets": {
+        "p1": [
+          "Cure rate >90% for favorable histology",
+          "Do NOT aggressively palpate abdomen pre-op"
+        ],
+        "p2": [
+          "Confined to renal capsule without anaplasia",
+          "Normal contralateral kidney"
+        ],
+        "p3": [
+          "Radical nephrectomy + vincristine/dactinomycin",
+          "Avoid unnecessary percutaneous biopsy if classic"
+        ]
+      }
+    },
+    {
+      "id": "RC3-03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Bladder Cancer",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Urothelial_Carcinoma",
+        "Painless_Hematuria",
+        "Smoking_Bladder"
+      ],
+      "shortAnswer": "Urothelial (transitional cell) carcinoma of the bladder; perform cystoscopy",
+      "stem": "A 69-year-old man with a 40-pack-year smoking history and prior employment in a rubber/textile dye factory presents with two episodes of painless gross hematuria. Urinalysis shows 4+ blood without RBC casts or dysmorphic RBCs, and urine culture is negative. What is the most likely diagnosis and best diagnostic test?",
+      "clue": "Older smoker / dye worker + painless gross hematuria without casts = Bladder urothelial CA.",
+      "choices": [
+        "Urothelial (transitional cell) carcinoma; perform cystoscopy with biopsy",
+        "IgA nephropathy; perform renal biopsy",
+        "Acute bacterial cystitis; prescribe oral trimethoprim-sulfamethoxazole"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Urothelial (transitional cell) carcinoma is the most common lower urinary tract cancer, strongly linked to smoking and aromatic amines (naphthylamine/benzidine), presenting with painless hematuria; cystoscopy with biopsy is mandatory.<br>Distractor exclusion: IgA nephropathy causes dysmorphic RBCs/RBC casts after URI; bacterial cystitis causes dysuria and pyuria/positive culture.",
+      "secondOrderClue": "Older smoker / dye worker + painless hematuria = Urothelial carcinoma -> Cystoscopy.",
+      "phase1Pearl": "Tobacco-derived 2-naphthylamine and aromatic amines are excreted in urine, causing multifocal urothelial DNA adducts.",
+      "phase2Hallmark": "Papillary fronds or flat high-grade urothelial atypia (>7 cell layers thick).",
+      "phase3Secret": "Perform cystoscopy + transurethral resection of bladder tumor (TURBT) and CT urography.",
+      "dossierBullets": {
+        "p1": [
+          "Smoking is #1 risk factor for urothelial carcinoma",
+          "Additional risks: naphthylamine, azo dyes, cyclophosphamide, phenacetin"
+        ],
+        "p2": [
+          "UA: 4+ blood, 0 casts, negative leukocyte esterase/nitrites",
+          "Papillary urothelial neoplasm on cystoscopy"
+        ],
+        "p3": [
+          "Cystoscopy + TURBT is diagnostic and initial therapeutic step",
+          "CT urogram evaluates upper tracts (renal pelvis/ureter)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Urinalysis",
+          "name": "Blood / RBC Casts",
+          "value": "4+ / None",
+          "ref": "Negative / None",
+          "status": "high"
+        },
+        {
+          "category": "Microbiology",
+          "name": "Urine Culture",
+          "value": "No Growth",
+          "ref": "Negative",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "RC3-03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Bladder Cancer",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Schistosoma_Bladder_SCC",
+        "Squamous_Metaplasia",
+        "Egyptian_Male"
+      ],
+      "shortAnswer": "Squamous cell carcinoma of the bladder (secondary to Schistosoma haematobium)",
+      "stem": "A 55-year-old man who emigrated from rural Egypt presents with painless hematuria and urinary frequency. Cystoscopy reveals a firm, ulcerated bladder mass, and biopsy shows nests of malignant epithelial cells with keratin pearls and intercellular bridges alongside calcified terminal-spined parasite eggs. What is the diagnosis?",
+      "clue": "Egyptian male + terminal-spined eggs + keratin pearls in bladder.",
+      "choices": [
+        "Squamous cell carcinoma of the bladder",
+        "Urothelial (transitional cell) carcinoma",
+        "Urachal adenocarcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic Schistosoma haematobium infection (calcified terminal-spined eggs in the bladder wall) induces squamous metaplasia that progresses to squamous cell carcinoma of the bladder.<br>Distractor exclusion: Urothelial carcinoma lacks keratin pearls; urachal adenocarcinoma forms mucinous glands at the bladder dome.",
+      "secondOrderClue": "Schistosoma haematobium (terminal-spined eggs) -> Squamous metaplasia -> Bladder SCC.",
+      "phase1Pearl": "Chronic egg-induced granulomatous inflammation drives protective squamous metaplasia -> dysplasia -> SCC.",
+      "phase2Hallmark": "Keratin pearls and intercellular bridges; calcified terminal-spined S. haematobium eggs in submucosa.",
+      "phase3Secret": "Treat active schistosomiasis with praziquantel and manage invasive bladder SCC with radical cystectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Normal bladder has urothelium, NOT squamous epithelium",
+          "Bladder SCC risks: S. haematobium, chronic cystitis/catheters, stones"
+        ],
+        "p2": [
+          "Keratin pearls + intercellular bridges",
+          "Terminal-spined calcified ova"
+        ],
+        "p3": [
+          "Radical cystectomy for invasive SCC",
+          "Praziquantel eradicates adult S. haematobium"
+        ]
+      }
+    },
+    {
+      "id": "RC3-03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Bladder Cancer",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Bladder_Flat_vs_Papillary",
+        "TP53_CIS",
+        "Field_Defect"
+      ],
+      "shortAnswer": "Flat carcinoma in situ (early TP53 loss -> high-grade invasive) vs. Papillary (low-grade -> high-grade)",
+      "stem": "A 66-year-old smoker has erythematous, velvety flat patches on cystoscopy with no exophytic mass. Biopsy shows full-thickness urothelial dysplasia (carcinoma in situ) with strong nuclear p53 accumulation. How does the flat pathway differ molecularly and clinically from the papillary pathway?",
+      "clue": "Compare the two molecular pathways of urothelial carcinoma.",
+      "choices": [
+        "Flat pathway harbors early TP53 mutations and rapidly invades; papillary pathway lacks early TP53 mutations and starts low-grade",
+        "Flat pathway is caused by Schistosoma haematobium; papillary is caused by urachal remnants",
+        "Flat pathway never recurs after resection; papillary always metastasizes at 1 cm"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Urothelial carcinoma arises via two pathways: (1) Flat CIS carries early TP53 mutations, is high-grade from the start, and invades early; (2) Papillary tumors start low-grade (FGFR3) without early TP53 loss.<br>Distractor exclusion: Schistosoma causes SCC; urachal remnants cause adenocarcinoma; both urothelial pathways show multifocal recurrence ('field defect').",
+      "secondOrderClue": "Bladder urothelial: Flat CIS = early TP53 mutation + high-grade early invasion; Papillary = low-grade -> high-grade.",
+      "phase1Pearl": "Carcinogen exposure bathes the entire urothelium ('field defect'), causing multifocal synchronous/metachronous tumors.",
+      "phase2Hallmark": "Velvety erythematous flat mucosa with full-thickness high-grade nuclear atypia (CIS).",
+      "phase3Secret": "Treat non-muscle-invasive flat CIS with TURBT + intravesical BCG immunotherapy.",
+      "dossierBullets": {
+        "p1": [
+          "Field defect = entire urothelium exposed -> multifocal recurrence",
+          "Flat CIS carries higher immediate progression risk than low-grade papillary"
+        ],
+        "p2": [
+          "Full-thickness cytologic atypia without papillary stalks",
+          "Early TP53 mutation"
+        ],
+        "p3": [
+          "Intravesical BCG is first-line for bladder CIS",
+          "Lifelong cystoscopic surveillance due to high recurrence"
+        ]
+      }
+    },
+    {
+      "id": "RC3-03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Bladder Cancer",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cyclophosphamide_Acrolein",
+        "Bladder_Carcinogen",
+        "Hemorrhagic_Cystitis"
+      ],
+      "shortAnswer": "Cyclophosphamide (via urinary metabolite acrolein)",
+      "stem": "A 58-year-old woman treated with long-term oral immunosuppression for granulomatosis with polyangiitis develops painless gross hematuria 8 years later. Cystoscopy confirms muscle-invasive urothelial carcinoma of the bladder. Which medication exposure most strongly predisposes to both hemorrhagic cystitis and urothelial carcinoma?",
+      "clue": "Alkylating agent whose toxic urinary metabolite is scavenged by Mesna.",
+      "choices": [
+        "Cyclophosphamide (via urinary acrolein)",
+        "Methotrexate",
+        "Hydroxychloroquine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Long-term cyclophosphamide exposure produces the toxic urinary metabolite acrolein, which causes acute hemorrhagic cystitis and markedly increases the long-term risk of urothelial (transitional cell) carcinoma.<br>Distractor exclusion: Methotrexate and hydroxychloroquine are not classic bladder carcinogens.",
+      "secondOrderClue": "Long-term cyclophosphamide (acrolein) -> Hemorrhagic cystitis + Urothelial carcinoma.",
+      "phase1Pearl": "Acrolein damages urothelial DNA and causes mucosal sloughing in the bladder.",
+      "phase2Hallmark": "Atypical urothelial cells invading muscularis propria.",
+      "phase3Secret": "Prevent acute acrolein toxicity with hydration and Mesna; evaluate new hematuria after cyclophosphamide with cystoscopy.",
+      "dossierBullets": {
+        "p1": [
+          "Cyclophosphamide + phenacetin + smoking + naphthylamine -> urothelial CA",
+          "Mesna binds acrolein in urine"
+        ],
+        "p2": [
+          "Invasive urothelial carcinoma in muscularis propria",
+          "History of cumulative cyclophosphamide exposure"
+        ],
+        "p3": [
+          "Cystoscopy for any post-cyclophosphamide hematuria",
+          "Give Mesna + vigorous hydration during high-dose cyclophosphamide"
+        ]
+      }
+    },
+    {
+      "id": "RC3-03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Bladder Cancer",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Urachal_Adenocarcinoma",
+        "Bladder_Dome",
+        "Exstrophy"
+      ],
+      "shortAnswer": "Adenocarcinoma of the bladder arising from a urachal remnant",
+      "stem": "A 49-year-old man presents with mucinuria and painless hematuria. Cystoscopy and CT identify a mucin-producing mass specifically located at the anterosuperior dome of the bladder extending toward the umbilicus. Biopsy shows invasive enteric-type malignant glands. What is the embryologic origin of this tumor?",
+      "clue": "Tumor at the DOME of the bladder with mucin-producing glands.",
+      "choices": [
+        "Urachal remnant (median umbilical ligament)",
+        "Squamous metaplasia from Schistosoma",
+        "Mesonephric (Wolffian) duct cyst"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Bladder adenocarcinoma classically arises at the dome of the bladder from a persistent urachal remnant (allantois/median umbilical ligament), or from cystitis glandularis / bladder exstrophy.<br>Distractor exclusion: Schistosoma causes bladder SCC; mesonephric duct cysts occur in the lateral vaginal wall (Gartner duct).",
+      "secondOrderClue": "Bladder DOME + mucinous adenocarcinoma = Urachal remnant.",
+      "phase1Pearl": "Persistent urachal epithelium undergoes glandular metaplasia and malignant transformation along the dome-to-umbilicus tract.",
+      "phase2Hallmark": "Mucin-producing adenocarcinoma glands at the anterosuperior bladder dome.",
+      "phase3Secret": "Perform en bloc partial cystectomy with resection of the urachal ligament and umbilicus.",
+      "dossierBullets": {
+        "p1": [
+          "3 bladder adenocarcinoma origins: Urachal remnant (dome), Cystitis glandularis, Exstrophy",
+          "Urothelial CA is >90% of US bladder cancers; Adeno is <2%"
+        ],
+        "p2": [
+          "Mucinous adenocarcinoma at bladder dome",
+          "Mucinuria on urinalysis"
+        ],
+        "p3": [
+          "En bloc resection of bladder dome + urachus + umbilicus",
+          "Exclude metastatic colon adenocarcinoma"
+        ]
+      }
+    },
+    {
+      "id": "RC3-03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Bladder Cancer",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "BCG_Immunotherapy",
+        "Muscle_Invasive_Bladder",
+        "Cystectomy"
+      ],
+      "shortAnswer": "Intravesical Bacillus Calmette-Guérin (BCG) immunotherapy",
+      "stem": "A 64-year-old man undergoes TURBT for painless hematuria. Pathology shows high-grade non-muscle-invasive urothelial carcinoma (Ta/T1) with adjacent carcinoma in situ (CIS), with intact muscularis propria free of tumor. What is the standard intravesical therapy to reduce recurrence and progression?",
+      "clue": "Live-attenuated mycobacterial intravesical therapy stimulates local antitumor immunity.",
+      "choices": [
+        "Intravesical Bacillus Calmette-Guérin (BCG) immunotherapy",
+        "Immediate radical cystectomy with ileal conduit",
+        "Oral trimethoprim-sulfamethoxazole prophylaxis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: High-grade non-muscle-invasive bladder cancer and flat CIS (confined to mucosa/lamina propria, sparing muscularis propria) are treated after TURBT with intravesical BCG, which recruits Th1/NK/macrophage immunity to eradicate residual tumor.<br>Distractor exclusion: Radical cystectomy is reserved for muscle-invasive (T2+) or BCG-refractory disease; TMP-SMX has no antitumor activity.",
+      "secondOrderClue": "High-grade non-muscle-invasive bladder CA / CIS -> TURBT + Intravesical BCG; Muscle-invasive (T2+) -> Neoadjuvant chemo + Radical cystectomy.",
+      "phase1Pearl": "BCG infects urothelial cells and triggers a local Th1/IFN-γ granulomatous immune response against tumor cells.",
+      "phase2Hallmark": "High-grade urothelial atypia WITHOUT muscularis propria invasion.",
+      "phase3Secret": "Administer intravesical BCG (avoid if gross hematuria/traumatic catheterization due to systemic BCGitis risk).",
+      "dossierBullets": {
+        "p1": [
+          "T1 = lamina propria; T2 = muscularis propria (determines cystectomy)",
+          "BCG = live-attenuated M. bovis"
+        ],
+        "p2": [
+          "High-grade CIS without muscularis propria invasion",
+          "CT urogram negative for upper tract or nodal disease"
+        ],
+        "p3": [
+          "Intravesical BCG post-TURBT",
+          "Treat systemic BCG sepsis with RIPE (minus pyrazinamide, as M. bovis is PZA-resistant)"
+        ]
+      }
+    },
+    {
+      "id": "RC3-04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Prostate Adenocarcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Prostate_Cancer_DRE",
+        "Osteoblastic_Mets",
+        "Gleason_Score"
+      ],
+      "shortAnswer": "Prostate adenocarcinoma with osteoblastic bone metastases",
+      "stem": "A 74-year-old man presents with 3 months of worsening lower back pain. Digital rectal exam reveals a rock-hard, asymmetric nodule in the posterior lobe of the prostate. Labs show PSA 48 ng/mL, alkaline phosphatase 520 U/L, and normal serum calcium. Spine X-ray demonstrates sclerotic (dense white) vertebral lesions. What is the diagnosis?",
+      "clue": "Hard posterior prostate nodule + ↑↑ PSA + ↑ Alk Phos + sclerotic (osteoblastic) bone lesions.",
+      "choices": [
+        "Prostate adenocarcinoma with osteoblastic bone metastases",
+        "Benign prostatic hyperplasia (BPH)",
+        "Multiple myeloma with lytic bone lesions"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Prostate adenocarcinoma arises in the posterior/peripheral zone (palpable hard nodule on DRE), elevates PSA, and classically produces osteoblastic (sclerotic) metastases in the lumbar spine/pelvis with markedly elevated alkaline phosphatase.<br>Distractor exclusion: BPH causes smooth, rubbery central/transitional enlargement without osteoblastic bone lesions; multiple myeloma causes punched-out lytic lesions with ↑ Ca2+.",
+      "secondOrderClue": "Posterior hard prostate nodule + ↑ PSA + ↑ Alk Phos + sclerotic spine lesions = Prostate CA (osteoblastic mets).",
+      "phase1Pearl": "Prostate cancer cells secrete BMPs, endothelin-1, and WNT factors that stimulate osteoblasts.",
+      "phase2Hallmark": "Small crowded glands lacking a basal cell layer, with prominent nucleoli (graded by Gleason score).",
+      "phase3Secret": "Confirm with transrectal/MRI-targeted prostate biopsy and treat metastatic disease with androgen deprivation therapy.",
+      "dossierBullets": {
+        "p1": [
+          "Prostate CA = Peripheral/posterior zone (asymptomatic early)",
+          "BPH = Transitional/periurethral zone (early LUTS)"
+        ],
+        "p2": [
+          "PSA 48 ng/mL, Alk Phos 520 U/L",
+          "Sclerotic osteoblastic vertebral lesions"
+        ],
+        "p3": [
+          "Needle biopsy with Gleason grading",
+          "Androgen deprivation therapy (leuprolide + flutamide)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Tumor Marker",
+          "name": "Serum PSA",
+          "value": "48.0 ng/mL",
+          "ref": "<4.0 ng/mL",
+          "status": "high"
+        },
+        {
+          "category": "Bone/Liver",
+          "name": "Alkaline Phosphatase",
+          "value": "520 U/L",
+          "ref": "30-120 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC3-04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Prostate Adenocarcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Prostate_Histology",
+        "Absent_Basal_Layer",
+        "Gleason_Grading"
+      ],
+      "shortAnswer": "Small crowded glands lacking a basal cell layer with prominent nucleoli",
+      "stem": "A 66-year-old man with PSA 7.8 ng/mL undergoes 12-core prostate needle biopsy. Microscopic evaluation confirms prostatic adenocarcinoma (Gleason 4+3=7). Which histologic feature definitively distinguishes invasive prostate adenocarcinoma from benign prostatic hyperplasia (BPH)?",
+      "clue": "Normal/BPH glands have two cell layers (luminal + basal); cancer loses the outer layer.",
+      "choices": [
+        "Absence of the outer basal cell layer (p63-/HMWCK-) with prominent nucleoli",
+        "Presence of corpora amylacea within large dilated papillary glands",
+        "Dense stromal smooth muscle hyperplasia with intact p63+ basal cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Invasive prostate adenocarcinoma is defined microscopically by small, crowded, infiltrative glands lined by a single layer of luminal cells with prominent nucleoli and complete LOSS of the outer basal cell layer (negative for p63 and high-molecular-weight cytokeratin).<br>Distractor exclusion: Corpora amylacea and intact p63+ basal cells with stromal/glandular hyperplasia are features of benign BPH.",
+      "secondOrderClue": "Prostate CA histology = Loss of basal cell layer (p63-) + prominent nucleoli + small crowded glands.",
+      "phase1Pearl": "Loss of basal-cell basement membrane integrity permits stromal and perineural invasion.",
+      "phase2Hallmark": "Single-layer malignant glands; PSA+ and AMACR+ on IHC, p63-.",
+      "phase3Secret": "Gleason score (sum of primary + secondary architectural patterns, 6–10) guides risk stratification.",
+      "dossierBullets": {
+        "p1": [
+          "PSA+ IHC confirms prostatic origin of metastases",
+          "Gleason score = primary pattern + secondary pattern"
+        ],
+        "p2": [
+          "Absent basal cell layer (p63 negative)",
+          "Prominent nucleoli and perineural invasion"
+        ],
+        "p3": [
+          "Gleason 6 = low risk (active surveillance option)",
+          "Gleason 7–10 = intermediate/high risk (surgery/XRT)"
+        ]
+      }
+    },
+    {
+      "id": "RC3-04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Prostate Adenocarcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Peripheral_vs_Transitional",
+        "BPH_vs_Cancer",
+        "Prostate_Zones"
+      ],
+      "shortAnswer": "Peripheral (posterior) zone (unlike BPH in the periurethral/transitional zone)",
+      "stem": "A 64-year-old man has an elevated PSA of 9.2 ng/mL and a firm left-sided nodule on DRE, yet he has NO urinary hesitancy, weak stream, or nocturia. Why does prostate cancer typically lack early obstructive urinary symptoms compared with BPH?",
+      "clue": "Compare the anatomical zones of prostate cancer vs. BPH.",
+      "choices": [
+        "Prostate cancer arises in the peripheral/posterior zone away from the urethra, whereas BPH arises in the periurethral transitional zone",
+        "Prostate cancer shrinks the prostate gland by inducing apoptosis",
+        "Prostate cancer selectively obstructs the ureters rather than the urethra"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ~70–80% of prostate adenocarcinomas arise in the peripheral (posterior) zone—palpable on DRE but distant from the prostatic urethra—so urinary symptoms occur only late, whereas BPH arises in the periurethral transitional zone and compresses the urethra early.<br>Distractor exclusion: Cancer does not shrink the prostate or selectively spare the urethra via apoptosis.",
+      "secondOrderClue": "Prostate CA = Peripheral/posterior zone (palpable on DRE, late LUTS); BPH = Transitional zone (early LUTS).",
+      "phase1Pearl": "Peripheral zone tumors invade the prostatic capsule and neurovascular bundles posteriorly before encroaching on the urethra.",
+      "phase2Hallmark": "Posterior subcapsular adenocarcinoma.",
+      "phase3Secret": "Screen/evaluate with PSA and DRE; late LUTS or hematuria can indicate locally advanced disease.",
+      "dossierBullets": {
+        "p1": [
+          "Peripheral zone = Cancer (palpable on DRE)",
+          "Transitional zone = BPH (early LUTS)"
+        ],
+        "p2": [
+          "Posterior/peripheral location",
+          "Capsular penetration and perineural invasion"
+        ],
+        "p3": [
+          "DRE palpates the posterior/peripheral zone",
+          "Normal DRE does not exclude anterior/apical cancer"
+        ]
+      }
+    },
+    {
+      "id": "RC3-04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Prostate Adenocarcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Osteoblastic_Mechanism",
+        "Vertebral_Venous_Plexus",
+        "Batson_Plexus"
+      ],
+      "shortAnswer": "Batson vertebral venous plexus allows valveless retrograde spread to lumbar spine and pelvis",
+      "stem": "A 72-year-old man with prostate adenocarcinoma develops multiple osteoblastic metastases confined to the lumbar spine, sacrum, and pelvic bones without lung or liver metastases. Which anatomic venous route explains this preferential axial skeletal spread?",
+      "clue": "Valveless veins connecting the pelvic/prostatic venous plexus to the vertebral bodies.",
+      "choices": [
+        "Valveless Batson paravertebral venous plexus",
+        "Portal venous system via the inferior mesenteric vein",
+        "Thoracic duct directly into the left subclavian vein"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Prostatic venous plexus communicates directly with the valveless Batson (internal vertebral) venous plexus, allowing tumor cells to bypass the lungs and seed the lumbar spine, sacrum, and pelvis during Valsalva/intra-abdominal pressure increases.<br>Distractor exclusion: Portal vein drains GI organs to the liver; thoracic duct drains lymph to the left venous angle.",
+      "secondOrderClue": "Prostate CA -> Lumbar spine/pelvis mets via valveless Batson vertebral venous plexus.",
+      "phase1Pearl": "Tumor cells stimulate osteoblast proliferation (WNT/BMP/ET-1), laying down dense woven bone.",
+      "phase2Hallmark": "Sclerotic osteoblastic lesions on X-ray/CT; increased uptake on technetium bone scan.",
+      "phase3Secret": "Evaluate any new back pain or leg weakness in prostate cancer emergently with spine MRI to rule out epidural cord compression.",
+      "dossierBullets": {
+        "p1": [
+          "Batson plexus lacks valves -> retrograde flow with Valsalva",
+          "Osteoblastic = ↑ Alk Phos (unlike lytic myeloma)"
+        ],
+        "p2": [
+          "Dense sclerotic lesions in lumbar vertebrae/pelvis",
+          "Elevated bone-specific alkaline phosphatase"
+        ],
+        "p3": [
+          "Emergent MRI spine + IV dexamethasone if cord compression suspected",
+          "ADT + radiation for painful bone mets"
+        ]
+      }
+    },
+    {
+      "id": "RC3-04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Prostate Adenocarcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Leuprolide_Flutamide",
+        "Testosterone_Flare",
+        "ADT_Mechanism"
+      ],
+      "shortAnswer": "Co-administer an androgen receptor antagonist (flutamide/bicalutamide) before/during initial leuprolide",
+      "stem": "A 75-year-old man with metastatic prostate cancer and painful lumbar vertebral metastases is started on leuprolide (continuous GnRH agonist) monotherapy. Five days later, he develops severe worsening bone pain and acute urinary retention. Why did this flare occur, and how should it be prevented?",
+      "clue": "Continuous GnRH agonists initially stimulate LH/FSH before downregulating pituitary GnRH receptors.",
+      "choices": [
+        "Initial GnRH stimulation causes a transient LH/testosterone surge; prevent by co-administering flutamide/bicalutamide first",
+        "Leuprolide directly stimulates osteoblast RANKL receptors; prevent with calcitonin",
+        "Leuprolide converts testosterone to DHT; prevent with finasteride"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Continuous leuprolide initially stimulates pituitary GnRH receptors, causing a transient 1–2 week surge in LH and testosterone ('testosterone flare') that stimulates tumor growth; prevent by giving an androgen receptor antagonist (flutamide or bicalutamide) beforehand/concurrently.<br>Distractor exclusion: Leuprolide does not act on osteoblasts or 5α-reductase.",
+      "secondOrderClue": "Leuprolide (GnRH agonist) -> initial LH/testosterone flare -> Pair with Flutamide/Bicalutamide first (or use GnRH antagonist degarelix).",
+      "phase1Pearl": "After 1–2 weeks of continuous GnRH agonism, pituitary GnRH receptors desensitize/downregulate, dropping LH and testosterone to castrate levels.",
+      "phase2Hallmark": "Androgen-dependent prostatic adenocarcinoma.",
+      "phase3Secret": "Use degarelix (GnRH antagonist) or preload with bicalutamide/flutamide before leuprolide.",
+      "dossierBullets": {
+        "p1": [
+          "Pulsatile GnRH = ↑ LH/FSH; Continuous GnRH = initial flare then ↓ LH/FSH",
+          "Flutamide/enzalutamide block androgen receptor"
+        ],
+        "p2": [
+          "PSA drops dramatically once castrate testosterone (<50 ng/dL) achieved",
+          "Tumor shrinkage in bone/nodes"
+        ],
+        "p3": [
+          "Always prevent flare in vertebral metastasis patients (cord compression risk)",
+          "Monitor for osteoporosis/metabolic syndrome on chronic ADT"
+        ]
+      }
+    },
+    {
+      "id": "RC3-04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Prostate Adenocarcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "PSA_Recurrence",
+        "Gleason_6_Surveillance",
+        "Prostate_Workup"
+      ],
+      "shortAnswer": "Active surveillance (repeat PSA, DRE, and periodic MRI/biopsy)",
+      "stem": "A 63-year-old asymptomatic man with PSA 4.6 ng/mL undergoes prostate biopsy, which shows low-volume Gleason score 3+3=6 adenocarcinoma in 1 of 12 cores (<10% of core), confined to the prostate (T1c). What is the most appropriate initial management?",
+      "clue": "Low-risk, low-volume Gleason 6 prostate cancer in an asymptomatic man.",
+      "choices": [
+        "Active surveillance with serial PSA, DRE, and repeat MRI/biopsy",
+        "Immediate bilateral orchiectomy and docetaxel chemotherapy",
+        "Radical cystoprostatectomy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Very-low/low-risk localized prostate cancer (Gleason 6, PSA <10, low core volume) has an indolent course; active surveillance avoids overtreatment morbidity (incontinence, erectile dysfunction) while monitoring for progression.<br>Distractor exclusion: Orchiectomy/docetaxel is for metastatic/castration-resistant disease; cystoprostatectomy is for muscle-invasive bladder cancer.",
+      "secondOrderClue": "Low-risk Gleason 6 (PSA <10) -> Active surveillance; Post-prostatectomy PSA should be undetectable (rising PSA = recurrence).",
+      "phase1Pearl": "Gleason 3+3=6 tumors rarely metastasize or cause mortality over 10–15 years.",
+      "phase2Hallmark": "Well-formed discrete glands (pattern 3) without cribriform/fused pattern 4.",
+      "phase3Secret": "Counsel on active surveillance vs. definitive surgery/radiation; monitor PSA for recurrence if treated.",
+      "dossierBullets": {
+        "p1": [
+          "PSA is used for post-treatment recurrence monitoring (should be ~0 post-prostatectomy)",
+          "5α-reductase inhibitors (finasteride) cut PSA by ~50% (double measured PSA!)"
+        ],
+        "p2": [
+          "Gleason 3+3=6 in single core <10%",
+          "PSA 4.6 ng/mL, clinical stage T1c"
+        ],
+        "p3": [
+          "Active surveillance is preferred for low-risk Gleason 6",
+          "Check free-to-total PSA if total PSA 4–10 ng/mL (↓ % free PSA in cancer)"
+        ]
+      }
+    },
+    {
+      "id": "RC3-05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Testicular Germ Cell Tumors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Seminoma_Presentation",
+        "Radiosensitive",
+        "Inguinal_Orchiectomy"
+      ],
+      "shortAnswer": "Seminoma; perform radical inguinal orchiectomy",
+      "stem": "A 31-year-old man with a history of childhood cryptorchidism presents with a painless, firm, homogeneous enlargement of his right testis that fails to transilluminate. Scrotal ultrasound shows a solid hypoechoic intratesticular mass. Serum AFP is normal, β-hCG is normal, and LDH is mildly elevated. What is the most likely diagnosis and next step?",
+      "clue": "Most common testicular tumor in young men + normal AFP + painless solid mass.",
+      "choices": [
+        "Seminoma; perform radical inguinal orchiectomy",
+        "Yolk sac tumor; perform transscrotal needle biopsy",
+        "Hydrocele; perform needle aspiration"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Seminoma is the most common testicular germ cell tumor (analogous to ovarian dysgerminoma), presenting as a painless, non-transilluminating mass with normal AFP (never elevated in pure seminoma); initial management is radical inguinal orchiectomy.<br>Distractor exclusion: Yolk sac tumor elevates AFP in infants/children; hydrocele transilluminates; transscrotal biopsy is contraindicated due to lymphatic seeding.",
+      "secondOrderClue": "Young man + painless solid testicular mass + normal AFP = Seminoma -> Radical inguinal orchiectomy.",
+      "phase1Pearl": "Cryptorchidism impairs germ cell maturation and increases risk of germ cell neoplasia in situ (both testes).",
+      "phase2Hallmark": "Sheets of uniform large polygonal cells with clear glycogen-rich cytoplasm ('fried-egg' appearance) and fibrous septa with lymphocytes.",
+      "phase3Secret": "Perform radical inguinal orchiectomy; seminoma is exquisitely sensitive to radiation and platinum chemotherapy.",
+      "dossierBullets": {
+        "p1": [
+          "Pure seminoma NEVER elevates AFP (↑ AFP = nonseminoma component!)",
+          "Cryptorchidism = #1 risk factor for testicular GCT"
+        ],
+        "p2": [
+          "AFP 2.1 ng/mL (normal), β-hCG <2, LDH 340 U/L",
+          "Uniform 'fried-egg' cells + lymphocytic septa, PLAP+"
+        ],
+        "p3": [
+          "Radical INGUINAL orchiectomy (high ligation of spermatic cord)",
+          "Seminoma is radiosensitive (~95% cure rate)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Tumor Marker",
+          "name": "Serum AFP / β-hCG",
+          "value": "2.1 ng/mL / <2 mIU/mL",
+          "ref": "<10 / <5",
+          "status": "normal"
+        },
+        {
+          "category": "Tumor Marker",
+          "name": "Serum LDH",
+          "value": "340 U/L",
+          "ref": "120-240 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC3-05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Testicular Germ Cell Tumors",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Yolk_Sac_Tumor",
+        "Schiller_Duval",
+        "AFP_Child"
+      ],
+      "shortAnswer": "Yolk sac (endodermal sinus) tumor",
+      "stem": "A 2-year-old boy presents with a painless, rapidly enlarging right testicular mass. Scrotal ultrasound shows a heterogeneous solid mass, and serum AFP is 2,800 ng/mL. Following radical inguinal orchiectomy, histology reveals a yellow, friable tumor with glomerulus-like structures consisting of a central blood vessel rimmed by tumor cells. What is the diagnosis?",
+      "clue": "Most common testicular tumor in young children (<3 years) + ↑↑ AFP + Schiller-Duval bodies.",
+      "choices": [
+        "Yolk sac (endodermal sinus) tumor",
+        "Seminoma",
+        "Choriocarcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Yolk sac (endodermal sinus) tumor is the most common testicular tumor in infants and young children, classically elevating AFP and showing Schiller-Duval bodies (resembling primitive glomeruli) on histology.<br>Distractor exclusion: Seminoma does not occur in infancy and has normal AFP; choriocarcinoma elevates β-hCG and shows syncytiotrophoblasts/cytotrophoblasts.",
+      "secondOrderClue": "Infant/child + testicular mass + ↑↑ AFP + Schiller-Duval bodies = Yolk sac tumor.",
+      "phase1Pearl": "Extra-embryonic yolk sac differentiation synthesizes α-fetoprotein (AFP).",
+      "phase2Hallmark": "Schiller-Duval bodies (central capillary surrounded by cuboidal tumor cells within a space) + PAS+ hyaline globules.",
+      "phase3Secret": "Radical inguinal orchiectomy followed by BEP (bleomycin, etoposide, cisplatin) chemotherapy if metastatic/elevated markers.",
+      "dossierBullets": {
+        "p1": [
+          "Yolk sac = #1 testicular tumor in children",
+          "Schiller-Duval bodies = pathognomonic (50% of cases)"
+        ],
+        "p2": [
+          "Schiller-Duval bodies (glomeruloid structures)",
+          "Markedly elevated AFP (2,800 ng/mL)"
+        ],
+        "p3": [
+          "Radical inguinal orchiectomy",
+          "Track AFP decline post-op (half-life ~5–7 days)"
+        ]
+      }
+    },
+    {
+      "id": "RC3-05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Testicular Germ Cell Tumors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Choriocarcinoma_hCG",
+        "TSH_Cross_Reactivity",
+        "Hematogenous_Testis"
+      ],
+      "shortAnswer": "Structural homology of the α-subunit shared by β-hCG, TSH, LH, and FSH",
+      "stem": "A 25-year-old man presents with hemoptysis, multiple 'cannonball' lung metastases, gynecomastia, weight loss, tachycardia, and a small hemorrhagic testicular nodule. Serum β-hCG is 140,000 mIU/mL and TSH is suppressed (<0.01 mIU/L) with elevated free T4. Why does choriocarcinoma cause hyperthyroidism and gynecomastia?",
+      "clue": "Recall the shared α-subunit among glycoprotein hormones (hCG, TSH, LH, FSH).",
+      "choices": [
+        "Extremely high hCG cross-reacts with TSH receptors (and LH receptors on Leydig cells) via shared α-subunit homology",
+        "Tumor secretes ectopic TRH and prolactin directly",
+        "Tumor destroys the pituitary gland"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Testicular choriocarcinoma secretes massive amounts of hCG, whose α-subunit is identical to TSH, LH, and FSH—stimulating thyroid TSH receptors (causing hyperthyroidism) and Leydig cell LH receptors (aromatization -> gynecomastia).<br>Distractor exclusion: Choriocarcinoma does not secrete TRH/prolactin or destroy the pituitary.",
+      "secondOrderClue": "Choriocarcinoma (↑↑↑ hCG) -> α-subunit homology -> stimulates TSHR (hyperthyroidism) & LHR (gynecomastia).",
+      "phase1Pearl": "Malignant syncytiotrophoblasts (hCG-producing) and cytotrophoblasts invade blood vessels early.",
+      "phase2Hallmark": "Biphasic sheets of multinucleated syncytiotrophoblasts and mononuclear cytotrophoblasts with extensive hemorrhage/necrosis (no chorionic villi).",
+      "phase3Secret": "Urgent systemic BEP chemotherapy (choriocarcinoma spreads hematogenously early; poor prognosis in testis).",
+      "dossierBullets": {
+        "p1": [
+          "Shared α-subunit: TSH, LH, FSH, hCG",
+          "Choriocarcinoma = 1 of 4 hematogenous carcinomas -> 'cannonball' lung mets"
+        ],
+        "p2": [
+          "Syncytiotrophoblasts + cytotrophoblasts with hemorrhage",
+          "β-hCG 140,000 mIU/mL + suppressed TSH"
+        ],
+        "p3": [
+          "Systemic BEP chemotherapy (chemo before/after orchiectomy if life-threatening mets)",
+          "Check thyroid function if marked hCG elevation"
+        ]
+      }
+    },
+    {
+      "id": "RC3-05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Testicular Germ Cell Tumors",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cryptorchidism_Risk",
+        "Orchiopexy_Timing",
+        "Klinefelter_GCT"
+      ],
+      "shortAnswer": "Impaired thermal regulation of undescended germ cells (orchiopexy allows palpation and reduces risk)",
+      "stem": "A 28-year-old man who underwent left orchiopexy at age 9 for an undescended testis asks why he still carries an increased lifetime risk of testicular germ cell tumor in both testes. What is the relationship between cryptorchidism and testicular cancer?",
+      "clue": "Orchiopexy before puberty lowers risk, but intrinsic gonadal dysgenesis also contributes.",
+      "choices": [
+        "Elevated intra-abdominal temperature damages germ cells and intrinsic gonadal dysgenesis predisposes both testes to neoplasia",
+        "Orchiopexy directly causes malignant transformation via suture granulomas",
+        "Undescended testes exclusively form benign Leydig cell tumors"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cryptorchidism is the #1 risk factor for testicular GCT because higher intra-abdominal temperature impairs germ cell maturation (causing germ cell neoplasia in situ) and underlying testicular dysgenesis increases cancer risk even in the contralateral descended testis.<br>Distractor exclusion: Orchiopexy reduces cancer risk if performed early (by 6–18 months) and enables self-exam; cryptorchidism predisposes to seminoma/GCTs, not just Leydig tumors.",
+      "secondOrderClue": "Cryptorchidism = #1 risk factor for testicular GCT (both testes at risk; early orchiopexy lowers risk & allows exam).",
+      "phase1Pearl": "Heat stress and congenital dysgenesis arrest gonocyte differentiation -> i(12p) isochromosome in GCTs.",
+      "phase2Hallmark": "Germ cell neoplasia in situ (GCNIS) lining atrophic seminiferous tubules.",
+      "phase3Secret": "Perform orchiopexy by 6–18 months of age and counsel on monthly testicular self-exams.",
+      "dossierBullets": {
+        "p1": [
+          "Early orchiopexy (<18 mo) lowers but does not eliminate GCT risk",
+          "Isochromosome 12p [i(12p)] is characteristic of adult testicular GCTs"
+        ],
+        "p2": [
+          "Atrophic seminiferous tubules with GCNIS",
+          "Contralateral testis also at slightly elevated risk"
+        ],
+        "p3": [
+          "Orchiopexy by 6-18 months",
+          "Prompt scrotal US for any new painless testicular mass"
+        ]
+      }
+    },
+    {
+      "id": "RC3-05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Testicular Germ Cell Tumors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Testicular_Teratoma",
+        "Postpubertal_Malignant",
+        "Germ_Layers"
+      ],
+      "shortAnswer": "Postpubertal testicular teratoma is ALWAYS considered malignant (unlike benign mature ovarian teratoma)",
+      "stem": "A 24-year-old man undergoes radical inguinal orchiectomy for a 3-cm testicular mass. Pathology shows mature cartilage, squamous epithelium, and intestinal glands derived from all three germ layers. How does the clinical behavior of this mature teratoma differ from a mature cystic teratoma of the ovary?",
+      "clue": "Contrast adult male testicular teratoma vs. adult female ovarian dermoid cyst.",
+      "choices": [
+        "Postpubertal testicular mature teratoma is malignant and capable of metastasis, whereas mature ovarian teratoma is benign",
+        "Testicular teratoma is always benign; ovarian mature teratoma is always malignant",
+        "Testicular teratoma responds to radiation monotherapy without surgery"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Unlike mature cystic teratoma (dermoid cyst) of the ovary—which is benign—a mature teratoma in a postpubertal male testis arises from GCNIS (harboring i(12p)) and is ALWAYS malignant with metastatic potential.<br>Distractor exclusion: Ovarian dermoid cysts are benign; testicular teratoma is chemo/radiation-resistant and requires surgical resection.",
+      "secondOrderClue": "Adult testicular teratoma = MALIGNANT (metastasizes); Ovarian mature cystic teratoma = BENIGN.",
+      "phase1Pearl": "Postpubertal testicular teratomas derive from malignant germ cell neoplasia in situ rather than benign parthenogenesis.",
+      "phase2Hallmark": "Elements from all 3 germ layers (ectoderm, mesoderm, endoderm) with i(12p) cytogenetics.",
+      "phase3Secret": "Stage with CT abdomen/pelvis/chest and manage residual retroperitoneal masses surgically (RPLND), as teratoma is chemoresistant.",
+      "dossierBullets": {
+        "p1": [
+          "Prepubertal testicular teratoma is benign; Postpubertal is malignant",
+          "Teratoma is resistant to BEP chemotherapy -> needs surgical RPLND"
+        ],
+        "p2": [
+          "All 3 germ cell layers (cartilage, glands, squamous epithelium)",
+          "Normal AFP/hCG in pure teratoma"
+        ],
+        "p3": [
+          "Retroperitoneal lymph node dissection (RPLND) for residual masses",
+          "Never observe a postpubertal testicular teratoma as benign"
+        ]
+      }
+    },
+    {
+      "id": "RC3-05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Testicular Germ Cell Tumors",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Never_Transscrotal_Biopsy",
+        "Inguinal_Orchiectomy",
+        "Embryonal_Carcinoma"
+      ],
+      "shortAnswer": "Radical inguinal orchiectomy (high ligation at internal inguinal ring); NEVER transscrotal biopsy",
+      "stem": "A 27-year-old man has a 3.5-cm solid, painless, intratesticular mass on scrotal ultrasound, with AFP 240 ng/mL and β-hCG 180 mIU/mL (mixed nonseminomatous GCT). A resident suggests doing an office transscrotal core needle biopsy first. What is the correct surgical step?",
+      "clue": "Why must you NEVER violate the scrotal skin when diagnosing a testicular mass?",
+      "choices": [
+        "Perform radical inguinal orchiectomy; avoid transscrotal biopsy to prevent inguinal lymphatic seeding",
+        "Perform transscrotal fine-needle aspiration in clinic first",
+        "Start empiric doxycycline for 14 days and repeat ultrasound"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Never perform a transscrotal biopsy on a suspected testicular tumor because breaching the scrotal wall seeds cancer cells into the superficial inguinal lymphatics (altering drainage from para-aortic nodes); perform radical inguinal orchiectomy via an inguinal incision.<br>Distractor exclusion: Transscrotal FNA risks tumor spillage/upstaging; empiric antibiotics delay cancer diagnosis in a painless solid intratesticular mass.",
+      "secondOrderClue": "Suspected testicular cancer -> Radical INGUINAL orchiectomy (NEVER transscrotal biopsy).",
+      "phase1Pearl": "Testis drains to retroperitoneal para-aortic nodes, whereas scrotal skin drains to superficial inguinal nodes.",
+      "phase2Hallmark": "Mixed NSGCT (embryonal/yolk sac/choriocarcinoma) with elevated AFP and β-hCG.",
+      "phase3Secret": "Check baseline AFP, β-hCG, LDH -> radical inguinal orchiectomy -> stage with CT chest/abdomen/pelvis.",
+      "dossierBullets": {
+        "p1": [
+          "Offer sperm banking prior to orchiectomy/chemotherapy",
+          "Monitor tumor marker half-lives post-op (AFP 5-7d, hCG 1-3d)"
+        ],
+        "p2": [
+          "AFP 240 ng/mL, β-hCG 180 mIU/mL (mixed NSGCT)",
+          "Solid intratesticular mass on US"
+        ],
+        "p3": [
+          "Radical inguinal orchiectomy is both diagnostic and therapeutic",
+          "BEP chemotherapy for metastatic NSGCT"
+        ]
+      }
+    },
+    {
+      "id": "RC3-06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Sex Cord-Stromal & Scrotal",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Leydig_Cell_Tumor",
+        "Reinke_Crystals",
+        "Gynecomastia"
+      ],
+      "shortAnswer": "Leydig cell tumor",
+      "stem": "A 7-year-old boy presents with premature pubic hair, deepening voice, accelerated linear growth, and a small, firm 1.5-cm painless nodule in his right testis. Serum testosterone is markedly elevated with suppressed LH and FSH. Biopsy of the excised nodule shows large polygonal eosinophilic cells with rod-shaped intracytoplasmic crystalloids. What is the diagnosis?",
+      "clue": "Precocious puberty (or adult gynecomastia) + testicular nodule + Reinke crystals.",
+      "choices": [
+        "Leydig cell tumor",
+        "Sertoli cell tumor",
+        "Testicular seminoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Leydig cell tumors (sex cord-stromal, usually benign) secrete androgens (causing precocious puberty in boys) or estrogens via aromatization (causing gynecomastia in adult men), and classically contain rod-shaped Reinke crystals.<br>Distractor exclusion: Sertoli cell tumors are typically hormonally silent; seminoma does not occur in prepubertal boys or contain Reinke crystals.",
+      "secondOrderClue": "Precocious puberty / gynecomastia + testicular mass + Reinke crystals = Leydig cell tumor.",
+      "phase1Pearl": "Autonomous androgen secretion suppresses pituitary LH/FSH via negative feedback (gonadotropin-independent precocious puberty).",
+      "phase2Hallmark": "Sheets of eosinophilic polygonal cells with lipid droplets and rod-shaped Reinke crystals.",
+      "phase3Secret": "Testis-sparing excision or radical inguinal orchiectomy is usually curative (~90% benign).",
+      "dossierBullets": {
+        "p1": [
+          "Leydig cell tumor -> testosterone/estrogen -> precocious puberty or gynecomastia",
+          "Reinke crystals are diagnostic"
+        ],
+        "p2": [
+          "Testosterone 420 ng/dL with suppressed LH/FSH",
+          "Eosinophilic cytoplasm with rod-shaped Reinke crystals"
+        ],
+        "p3": [
+          "Surgical excision cures ~90% (benign)",
+          "Monitor serum testosterone post-op"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Endocrine",
+          "name": "Serum Testosterone",
+          "value": "420 ng/dL",
+          "ref": "<20 ng/dL (prepubertal)",
+          "status": "high"
+        },
+        {
+          "category": "Endocrine",
+          "name": "LH / FSH",
+          "value": "<0.1 / <0.1 mIU/mL",
+          "ref": "0.2-3.0",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "RC3-06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Sex Cord-Stromal & Scrotal",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Testicular_Lymphoma_Elderly",
+        "DLBCL_Testis",
+        "Bilateral_Testis"
+      ],
+      "shortAnswer": "Testicular diffuse large B-cell lymphoma (DLBCL)",
+      "stem": "A 71-year-old man presents with progressive, painless bilateral testicular enlargement over 2 months and night sweats. AFP and β-hCG are normal, while LDH is elevated. What is the most common malignant testicular neoplasm in men over age 60?",
+      "clue": "Elderly man (>60y) + painless (often bilateral) testicular mass + B symptoms.",
+      "choices": [
+        "Diffuse large B-cell lymphoma (DLBCL) of the testis",
+        "Yolk sac tumor",
+        "Embryonal carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In men >60 years old, secondary/primary testicular lymphoma (most commonly DLBCL) is the most common testicular malignancy and classically presents with painless, often bilateral enlargement and B symptoms.<br>Distractor exclusion: Yolk sac tumor occurs in children <3y; embryonal carcinoma occurs in young adults (20–30s).",
+      "secondOrderClue": "Man >60yo with painless (often bilateral) testicular mass = Testicular lymphoma (DLBCL).",
+      "phase1Pearl": "B-cell lymphoma infiltrates the testicular interstitium and has a propensity for CNS and contralateral testicular relapse.",
+      "phase2Hallmark": "Diffuse sheets of large CD20+ B-lymphoblasts infiltrating between seminiferous tubules.",
+      "phase3Secret": "Manage with inguinal orchiectomy (diagnosis), R-CHOP systemic chemoimmunotherapy, and CNS prophylaxis (intrathecal MTX).",
+      "dossierBullets": {
+        "p1": [
+          "Ages 0–10: Yolk sac; Ages 15–40: Seminoma/NSGCT; Age >60: Lymphoma (DLBCL)",
+          "Testis is a sanctuary site (blood-testis barrier)"
+        ],
+        "p2": [
+          "CD20+ large B cells infiltrating interstitium",
+          "Normal AFP/hCG; elevated LDH"
+        ],
+        "p3": [
+          "R-CHOP + CNS prophylaxis + contralateral scrotal radiation",
+          "Screen for systemic nodal/CNS involvement"
+        ]
+      }
+    },
+    {
+      "id": "RC3-06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Sex Cord-Stromal & Scrotal",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Leydig_Gynecomastia",
+        "Aromatase_Estrogen",
+        "Adult_Sex_Cord"
+      ],
+      "shortAnswer": "Peripheral aromatization of excess tumor androgens (or direct tumor estradiol secretion) increases the estrogen:androgen ratio",
+      "stem": "A 36-year-old man presents with bilateral tender gynecomastia, decreased libido, and a 2-cm right testicular mass. Serum estradiol is elevated and LH is suppressed. How does a Leydig cell tumor cause gynecomastia in adult men?",
+      "clue": "Leydig cells express aromatase as well as androgen-synthesizing enzymes.",
+      "choices": [
+        "Direct tumor estradiol secretion and peripheral aromatization of excess testosterone raise the estrogen-to-androgen ratio",
+        "Tumor secretes β-hCG which directly stimulates breast ducts",
+        "Tumor blocks hepatic SHBG synthesis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Adult Leydig cell tumors often overexpress aromatase (CYP19), directly secreting estradiol and converting excess testosterone into estrogen, which stimulates breast ductal proliferation (gynecomastia) and suppresses LH.<br>Distractor exclusion: Leydig cell tumors do not secrete β-hCG (unlike choriocarcinoma/seminoma).",
+      "secondOrderClue": "Adult Leydig cell tumor -> ↑ estradiol / aromatase -> gynecomastia + ↓ libido + ↓ LH.",
+      "phase1Pearl": "Elevated estradiol suppresses GnRH/LH and directly stimulates estrogen receptors in male breast tissue.",
+      "phase2Hallmark": "Golden-brown well-circumscribed testicular nodule with Reinke crystals; inhibin+ and calretinin+.",
+      "phase3Secret": "Excise the tumor; gynecomastia often partially regresses postoperatively.",
+      "dossierBullets": {
+        "p1": [
+          "Boy = precocious puberty; Adult man = gynecomastia",
+          "Inhibin+ and calretinin+ confirm sex cord-stromal origin"
+        ],
+        "p2": [
+          "Inhibin+ / Calretinin+ polygonal cells with Reinke crystals",
+          "Elevated estradiol with suppressed LH"
+        ],
+        "p3": [
+          "Surgical excision (testis-sparing if small and benign features)",
+          "Exclude choriocarcinoma by checking β-hCG"
+        ]
+      }
+    },
+    {
+      "id": "RC3-06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Sex Cord-Stromal & Scrotal",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Sertoli_Cell_Tumor",
+        "Peutz_Jeghers_Sertoli",
+        "Tubular_Histology"
+      ],
+      "shortAnswer": "Peutz-Jeghers syndrome (STK11) or Carney complex (PRKAR1A)",
+      "stem": "A 22-year-old man with perioral pigmented macules and a history of hamartomatous GI polyps develops a painless, calcified testicular mass. Biopsy reveals well-formed seminiferous-like tubules composed of columnar cells with abundant lipid (large-cell calcifying Sertoli cell tumor). Which hereditary syndrome is associated with this lesion?",
+      "clue": "Recall which syndromes predispose to Sertoli cell tumors.",
+      "choices": [
+        "Peutz-Jeghers syndrome (STK11) or Carney complex (PRKAR1A)",
+        "Von Hippel-Lindau (VHL) syndrome",
+        "WAGR syndrome (11p13)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Large-cell calcifying Sertoli cell tumors are classically associated with Peutz-Jeghers syndrome (STK11, GI hamartomas + lip macules) and Carney complex (PRKAR1A, atrial myxomas + lentigines).<br>Distractor exclusion: VHL causes clear cell RCC; WAGR causes Wilms tumor.",
+      "secondOrderClue": "Sertoli cell tumor + lip macules/hamartomas = Peutz-Jeghers (or Carney complex).",
+      "phase1Pearl": "STK11/PRKAR1A dysregulation drives benign sex-cord tubular proliferation.",
+      "phase2Hallmark": "Tubules of Sertoli cells with intratubular calcifications.",
+      "phase3Secret": "Most Sertoli cell tumors are benign; manage with testis-sparing excision and GI/cardiac syndrome surveillance.",
+      "dossierBullets": {
+        "p1": [
+          "Sertoli cell tumors = <1% of testicular tumors, mostly benign",
+          "Associated with Peutz-Jeghers and Carney complex"
+        ],
+        "p2": [
+          "Tubular architecture with calcifications",
+          "Inhibin+ sex cord-stromal cells"
+        ],
+        "p3": [
+          "Conservative excision if benign",
+          "Screen for GI polyps (Peutz-Jeghers) or cardiac myxoma (Carney)"
+        ]
+      }
+    },
+    {
+      "id": "RC3-06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Sex Cord-Stromal & Scrotal",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Transillumination_Rule",
+        "Hydrocele_vs_Tumor",
+        "Scrotal_US"
+      ],
+      "shortAnswer": "Hydrocele/spermatocele transilluminates brightly; solid testicular tumors do NOT transilluminate",
+      "stem": "A 29-year-old man presents with painless left scrotal swelling. On physical exam in a darkened room, a penlight placed against the scrotum illuminates the entire hemiscrotum brightly with a uniform red glow, and the testis feels normal posterior to the fluid. How does transillumination guide the next step?",
+      "clue": "Fluid-filled cysts transmit light; solid cellular tumors block light.",
+      "choices": [
+        "Bright transillumination indicates a fluid-filled hydrocele (or spermatocele), whereas solid testicular tumors fail to transilluminate",
+        "Transillumination confirms a malignant seminoma requiring immediate orchiectomy",
+        "Transillumination rules out testicular torsion without ultrasound"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clear serous fluid in a hydrocele (tunica vaginalis) or spermatocele transilluminates brightly, whereas solid testicular tumors (and hematoceles) block light transmission; however, if the testis cannot be clearly palpated, obtain a scrotal ultrasound to exclude an underlying tumor.<br>Distractor exclusion: Seminoma does NOT transilluminate; torsion requires urgent Doppler ultrasound.",
+      "secondOrderClue": "Transilluminates = Hydrocele/spermatocele; Does NOT transilluminate = Solid tumor/hematocele (get US if testis not clearly felt).",
+      "phase1Pearl": "Fluid-filled tunica vaginalis transmits light; dense tumor cells scatter/absorb light.",
+      "phase2Hallmark": "Reactive hydroceles can occasionally surround an occult testicular tumor.",
+      "phase3Secret": "Obtain scrotal ultrasound whenever the underlying testis is obscured or if any solid component is suspected.",
+      "dossierBullets": {
+        "p1": [
+          "10% of testicular tumors have a reactive hydrocele",
+          "Scrotal US is fast, sensitive, and non-ionizing"
+        ],
+        "p2": [
+          "Uniform serous fluid vs. hypoechoic solid intratesticular mass",
+          "Normal Doppler blood flow"
+        ],
+        "p3": [
+          "Scrotal US if testis cannot be cleanly palpated",
+          "Never aspirate a hydrocele if tumor is not excluded"
+        ]
+      }
+    },
+    {
+      "id": "RC3-06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Sex Cord-Stromal & Scrotal",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Epididymitis_vs_Tumor",
+        "Prehn_Sign",
+        "Failed_Antibiotics"
+      ],
+      "shortAnswer": "Scrotal ultrasound immediately to rule out testicular malignancy",
+      "stem": "A 30-year-old man was diagnosed with 'epididymitis' 3 weeks ago for mild scrotal heaviness and treated with 10 days of doxycycline plus ceftriaxone. He returns today because a firm, painless, 3-cm testicular mass persists with no fever or dysuria. What is the mandatory next step?",
+      "clue": "Persistent testicular mass after antibiotic treatment for presumed epididymitis = tumor until proven otherwise.",
+      "choices": [
+        "Immediate scrotal ultrasound (and serum AFP, β-hCG, LDH) to evaluate for testicular malignancy",
+        "Switch to a 4-week course of oral ciprofloxacin",
+        "Perform office needle aspiration of the testis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: ~10–15% of testicular tumors are initially misdiagnosed as epididymitis; any painless or persistent testicular mass that fails to resolve after empiric antibiotics requires immediate scrotal ultrasound and serum tumor markers (AFP, β-hCG, LDH).<br>Distractor exclusion: Prolonged antibiotics dangerously delay cancer diagnosis; office aspiration/biopsy risks scrotal seeding.",
+      "secondOrderClue": "Persistent testicular mass after antibiotics -> Immediate Scrotal US + AFP/β-hCG/LDH.",
+      "phase1Pearl": "Rapid tumor growth or hemorrhage can mimic infectious scrotal pain/swelling initially.",
+      "phase2Hallmark": "Hypoechoic vascular intratesticular mass on ultrasound.",
+      "phase3Secret": "Proceed to radical inguinal orchiectomy if ultrasound confirms an intratesticular mass.",
+      "dossierBullets": {
+        "p1": [
+          "Always distinguish intratesticular (malignant until proven otherwise) vs. extratesticular (usually benign)",
+          "Check AFP, β-hCG, LDH before orchiectomy"
+        ],
+        "p2": [
+          "Intratesticular solid mass on Doppler US",
+          "Negative urinalysis and negative STI NAAT"
+        ],
+        "p3": [
+          "Immediate scrotal US + tumor markers",
+          "Radical inguinal orchiectomy if solid intratesticular mass"
+        ]
+      }
+    },
+    {
+      "id": "RC3-07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Benign Renal & Dialysis Cysts",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Renal_Oncocytoma",
+        "Central_Stellate_Scar",
+        "Resected_To_Exclude_RCC"
+      ],
+      "shortAnswer": "Renal oncocytoma (typically resected because imaging cannot reliably exclude RCC)",
+      "stem": "A 62-year-old man has an incidental 4-cm well-circumscribed right renal mass discovered on CT, which demonstrates a central stellate scar. Following partial nephrectomy, gross exam reveals a homogeneous mahogany-brown tumor, and microscopy shows nests of large eosinophilic granular cells packed with mitochondria. What is the diagnosis?",
+      "clue": "Mahogany-brown renal tumor + central stellate scar + eosinophilic mitochondria-rich cells.",
+      "choices": [
+        "Renal oncocytoma",
+        "Clear cell renal cell carcinoma",
+        "Renal angiomyolipoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Renal oncocytoma is a benign epithelial tumor of collecting-duct intercalated cells characterized by a mahogany-brown cut surface, central stellate scar, and eosinophilic granular cytoplasm packed with mitochondria; it is often resected because CT/MRI cannot reliably exclude RCC.<br>Distractor exclusion: Clear cell RCC is golden-yellow with clear lipid-rich cytoplasm; angiomyolipoma contains macroscopic fat.",
+      "secondOrderClue": "Mahogany-brown + central stellate scar + abundant mitochondria = Renal oncocytoma (benign, resected to exclude RCC).",
+      "phase1Pearl": "Mitochondrial DNA mutations cause compensatory hyperplasia of dysfunctional mitochondria.",
+      "phase2Hallmark": "Nests of polygonal cells with abundant granular eosinophilic cytoplasm packed with mitochondria on EM.",
+      "phase3Secret": "Partial nephrectomy is curative; no adjuvant therapy or metastatic surveillance is needed once confirmed.",
+      "dossierBullets": {
+        "p1": [
+          "Arises from intercalated cells of collecting duct",
+          "Often resected because it mimics RCC on CT"
+        ],
+        "p2": [
+          "Mahogany-brown gross color with central stellate scar",
+          "Abundant mitochondria on electron microscopy"
+        ],
+        "p3": [
+          "Nephron-sparing partial nephrectomy",
+          "Benign prognosis (does not metastasize)"
+        ]
+      }
+    },
+    {
+      "id": "RC3-07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Benign Renal & Dialysis Cysts",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Angiomyolipoma_TSC",
+        "Macroscopic_Fat_CT",
+        "Wunderlich_Hemorrhage"
+      ],
+      "shortAnswer": "Renal angiomyolipoma (hamartoma of blood vessels, smooth muscle, and fat)",
+      "stem": "A 29-year-old woman with tuberous sclerosis and facial angiofibromas undergoes abdominal CT for flank pain, which shows bilateral renal masses containing macroscopic fat (negative Hounsfield units). Biopsy would show thick-walled dysplastic blood vessels, smooth muscle, and mature adipocytes. What is this lesion?",
+      "clue": "Tuberous sclerosis + macroscopic fat on renal CT + vessels/muscle/fat.",
+      "choices": [
+        "Renal angiomyolipoma",
+        "Clear cell renal cell carcinoma",
+        "Renal oncocytoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Renal angiomyolipoma is a benign hamartoma composed of thick-walled blood vessels (angio-), smooth muscle (-myo-), and mature fat (-lipoma); macroscopic fat on CT is virtually diagnostic, and it is strongly associated with Tuberous Sclerosis.<br>Distractor exclusion: Clear cell RCC and oncocytoma lack macroscopic fat on CT.",
+      "secondOrderClue": "Macroscopic fat on renal CT + Tuberous Sclerosis = Angiomyolipoma.",
+      "phase1Pearl": "TSC1/TSC2 loss activates mTOR, driving triphasic mesenchymal hamartoma growth with aneurysmal vessels.",
+      "phase2Hallmark": "Mature adipose tissue, spindle smooth muscle (HMB-45+), and thick-walled hyalinized vessels lacking elastic lamina.",
+      "phase3Secret": "Treat tumors >4 cm or bleeding with selective arterial embolization or mTOR inhibitor (everolimus).",
+      "dossierBullets": {
+        "p1": [
+          "Angiomyolipoma = vessels + smooth muscle + fat (HMB-45+)",
+          "Major cause of death in adult TSC is retroperitoneal hemorrhage (Wunderlich syndrome)"
+        ],
+        "p2": [
+          "Macroscopic fat (-20 to -100 HU) on CT",
+          "Thick-walled aneurysmal vessels prone to rupture"
+        ],
+        "p3": [
+          "Embolization or everolimus for lesions >4 cm",
+          "Avoid nephrectomy when possible to preserve renal function"
+        ]
+      }
+    },
+    {
+      "id": "RC3-07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Benign Renal & Dialysis Cysts",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Acquired_Cystic_Dialysis",
+        "Dialysis_RCC_Risk",
+        "Cystic_Transformation"
+      ],
+      "shortAnswer": "Acquired cystic kidney disease (ACKD) of dialysis, which carries high risk of RCC",
+      "stem": "A 58-year-old man with end-stage renal disease from hypertensive nephrosclerosis who has been on hemodialysis for 11 years develops new gross hematuria. Abdominal CT shows bilateral shrunken, scarred kidneys studded with dozens of small fluid-filled cysts and a new 3.2-cm solid enhancing mass. What is the pathogenesis?",
+      "clue": "Long-term hemodialysis -> multiple bilateral cysts in shrunken kidneys -> ↑ RCC risk.",
+      "choices": [
+        "Acquired cystic kidney disease (ACKD) from chronic uremic tubular obstruction and ischemia, predisposing to RCC",
+        "Autosomal dominant polycystic kidney disease (ADPKD) progressing after dialysis",
+        "Lithium-induced nephrogenic diabetes insipidus cysts"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acquired cystic kidney disease (ACKD) develops in >50% of patients on long-term dialysis (>5–10 years) due to tubular obstruction and growth-factor stimulation in shrunken kidneys, carrying a markedly increased risk of renal cell carcinoma.<br>Distractor exclusion: ADPKD causes massively enlarged kidneys before dialysis; lithium causes small collecting duct microcysts without high RCC risk.",
+      "secondOrderClue": "Long-term dialysis + shrunken kidneys with multiple cysts + solid mass = Acquired Cystic Kidney Disease -> RCC.",
+      "phase1Pearl": "Uremic toxins and compensatory growth factors stimulate tubular epithelial hyperplasia -> cysts -> papillary/clear cell RCC.",
+      "phase2Hallmark": "Small shrunken kidneys (<normal size) with multiple cortical/medullary cysts.",
+      "phase3Secret": "Perform radical nephrectomy for suspicious solid enhancing masses in ACKD.",
+      "dossierBullets": {
+        "p1": [
+          "ACKD = shrunken kidneys (unlike huge ADPKD kidneys)",
+          "Duration of dialysis is #1 risk factor for ACKD"
+        ],
+        "p2": [
+          "Bilateral atrophic kidneys with numerous cysts",
+          "Enhancing solid nodule on CT"
+        ],
+        "p3": [
+          "Evaluate new hematuria in long-term dialysis patients with CT/US",
+          "Nephrectomy for solid enhancing masses"
+        ]
+      }
+    },
+    {
+      "id": "RC3-07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Benign Renal & Dialysis Cysts",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Angiomyolipoma_Rupture",
+        "Aneurysmal_Vessels",
+        "Everolimus_AML"
+      ],
+      "shortAnswer": "Lack of normal elastic lamina in tortuous, thick-walled intratumoral blood vessels",
+      "stem": "A 33-year-old woman with tuberous sclerosis and a 5.5-cm renal angiomyolipoma presents to the ED with sudden severe left flank pain, hypotension (BP 84/52 mmHg), and a hemoglobin drop from 12.4 to 7.8 g/dL. CT shows a massive retroperitoneal hematoma. Why are large angiomyolipomas prone to spontaneous hemorrhage?",
+      "clue": "Recall the vascular histology of angiomyolipoma.",
+      "choices": [
+        "Dysmorphic, thick-walled blood vessels lack normal elastic tissue and form fragile microaneurysms",
+        "Tumor secretes fibrinolytic urokinase directly into the renal vein",
+        "Tumor invades the abdominal aorta directly"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The blood vessels inside an angiomyolipoma are dysmorphic, thick-walled, and deficient in normal elastic lamina, forming microaneurysms that spontaneously rupture when tumors exceed 4 cm (Wunderlich syndrome).<br>Distractor exclusion: Angiomyolipoma is benign (non-invasive) and does not secrete urokinase.",
+      "secondOrderClue": "Angiomyolipoma >4 cm -> dysmorphic vessels lacking elastic lamina -> spontaneous retroperitoneal hemorrhage.",
+      "phase1Pearl": "Aneurysmal dilation of abnormal vessels under systemic arterial pressure leads to catastrophic retroperitoneal bleeding.",
+      "phase2Hallmark": "Triphasic fat, smooth muscle, and thick-walled hyalinized vessels.",
+      "phase3Secret": "Resuscitate with PRBCs and perform emergent selective transcatheter arterial embolization (preserving normal kidney).",
+      "dossierBullets": {
+        "p1": [
+          "Size >4 cm sharply increases rupture risk",
+          "Everolimus shrinks AMLs prophylactically in TSC"
+        ],
+        "p2": [
+          "Hb dropped 12.4 -> 7.8 g/dL; retroperitoneal hematoma",
+          "Macroscopic fat within bleeding renal mass"
+        ],
+        "p3": [
+          "Emergent selective arterial embolization (nephron-sparing)",
+          "Start everolimus for large bilateral TSC AMLs"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "7.8 g/dL (was 12.4)",
+          "ref": "12.0-16.0 g/dL",
+          "status": "low"
+        },
+        {
+          "category": "Vitals",
+          "name": "Blood Pressure",
+          "value": "84/52 mmHg",
+          "ref": "120/80 mmHg",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "RC3-07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Benign Renal & Dialysis Cysts",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Bosniak_Simple_Cyst",
+        "Bosniak_IV_Malignant",
+        "CT_Enhancement"
+      ],
+      "shortAnswer": "Bosniak Category I simple cyst (observation only; no follow-up needed)",
+      "stem": "A 54-year-old man has an incidental 2.5-cm right renal lesion on CT. It has a hairline-thin wall, water-like attenuation (5 Hounsfield units), no septations, no calcifications, and zero contrast enhancement. How is this lesion classified and managed?",
+      "clue": "Bosniak classification of renal cysts: Category I vs. III/IV.",
+      "choices": [
+        "Bosniak Category I simple cyst; no intervention or follow-up needed",
+        "Bosniak Category IV cystic RCC; immediate radical nephrectomy",
+        "Renal angiomyolipoma; immediate arterial embolization"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A homogeneous, water-attenuation (0–20 HU) cyst with hairline-thin walls, no septa/calcifications, and no contrast enhancement is a benign Bosniak Category I simple cyst requiring no treatment or surveillance.<br>Distractor exclusion: Bosniak IV cysts have enhancing soft-tissue nodules (~90% malignant); angiomyolipoma has negative HU fat (-20 to -100 HU).",
+      "secondOrderClue": "Simple renal cyst (thin wall, 0-20 HU, no septa/enhancement) = Bosniak I -> No follow-up needed.",
+      "phase1Pearl": "Simple cysts arise from benign focal tubular ectasia and carry virtually 0% malignancy risk.",
+      "phase2Hallmark": "Smooth epithelium-lined fluid cyst without solid/enhancing components.",
+      "phase3Secret": "Reassure the patient; reserve surgery/biopsy for Bosniak III (thick/irregular enhancing septa) and IV (enhancing soft-tissue nodule).",
+      "dossierBullets": {
+        "p1": [
+          "Bosniak I/II = benign; IIF = follow; III/IV = surgical excision (~50% / ~90% malignant)",
+          "Enhancement (>15-20 HU rise) is the key red flag"
+        ],
+        "p2": [
+          "Hairline-thin wall, 5 HU, zero enhancement",
+          "No septations or mural nodules"
+        ],
+        "p3": [
+          "Reassure—no surveillance or surgery needed for Bosniak I",
+          "Urology referral for Bosniak III/IV lesions"
+        ]
+      }
+    },
+    {
+      "id": "RC3-07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Benign Renal & Dialysis Cysts",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Oncocytoma_vs_RCC",
+        "Biopsy_Limitations",
+        "Partial_Nephrectomy"
+      ],
+      "shortAnswer": "Partial nephrectomy (nephron-sparing resection) because imaging/biopsy cannot reliably rule out chromophobe RCC",
+      "stem": "A 59-year-old woman has a solitary 3.5-cm well-circumscribed enhancing cortical mass in the lower pole of her left kidney with a central scar. Why is partial nephrectomy typically performed rather than observation alone?",
+      "clue": "Can CT or core needle biopsy reliably distinguish oncocytoma from chromophobe RCC?",
+      "choices": [
+        "CT and limited core biopsy cannot reliably exclude chromophobe or clear cell RCC, so nephron-sparing partial nephrectomy is definitive",
+        "Oncocytoma rapidly metastasizes to the lungs if observed for 3 months",
+        "Partial nephrectomy is required to treat associated polycythemia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because renal oncocytoma and chromophobe/clear cell RCC overlap radiographically (both can have central scars and enhance) and on limited core biopsy, small (<4 cm) enhancing solid renal masses are typically treated with nephron-sparing partial nephrectomy.<br>Distractor exclusion: Oncocytoma is benign and does not metastasize or secrete EPO.",
+      "secondOrderClue": "Solid enhancing renal mass <4 cm -> Partial nephrectomy (oncocytoma mimics RCC on CT).",
+      "phase1Pearl": "Shared collecting-duct lineage causes overlapping oncocytic features between benign oncocytoma and chromophobe RCC.",
+      "phase2Hallmark": "Hale colloidal iron stain is diffusely positive in chromophobe RCC (unlike oncocytoma).",
+      "phase3Secret": "Perform partial nephrectomy to preserve renal parenchyma while ensuring definitive diagnosis.",
+      "dossierBullets": {
+        "p1": [
+          "Chromophobe RCC = Hale colloidal iron(+), perinuclear halos",
+          "Partial nephrectomy preserves GFR for <4-7 cm T1 lesions"
+        ],
+        "p2": [
+          "Enhancing solid cortical mass on CT",
+          "Central scar can occur in both oncocytoma and RCC"
+        ],
+        "p3": [
+          "Nephron-sparing partial nephrectomy",
+          "No chemo/radiation needed if pathology confirms oncocytoma"
+        ]
+      }
+    },
+    {
+      "id": "RC3-08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: GU Lymphatics & Renal OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Testicular_Lymphatics",
+        "Para_Aortic_Nodes",
+        "Scrotal_Inguinal"
+      ],
+      "shortAnswer": "Retroperitoneal (para-aortic) lymph nodes",
+      "stem": "A 26-year-old man undergoes radical inguinal orchiectomy for a left-sided testicular embryonal carcinoma. Staging CT of the abdomen and pelvis is ordered to evaluate regional nodal metastasis. Which lymph node group is the primary drainage site for the testis?",
+      "clue": "Testes originate in the retroperitoneum near L1–L2 before descending into the scrotum.",
+      "choices": [
+        "Retroperitoneal para-aortic lymph nodes",
+        "Superficial inguinal lymph nodes",
+        "Popliteal lymph nodes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because the testes develop embryologically in the retroperitoneum near the kidneys, their lymphatic drainage follows the gonadal vessels directly to the retroperitoneal para-aortic (and interaortocaval for right testis) lymph nodes.<br>Distractor exclusion: Superficial inguinal nodes drain the scrotal skin, penis, and distal anal canal—NOT the testis itself (unless scrotal skin was breached).",
+      "secondOrderClue": "Testis -> Para-aortic lymph nodes; Scrotum/penis -> Superficial inguinal lymph nodes.",
+      "phase1Pearl": "Embryologic descent pulls testicular arteries, veins, and lymphatics from the L1–L2 retroperitoneum.",
+      "phase2Hallmark": "Enlarged para-aortic/retroperitoneal lymph nodes on abdominal CT.",
+      "phase3Secret": "Stage with CT abdomen/pelvis + chest CT; treat nodal metastases with BEP chemotherapy or RPLND.",
+      "dossierBullets": {
+        "p1": [
+          "Testis/Ovary = para-aortic nodes",
+          "Scrotum/Penis/Vulva = superficial inguinal nodes"
+        ],
+        "p2": [
+          "Para-aortic lymphadenopathy on CT",
+          "Elevated AFP/β-hCG in NSGCT"
+        ],
+        "p3": [
+          "Never perform transscrotal biopsy (causes inguinal seeding)",
+          "Retroperitoneal lymph node dissection (RPLND) if residual post-chemo mass"
+        ]
+      }
+    },
+    {
+      "id": "RC3-08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: GU Lymphatics & Renal OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Renal_Viscerosomatics",
+        "T10_L1_Sympathetics",
+        "OMT_Mapping"
+      ],
+      "shortAnswer": "T10–L1 (predominantly ipsilateral T10–T11 for kidney, T10–L1 for upper ureter)",
+      "stem": "A 57-year-old man who underwent successful partial nephrectomy for a localized left RCC 2 years ago (now tumor-free) presents with mild chronic left flank stiffness. On osteopathic structural exam, he has ropy, fibrotic paraspinal tissue texture changes. At which spinal levels do renal sympathetic viscerosomatic reflexes localize?",
+      "clue": "Match kidney and upper ureter sympathetic innervation.",
+      "choices": [
+        "T10–L1 (kidney T10–T11; upper ureter T10–L1)",
+        "T1–T4 (cardiopulmonary)",
+        "S2–S4 (pelvic splanchnic parasympathetics)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The kidneys receive sympathetic innervation from T10–T11 (and upper ureters T10–L1; lower ureters/bladder T12–L2), producing viscerosomatic tissue texture changes in the T10–L1 paraspinal region.<br>Distractor exclusion: T1–T4 innervates heart/lungs; S2–S4 provides parasympathetic innervation to the bladder/distal colon.",
+      "secondOrderClue": "GU viscerosomatics: Kidney = T10–T11; Upper ureter = T10–L1; Bladder/lower ureter = T12–L2; Parasympathetics = S2–S4 (bladder) / CN X (kidney).",
+      "phase1Pearl": "Nociceptive renal afferents synapse in T10–L1 dorsal horns, inducing paraspinal segmental facilitation.",
+      "phase2Hallmark": "Acute boggy vs. chronic ropy/fibrotic paraspinal changes at T10–L1.",
+      "phase3Secret": "In a stable, tumor-free post-op patient, gentle rib raising/soft tissue at T10–L1 eases myofascial tension.",
+      "dossierBullets": {
+        "p1": [
+          "Kidney: sympathetics T10–T11, parasympathetics CN X (OA/AA)",
+          "Bladder: sympathetics T12–L2, parasympathetics S2–S4"
+        ],
+        "p2": [
+          "Chronic ropy paraspinal facilitation at T10–L1",
+          "Post-surgical flank scar fascial restriction"
+        ],
+        "p3": [
+          "Confirm tumor-free status before local myofascial release",
+          "Treat thoracic inlet first if doing gentle lymphatic drainage"
+        ]
+      }
+    },
+    {
+      "id": "RC3-08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: GU Lymphatics & Renal OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Bladder_Prostate_Nodes",
+        "Internal_External_Iliac",
+        "Pelvic_Drainage"
+      ],
+      "shortAnswer": "Internal and external iliac (and obturator) pelvic lymph nodes",
+      "stem": "A 67-year-old man undergoes radical cystoprostatectomy with pelvic lymph node dissection for muscle-invasive urothelial carcinoma of the bladder. Which primary lymph node basins drain the bladder and prostate?",
+      "clue": "Pelvic viscera (bladder, prostate, cervix, upper rectum) drain to pelvic iliac nodes.",
+      "choices": [
+        "Internal iliac, external iliac, and obturator lymph nodes",
+        "Superficial inguinal lymph nodes",
+        "Celiac and superior mesenteric lymph nodes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The urinary bladder and prostate gland drain primarily to the internal iliac, external iliac, and obturator pelvic lymph nodes (before ascending to common iliac/para-aortic nodes).<br>Distractor exclusion: Superficial inguinal nodes drain scrotum/penile skin/distal urethra; celiac/SMA nodes drain GI foregut/midgut.",
+      "secondOrderClue": "Bladder & Prostate -> Internal/external iliac & obturator nodes; Testis -> Para-aortic; Scrotum -> Superficial inguinal.",
+      "phase1Pearl": "Pelvic visceral lymphatics follow the internal iliac and obturator vascular pedicles.",
+      "phase2Hallmark": "Enlarged pelvic/obturator lymph nodes on staging MRI/CT.",
+      "phase3Secret": "Include bilateral pelvic lymphadenectomy during radical cystectomy or high-risk prostatectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Pelvic organs (bladder, prostate) -> internal/external iliac nodes",
+          "Scrotal/penile skin -> superficial inguinal nodes"
+        ],
+        "p2": [
+          "Pelvic/obturator nodal enlargement",
+          "Muscle-invasive (T2+) urothelial carcinoma"
+        ],
+        "p3": [
+          "Pelvic lymph node dissection improves staging accuracy",
+          "Neoadjuvant cisplatin-based chemo for T2+ bladder CA"
+        ]
+      }
+    },
+    {
+      "id": "RC3-08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: GU Lymphatics & Renal OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Wilms_OMT_Safety",
+        "RCC_Palpation_Risk",
+        "Capsule_Rupture"
+      ],
+      "shortAnswer": "Risk of tumor capsule rupture, peritoneal tumor spillage, and catastrophic hemorrhage",
+      "stem": "A 3-year-old boy with a newly discovered 8-cm unilateral Wilms tumor is awaiting surgical resection. Why are aggressive abdominal palpation, visceral OMT, and lumbar HVLA strictly contraindicated prior to surgery?",
+      "clue": "Wilms tumors are large, vascular, and surrounded by a thin friable pseudocapsule.",
+      "choices": [
+        "Mechanical compression risks rupturing the thin tumor capsule, causing peritoneal seeding (upstaging) and massive hemorrhage",
+        "Palpation converts favorable histology into anaplastic histology",
+        "Abdominal pressure causes immediate ureteral stricture"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Aggressive palpation or visceral/lumbar manipulation over a Wilms tumor (or large hypervascular RCC) risks rupturing the friable tumor capsule, spilling malignant cells into the peritoneum (upstaging to Stage III requiring whole-abdomen radiation) and causing hemorrhage.<br>Distractor exclusion: Palpation does not alter histologic anaplasia or cause ureteral strictures.",
+      "secondOrderClue": "Wilms tumor / RCC -> NEVER palpate aggressively or perform visceral/lumbar OMT (capsule rupture & hemorrhage risk).",
+      "phase1Pearl": "Rapidly growing embryonal blastema outstrips its thin fibrous pseudocapsule.",
+      "phase2Hallmark": "Large vascular intrarenal mass with thin capsule.",
+      "phase3Secret": "Post a 'Do Not Palpate Abdomen' sign at the bedside and expedite surgical nephrectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Tumor spillage upstages Wilms to Stage III (requires flank/abdominal XRT)",
+          "Same caution applies to large hypervascular RCC and AML >4 cm"
+        ],
+        "p2": [
+          "Thin friable pseudocapsule around large flank mass",
+          "Rich neovascularity"
+        ],
+        "p3": [
+          "Strictly avoid abdominal palpation and visceral/lumbar OMT",
+          "Defer lymphatic pumps in active renal malignancy"
+        ]
+      }
+    },
+    {
+      "id": "RC3-08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: GU Lymphatics & Renal OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bladder_OMT_S2_S4",
+        "Sacral_Parasympathetics",
+        "Post_Op_Comfort"
+      ],
+      "shortAnswer": "Gentle sacral rocking / S2–S4 inhibition ONLY after tumor clearance, avoiding active pelvic malignancy",
+      "stem": "A 65-year-old man with muscle-invasive bladder cancer has a bulky pelvic tumor and acute urinary retention awaiting radical cystectomy. A student proposes performing vigorous sacral HVLA and pelvic diaphragm lymphatic pumping to relieve bladder spasm. What is the correct clinical decision?",
+      "clue": "Active pelvic malignancy + acute obstruction/retention.",
+      "choices": [
+        "Defer sacral HVLA and pelvic lymphatic pumping due to active pelvic malignancy; decompress bladder with Foley/catheterization",
+        "Perform vigorous sacral HVLA and pedal lymphatic pump immediately",
+        "Apply deep suprapubic myofascial release directly over the bladder mass"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Active pelvic malignancy is a contraindication to pelvic lymphatic pumping, deep suprapubic visceral pressure, and HVLA near the tumor/sacrum; manage acute urinary retention with urinary catheterization/urologic decompression.<br>Distractor exclusion: Vigorous HVLA and deep suprapubic pressure risk tumor hemorrhage, hematuria, and metastatic spread.",
+      "secondOrderClue": "Active pelvic/bladder cancer -> Defer pelvic lymphatic pumps, deep suprapubic OMT, and HVLA; relieve retention via catheter.",
+      "phase1Pearl": "Bladder parasympathetics (S2–S4) drive detrusor contraction, while sympathetics (T12–L2) relax detrusor/contract internal sphincter.",
+      "phase2Hallmark": "Bulky pelvic mass invading bladder neck/trigone.",
+      "phase3Secret": "Decompress bladder safely and defer local/lymphatic OMT until tumor is definitively treated.",
+      "dossierBullets": {
+        "p1": [
+          "S2–S4 = parasympathetic bladder voiding; T12–L2 = sympathetic retention",
+          "Active malignancy contraindicates local lymphatic pumps"
+        ],
+        "p2": [
+          "Elevated post-void residual and creatinine from obstruction",
+          "Bulky bladder mass on CT"
+        ],
+        "p3": [
+          "Foley catheterization (or suprapubic/nephrostomy if obstructed)",
+          "Defer pelvic/sacral OMT over active tumor"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Renal",
+          "name": "Serum Creatinine",
+          "value": "2.3 mg/dL",
+          "ref": "0.7-1.3 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Urinalysis",
+          "name": "Blood",
+          "value": "4+ Gross Hematuria",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC3-08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: GU Lymphatics & Renal OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cisplatin_Amifostine",
+        "Nephrotoxicity_Prevention",
+        "GU_Chemo_Support"
+      ],
+      "shortAnswer": "Vigorous IV normal saline hydration (and amifostine if indicated) to prevent cisplatin-induced ATN",
+      "stem": "A 28-year-old man with metastatic nonseminomatous testicular cancer is scheduled to receive BEP (bleomycin, etoposide, cisplatin) chemotherapy. What supportive intervention is mandatory before and during cisplatin infusion to protect his kidneys?",
+      "clue": "Cisplatin causes proximal tubular necrosis (ATN) and Mg2+ wasting; bleomycin causes pulmonary fibrosis.",
+      "choices": [
+        "Vigorous IV normal saline hydration (and amifostine if used) to maintain high urine flow",
+        "Prophylactic allopurinol alone without IV fluids",
+        "High-dose gentamicin to prevent urinary tract infection"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cisplatin is directly nephrotoxic to proximal convoluted tubule cells (causing ATN and Mg2+/K+ wasting); vigorous IV isotonic saline hydration (forced diuresis) and cytoprotectant amifostine prevent cisplatin nephrotoxicity.<br>Distractor exclusion: Allopurinol prevents uric acid nephropathy (TLS) but not cisplatin ATN; gentamicin adds synergistic aminoglycoside nephrotoxicity.",
+      "secondOrderClue": "Cisplatin nephrotoxicity -> Prevent with vigorous IV saline hydration (+ amifostine).",
+      "phase1Pearl": "Hydration lowers intratubular platinum concentration and accelerates renal clearance.",
+      "phase2Hallmark": "PCT epithelial necrosis with muddy-brown granular casts if unhydrated.",
+      "phase3Secret": "Administer aggressive IV normal saline before/after cisplatin, monitor Mg2+/K+/Cr, and avoid concurrent aminoglycosides/NSAIDs.",
+      "dossierBullets": {
+        "p1": [
+          "Cisplatin = nephrotoxicity + ototoxicity + peripheral neuropathy",
+          "Bleomycin = pulmonary fibrosis (avoid high FiO2!); Etoposide = secondary AML"
+        ],
+        "p2": [
+          "Check baseline Cr, Mg2+, K+, and PFTs (DLCO) before BEP",
+          "Muddy-brown casts if ATN develops"
+        ],
+        "p3": [
+          "Mandatory IV saline hydration with cisplatin",
+          "Replete Mg2+ and K+ aggressively"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

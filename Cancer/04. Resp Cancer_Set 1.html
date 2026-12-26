@@ -1,0 +1,2451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>04. Respiratory Cancer — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  "config": {
+    "title": "04. Respiratory Cancer — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-4 // Interactive XR Raid",
+    "lectureTag": "Block_04_Respiratory_Cancer_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "SCLC, NSCLC & Driver Mutations"
+    },
+    {
+      "id": "cat_2",
+      "label": "Pleura, Pancoast, Carcinoid & ENT"
+    },
+    {
+      "id": "cat_3",
+      "label": "Screening, Metastases & Resp OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "SMALL CELL LUNG CARCINOMA",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "ADENOCARCINOMA & DRIVERS",
+      "particleColor": "#ffa502",
+      "gridRgb": "160, 105, 45",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "SQUAMOUS & LARGE CELL CA",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 80, 120",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "CARCINOID, HAMARTOMA & METS",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "PANCOAST & SVC SYNDROME",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "MESOTHELIOMA & CARCINOGENS",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "HEAD, NECK & LARYNGEAL CA",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 60",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "LDCT SCREENING & RESP OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Small Cell Lung Carcinoma (SCLC) & Paraneoplastics",
+      "badgeMeta": "CP 4.1 • Central NE",
+      "etiology": "15% of lung cancers; almost exclusively heavy male/female smokers. Amplification of MYC oncogenes; nearly universal TP53 and RB1 loss.",
+      "pathogenesis": "Undifferentiated neuroendocrine neoplasm of Kulchitsky cells -> rapid growth, early distant metastasis, and ectopic hormone/autoantibody syndromes.",
+      "hallmarks": "Central hilar mass; small dark blue 'oat' cells with scant cytoplasm, Azzopardi effect, chromogranin A+, synaptophysin+, NSE+.",
+      "clinical": "Endocrine: SIADH (↓ Na+), Cushing (↑ ACTH). Neurologic: Lambert-Eaton (anti-P/Q VGCC), anti-Hu cerebellar degeneration/encephalomyelitis.",
+      "management": "Chemotherapy (cisplatin/etoposide) + radiation (+ checkpoint inhibitor); NOT amenable to surgery (except rare stage I). Guild Master's Secret: SCLC = Central + smoker + Kulchitsky oat cells -> SIADH/ACTH/LEMS -> Chemo/XRT (NOT surgery)."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Lung Adenocarcinoma & Driver Mutations",
+      "badgeMeta": "CP 4.2 • Peripheral",
+      "etiology": "Most common primary lung cancer overall (~40–50%) and #1 subtype in non-smokers and females. Driver mutations: KRAS (smokers), EGFR (Asian female non-smokers), ALK translocation.",
+      "pathogenesis": "Glandular epithelial proliferation in peripheral bronchioles/alveoli. Adenocarcinoma in situ (bronchioloalveolar) grows along intact alveolar septa ('lepidic' growth).",
+      "hallmarks": "Peripheral mass; gland formation, mucin+, TTF-1+ on IHC. Bronchioloalveolar subtype mimics pneumonia consolidation on CXR.",
+      "clinical": "Often asymptomatic until large/metastatic; associated with hypertrophic pulmonary osteoarthropathy (HPOA: clubbing + periostosis + wrist tenderness).",
+      "management": "Surgical resection if localized; test advanced NSCLC for EGFR (erlotinib/osimertinib), ALK (crizotinib/alectinib), and PD-L1 (pembrolizumab). Guild Master's Secret: Nonsmoking female with peripheral TTF-1+/mucin+ lung mass = Adenocarcinoma (test EGFR/ALK)."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Squamous Cell & Large Cell Lung Carcinoma",
+      "badgeMeta": "CP 4.3 • Central/Large",
+      "etiology": "SCC (~30%): strongly linked to cigarette smoking (central hilar mass). Large cell (~5%): strong smoking association, peripheral or central.",
+      "pathogenesis": "SCC arises from bronchial squamous metaplasia -> dysplasia -> carcinoma with central necrosis/cavitation; secretes PTHrP. Large cell is undifferentiated with ↑ β-hCG.",
+      "hallmarks": "SCC: keratin pearls, intercellular bridges (desmosomes), p40+ / p63+ on IHC, cavitation. Large cell: pleomorphic giant cells (negative for TTF-1, mucin, keratin pearls, p40).",
+      "clinical": "SCC: cough, hemoptysis, hilar cavitation, hypercalcemia (↑ Ca2+, ↓ PTH). Large cell: poor prognosis, gynecomastia (↑ β-hCG).",
+      "management": "Surgical resection for early-stage NSCLC; check PD-L1 for pembrolizumab in advanced disease. Guild Master's Secret: Central cavitating hilar mass + hypercalcemia (PTHrP) + keratin pearls/intercellular bridges = Squamous cell carcinoma."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Bronchial Carcinoid, Hamartoma & Lung Metastases",
+      "badgeMeta": "CP 4.4 • Benign/Mets",
+      "etiology": "Bronchial carcinoid: NOT related to smoking. Bronchial hamartoma: benign disorganized cartilage + fat + epithelium. Lung mets >> primary lung cancer (breast, colon, prostate, bladder, RCC).",
+      "pathogenesis": "Carcinoid: well-differentiated neuroendocrine cells form polyp-like intrabronchial mass -> wheezing/hemoptysis; drains to pulmonary veins -> can affect left heart. Mets: hematogenous/lymphatic seeding.",
+      "hallmarks": "Carcinoid: nests of uniform cells with salt-and-pepper chromatin, chromogranin A+. Hamartoma: well-circumscribed 'coin lesion' with 'popcorn' calcification. Mets: multiple 'cannonball' nodules.",
+      "clinical": "Young/middle-aged nonsmoker with wheezing, recurrent post-obstructive pneumonia, or flushing/diarrhea (carcinoid); incidental calcified nodule (hamartoma).",
+      "management": "Surgical excision for bronchial carcinoid (excellent prognosis); observe classic popcorn hamartoma. Guild Master's Secret: Multiple 'cannonball' lung nodules = Metastases (far more common than primary lung cancer)."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Pancoast Tumor, SVC Syndrome & SPHERE",
+      "badgeMeta": "CP 4.5 • Locoregional",
+      "etiology": "Pancoast (superior sulcus) tumor: apical lung carcinoma (most commonly NSCLC/SCC). SVC syndrome: SCLC, NSCLC, lymphoma.",
+      "pathogenesis": "Apical tumor invades stellate (inferior cervical) sympathetic ganglion -> Horner syndrome, and C8–T1 brachial plexus -> shoulder/arm pain & hand intrinsic atrophy.",
+      "hallmarks": "Horner syndrome (ipsilateral ptosis, miosis, anhidrosis), Pemberton sign (SVC facial plethora with arms raised), left RLN hoarseness, phrenic hemidiaphragm elevation.",
+      "clinical": "SPHERE: SVC/thoracic outlet, Pancoast, Horner, Endocrine (paraneoplastic), Recurrent laryngeal nerve, Effusions (pleural/pericardial).",
+      "management": "Neoadjuvant chemoradiation + surgical resection for Pancoast if resectable; biopsy -> stent/chemo-XRT for SVC syndrome. Guild Master's Secret: Shoulder pain + C8-T1 hand weakness + ipsilateral ptosis/miosis/anhidrosis = Pancoast tumor."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "Malignant Mesothelioma & Lung Carcinogens",
+      "badgeMeta": "CP 4.6 • Pleura/Toxins",
+      "etiology": "Mesothelioma: occupational asbestos exposure (shipyard, roofing, insulation; long latency 20–40y; smoking does NOT multiply mesothelioma risk, unlike bronchogenic CA). Radon = #2 cause of lung CA.",
+      "pathogenesis": "Asbestos fibers lodge in subpleural/lower lung -> chronic mesothelial inflammation and ROS -> malignant mesothelial encasement of the lung.",
+      "hallmarks": "Mesothelioma: hemorrhagic pleural effusions, pleural thickening encasing lung, psammoma bodies, calretinin+ & WT1+, EM shows long slender microvilli (vs. short stubby in adeno). Asbestos: ferruginous bodies & ivory-white pleural plaques.",
+      "clinical": "Older shipyard/construction worker with recurrent unilateral exudative/bloody pleural effusion, dyspnea, and chest wall pain.",
+      "management": "Thoracentesis + pleural biopsy (IHC calretinin+/CEA-); pleurectomy/chemotherapy (pemetrexed + cisplatin; poor prognosis). Guild Master's Secret: Asbestos causes bronchogenic carcinoma MORE often than mesothelioma; smoking + asbestos multiplies bronchogenic CA risk."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Head, Neck & Laryngeal Carcinomas",
+      "badgeMeta": "CP 4.7 • Upper Airway",
+      "etiology": "Laryngeal/oral SCC: tobacco + alcohol (synergistic). Oropharyngeal (tonsil/base of tongue) SCC: HPV-16/18 (p16+). Nasopharyngeal CA: EBV + salted fish/nitrosamines.",
+      "pathogenesis": "Tobacco/alcohol carcinogens cause field cancerization (leukoplakia -> erythroplakia -> invasive SCC). HPV E6/E7 inactivate p53/Rb. EBV infects nasopharyngeal epithelium.",
+      "hallmarks": "SCC: keratin pearls, intercellular bridges. Erythroplakia (red velvety plaque) has much higher malignant potential than leukoplakia. Nasopharyngeal: undifferentiated carcinoma with lymphoid infiltrate.",
+      "clinical": "Persistent hoarseness (>2–4 weeks in smoker -> laryngoscopy), painless cervical node, unilateral serous otitis media (Eustachian tube block in nasopharyngeal CA).",
+      "management": "Direct laryngoscopy + biopsy; radiation/chemoradiation or surgical resection. Guild Master's Secret: Smoker with hoarseness >2–4 weeks -> Direct laryngoscopy; adult with unilateral serous otitis media -> rule out Nasopharyngeal carcinoma (EBV)."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "LDCT Screening, Metastases & Resp OMT Safety",
+      "badgeMeta": "CP 4.8 • Integration",
+      "etiology": "USPSTF LDCT screening: annual low-dose chest CT for ages 50–80 with >=20 pack-year smoking history (currently smoking or quit within 15 years). Unique met site: adrenal gland (+ brain, bone, liver).",
+      "pathogenesis": "Visceral lung sympathetics: T1–T4 (T2–T7); parasympathetics: CN X (OA/AA/C2); diaphragm: C3–C5 (phrenic). Bone metastases cause pathologic fractures.",
+      "hallmarks": "Coin lesion in young nonsmoker -> granuloma (Histoplasma/TB) or hamartoma; spiculated noncalcified nodule in smoker -> biopsy. Adrenal metastases are common but rarely cause Addisonian insufficiency.",
+      "clinical": "15% overall 5-year survival in lung cancer because most present late.",
+      "management": "Defer thoracic HVLA, rib raising over pathologic rib mets, and lymphatic pumps in active lung/pleural malignancy. Guild Master's Secret: Annual LDCT screening = ages 50–80 with >=20 pack-years; never use HVLA or lymphatic pumps over active lung cancer or rib metastases."
+    }
+  ],
+  "questions": [
+    {
+      "id": "RC4-01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Small Cell Lung Carcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "SCLC_SIADH",
+        "Oat_Cell",
+        "Chemo_Radiation"
+      ],
+      "shortAnswer": "Small cell lung carcinoma (SIADH); treat with chemotherapy and radiation",
+      "stem": "A 65-year-old man with a 50-pack-year smoking history presents with cough, hemoptysis, and confusion. Chest CT reveals a large central hilar mass with mediastinal lymphadenopathy. Labs show serum Na+ 118 mEq/L, serum osmolality 252 mOsm/kg, and urine osmolality 540 mOsm/kg. Biopsy shows sheets of small dark blue cells with scant cytoplasm. What is the diagnosis and primary treatment?",
+      "clue": "Heavy smoker + central mass + euvolemic hyponatremia (SIADH) + small blue oat cells.",
+      "choices": [
+        "Small cell lung carcinoma; systemic chemotherapy and radiation",
+        "Squamous cell lung carcinoma; immediate pneumonectomy",
+        "Bronchial carcinoid; observation alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Small cell lung carcinoma (SCLC) is a central, smoking-related neuroendocrine tumor (small dark blue cells) that classically causes SIADH (hyponatremia with inappropriately concentrated urine); it is treated with chemotherapy and radiation rather than surgery.<br>Distractor exclusion: Squamous cell carcinoma causes hypercalcemia (PTHrP) and shows keratin pearls; carcinoid is unrelated to smoking and rarely causes SIADH.",
+      "secondOrderClue": "Smoker + central mass + SIADH (↓ Na+, ↑ urine Osm) + small blue cells = SCLC -> Chemo + radiation.",
+      "phase1Pearl": "Ectopic ADH secretion inserts AQP2 water channels in the collecting duct, causing free water retention and dilutional hyponatremia.",
+      "phase2Hallmark": "Sheets of small dark blue Kulchitsky-derived cells with scant cytoplasm, nuclear molding, and Azzopardi effect.",
+      "phase3Secret": "Treat SCLC with platinum-etoposide chemotherapy + radiation; correct severe symptomatic hyponatremia slowly (<8–10 mEq/L/24h).",
+      "dossierBullets": {
+        "p1": [
+          "SCLC paraneoplastics: SIADH, Cushing (ACTH), Lambert-Eaton, anti-Hu",
+          "15% of lung cancers; early metastasis precludes surgery"
+        ],
+        "p2": [
+          "Na+ 118 mEq/L, serum Osm 252, urine Osm 540 (SIADH)",
+          "Chromogranin A+, Synaptophysin+, NSE+"
+        ],
+        "p3": [
+          "Chemotherapy + radiation (NOT surgery)",
+          "Correct Na+ slowly to avoid osmotic demyelination syndrome"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Serum Na+",
+          "value": "118 mEq/L",
+          "ref": "135-145 mEq/L",
+          "status": "low"
+        },
+        {
+          "category": "Osmolality",
+          "name": "Serum / Urine Osm",
+          "value": "252 / 540 mOsm/kg",
+          "ref": "275-295 / varies",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC4-01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Small Cell Lung Carcinoma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "SCLC_Histology",
+        "Kulchitsky_Cells",
+        "Chromogranin_NSE"
+      ],
+      "shortAnswer": "Neuroendocrine Kulchitsky cells staining positive for chromogranin A, synaptophysin, and NSE",
+      "stem": "Bronchoscopic biopsy of a central hilar mass in a 68-year-old smoker demonstrates sheets of small, round-to-oval blue cells with hyperchromatic 'salt-and-pepper' nuclei, scant cytoplasm, nuclear molding, and frequent mitoses. Which cell of origin and immunohistochemical profile confirm this tumor?",
+      "clue": "Small cell carcinoma is a poorly differentiated neuroendocrine neoplasm.",
+      "choices": [
+        "Neuroendocrine Kulchitsky cells; positive for chromogranin A, synaptophysin, and NSE",
+        "Bronchial goblet/Clara cells; positive for mucin and TTF-1",
+        "Squamous metaplastic epithelium; positive for p40 and keratin pearls"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Small cell lung carcinoma arises from bronchial neuroendocrine Kulchitsky cells and stains positive for chromogranin A, synaptophysin, and neuron-specific enolase (NSE).<br>Distractor exclusion: Mucin and TTF-1 define adenocarcinoma; p40 and keratin pearls define squamous cell carcinoma.",
+      "secondOrderClue": "SCLC origin = Kulchitsky neuroendocrine cells -> Chromogranin A+, Synaptophysin+, NSE+.",
+      "phase1Pearl": "MYC oncogene amplification and RB1/TP53 loss drive rapid neuroendocrine proliferation and necrosis.",
+      "phase2Hallmark": "Oat-like small blue cells with nuclear molding, crush artifact, and basophilic DNA encrusting vessels (Azzopardi effect).",
+      "phase3Secret": "Perform brain MRI and PET-CT to distinguish limited-stage vs. extensive-stage SCLC.",
+      "dossierBullets": {
+        "p1": [
+          "Azzopardi effect = basophilic nuclear DNA from necrotic SCLC cells in vessel walls",
+          "MYC amplification is common in SCLC"
+        ],
+        "p2": [
+          "Chromogranin A+, Synaptophysin+, NSE+",
+          "Nuclear molding and high Ki-67 proliferation index"
+        ],
+        "p3": [
+          "Limited stage: concurrent chemoradiation + prophylactic cranial irradiation",
+          "Extensive stage: chemoimmunotherapy (carboplatin/etoposide + atezolizumab)"
+        ]
+      }
+    },
+    {
+      "id": "RC4-01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Small Cell Lung Carcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Lambert_Eaton_SCLC",
+        "Presynaptic_VGCC",
+        "Myasthenia_Contrast"
+      ],
+      "shortAnswer": "Autoantibodies against presynaptic P/Q-type voltage-gated Ca2+ channels at the NMJ",
+      "stem": "A 62-year-old male smoker presents with symmetric proximal lower extremity weakness, dry mouth, and diminished deep tendon reflexes that paradoxically IMPROVE after 10 seconds of sustained muscle contraction. Chest CT shows a central lung mass. What is the pathogenesis of his neuromuscular weakness?",
+      "clue": "Weakness + dry mouth + hyporeflexia that IMPROVES with repeated use (facilitated ACh release).",
+      "choices": [
+        "IgG autoantibodies against presynaptic P/Q-type Ca2+ channels reduce ACh vesicle exocytosis",
+        "IgG autoantibodies against postsynaptic nicotinic ACh receptors",
+        "Botulinum toxin cleavage of presynaptic SNARE proteins"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lambert-Eaton myasthenic syndrome (LEMS) is a paraneoplastic syndrome of SCLC caused by autoantibodies against presynaptic P/Q-type voltage-gated Ca2+ channels; repeated contraction increases Ca2+ accumulation and transiently improves strength.<br>Distractor exclusion: Postsynaptic AChR antibodies cause Myasthenia Gravis (thymoma, worsens with use); botulinum cleaves SNAREs in foodborne/infant botulism.",
+      "secondOrderClue": "SCLC + proximal weakness + dry mouth + improves with use = LEMS (presynaptic P/Q-type Ca2+ channel Abs).",
+      "phase1Pearl": "Cross-reactive antibodies against tumor neuroendocrine Ca2+ channels block presynaptic ACh release at NMJ and autonomic ganglia.",
+      "phase2Hallmark": "Incremental CMAP amplitude (>100%) on high-frequency repetitive nerve stimulation.",
+      "phase3Secret": "Treat underlying SCLC and give amifampridine (3,4-DAP, K+ channel blocker) to prolong presynaptic depolarization.",
+      "dossierBullets": {
+        "p1": [
+          "LEMS = SCLC, improves with use, autonomic symptoms (dry mouth)",
+          "MG = Thymoma, worsens with use, ocular ptosis/diplopia"
+        ],
+        "p2": [
+          "Anti-P/Q-type VGCC antibodies",
+          "Incremental EMG response on repetitive stimulation"
+        ],
+        "p3": [
+          "Treat SCLC + amifampridine (3,4-DAP)",
+          "Always obtain chest CT when LEMS is diagnosed"
+        ]
+      }
+    },
+    {
+      "id": "RC4-01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Small Cell Lung Carcinoma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "SCLC_Cushing",
+        "Ectopic_ACTH",
+        "Hypokalemic_Alkalosis"
+      ],
+      "shortAnswer": "Ectopic tumor ACTH secretion causing bilateral adrenal hyperplasia and cortisol excess",
+      "stem": "A 66-year-old smoker with newly diagnosed SCLC develops rapid-onset proximal muscle weakness, severe hypertension, hyperpigmentation, glucose 280 mg/dL, and K+ 2.6 mEq/L with metabolic alkalosis. Serum ACTH is 340 pg/mL and fails to suppress with high-dose dexamethasone. What is the mechanism?",
+      "clue": "Rapid hypertension + hypokalemic metabolic alkalosis + non-suppressible ↑↑ ACTH in SCLC.",
+      "choices": [
+        "Ectopic tumor secretion of ACTH (from POMC) driving excess cortisol and mineralocorticoid receptor activation",
+        "Ectopic aldosterone secretion from lung metastases",
+        "Pituitary corticotroph adenoma (Cushing disease)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: SCLC frequently secretes ectopic ACTH (cleaved from POMC, causing hyperpigmentation via MSH), driving massive cortisol production that overwhelms renal 11β-HSD2 and activates mineralocorticoid receptors—causing severe hypokalemia and metabolic alkalosis.<br>Distractor exclusion: Ectopic aldosterone is rare; pituitary Cushing disease suppresses with high-dose dexamethasone.",
+      "secondOrderClue": "SCLC + rapid ↑ glucose + ↑↑ BP + ↓ K+ + alkalosis + high-dose dex non-suppressible = Ectopic ACTH.",
+      "phase1Pearl": "High cortisol saturates renal 11β-HSD2, allowing cortisol to bind aldosterone receptors and waste K+ and H+.",
+      "phase2Hallmark": "Bilateral adrenocortical hyperplasia without a pituitary mass.",
+      "phase3Secret": "Treat SCLC with chemotherapy and control hypercortisolism medically with ketoconazole or metyrapone.",
+      "dossierBullets": {
+        "p1": [
+          "High-dose dexamethasone: suppresses pituitary Cushing, FAILS to suppress ectopic ACTH",
+          "Ectopic ACTH presents rapidly with ↓ K+ and weight loss (often without classic moon facies)"
+        ],
+        "p2": [
+          "K+ 2.6 mEq/L, HCO3- 34 mEq/L, ACTH 340 pg/mL",
+          "Fails high-dose dexamethasone suppression"
+        ],
+        "p3": [
+          "Ketoconazole/metyrapone block adrenal steroidogenesis",
+          "Systemic SCLC chemotherapy"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Serum K+ / HCO3-",
+          "value": "2.6 / 34 mEq/L",
+          "ref": "3.5-5.0 / 22-28",
+          "status": "low"
+        },
+        {
+          "category": "Endocrine",
+          "name": "Serum ACTH",
+          "value": "340 pg/mL",
+          "ref": "10-60 pg/mL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC4-01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Small Cell Lung Carcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Anti_Hu_Cerebellar",
+        "Paraneoplastic_Neuro",
+        "Purkinje_Cells"
+      ],
+      "shortAnswer": "Anti-Hu (ANNA-1) antibodies targeting neuronal nuclei and Purkinje cells",
+      "stem": "A 63-year-old female smoker develops subacute gait ataxia, dysarthria, nystagmus, and sensory neuropathy over 4 weeks. Brain MRI is normal without metastases, but CSF shows lymphocytic pleocytosis. Chest CT reveals a 3-cm right hilar mass. Which paraneoplastic antibody mediates this syndrome?",
+      "clue": "Subacute cerebellar degeneration / encephalomyelitis in SCLC.",
+      "choices": [
+        "Anti-Hu (ANNA-1) antibodies",
+        "Anti-AChR antibodies",
+        "Anti-aquaporin-4 (NMO) antibodies"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Paraneoplastic encephalomyelitis and subacute cerebellar degeneration in SCLC are classically mediated by anti-Hu (ANNA-1) antibodies targeting neuronal nuclear antigens.<br>Distractor exclusion: Anti-AChR mediates myasthenia gravis; anti-AQP4 mediates neuromyelitis optica.",
+      "secondOrderClue": "SCLC + cerebellar degeneration / encephalomyelitis = Anti-Hu; Breast/ovarian = Anti-Yo; Hodgkin = Anti-Tr.",
+      "phase1Pearl": "Tumor expression of neural Hu antigens triggers cytotoxic T-cell and antibody-mediated Purkinje/neuronal loss.",
+      "phase2Hallmark": "Loss of cerebellar Purkinje cells and perivascular lymphocytic cuffing.",
+      "phase3Secret": "Treat the underlying SCLC urgently and consider IVIG/steroids/plasmapheresis (though neuronal loss is often irreversible).",
+      "dossierBullets": {
+        "p1": [
+          "Anti-Hu = SCLC; Anti-Yo = Gynecologic/Breast; Anti-Tr = Hodgkin",
+          "Opsoclonus-myoclonus ('dancing eyes, dancing feet') = Neuroblastoma (kids), SCLC (adults)"
+        ],
+        "p2": [
+          "Anti-Hu positive in serum/CSF",
+          "Purkinje cell dropout on neuropathology"
+        ],
+        "p3": [
+          "Prompt tumor-directed SCLC therapy",
+          "Immunotherapy (steroids/IVIG) may halt progression"
+        ]
+      }
+    },
+    {
+      "id": "RC4-01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Small Cell Lung Carcinoma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "SCLC_Not_Surgical",
+        "Platinum_Etoposide",
+        "Prophylactic_Cranial"
+      ],
+      "shortAnswer": "Systemic platinum-etoposide chemotherapy plus thoracic radiation (NOT surgical resection)",
+      "stem": "A 60-year-old smoker is diagnosed with limited-stage small cell lung carcinoma involving a 3.5-cm central mass and ipsilateral hilar lymph nodes, with no distant metastases on PET-CT. What is the standard curative-intent treatment?",
+      "clue": "Unlike NSCLC, SCLC is almost never treated with primary surgery.",
+      "choices": [
+        "Concurrent cisplatin/etoposide chemotherapy and thoracic radiation (plus prophylactic cranial irradiation if good response)",
+        "Surgical lobectomy alone without chemotherapy",
+        "Oral erlotinib monotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because SCLC disseminates micrometastatically very early, surgery is generally NOT performed; limited-stage SCLC is treated with concurrent cisplatin/etoposide chemotherapy and thoracic radiation, often followed by prophylactic cranial irradiation.<br>Distractor exclusion: Lobectomy alone is for early NSCLC; erlotinib targets EGFR mutations in lung adenocarcinoma.",
+      "secondOrderClue": "SCLC -> Chemotherapy (cisplatin/etoposide) + Radiation (NOT surgery).",
+      "phase1Pearl": "High mitotic fraction makes SCLC initially very chemosensitive and radiosensitive.",
+      "phase2Hallmark": "Central neuroendocrine small blue cell tumor with hilar nodal spread.",
+      "phase3Secret": "Start concurrent cisplatin/etoposide + thoracic XRT; monitor for brain metastases and tumor lysis.",
+      "dossierBullets": {
+        "p1": [
+          "SCLC = chemo + radiation (rapid initial response, frequent relapse)",
+          "NSCLC = surgery for localized stages I–IIIA"
+        ],
+        "p2": [
+          "Central hilar mass + ipsilateral nodal disease",
+          "No distant metastases on PET-CT"
+        ],
+        "p3": [
+          "Concurrent platinum/etoposide + thoracic XRT",
+          "Prophylactic cranial irradiation reduces CNS relapse"
+        ]
+      }
+    },
+    {
+      "id": "RC4-02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Adenocarcinoma & Drivers",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Lung_Adenocarcinoma",
+        "Nonsmoker_Female",
+        "TTF1_Mucin"
+      ],
+      "shortAnswer": "Lung adenocarcinoma (test for EGFR/ALK/PD-L1)",
+      "stem": "A 52-year-old nonsmoking woman presents with a chronic nonproductive cough and clubbing of her fingers. Chest CT reveals a 3.2-cm spiculated peripheral nodule in the right upper lobe. Biopsy shows malignant gland-forming cells with intracytoplasmic mucin that stain positive for TTF-1. What is the diagnosis?",
+      "clue": "Most common lung cancer in nonsmokers and females; peripheral + glands + mucin + TTF-1+.",
+      "choices": [
+        "Lung adenocarcinoma",
+        "Small cell lung carcinoma",
+        "Squamous cell lung carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Adenocarcinoma is the most common primary lung cancer overall and the #1 subtype in nonsmokers and females; it arises peripherally, forms mucin-producing glands, stains TTF-1+, and is associated with hypertrophic osteoarthropathy (clubbing).<br>Distractor exclusion: SCLC and SCC are central, strongly smoking-related, and TTF-1-/mucin-.",
+      "secondOrderClue": "Nonsmoker / female + peripheral mass + glands + mucin + TTF-1+ = Lung adenocarcinoma.",
+      "phase1Pearl": "Originates from peripheral type II pneumocytes or club (Clara) cells.",
+      "phase2Hallmark": "Glandular/acinar architecture with mucicarmine+ mucin and nuclear TTF-1 positivity.",
+      "phase3Secret": "Resect localized disease; test advanced disease for EGFR, ALK, ROS1, KRAS, and PD-L1.",
+      "dossierBullets": {
+        "p1": [
+          "#1 primary lung cancer overall (~40-50%) and #1 in nonsmokers",
+          "Associated with HPOA (clubbing + periostosis)"
+        ],
+        "p2": [
+          "TTF-1+ and Napsin A+ on IHC; mucin+",
+          "Peripheral spiculated nodule"
+        ],
+        "p3": [
+          "Lobectomy if localized (Stage I/II)",
+          "Molecular testing (EGFR/ALK/PD-L1) if advanced"
+        ]
+      }
+    },
+    {
+      "id": "RC4-02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Adenocarcinoma & Drivers",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Adenocarcinoma_In_Situ",
+        "Bronchioloalveolar",
+        "Lepidic_Growth"
+      ],
+      "shortAnswer": "Adenocarcinoma in situ (formerly bronchioloalveolar carcinoma)",
+      "stem": "A 58-year-old nonsmoking woman presents with a persistent right lower lobe infiltrate treated twice as 'community-acquired pneumonia' without improvement. CT shows a ground-glass consolidation with air bronchograms. Biopsy reveals tall, mucin-containing columnar cells growing along intact alveolar septa without stromal invasion. What is the diagnosis?",
+      "clue": "Pneumonia-like infiltrate on CXR + tall columnar cells lining intact alveolar walls ('lepidic' growth).",
+      "choices": [
+        "Adenocarcinoma in situ (bronchioloalveolar subtype)",
+        "Squamous cell carcinoma",
+        "Small cell lung carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Adenocarcinoma in situ (formerly bronchioloalveolar carcinoma) grows in a 'lepidic' pattern along preexisting alveolar septa, appearing as apparent alveolar wall thickening and mimicking pneumonia on CXR with a relatively favorable prognosis.<br>Distractor exclusion: SCC forms central keratinizing masses; SCLC forms central neuroendocrine sheets.",
+      "secondOrderClue": "Hazy pneumonia-like infiltrate + columnar cells along intact alveolar septa = Adenocarcinoma in situ.",
+      "phase1Pearl": "Neoplastic cells use intact alveolar walls as a scaffold without destroying architecture.",
+      "phase2Hallmark": "Tall columnar mucinous cells lining alveolar septa ('butterfly-on-a-fence' / lepidic pattern).",
+      "phase3Secret": "Surgical resection (sublobar or lobectomy) offers near-100% 5-year survival if purely in situ.",
+      "dossierBullets": {
+        "p1": [
+          "Mimics refractory pneumonia on CXR",
+          "Better prognosis than invasive adenocarcinoma"
+        ],
+        "p2": [
+          "Lepidic growth along intact alveolar septa",
+          "Tall mucin-producing columnar cells"
+        ],
+        "p3": [
+          "Biopsy non-resolving 'pneumonia' in nonsmokers",
+          "Surgical resection is curative for pure AIS"
+        ]
+      }
+    },
+    {
+      "id": "RC4-02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Adenocarcinoma & Drivers",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "EGFR_Mutation_Erlotinib",
+        "Asian_Female_Nonsmoker",
+        "Targeted_TKI"
+      ],
+      "shortAnswer": "Activating EGFR tyrosine kinase mutation; treat with EGFR TKI (osimertinib or erlotinib)",
+      "stem": "A 49-year-old Asian female nonsmoker with metastatic lung adenocarcinoma undergoes next-generation sequencing (liquid biopsy ctDNA), which reveals an exon 19 deletion in EGFR. How does this mutation drive tumorigenesis, and what is the targeted therapy?",
+      "clue": "EGFR mutation is classic in Asian female nonsmokers with lung adenocarcinoma.",
+      "choices": [
+        "Constitutive EGFR tyrosine kinase receptor signaling; treat with an EGFR TKI (osimertinib/erlotinib)",
+        "EML4-ALK fusion kinase; treat with imatinib",
+        "Loss of RB1 tumor suppressor; treat with cisplatin/etoposide"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Activating EGFR mutations (classic in female Asian nonsmokers) cause ligand-independent tyrosine kinase signaling (RAS/MAPK and PI3K/AKT) and respond dramatically to EGFR tyrosine kinase inhibitors (osimertinib, erlotinib).<br>Distractor exclusion: ALK fusions are treated with alectinib/crizotinib (imatinib targets BCR-ABL/c-KIT); RB1 loss characterizes SCLC.",
+      "secondOrderClue": "Asian female nonsmoker + lung adenocarcinoma = EGFR mutation -> Osimertinib / Erlotinib.",
+      "phase1Pearl": "Exon 19 deletion or L858R mutation locks the EGFR kinase domain in an active conformation.",
+      "phase2Hallmark": "TTF-1+ peripheral adenocarcinoma; EGFR mutation detected on tissue or liquid biopsy (ctDNA).",
+      "phase3Secret": "Start targeted oral EGFR TKI (osimertinib) instead of conventional chemotherapy.",
+      "dossierBullets": {
+        "p1": [
+          "Driver mutations in lung adenocarcinoma: EGFR, ALK, KRAS",
+          "Liquid biopsy detects ctDNA for EGFR profiling"
+        ],
+        "p2": [
+          "Exon 19 deletion in EGFR on ctDNA",
+          "TTF-1+ glandular histology"
+        ],
+        "p3": [
+          "Oral osimertinib/erlotinib first-line",
+          "Monitor for T790M resistance mutation if using 1st-gen erlotinib"
+        ]
+      }
+    },
+    {
+      "id": "RC4-02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Adenocarcinoma & Drivers",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "ALK_Translocation",
+        "Crizotinib_Alectinib",
+        "Driver_Mutation"
+      ],
+      "shortAnswer": "ALK gene rearrangement/translocation (EML4-ALK); treat with alectinib or crizotinib",
+      "stem": "A 42-year-old male nonsmoker with metastatic lung adenocarcinoma (signet-ring/mucinous features, wild-type EGFR and KRAS) has FISH testing showing a 2p inversion creating an EML4-ALK fusion gene. Which targeted therapy is indicated?",
+      "clue": "ALK fusion oncogene -> ALK tyrosine kinase inhibitor.",
+      "choices": [
+        "ALK tyrosine kinase inhibitor (alectinib or crizotinib)",
+        "EGFR tyrosine kinase inhibitor (erlotinib)",
+        "BRAF inhibitor (vemurafenib) alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The EML4-ALK translocation (~5% of lung adenocarcinomas, typically young nonsmokers) creates a constitutively active ALK receptor tyrosine kinase treated with ALK inhibitors (alectinib, crizotinib).<br>Distractor exclusion: Erlotinib targets EGFR; vemurafenib targets BRAF V600E.",
+      "secondOrderClue": "Young nonsmoker + EML4-ALK translocation -> Alectinib / Crizotinib.",
+      "phase1Pearl": "EML4 coiled-coil domain forces ligand-independent dimerization and autophosphorylation of ALK.",
+      "phase2Hallmark": "FISH break-apart probe or IHC positive for ALK protein.",
+      "phase3Secret": "Initiate oral alectinib (preferred for CNS penetration) or crizotinib.",
+      "dossierBullets": {
+        "p1": [
+          "EGFR -> erlotinib/osimertinib; ALK -> crizotinib/alectinib",
+          "KRAS mutations (smokers) predict poor response to EGFR TKIs"
+        ],
+        "p2": [
+          "EML4-ALK 2p inversion on FISH",
+          "Wild-type EGFR and KRAS"
+        ],
+        "p3": [
+          "Oral alectinib/crizotinib",
+          "Monitor LFTs and bradycardia/visual changes on ALK inhibitors"
+        ]
+      }
+    },
+    {
+      "id": "RC4-02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Adenocarcinoma & Drivers",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HPOA_Clubbing",
+        "Adenocarcinoma_Paraneoplastic",
+        "Periostosis"
+      ],
+      "shortAnswer": "Hypertrophic pulmonary osteoarthropathy (HPOA)",
+      "stem": "A 61-year-old woman with a 4-cm peripheral lung adenocarcinoma develops progressive clubbing of her fingers, painful swelling of both wrists and ankles, and symmetric periosteal new bone formation (periostosis) along the distal radius and tibia on X-ray. What is this paraneoplastic syndrome?",
+      "clue": "Digital clubbing + arthralgia/effusions + periostosis of tubular bones in lung adenocarcinoma.",
+      "choices": [
+        "Hypertrophic pulmonary osteoarthropathy (HPOA)",
+        "Rheumatoid arthritis",
+        "Osteosarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Hypertrophic pulmonary osteoarthropathy (HPOA) is a paraneoplastic syndrome most strongly associated with lung adenocarcinoma, presenting with digital clubbing, painful joint effusions, and symmetric periostosis of long bones.<br>Distractor exclusion: Rheumatoid arthritis causes symmetric MCP/PIP synovitis with joint erosions rather than periostosis; osteosarcoma is a primary bone tumor.",
+      "secondOrderClue": "Lung adenocarcinoma + clubbing + wrist/ankle pain + periostosis = HPOA.",
+      "phase1Pearl": "Megakaryocyte fragments bypass pulmonary capillary fragmentation (or tumor secretes VEGF/PDGF), releasing PDGF/VEGF in distal digits.",
+      "phase2Hallmark": "Periosteal elevation/new bone formation along tubular diaphyses/metaphyses.",
+      "phase3Secret": "Surgical resection of the lung adenocarcinoma rapidly resolves the bone pain and periostosis.",
+      "dossierBullets": {
+        "p1": [
+          "HPOA = clubbing + arthralgia + periostosis",
+          "Most commonly linked to lung adenocarcinoma"
+        ],
+        "p2": [
+          "Symmetric periostosis on wrist/ankle X-rays",
+          "Peripheral TTF-1+ lung mass"
+        ],
+        "p3": [
+          "Tumor resection resolves HPOA symptoms",
+          "NSAIDs/bisphosphonates for symptomatic relief if unresectable"
+        ]
+      }
+    },
+    {
+      "id": "RC4-02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Adenocarcinoma & Drivers",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "PDL1_Pembrolizumab",
+        "NSCLC_Immunotherapy",
+        "Liquid_Biopsy"
+      ],
+      "shortAnswer": "Pembrolizumab (anti-PD-1 immune checkpoint inhibitor)",
+      "stem": "A 64-year-old man with metastatic lung adenocarcinoma has negative EGFR, ALK, ROS1, and BRAF testing, but tumor immunohistochemistry shows 85% PD-L1 expression (TPS >=50%). Labs show normal LFTs and renal function. Which systemic immunotherapy is indicated?",
+      "clue": "High PD-L1 expression (>=50%) in advanced NSCLC without targetable EGFR/ALK drivers.",
+      "choices": [
+        "Pembrolizumab (anti-PD-1 checkpoint inhibitor)",
+        "Erlotinib (EGFR TKI)",
+        "Ipilimumab monotherapy alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Testing for PD-L1 expression guides immunotherapy in advanced NSCLC; tumors with high PD-L1 expression (especially >=50%) without EGFR/ALK driver mutations receive pembrolizumab (anti-PD-1).<br>Distractor exclusion: Erlotinib is ineffective without an EGFR mutation; ipilimumab targets CTLA-4 and is not used as monotherapy for NSCLC.",
+      "secondOrderClue": "NSCLC with high PD-L1 (no EGFR/ALK) -> Pembrolizumab (anti-PD-1).",
+      "phase1Pearl": "Blocking PD-1 on CD8+ T cells prevents tumor PD-L1 from inducing T-cell exhaustion, restoring antitumor cytotoxicity.",
+      "phase2Hallmark": "Strong membranous PD-L1 staining (>=50% of tumor cells) on IHC.",
+      "phase3Secret": "Start pembrolizumab and monitor closely for immune-related adverse events (pneumonitis, colitis, thyroiditis, myocarditis).",
+      "dossierBullets": {
+        "p1": [
+          "PD-L1 expression guides pembrolizumab in any NSCLC",
+          "Check TFTs, LFTs, and troponin/symptoms for checkpoint irAEs"
+        ],
+        "p2": [
+          "PD-L1 TPS 85%; EGFR/ALK negative",
+          "Normal baseline TSH and CMP"
+        ],
+        "p3": [
+          "Pembrolizumab immunotherapy",
+          "Monitor for immune-mediated pneumonitis and endocrinopathies"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Molecular/IHC",
+          "name": "PD-L1 Expression (TPS)",
+          "value": "85%",
+          "ref": "<1%",
+          "status": "high"
+        },
+        {
+          "category": "Molecular",
+          "name": "EGFR / ALK",
+          "value": "Wild-Type / Negative",
+          "ref": "Negative",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "RC4-03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Squamous & Large Cell CA",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Squamous_Cell_Lung",
+        "PTHrP_Hypercalcemia",
+        "Cavitation"
+      ],
+      "shortAnswer": "Squamous cell carcinoma of the lung (paraneoplastic PTHrP)",
+      "stem": "A 68-year-old male smoker presents with hemoptysis, weight loss, constipation, and polyuria. Chest CT shows a 5-cm central hilar mass with central cavitation. Labs reveal Ca2+ 13.6 mg/dL and suppressed PTH (<6 pg/mL). What is the most likely diagnosis?",
+      "clue": "Male smoker + central cavitating hilar mass + hypercalcemia (↓ PTH).",
+      "choices": [
+        "Squamous cell carcinoma of the lung",
+        "Lung adenocarcinoma",
+        "Small cell lung carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Squamous cell carcinoma is a central hilar tumor in male smokers that classically undergoes central necrosis/cavitation and secretes PTHrP, causing humoral hypercalcemia of malignancy.<br>Distractor exclusion: Adenocarcinoma is typically peripheral and causes HPOA; SCLC is central but causes SIADH/ACTH/LEMS rather than PTHrP hypercalcemia.",
+      "secondOrderClue": "Smoker + central cavitating hilar mass + ↑ Ca2+ (↓ PTH) = Squamous cell lung carcinoma.",
+      "phase1Pearl": "PTHrP mimics PTH at bone (↑ RANKL osteoclast resorption) and kidney (↑ Ca2+ reabsorption, ↓ PO4), suppressing endogenous PTH.",
+      "phase2Hallmark": "Keratin pearls, intercellular bridges (desmosomes), and p40+/p63+ on IHC.",
+      "phase3Secret": "Treat acute hypercalcemia with IV normal saline + calcitonin + bisphosphonate; biopsy and stage for surgical resection.",
+      "dossierBullets": {
+        "p1": [
+          "SCC = Central + Cavitation + Cigarettes + ↑ Calcium (PTHrP)",
+          "4 Cs of Lung SCC"
+        ],
+        "p2": [
+          "Ca2+ 13.6 mg/dL, PTH <6 pg/mL, PO4 2.1 mg/dL",
+          "Keratin pearls + intercellular bridges on biopsy"
+        ],
+        "p3": [
+          "IV normal saline first for hypercalcemia",
+          "Surgical resection if localized NSCLC"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Electrolytes",
+          "name": "Serum Calcium",
+          "value": "13.6 mg/dL",
+          "ref": "8.5-10.5 mg/dL",
+          "status": "high"
+        },
+        {
+          "category": "Endocrine",
+          "name": "Intact PTH",
+          "value": "5 pg/mL",
+          "ref": "15-65 pg/mL",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "RC4-03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Squamous & Large Cell CA",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "SCC_Histology",
+        "Keratin_Pearls",
+        "Desmosomes_p40"
+      ],
+      "shortAnswer": "Keratin pearls, intercellular bridges (desmosomes), and p40 expression",
+      "stem": "Biopsy of a cavitating right mainstem bronchus mass in a 70-year-old man shows nests of polygonal eosinophilic cells with concentric whorls of squamous keratin and prominent spiny cell-to-cell junctions. Which histologic and IHC profile confirms this diagnosis?",
+      "clue": "Pathognomonic histologic features of squamous differentiation.",
+      "choices": [
+        "Keratin pearls, intercellular bridges (desmosomes), and p40+ / p63+",
+        "Mucin-filled glands and TTF-1+",
+        "Nests of neuroendocrine cells with chromogranin A+"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Squamous cell carcinoma of the lung is confirmed histologically by keratin pearls, intercellular bridges (desmosomal junctions), and nuclear p40/p63 positivity.<br>Distractor exclusion: Mucin and TTF-1 identify adenocarcinoma; chromogranin A identifies SCLC or carcinoid.",
+      "secondOrderClue": "Lung SCC histology = Keratin pearls + intercellular bridges + p40+.",
+      "phase1Pearl": "Chronic cigarette smoke induces bronchial pseudostratified ciliated epithelium to undergo squamous metaplasia -> dysplasia -> invasive SCC.",
+      "phase2Hallmark": "Eosinophilic keratin whorls and desmosomal spines.",
+      "phase3Secret": "Evaluate nodal status via EBUS-TBNA and PET-CT prior to lobectomy/pneumonectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Squamous metaplasia precedes dysplasia and SCC",
+          "p40 is the most specific IHC marker for lung SCC"
+        ],
+        "p2": [
+          "Keratin pearls and intercellular bridges",
+          "p40+ / p63+ (TTF-1 negative)"
+        ],
+        "p3": [
+          "EBUS/PET-CT staging for surgical candidacy",
+          "Check PFTs (FEV1/DLCO) before lung resection"
+        ]
+      }
+    },
+    {
+      "id": "RC4-03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Squamous & Large Cell CA",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Large_Cell_Carcinoma",
+        "Beta_hCG_Gynecomastia",
+        "Diagnosis_Exclusion"
+      ],
+      "shortAnswer": "Large cell carcinoma (undifferentiated NSCLC; diagnosis of exclusion)",
+      "stem": "A 63-year-old male smoker presents with a rapidly growing 6-cm peripheral lung mass and new bilateral tender gynecomastia. Serum β-hCG is elevated. Biopsy reveals sheets of large, pleomorphic giant cells that are negative for TTF-1, mucin, p40, keratin pearls, and chromogranin. What is the diagnosis?",
+      "clue": "Undifferentiated pleomorphic giant cells + peripheral mass + gynecomastia (↑ β-hCG) + negative lineage markers.",
+      "choices": [
+        "Large cell carcinoma of the lung",
+        "Adenocarcinoma of the lung",
+        "Small cell lung carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Large cell carcinoma is a poorly differentiated NSCLC (diagnosis of exclusion lacking glandular, squamous, or neuroendocrine markers) composed of pleomorphic giant cells, strongly linked to smoking, and may secrete β-hCG causing gynecomastia.<br>Distractor exclusion: Adenocarcinoma is TTF-1+/mucin+; SCLC shows small blue cells and chromogranin+.",
+      "secondOrderClue": "Large pleomorphic giant cells + ↑ β-hCG (gynecomastia) + negative TTF-1/p40/mucin = Large cell carcinoma.",
+      "phase1Pearl": "Markedly dedifferentiated epithelial neoplasm loses lineage markers and ectopically expresses β-hCG.",
+      "phase2Hallmark": "Sheets of anaplastic pleomorphic giant cells with abundant cytoplasm and prominent nucleoli.",
+      "phase3Secret": "Surgical resection if localized (less responsive to chemotherapy); carries a poor prognosis.",
+      "dossierBullets": {
+        "p1": [
+          "Diagnosis of exclusion (negative for TTF-1, mucin, p40, keratin pearls)",
+          "Poor response to chemotherapy; resect if localized"
+        ],
+        "p2": [
+          "Pleomorphic giant cells",
+          "Elevated β-hCG causing gynecomastia"
+        ],
+        "p3": [
+          "Surgical resection if early stage",
+          "Test PD-L1 for immunotherapy eligibility"
+        ]
+      }
+    },
+    {
+      "id": "RC4-03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Squamous & Large Cell CA",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Bronchial_Metaplasia",
+        "Cigarette_PAH_Arsenic",
+        "Central_Cavitation"
+      ],
+      "shortAnswer": "Squamous metaplasia of ciliated columnar epithelium followed by central tumor ischemia/necrosis",
+      "stem": "A 67-year-old man with a 45-pack-year history has a thick-walled cavitary mass in the left upper lobe bronchus. Why do central squamous cell carcinomas cavitate far more frequently than lung adenocarcinomas?",
+      "clue": "Rapidly proliferating solid squamous nests outgrow central blood supply.",
+      "choices": [
+        "Rapidly growing solid squamous nests outgrow central vascularity, causing ischemic necrosis and liquefaction into the bronchus",
+        "Tumor secretes collagenase IV that selectively dissolves only alveolar walls",
+        "Tumor forms mucin-filled cysts that rupture into the pleura"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Central squamous cell carcinomas grow as dense, avascular solid sheets that outstrip their central blood supply, leading to central ischemic necrosis that communicates with the bronchus and produces an air-fluid cavitary lesion.<br>Distractor exclusion: Mucin cysts are adenocarcinoma; collagenase IV is a general basement membrane invasion enzyme.",
+      "secondOrderClue": "Lung SCC -> dense solid growth -> central ischemic necrosis -> cavitation on CXR/CT.",
+      "phase1Pearl": "Polycyclic aromatic hydrocarbons (PAHs) and arsenic in smoke drive squamous metaplasia and TP53/CDKN2A mutations.",
+      "phase2Hallmark": "Thick, irregular cavitary wall lined by keratinizing squamous carcinoma.",
+      "phase3Secret": "Differentiate malignant cavitation (thick irregular wall >15 mm) from lung abscess or TB via bronchoscopy/biopsy.",
+      "dossierBullets": {
+        "p1": [
+          "Cavitary lung mass in smoker = SCC until proven otherwise",
+          "Thick irregular wall favors SCC over benign abscess"
+        ],
+        "p2": [
+          "Central necrosis draining into bronchus",
+          "Irregular thick-walled cavity on CT"
+        ],
+        "p3": [
+          "Bronchoscopy + biopsy (and sputum AFB to rule out TB)",
+          "Assess resectability and PFTs"
+        ]
+      }
+    },
+    {
+      "id": "RC4-03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Squamous & Large Cell CA",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "NSCLC_Surgery_PFTs",
+        "FEV1_Preop",
+        "Predicted_Postop"
+      ],
+      "shortAnswer": "Pulmonary function tests (FEV1 and DLCO) to ensure adequate postoperative pulmonary reserve",
+      "stem": "A 64-year-old smoker with COPD has a localized stage IB (T2aN0M0) squamous cell carcinoma of the right upper lobe. Before proceeding with curative right upper lobectomy, which evaluation is mandatory to determine if he can tolerate lung resection?",
+      "clue": "Will the patient have enough lung function left after removing a lobe?",
+      "choices": [
+        "Pulmonary function tests (spirometry FEV1 and DLCO) to calculate predicted postoperative reserve",
+        "Serum CEA and CA 19-9 levels",
+        "24-hour Holter monitor alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Before lobectomy or pneumonectomy for localized NSCLC, PFTs (FEV1 and DLCO) are mandatory to calculate predicted postoperative (ppo) FEV1 and DLCO and prevent postoperative respiratory failure.<br>Distractor exclusion: CEA/CA 19-9 do not assess operability; Holter monitoring does not measure pulmonary reserve.",
+      "secondOrderClue": "Pre-op NSCLC lobectomy/pneumonectomy -> Check PFTs (FEV1 & DLCO).",
+      "phase1Pearl": "Removing a functional lobe reduces total alveolar gas-exchange surface area and ventilatory capacity.",
+      "phase2Hallmark": "Baseline obstructive deficit (FEV1/FVC <0.70) from comorbid COPD.",
+      "phase3Secret": "If ppoFEV1 or ppoDLCO is <30–40%, pursue stereotactic body radiation therapy (SBRT) instead of surgery.",
+      "dossierBullets": {
+        "p1": [
+          "ppoFEV1 and ppoDLCO >60% = safe for resection; <30% = consider SBRT",
+          "Lobectomy is standard for early-stage NSCLC"
+        ],
+        "p2": [
+          "Localized T2aN0M0 SCC without nodal/distant spread",
+          "FEV1 and DLCO quantify parenchymal reserve"
+        ],
+        "p3": [
+          "Mandatory PFTs before thoracic resection",
+          "Use SBRT if medically inoperable due to severe COPD"
+        ]
+      }
+    },
+    {
+      "id": "RC4-03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Squamous & Large Cell CA",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cavitation_Hypercalcemia_Tx",
+        "Saline_Bisphosphonate",
+        "SCC_Management"
+      ],
+      "shortAnswer": "IV 0.9% normal saline hydration, calcitonin, and IV zoledronic acid",
+      "stem": "A 69-year-old man with cavitating squamous cell lung cancer presents with lethargy, nausea, and serum Ca2+ of 14.4 mg/dL (albumin 3.8 g/dL, creatinine 1.7 mg/dL). What is the immediate acute management of his severe hypercalcemia?",
+      "clue": "Severe symptomatic hypercalcemia (>14 mg/dL) requires volume restoration first, then rapid + sustained bone-resorption blockade.",
+      "choices": [
+        "Aggressive IV 0.9% normal saline hydration, followed by calcitonin and IV zoledronic acid",
+        "Immediate IV furosemide bolus without IV fluids",
+        "Oral calcium carbonate and vitamin D supplementation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Severe PTHrP-mediated hypercalcemia causes nephrogenic DI and volume depletion; treat immediately with aggressive IV 0.9% normal saline to restore GFR and calciuresis, plus calcitonin (rapid onset) and IV bisphosphonate (zoledronic acid, sustained effect).<br>Distractor exclusion: Loop diuretics without prior volume resuscitation worsen dehydration and hypercalcemia; calcium/vitamin D worsen hypercalcemia.",
+      "secondOrderClue": "Severe hypercalcemia of malignancy -> IV normal saline FIRST + calcitonin + IV zoledronic acid.",
+      "phase1Pearl": "Volume expansion restores renal Ca2+ filtration; bisphosphonates inhibit osteoclasts; calcitonin acutely blocks bone resorption.",
+      "phase2Hallmark": "Elevated Ca2+ 14.4 mg/dL with prerenal AKI (Cr 1.7 mg/dL) from hypercalcemia-induced polyuria.",
+      "phase3Secret": "Rehydrate with IV NS before any diuretic, give calcitonin + zoledronic acid, and treat underlying SCC.",
+      "dossierBullets": {
+        "p1": [
+          "Never give loop diuretics until euvolemic (volume depletion worsens Ca2+)",
+          "Calcitonin works in hours (tachyphylaxis in 48h); zoledronate works in 2–4 days"
+        ],
+        "p2": [
+          "Ca2+ 14.4 mg/dL, Cr 1.7 mg/dL, suppressed PTH",
+          "Shortened QT interval on ECG"
+        ],
+        "p3": [
+          "IV normal saline + calcitonin + zoledronic acid",
+          "Avoid thiazide diuretics (increase Ca2+ reabsorption)"
+        ]
+      }
+    },
+    {
+      "id": "RC4-04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Carcinoid, Hamartoma & Mets",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bronchial_Carcinoid",
+        "Nonsmoker_Wheezing",
+        "Chromogranin_Polyp"
+      ],
+      "shortAnswer": "Bronchial carcinoid tumor",
+      "stem": "A 36-year-old nonsmoking woman presents with 6 months of focal wheezing, recurrent right middle lobe pneumonia, and intermittent hemoptysis. Bronchoscopy reveals a smooth, cherry-red, vascular polypoid mass obstructing the right middle lobe bronchus. Biopsy shows nests of uniform round cells with salt-and-pepper chromatin that stain strongly for chromogranin A. What is the diagnosis?",
+      "clue": "Young nonsmoker + focal wheezing/hemoptysis + cherry-red endobronchial polyp + chromogranin A+.",
+      "choices": [
+        "Bronchial carcinoid tumor",
+        "Small cell lung carcinoma",
+        "Bronchial hamartoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Bronchial carcinoid tumor is a low-grade neuroendocrine malignancy unrelated to smoking that classically forms a vascular, polyp-like endobronchial mass causing wheezing, hemoptysis, or post-obstructive pneumonia, staining positive for chromogranin A.<br>Distractor exclusion: SCLC occurs in older heavy smokers with high-grade necrosis; hamartoma is a peripheral cartilaginous/fatty nodule.",
+      "secondOrderClue": "Young nonsmoker + cherry-red endobronchial polyp + chromogranin+ = Bronchial carcinoid.",
+      "phase1Pearl": "Well-differentiated neuroendocrine cells proliferate in the bronchial submucosa and can secrete serotonin.",
+      "phase2Hallmark": "Nests/trabeculae of uniform neuroendocrine cells with 'salt-and-pepper' chromatin, chromogranin A+, synaptophysin+.",
+      "phase3Secret": "Surgical resection (sleeve resection or lobectomy) offers an excellent (>90%) 5-year survival.",
+      "dossierBullets": {
+        "p1": [
+          "Unrelated to smoking; low-grade malignancy",
+          "Rarely causes carcinoid syndrome (flushing/diarrhea) via pulmonary vein drainage"
+        ],
+        "p2": [
+          "Polypoid cherry-red endobronchial mass",
+          "Chromogranin A+ nests without necrosis"
+        ],
+        "p3": [
+          "Surgical resection is curative",
+          "Avoid blind aggressive biopsy if hypervascular bleeding risk"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "IHC",
+          "name": "Chromogranin A / Synaptophysin",
+          "value": "Strongly Positive",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Urine",
+          "name": "24h Urine 5-HIAA",
+          "value": "6.2 mg/24h",
+          "ref": "2-8 mg/24h",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "RC4-04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Carcinoid, Hamartoma & Mets",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Bronchial_Hamartoma",
+        "Popcorn_Calcification",
+        "Coin_Lesion"
+      ],
+      "shortAnswer": "Bronchial (pulmonary) hamartoma",
+      "stem": "A 34-year-old asymptomatic nonsmoker has a chest X-ray for a pre-employment physical showing a well-circumscribed 2.0-cm solitary peripheral 'coin lesion' with central 'popcorn' calcifications. CT confirms intralesional fat and cartilage. What is the diagnosis?",
+      "clue": "Young asymptomatic nonsmoker + well-circumscribed coin lesion + 'popcorn' calcification + fat/cartilage.",
+      "choices": [
+        "Bronchial (pulmonary) hamartoma",
+        "Lung adenocarcinoma",
+        "Granuloma from histoplasmosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A pulmonary hamartoma is a benign tumor composed of disorganized mature lung tissue, cartilage, fat, and fibrous tissue, classically appearing as a well-circumscribed peripheral 'coin lesion' with 'popcorn' calcifications.<br>Distractor exclusion: Adenocarcinoma appears as a spiculated noncalcified nodule; Histoplasma granuloma shows concentric/central calcification without mature cartilage and fat.",
+      "secondOrderClue": "Coin lesion with 'popcorn' calcification + fat/cartilage = Pulmonary hamartoma (benign).",
+      "phase1Pearl": "Benign mesenchymal malformation of normal bronchial cartilage, adipose, and epithelial clefts.",
+      "phase2Hallmark": "Lobules of mature hyaline cartilage, mature fat, and clefts lined by benign respiratory epithelium.",
+      "phase3Secret": "Observe with no intervention if classic fat + popcorn calcification is confirmed on CT.",
+      "dossierBullets": {
+        "p1": [
+          "Benign 'coin lesions' in young patients: Hamartoma or Granuloma (TB/Histoplasma)",
+          "Popcorn calcification + macroscopic fat on CT = diagnostic"
+        ],
+        "p2": [
+          "Mature hyaline cartilage + fat on CT/histology",
+          "Sharp, smooth, non-spiculated borders"
+        ],
+        "p3": [
+          "Conservative observation if classic CT features",
+          "No surgical resection needed unless symptomatic/growing"
+        ]
+      }
+    },
+    {
+      "id": "RC4-04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Carcinoid, Hamartoma & Mets",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Lung_Metastases_Common",
+        "Cannonball_Nodules",
+        "Metastatic_Sources"
+      ],
+      "shortAnswer": "Metastatic neoplasms to the lung (breast, colon, prostate, bladder, RCC) are far more common than primary lung cancer",
+      "stem": "A 66-year-old woman with a history of colon adenocarcinoma presents with mild dyspnea. Chest X-ray reveals seven well-circumscribed, round 'cannonball' nodules of varying sizes scattered throughout both lower lung fields. Which statement accurately describes the epidemiology and mechanism of these lesions?",
+      "clue": "Compare primary vs. metastatic lung tumors.",
+      "choices": [
+        "Metastatic tumors to the lung (especially breast, colon, RCC, prostate, bladder) are more common than primary lung neoplasms",
+        "Multiple 'cannonball' nodules are pathognomonic for primary bronchioloalveolar carcinoma",
+        "Primary lung hamartomas routinely present as seven bilateral nodules"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In the lung, metastatic neoplasms (typically multiple bilateral 'cannonball' nodules from breast, colon, RCC, prostate, or bladder) are MORE common than primary lung cancers because the entire cardiac output filters through the pulmonary capillary bed.<br>Distractor exclusion: Bronchioloalveolar carcinoma mimics focal/lobar pneumonia; hamartomas are usually solitary.",
+      "secondOrderClue": "Multiple bilateral 'cannonball' lung nodules = Metastases (Breast, Colon, RCC, Prostate, Bladder) >> Primary.",
+      "phase1Pearl": "Venous/lymphatic tumor emboli arrest in the dense pulmonary capillary network (first capillary bed for systemic venous return).",
+      "phase2Hallmark": "Multiple discrete, round peripheral nodules of varying sizes.",
+      "phase3Secret": "Confirm primary site with biopsy/IHC (e.g., CDX2/CK20 for colon, PAX8 for RCC) and treat primary malignancy.",
+      "dossierBullets": {
+        "p1": [
+          "Lung receives 100% of cardiac output -> #1 filter for systemic venous metastases",
+          "Common sources: Breast, Colon, Prostate, Bladder, RCC"
+        ],
+        "p2": [
+          "Multiple bilateral 'cannonball' nodules",
+          "Peripheral/basilar distribution (highest blood flow)"
+        ],
+        "p3": [
+          "Biopsy + IHC to confirm metastatic origin",
+          "Solitary oligometastasis (e.g., colon/sarcoma) may be resected"
+        ]
+      }
+    },
+    {
+      "id": "RC4-04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Carcinoid, Hamartoma & Mets",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Coin_Lesion_Differential",
+        "Histoplasma_Granuloma",
+        "Age_Smoking_Risk"
+      ],
+      "shortAnswer": "Benign necrotizing granuloma (e.g., Histoplasma or Mycobacterium tuberculosis)",
+      "stem": "A 29-year-old lifelong nonsmoker from Ohio has an incidental 1.4-cm solitary pulmonary nodule on CXR. CT shows a smooth-bordered nodule with dense concentric 'target' calcification that has been unchanged for 3 years. What is the most likely etiology?",
+      "clue": "Young nonsmoker from the Midwest (Ohio/Mississippi River valley) + stable calcified granuloma.",
+      "choices": [
+        "Benign fungal or mycobacterial granuloma (Histoplasma capsulatum or TB)",
+        "Small cell lung carcinoma",
+        "Large cell neuroendocrine carcinoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In young nonsmokers—especially from the Ohio/Mississippi River valleys—a stable, concentrically calcified 'coin lesion' is most commonly a benign healed granuloma from Histoplasma capsulatum (or TB).<br>Distractor exclusion: SCLC and large cell carcinoma present in older smokers as rapidly growing, noncalcified, spiculated masses.",
+      "secondOrderClue": "Young nonsmoker + Midwest + stable calcified coin lesion = Healed Histoplasma (or TB) granuloma.",
+      "phase1Pearl": "Cell-mediated Th1 granulomatous containment heals with dystrophic central/concentric calcification.",
+      "phase2Hallmark": "Caseating/necrotizing granuloma with central calcification and GMS+ small intracellular yeasts (if active).",
+      "phase3Secret": "No biopsy or resection needed when a nodule is benignly calcified and stable for >=2 years.",
+      "dossierBullets": {
+        "p1": [
+          "Benign calcification patterns: diffuse, central, concentric/laminated, popcorn",
+          "Eccentric/stippled calcification or spiculation = suspicious"
+        ],
+        "p2": [
+          "Concentric/central benign calcification",
+          "Stability >=2 years on prior imaging"
+        ],
+        "p3": [
+          "Compare with prior CXR/CT first before invasive biopsy",
+          "No treatment needed for healed calcified granuloma"
+        ]
+      }
+    },
+    {
+      "id": "RC4-04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Carcinoid, Hamartoma & Mets",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Carcinoid_Syndrome_Bronchial",
+        "Chromogranin_IHC",
+        "Wheezing_Asthma_Mimic"
+      ],
+      "shortAnswer": "Obtain chest CT and bronchoscopy because focal unilateral wheezing refractory to bronchodilators suggests endobronchial obstruction",
+      "stem": "A 40-year-old nonsmoking man has been treated for 'adult-onset asthma' for 1 year with albuterol and inhaled corticosteroids without relief. Physical exam reveals localized monophonic wheezing over the left lower lung field only. Chest X-ray is normal. What is the best next step?",
+      "clue": "Localized unilateral monophonic wheezing refractory to inhalers = fixed endobronchial obstruction (e.g., carcinoid).",
+      "choices": [
+        "Chest CT and bronchoscopy to evaluate for an endobronchial mass (e.g., bronchial carcinoid)",
+        "Increase inhaled corticosteroid dose and add montelukast",
+        "Methacholine challenge test alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Localized unilateral monophonic wheezing that fails asthma therapy indicates a fixed focal airway obstruction—classic for an endobronchial carcinoid tumor (or foreign body); proceed to chest CT and bronchoscopy.<br>Distractor exclusion: Escalating asthma meds or methacholine testing misses a localized endobronchial neoplasm.",
+      "secondOrderClue": "Unilateral localized wheezing refractory to albuterol -> Chest CT + Bronchoscopy (rule out bronchial carcinoid).",
+      "phase1Pearl": "Polypoid intraluminal tumor narrows a single lobar/segmental bronchus, creating turbulent monophonic airflow.",
+      "phase2Hallmark": "Vascular polypoid mass covered by intact bronchial mucosa; chromogranin A+ nests underneath.",
+      "phase3Secret": "Perform parenchymal-sparing sleeve resection or lobectomy.",
+      "dossierBullets": {
+        "p1": [
+          "Asthma causes diffuse bilateral polyphonic wheezing; endobronchial tumor causes focal monophonic wheezing",
+          "CXR can be normal in small central endobronchial tumors"
+        ],
+        "p2": [
+          "Normal CXR despite focal monophonic wheeze",
+          "Endobronchial polyp on CT/bronchoscopy"
+        ],
+        "p3": [
+          "Chest CT + bronchoscopy",
+          "Surgical resection is curative"
+        ]
+      }
+    },
+    {
+      "id": "RC4-04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Carcinoid, Hamartoma & Mets",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Solitary_Nodule_Workup",
+        "Spiculated_Nodule",
+        "Biopsy_Indication"
+      ],
+      "shortAnswer": "PET-CT and CT-guided (or bronchoscopic) tissue biopsy",
+      "stem": "A 64-year-old smoker (35 pack-years) has an incidental 2.2-cm solitary pulmonary nodule in the right upper lobe with spiculated ('corona radiata') margins and no calcification. No prior chest imaging is available. What is the most appropriate next step?",
+      "clue": "Older smoker + >2 cm spiculated, noncalcified nodule = high malignancy probability.",
+      "choices": [
+        "PET-CT and tissue biopsy (CT-guided core or navigational bronchoscopy)",
+        "Reassure and repeat chest X-ray in 5 years",
+        "Empiric 14-day course of levofloxacin without follow-up"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A large (>2 cm), spiculated, noncalcified nodule in an older smoker carries a high probability of bronchogenic carcinoma and requires PET-CT staging and tissue biopsy (or direct surgical resection).<br>Distractor exclusion: Long-interval reassurance or antibiotics without imaging follow-up risks metastatic progression.",
+      "secondOrderClue": "Older smoker + >2 cm spiculated noncalcified nodule -> PET-CT + Biopsy/Resection.",
+      "phase1Pearl": "Desmoplastic radial retraction of surrounding lung parenchyma creates spiculated ('corona radiata') margins.",
+      "phase2Hallmark": "Spiculated margins, FDG-avidity on PET-CT, absence of benign calcification.",
+      "phase3Secret": "Obtain tissue diagnosis and stage mediastinum before definitive lobectomy/SBRT.",
+      "dossierBullets": {
+        "p1": [
+          "High-risk nodule features: age >50, smoker, >2 cm, upper lobe, spiculated, noncalcified",
+          "Always check old CXRs/CTs first if available"
+        ],
+        "p2": [
+          "2.2-cm spiculated RUL nodule without calcification",
+          "High FDG uptake on PET-CT"
+        ],
+        "p3": [
+          "PET-CT + tissue biopsy",
+          "Multidisciplinary tumor board for lobectomy vs. SBRT"
+        ]
+      }
+    },
+    {
+      "id": "RC4-05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Pancoast & SVC Syndrome",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Pancoast_Tumor",
+        "Horner_Syndrome",
+        "Brachial_Plexus"
+      ],
+      "shortAnswer": "Pancoast (superior sulcus) tumor compressing the stellate ganglion and C8–T1 brachial plexus",
+      "stem": "A 62-year-old male smoker presents with 3 months of severe right shoulder pain radiating down the ulnar aspect of his arm, atrophy of the intrinsic muscles of his right hand, and right-sided ptosis, miosis, and facial anhidrosis. Chest X-ray shows a soft-tissue mass in the right lung apex with 1st-rib destruction. What is the diagnosis?",
+      "clue": "Apical lung mass + Horner syndrome (ptosis, miosis, anhidrosis) + C8–T1 ulnar arm/hand weakness.",
+      "choices": [
+        "Pancoast (superior sulcus) tumor",
+        "Middle-lobe bronchial carcinoid",
+        "Anterior mediastinal thymoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A Pancoast (superior sulcus) tumor—most commonly NSCLC (SCC or adenocarcinoma)—arises in the lung apex and invades the stellate (inferior cervical) sympathetic ganglion (Horner syndrome) and C8–T1 lower trunk of the brachial plexus (ulnar pain, intrinsic hand atrophy).<br>Distractor exclusion: Bronchial carcinoid and thymoma do not invade the superior sulcus, 1st rib, or stellate ganglion.",
+      "secondOrderClue": "Lung apex mass + Horner syndrome + C8–T1 hand weakness = Pancoast tumor.",
+      "phase1Pearl": "Direct superior sulcus invasion compresses C8–T1 nerve roots, subclavian vessels, and sympathetic chain.",
+      "phase2Hallmark": "Apical NSCLC invading 1st rib, brachial plexus, and stellate ganglion.",
+      "phase3Secret": "Obtain tissue biopsy and MRI brachial plexus/spine; treat resectable disease with neoadjuvant chemoradiation + surgery.",
+      "dossierBullets": {
+        "p1": [
+          "Horner triad: Ptosis (superior tarsal/Müller muscle), Miosis (iris dilator), Anhidrosis",
+          "C8-T1 lower trunk = Klumpke-like intrinsic hand atrophy"
+        ],
+        "p2": [
+          "Apical mass + 1st-rib erosion on CXR/CT",
+          "Ipsilateral ptosis, miosis, anhidrosis"
+        ],
+        "p3": [
+          "MRI thoracic inlet/brachial plexus for surgical planning",
+          "Neoadjuvant chemoradiation -> en bloc resection"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Bone",
+          "name": "Alkaline Phosphatase",
+          "value": "195 U/L",
+          "ref": "30-120 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Electrolytes",
+          "name": "Serum Calcium",
+          "value": "11.4 mg/dL",
+          "ref": "8.5-10.5 mg/dL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC4-05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Pancoast & SVC Syndrome",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Phrenic_Nerve_Tumor",
+        "Elevated_Hemidiaphragm",
+        "Hilum_Anatomy"
+      ],
+      "shortAnswer": "Phrenic nerve (C3–C5) coursing anterior to the lung hilum",
+      "stem": "A 59-year-old woman with a right-sided lung adenocarcinoma invading the mediastinal pleura anterior to the lung hilum develops dyspnea when lying flat. Chest X-ray shows an elevated right hemidiaphragm, and sniff test confirms paradoxical upward movement of the right hemidiaphragm. Which nerve is compressed?",
+      "clue": "Recall which nerve courses ANTERIOR to the lung hilum (vs. vagus posterior to hilum).",
+      "choices": [
+        "Right phrenic nerve (C3–C5)",
+        "Right vagus nerve (CN X)",
+        "Right recurrent laryngeal nerve"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The phrenic nerve (C3–C5) descends along the pericardium ANTERIOR to the root (hilum) of the lung to innervate the diaphragm; tumor invasion causes hemidiaphragm paralysis and paradoxical upward motion on sniff test.<br>Distractor exclusion: The vagus nerve courses POSTERIOR to the lung hilum; the RLN innervates the larynx (hoarseness).",
+      "secondOrderClue": "Anterior to lung hilum + elevated hemidiaphragm (paradoxical sniff test) = Phrenic nerve (C3–C5).",
+      "phase1Pearl": "Loss of phrenic motor output paralyzes the ipsilateral hemidiaphragm, which is pushed upward by abdominal viscera during inspiration.",
+      "phase2Hallmark": "Elevated hemidiaphragm on CXR with paradoxical upward shift on fluoroscopic sniff test.",
+      "phase3Secret": "Perform fluoroscopic sniff test and contrast CT chest; diaphragmatic paralysis generally indicates T4/locally advanced tumor.",
+      "dossierBullets": {
+        "p1": [
+          "Phrenic nerve = anterior to hilum; Vagus nerve = posterior to hilum",
+          "C3, 4, 5 keeps the diaphragm alive"
+        ],
+        "p2": [
+          "Elevated right hemidiaphragm on CXR",
+          "Orthopnea (worse supine due to abdominal contents pushing up)"
+        ],
+        "p3": [
+          "Fluoroscopic sniff test confirms diaphragmatic paralysis",
+          "Stage as locally advanced tumor"
+        ]
+      }
+    },
+    {
+      "id": "RC4-05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Pancoast & SVC Syndrome",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Horner_Pathway",
+        "Stellate_Ganglion",
+        "Sympathetic_Chain"
+      ],
+      "shortAnswer": "Interruption of second-order preganglionic/stellate sympathetic fibers ascending to the superior cervical ganglion",
+      "stem": "A 64-year-old man with a left Pancoast tumor has ipsilateral miosis (2 mm vs. 4 mm), mild upper eyelid ptosis, and loss of sweating over the left forehead. How does the apical lung mass produce this triad?",
+      "clue": "Trace the 3-neuron sympathetic pathway to the eye and face.",
+      "choices": [
+        "Compression of the stellate ganglion / upper sympathetic chain blocks sympathetic innervation to the iris dilator, Müller muscle, and facial sweat glands",
+        "Compression of the oculomotor nerve (CN III) paralyzes the levator palpebrae and pupillary sphincter",
+        "Compression of the optic nerve (CN II) blocks the afferent pupillary reflex"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: An apical Pancoast tumor compresses the stellate ganglion / thoracic sympathetic chain (second-order neurons), interrupting sympathetic tone to the pupillary dilator (miosis), superior tarsal/Müller muscle (mild ptosis), and facial sweat glands (anhidrosis).<br>Distractor exclusion: CN III palsy causes severe ptosis with a dilated ('blown') pupil; CN II lesion causes vision loss/RAPD without anhidrosis.",
+      "secondOrderClue": "Pancoast Horner = sympathetic chain/stellate ganglion compression -> miosis + mild ptosis + anhidrosis.",
+      "phase1Pearl": "Unopposed parasympathetic CN III tone constricts the pupil (miosis) while loss of Müller muscle tone causes mild ptosis.",
+      "phase2Hallmark": "Apical lung carcinoma invading the posterior first rib and paravertebral sympathetic chain.",
+      "phase3Secret": "Confirm with CT/MRI and biopsy; check for brachial plexus and vertebral invasion.",
+      "dossierBullets": {
+        "p1": [
+          "CN III palsy = severe ptosis + MYDRIASIS (down-and-out)",
+          "Horner = mild ptosis + MIOSIS + ANHIDROSIS"
+        ],
+        "p2": [
+          "Apical mass invading sympathetic chain",
+          "Anisocoria greater in the dark (impaired dilation)"
+        ],
+        "p3": [
+          "MRI thoracic inlet to assess neural/vascular invasion",
+          "Neoadjuvant chemoradiation + resection if no distant mets"
+        ]
+      }
+    },
+    {
+      "id": "RC4-05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Pancoast & SVC Syndrome",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "SVC_Obstruction_Hemodynamics",
+        "Abdominojugular_Reflux",
+        "Pemberton_Sign"
+      ],
+      "shortAnswer": "External compression of the thin-walled SVC impairs venous return, causing facial plethora and negative abdominojugular reflux",
+      "stem": "A 61-year-old smoker with a right paratracheal SCLC mass has facial swelling, dilated chest-wall veins, elevated non-pulsatile JVP, and a positive Pemberton sign. On abdominal compression, his JVP fails to rise further (negative abdominojugular reflux). Why is abdominojugular reflux negative in SVC obstruction?",
+      "clue": "In SVC obstruction, the superior vena cava is disconnected from right-atrial pressure transmission.",
+      "choices": [
+        "Complete/near-complete SVC obstruction blocks transmission of right atrial pressure waves upward into the internal jugular veins",
+        "Right atrial pressure is zero because of systemic vasodilation",
+        "Hepatic veins are occluded by tumor thrombus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In SVC syndrome, compression of the thin-walled SVC creates a physical venous block between the right atrium and the neck; thus, pushing on the liver (abdominojugular reflux) raises RA/IVC pressure but cannot transmit upward to the JVP.<br>Distractor exclusion: RA pressure is not zero, and hepatic veins are not occluded (unlike Budd-Chiari).",
+      "secondOrderClue": "SVC obstruction -> Positive Pemberton sign + Negative abdominojugular reflux + non-pulsatile JVP.",
+      "phase1Pearl": "High-pressure upper-body venous blood bypasses the obstructed SVC via azygos, internal mammary, and chest-wall collaterals.",
+      "phase2Hallmark": "Contrast CT shows intraluminal thrombus or extrinsic compression of the SVC.",
+      "phase3Secret": "Obtain tissue biopsy (for SCLC vs. NSCLC vs. lymphoma) and place an endovascular SVC stent if severe.",
+      "dossierBullets": {
+        "p1": [
+          "Positive Pemberton sign = facial plethora/cyanosis when arms raised",
+          "Negative abdominojugular reflux distinguishes SVC block from RHF/tamponade"
+        ],
+        "p2": [
+          "Non-pulsatile elevated JVP",
+          "Dilated superficial thoracic collateral veins"
+        ],
+        "p3": [
+          "Biopsy before steroids if stable",
+          "Endovascular stent + chemo/XRT"
+        ]
+      }
+    },
+    {
+      "id": "RC4-05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Pancoast & SVC Syndrome",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Pancoast_Biopsy_Approach",
+        "NSCLC_Subtype",
+        "MRI_Brachial_Plexus"
+      ],
+      "shortAnswer": "CT-guided transthoracic core needle biopsy and MRI of the thoracic inlet/brachial plexus",
+      "stem": "A 65-year-old smoker has a 4-cm peripheral right apical mass invading the 1st rib with Horner syndrome and ulnar paresthesias. Bronchoscopy is non-diagnostic because the mass is far out in the lung apex. What is the best next diagnostic step?",
+      "clue": "Peripheral apical lung mass unreachable by standard bronchoscopy.",
+      "choices": [
+        "CT-guided transthoracic core needle biopsy plus MRI of the thoracic inlet/brachial plexus",
+        "Repeat sputum cytology x 3 alone",
+        "Immediate thoracotomy without preoperative staging"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Peripheral apical Pancoast tumors are usually beyond reach of standard bronchoscopy and are diagnosed via CT-guided transthoracic core needle biopsy, paired with MRI of the thoracic inlet to define brachial plexus, subclavian vessel, and vertebral invasion.<br>Distractor exclusion: Sputum cytology has low sensitivity for peripheral tumors; upfront thoracotomy without staging/neoadjuvant therapy is suboptimal.",
+      "secondOrderClue": "Peripheral apical Pancoast mass -> CT-guided needle biopsy + MRI thoracic inlet/brachial plexus.",
+      "phase1Pearl": "Histology (NSCLC vs. rare SCLC) and vascular/neural invasion determine resectability.",
+      "phase2Hallmark": "Most Pancoast tumors are NSCLC (SCC or adenocarcinoma).",
+      "phase3Secret": "Perform CT-guided biopsy, PET-CT, brain MRI, and thoracic inlet MRI -> neoadjuvant chemoradiation + resection.",
+      "dossierBullets": {
+        "p1": [
+          "Bronchoscopy = best for central masses; CT-guided biopsy = best for peripheral masses",
+          "MRI is superior to CT for brachial plexus and spinal canal invasion"
+        ],
+        "p2": [
+          "Peripheral apical mass eroding 1st rib",
+          "MRI delineates C8–T1 roots and subclavian artery"
+        ],
+        "p3": [
+          "CT-guided core biopsy + MRI thoracic inlet",
+          "Neoadjuvant chemoradiation before en bloc resection"
+        ]
+      }
+    },
+    {
+      "id": "RC4-05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Pancoast & SVC Syndrome",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "SVC_Emergency_Stent",
+        "Airway_Stridor",
+        "Malignant_Effusion"
+      ],
+      "shortAnswer": "Emergent endovascular SVC stenting (with high-dose steroids/radiation if airway or cerebral edema)",
+      "stem": "A 60-year-old man with known metastatic NSCLC develops acute stridor, severe facial/laryngeal edema, and obtundation from rapidly progressive SVC syndrome. What is the most appropriate immediate intervention?",
+      "clue": "Life-threatening airway stridor or cerebral edema in SVC syndrome is a medical emergency.",
+      "choices": [
+        "Emergent endovascular SVC stent placement (plus airway protection and urgent radiation/steroids)",
+        "Outpatient referral for elective chemotherapy in 3 weeks",
+        "Immediate IV furosemide bolus alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: When SVC syndrome causes life-threatening laryngeal/airway edema (stridor) or cerebral edema (obtundation), emergent endovascular SVC stenting provides the fastest relief of venous obstruction, alongside airway management and urgent radiation/steroids.<br>Distractor exclusion: Waiting weeks for outpatient chemo is fatal; furosemide does not relieve mechanical SVC compression.",
+      "secondOrderClue": "SVC syndrome with stridor/obtundation -> Emergent endovascular SVC stent + airway protection.",
+      "phase1Pearl": "Restoring luminal patency with a self-expanding stent drops upper-body venous pressure within hours.",
+      "phase2Hallmark": "Severe SVC narrowing with laryngeal/cerebral venous congestion.",
+      "phase3Secret": "Protect airway, place emergent SVC stent, and initiate tumor-directed radiation/chemo.",
+      "dossierBullets": {
+        "p1": [
+          "Stable SVC -> biopsy first; Stridor/obtundation -> emergent stent + airway first",
+          "Avoid central lines in upper extremities (use femoral access if needed)"
+        ],
+        "p2": [
+          "Acute stridor and obtundation (cerebral/laryngeal edema)",
+          "Critical SVC compression on CT"
+        ],
+        "p3": [
+          "Emergent endovascular SVC stenting",
+          "Elevate head of bed and protect airway"
+        ]
+      }
+    },
+    {
+      "id": "RC4-06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Mesothelioma & Carcinogens",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Malignant_Mesothelioma",
+        "Asbestos_Shipyard",
+        "Calretinin_WT1"
+      ],
+      "shortAnswer": "Malignant mesothelioma",
+      "stem": "A 72-year-old retired shipyard pipefitter who worked with insulation for 30 years presents with progressive dyspnea, dull right-sided chest pain, and recurrent hemorrhagic pleural effusions. Chest CT shows nodular, circumferential pleural thickening encasing the entire right lung. Pleural biopsy stains positive for calretinin and WT1, and negative for CEA and TTF-1. What is the diagnosis?",
+      "clue": "Shipyard/asbestos worker + pleural encasement + calretinin+/WT1+ (CEA-/TTF-1-).",
+      "choices": [
+        "Malignant mesothelioma",
+        "Lung adenocarcinoma",
+        "Tuberculous pleurisy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Malignant mesothelioma is a neoplasm of pleural mesothelial cells strongly linked to occupational asbestos exposure, presenting decades later with recurrent pleural effusions, lung encasement, and calretinin+/WT1+ (CEA-/TTF-1-) IHC.<br>Distractor exclusion: Lung adenocarcinoma is TTF-1+/CEA+; TB pleurisy shows caseating granulomas.",
+      "secondOrderClue": "Asbestos worker + pleural encasement + calretinin+/WT1+ = Malignant mesothelioma.",
+      "phase1Pearl": "Inhaled amphibole asbestos fibers migrate to the visceral/parietal pleura, causing chronic ROS-mediated mesothelial DNA damage.",
+      "phase2Hallmark": "Biphasic (epithelioid + sarcomatoid) cells, psammoma bodies, calretinin+/WT1+, and long slender microvilli on EM.",
+      "phase3Secret": "Manage with pemetrexed + cisplatin chemotherapy (and pleurectomy/decortication in select early cases); prognosis is poor.",
+      "dossierBullets": {
+        "p1": [
+          "Asbestos causes bronchogenic CA > mesothelioma",
+          "Smoking multiplies bronchogenic CA risk, NOT mesothelioma risk"
+        ],
+        "p2": [
+          "Calretinin+, WT1+, Cytokeratin 5/6+ (CEA-, TTF-1-)",
+          "Long slender microvilli on electron microscopy"
+        ],
+        "p3": [
+          "Pemetrexed + cisplatin (or nivolumab + ipilimumab)",
+          "Pleurodesis/indwelling catheter for recurrent effusions"
+        ]
+      }
+    },
+    {
+      "id": "RC4-06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Mesothelioma & Carcinogens",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Asbestos_Plaques_Ferruginous",
+        "Lower_Lobe_Asbestos",
+        "Electron_Microscopy"
+      ],
+      "shortAnswer": "Long, slender, bushy microvilli on EM and ivory-white calcified pleural plaques",
+      "stem": "A pleural biopsy from an asbestos-exposed insulator with a thick pleural rind is evaluated by electron microscopy to distinguish mesothelioma from peripheral adenocarcinoma. Which ultrastructural and gross pleural features characterize asbestos-related mesothelioma?",
+      "clue": "Contrast mesothelioma microvilli vs. adenocarcinoma microvilli on EM.",
+      "choices": [
+        "Long, slender microvilli on EM with calretinin+ IHC and ivory-white calcified parietal pleural plaques",
+        "Short, stubby microvilli on EM with mucin+ and TTF-1+ IHC",
+        "Birbeck granules ('tennis rackets') on EM with CD1a+ IHC"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Malignant mesothelioma features long, slender, branching microvilli on electron microscopy, calretinin+/WT1+ IHC, and arises in a background of ivory-white calcified parietal pleural plaques and golden-brown ferruginous (asbestos) bodies.<br>Distractor exclusion: Short stubby microvilli + mucin/TTF-1 = adenocarcinoma; Birbeck granules = Langerhans cell histiocytosis.",
+      "secondOrderClue": "Mesothelioma = long slender microvilli (EM) + calretinin+ + pleural plaques + ferruginous bodies.",
+      "phase1Pearl": "Mesothelial cells retain elongated apical microvilli unlike glandular adenocarcinoma.",
+      "phase2Hallmark": "Golden-brown beaded iron-coated asbestos fibers (ferruginous bodies) in lower lobes.",
+      "phase3Secret": "Use IHC panel (calretinin+, WT1+ vs. TTF-1+, CEA+) alongside EM if needed.",
+      "dossierBullets": {
+        "p1": [
+          "Asbestos affects LOWER lobes (unlike silicosis/CWP in upper lobes)",
+          "Pleural plaques are benign markers of exposure (not premalignant themselves)"
+        ],
+        "p2": [
+          "Long slender microvilli on EM",
+          "Ivory-white calcified pleural plaques on diaphragm/parietal pleura"
+        ],
+        "p3": [
+          "IHC panel confirms mesothelioma vs. adenocarcinoma",
+          "Prussian blue stain highlights iron-coated ferruginous bodies"
+        ]
+      }
+    },
+    {
+      "id": "RC4-06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Mesothelioma & Carcinogens",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Radon_Lung_Cancer",
+        "Second_Leading_Cause",
+        "Basement_Uranium"
+      ],
+      "shortAnswer": "Radon gas (radioactive decay product of uranium accumulating in basements)",
+      "stem": "A 64-year-old lifelong nonsmoker who has lived for 35 years in a home with an unventilated basement built over granite bedrock is diagnosed with lung carcinoma. Which environmental carcinogen is the second leading cause of lung cancer overall (and #1 in nonsmokers)?",
+      "clue": "Radioactive gas from uranium decay in soil that accumulates in basements.",
+      "choices": [
+        "Radon gas",
+        "Asbestos fibers",
+        "Vinyl chloride"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Radon—a colorless, odorless radioactive gas formed by uranium decay in soil/rock that accumulates in basements—is the 2nd leading cause of lung cancer overall after cigarette smoke (and #1 in nonsmokers).<br>Distractor exclusion: Asbestos is an occupational roofing/shipyard exposure; vinyl chloride causes hepatic angiosarcoma.",
+      "secondOrderClue": "#1 cause of lung cancer = Smoking; #2 overall (#1 in nonsmokers) = Radon (basements/uranium decay).",
+      "phase1Pearl": "Inhaled radon α-particles emit ionizing radiation directly onto bronchial epithelial DNA, causing double-strand breaks.",
+      "phase2Hallmark": "Bronchogenic carcinoma (small cell or adenocarcinoma) in a nonsmoker.",
+      "phase3Secret": "Test homes for radon and install sub-slab depressurization/ventilation if elevated.",
+      "dossierBullets": {
+        "p1": [
+          "Radon = #2 cause of lung cancer overall; #1 in nonsmokers",
+          "Uranium miners have high risk due to radon"
+        ],
+        "p2": [
+          "Ionizing α-particle DNA double-strand breaks",
+          "Accumulates in enclosed basements"
+        ],
+        "p3": [
+          "Home radon mitigation lowers indoor levels",
+          "Smoking + radon acts synergistically"
+        ]
+      }
+    },
+    {
+      "id": "RC4-06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Mesothelioma & Carcinogens",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Asbestos_Bronchogenic_vs_Meso",
+        "Smoking_Synergy",
+        "Occupational_Lung"
+      ],
+      "shortAnswer": "Bronchogenic carcinoma is MORE common than mesothelioma in asbestos workers, and smoking multiplies risk ~50-fold",
+      "stem": "A 66-year-old former shipyard worker with a 30-pack-year smoking history asks about his cancer risk from combined asbestos and tobacco exposure. Which malignancy is he MOST likely to develop?",
+      "clue": "Does asbestos cause bronchogenic carcinoma or mesothelioma more frequently?",
+      "choices": [
+        "Bronchogenic carcinoma (more common than mesothelioma; smoking + asbestos is synergistic)",
+        "Malignant mesothelioma (more common than bronchogenic carcinoma)",
+        "Hepatic angiosarcoma"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Even in asbestos-exposed workers, bronchogenic (lung) carcinoma is MORE common than malignant mesothelioma, and cigarette smoking acts synergistically with asbestos to multiply lung cancer risk (~50–90x), whereas smoking does NOT increase mesothelioma risk.<br>Distractor exclusion: Mesothelioma is rarer than bronchogenic carcinoma; vinyl chloride/arsenic cause hepatic angiosarcoma.",
+      "secondOrderClue": "Asbestos exposure -> Bronchogenic carcinoma > Mesothelioma; Smoking multiplies bronchogenic CA risk (not mesothelioma).",
+      "phase1Pearl": "Asbestos fibers act as a tumor promoter alongside tobacco polycyclic aromatic hydrocarbons.",
+      "phase2Hallmark": "Lower-lobe interstitial fibrosis (asbestosis) + ferruginous bodies + bronchogenic carcinoma.",
+      "phase3Secret": "Counsel aggressively on smoking cessation and enroll in annual LDCT screening.",
+      "dossierBullets": {
+        "p1": [
+          "Asbestos -> Bronchogenic CA > Mesothelioma",
+          "Other occupational lung carcinogens: arsenic, nickel, chromium, beryllium, silica"
+        ],
+        "p2": [
+          "Ferruginous (asbestos) bodies in lung parenchyma",
+          "Lower-lobe predominance of asbestosis"
+        ],
+        "p3": [
+          "Smoking cessation + annual LDCT screening",
+          "Monitor for new pleural effusions"
+        ]
+      }
+    },
+    {
+      "id": "RC4-06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Mesothelioma & Carcinogens",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Mesothelioma_Effusion_Labs",
+        "Exudate_Pleural",
+        "Thoracentesis_Biopsy"
+      ],
+      "shortAnswer": "Exudative, often hemorrhagic pleural effusion with low pleural glucose/pH and negative routine cytology (requires pleural biopsy)",
+      "stem": "A 70-year-old former roofer presents with a large right pleural effusion. Thoracentesis yields bloody fluid with pleural LDH 520 U/L (serum LDH 210), pleural protein 4.6 g/dL (serum 6.4), and pH 7.18. Routine fluid cytology is inconclusive. What is the next best step to diagnose mesothelioma?",
+      "clue": "Fluid cytology alone has low sensitivity (~25–30%) for mesothelioma.",
+      "choices": [
+        "Thoracoscopic (VATS) pleural biopsy for histologic architecture and IHC",
+        "Repeat therapeutic thoracentesis only without tissue biopsy",
+        "Start empiric RIPE therapy for tuberculosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Routine pleural fluid cytology has low sensitivity for mesothelioma and often cannot distinguish reactive mesothelial cells from malignancy; video-assisted thoracoscopic (VATS) pleural biopsy is required to demonstrate stromal invasion and calretinin+/WT1+ IHC.<br>Distractor exclusion: Repeat fluid cytology alone is unreliable; empiric RIPE without AFB/biopsy delays cancer care.",
+      "secondOrderClue": "Suspected mesothelioma with inconclusive fluid cytology -> VATS pleural biopsy.",
+      "phase1Pearl": "Demonstrating tumor invasion into subpleural adipose tissue/chest wall distinguishes malignant mesothelioma from reactive mesothelial hyperplasia.",
+      "phase2Hallmark": "Exudative bloody effusion (Light criteria: LDH ratio >0.6, protein ratio >0.5); low pH/glucose.",
+      "phase3Secret": "Perform VATS pleural biopsy (and talc pleurodesis during VATS if symptomatic recurrent effusion).",
+      "dossierBullets": {
+        "p1": [
+          "Light criteria exudate: pleural/serum protein >0.5, LDH >0.6, or LDH >2/3 ULN",
+          "VATS biopsy confirms stromal invasion"
+        ],
+        "p2": [
+          "Pleural/serum LDH ratio 2.48, protein ratio 0.72 (exudate)",
+          "Pleural pH 7.18"
+        ],
+        "p3": [
+          "VATS pleural biopsy for definitive diagnosis",
+          "Talc pleurodesis or indwelling pleural catheter for symptom relief"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Pleural Fluid",
+          "name": "Pleural / Serum LDH",
+          "value": "520 / 210 U/L (2.48)",
+          "ref": "Ratio <0.6",
+          "status": "high"
+        },
+        {
+          "category": "Pleural Fluid",
+          "name": "Pleural pH",
+          "value": "7.18",
+          "ref": "7.60-7.64",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "RC4-06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Mesothelioma & Carcinogens",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Silica_Nickel_Chromium",
+        "Occupational_Lung_CA",
+        "Asbestos_Surveillance"
+      ],
+      "shortAnswer": "Silica, nickel, chromium, beryllium, and arsenic",
+      "stem": "A 59-year-old nonsmoking sandblaster and metal smelter who has chronic upper-lobe nodular fibrosis and 'eggshell' hilar lymph node calcifications develops a new enlarging cavitary lung mass. Which occupational exposures increase the risk of bronchogenic carcinoma?",
+      "clue": "Sandblasting (silica) + metal smelting (arsenic, nickel, chromium).",
+      "choices": [
+        "Silica, nickel, chromium, beryllium, and arsenic",
+        "Talc powder without asbestos and pure carbon dust alone",
+        "Lead-based paint only"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Occupational exposure to silica (sandblasting/mining, eggshell calcifications), nickel, chromium, beryllium, and arsenic (smelting/herbicides) significantly increases the risk of bronchogenic lung carcinoma.<br>Distractor exclusion: Pure coal/carbon dust causes CWP without strong carcinogenic risk; lead does not cause lung cancer.",
+      "secondOrderClue": "Occupational lung carcinogens: Asbestos, Radon, Silica, Nickel, Chromium, Beryllium, Arsenic.",
+      "phase1Pearl": "Chronic crystalline silica and heavy metals generate persistent macrophage ROS and impair DNA repair.",
+      "phase2Hallmark": "Birefringent silica particles, upper-lobe fibrotic nodules, and 'eggshell' hilar node calcifications.",
+      "phase3Secret": "Biopsy any new or enlarging mass in silicosis patients (distinguish lung cancer from progressive massive fibrosis and TB).",
+      "dossierBullets": {
+        "p1": [
+          "Silicosis also increases TB risk (impairs macrophage phagolysosome)",
+          "Eggshell hilar calcifications = silicosis/sarcoidosis"
+        ],
+        "p2": [
+          "Upper-lobe nodules + eggshell hilar calcifications",
+          "Enlarging spiculated/cavitary mass on CT"
+        ],
+        "p3": [
+          "CT-guided/bronchoscopic biopsy to rule out lung cancer and TB",
+          "Monitor for progressive massive fibrosis"
+        ]
+      }
+    },
+    {
+      "id": "RC4-07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Head, Neck & Laryngeal CA",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Laryngeal_SCC",
+        "Hoarseness_Laryngoscopy",
+        "Tobacco_Alcohol_Synergy"
+      ],
+      "shortAnswer": "Laryngeal squamous cell carcinoma; perform direct laryngoscopy with biopsy",
+      "stem": "A 63-year-old man with a 40-pack-year smoking history and heavy daily alcohol use presents with 6 weeks of progressive hoarseness and otalgia. He denies fever or URI symptoms. What is the most likely diagnosis and mandatory diagnostic procedure?",
+      "clue": "Smoker + drinker + persistent hoarseness >2–4 weeks.",
+      "choices": [
+        "Laryngeal squamous cell carcinoma; perform direct laryngoscopy with biopsy",
+        "Acute viral laryngitis; prescribe voice rest and repeat visit in 3 months",
+        "Gastroesophageal reflux; prescribe omeprazole for 12 weeks"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Persistent hoarseness (>2–4 weeks) in a smoker/drinker is laryngeal squamous cell carcinoma until proven otherwise and mandates prompt laryngoscopy with biopsy.<br>Distractor exclusion: Delaying laryngoscopy for voice rest or empiric PPI misses curable early glottic cancer.",
+      "secondOrderClue": "Smoker/drinker + hoarseness >2–4 weeks = Laryngeal SCC -> Laryngoscopy with biopsy.",
+      "phase1Pearl": "Tobacco and alcohol act synergistically (alcohol dissolves tobacco carcinogens and induces CYP2E1) across upper aerodigestive mucosa.",
+      "phase2Hallmark": "Keratinizing squamous cell carcinoma on true vocal cord (glottis) or supraglottis.",
+      "phase3Secret": "Perform laryngoscopy + biopsy; early glottic SCC has high cure rate with radiation or laser excision.",
+      "dossierBullets": {
+        "p1": [
+          "Glottic (true vocal cord) tumors present early with hoarseness and rarely metastasize early (sparse lymphatics)",
+          "Supraglottic tumors present late with dysphagia/otalgia/neck nodes"
+        ],
+        "p2": [
+          "Hoarseness >2–4 weeks in heavy smoker/drinker",
+          "Keratin pearls and p40+ SCC on biopsy"
+        ],
+        "p3": [
+          "Direct laryngoscopy + biopsy",
+          "Check for synchronous esophageal/lung SCC ('field cancerization')"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "12.1 g/dL",
+          "ref": "13.5-17.5 g/dL",
+          "status": "low"
+        },
+        {
+          "category": "IHC",
+          "name": "p40 / Keratin",
+          "value": "Strongly Positive",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC4-07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Head, Neck & Laryngeal CA",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Nasopharyngeal_EBV",
+        "Unilateral_Otitis",
+        "Lymphoepithelioma"
+      ],
+      "shortAnswer": "Nasopharyngeal carcinoma (EBV-associated)",
+      "stem": "A 48-year-old man from southern China presents with a painless, firm posterior cervical lymph node, recurrent epistaxis, and persistent right-sided conductive hearing loss with a unilateral middle ear effusion. Biopsy of the fossa of Rosenmüller shows undifferentiated malignant epithelial cells admixed with abundant mature lymphocytes. What is the diagnosis?",
+      "clue": "Southern Chinese heritage + painless cervical node + unilateral serous otitis media + EBV.",
+      "choices": [
+        "Nasopharyngeal carcinoma (EBV-associated)",
+        "HPV-16 oropharyngeal carcinoma",
+        "Pleomorphic adenoma of the parotid"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Nasopharyngeal carcinoma is strongly associated with EBV (and preserved/salted fish nitrosamines in southern China), presenting with painless cervical adenopathy, epistaxis, and unilateral serous otitis media (Eustachian tube obstruction); histology shows undifferentiated 'lymphoepithelioma'.<br>Distractor exclusion: HPV-16 affects the tonsil/base of tongue; pleomorphic adenoma is a benign salivary gland tumor.",
+      "secondOrderClue": "Unilateral serous otitis media in adult + cervical node + EBV = Nasopharyngeal carcinoma.",
+      "phase1Pearl": "EBV LMP-1 activates NF-κB in nasopharyngeal epithelium, driving undifferentiated carcinoma.",
+      "phase2Hallmark": "Sheets of undifferentiated syncytial epithelial cells with prominent nucleoli intimately admixed with reactive lymphocytes.",
+      "phase3Secret": "Treat with definitive radiotherapy +/- cisplatin chemotherapy (highly radiosensitive; surgery rarely primary due to anatomy).",
+      "dossierBullets": {
+        "p1": [
+          "Adult with unilateral serous otitis media -> examine nasopharynx!",
+          "EBV-associated: Nasopharyngeal CA, Burkitt, Hodgkin, PCNSL"
+        ],
+        "p2": [
+          "Fossa of Rosenmüller mass blocking Eustachian tube",
+          "EBER+ (EBV-encoded RNA) undifferentiated carcinoma"
+        ],
+        "p3": [
+          "Radiation + cisplatin chemotherapy",
+          "Check plasma EBV DNA load for surveillance"
+        ]
+      }
+    },
+    {
+      "id": "RC4-07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Head, Neck & Laryngeal CA",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "HPV16_Oropharyngeal",
+        "E6_E7_p16",
+        "Tonsil_Base_Tongue"
+      ],
+      "shortAnswer": "HPV-16 E6/E7 inactivation of p53 and Rb (p16+ on IHC)",
+      "stem": "A 51-year-old nonsmoking man presents with a painless, cystic level II cervical lymph node and a small mass in the palatine tonsil. Biopsy shows nonkeratinizing basaloid squamous cell carcinoma with strong diffuse p16 positivity. Which viral mechanism drives this tumor?",
+      "clue": "Nonsmoker + tonsil/base-of-tongue SCC + diffuse p16+.",
+      "choices": [
+        "HPV-16 E6 and E7 oncoproteins degrading p53 and inactivating Rb (causing compensatory p16 overexpression)",
+        "EBV LMP-1 activating NF-κB",
+        "Chronic thermal injury from hot beverages"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HPV-16 (and 18) causes most oropharyngeal (tonsillar and base-of-tongue) SCCs in younger nonsmokers; E7 inactivates Rb (releasing E2F and causing compensatory p16 upregulation), while E6 degrades p53.<br>Distractor exclusion: EBV causes nasopharyngeal carcinoma; hot tea causes esophageal SCC.",
+      "secondOrderClue": "Oropharyngeal (tonsil/base of tongue) SCC in nonsmoker + p16+ = HPV-16 (E6->p53, E7->Rb).",
+      "phase1Pearl": "Loss of Rb removes negative feedback on CDKN2A, causing diffuse p16 overexpression (surrogate marker for HPV).",
+      "phase2Hallmark": "Nonkeratinizing basaloid SCC with strong diffuse nuclear/cytoplasmic p16 staining.",
+      "phase3Secret": "HPV-positive oropharyngeal SCC has a significantly better prognosis and treatment response than smoking-related SCC.",
+      "dossierBullets": {
+        "p1": [
+          "p16+ = surrogate marker for high-risk HPV",
+          "HPV-16/18 -> cervical, anal, penile, and oropharyngeal SCC"
+        ],
+        "p2": [
+          "Nonkeratinizing basaloid SCC",
+          "Diffuse p16 positivity on IHC"
+        ],
+        "p3": [
+          "Excellent prognosis with chemoradiation or transoral robotic surgery",
+          "Preventable with 9-valent HPV vaccine"
+        ]
+      }
+    },
+    {
+      "id": "RC4-07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Head, Neck & Laryngeal CA",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Erythroplakia_vs_Leukoplakia",
+        "Oral_Premalignant",
+        "Field_Cancerization"
+      ],
+      "shortAnswer": "Erythroplakia (velvety red plaque that cannot be scraped off) carries ~50–90% risk of dysplasia/carcinoma",
+      "stem": "A 58-year-old smoker has two oral mucosal lesions on the floor of his mouth that cannot be scraped off with a tongue depressor: a 1.5-cm white plaque and an adjacent 1.0-cm velvety bright red patch. How do these two lesions compare in malignant potential?",
+      "clue": "Compare leukoplakia vs. erythroplakia.",
+      "choices": [
+        "Erythroplakia (red velvety patch) carries a much higher risk of severe dysplasia or invasive SCC than leukoplakia",
+        "Leukoplakia is always invasive SCC, whereas erythroplakia is always benign thrush",
+        "Both lesions are caused by Candida albicans and resolve with nystatin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Both leukoplakia (white plaque) and erythroplakia (red velvety plaque) cannot be scraped off (unlike Candida thrush), but erythroplakia has a far higher rate (>50–90%) of severe dysplasia, carcinoma in situ, or invasive SCC on biopsy.<br>Distractor exclusion: Oral candidiasis scrapes off easily leaving an erythematous base; leukoplakia is often benign hyperkeratosis/acanthosis.",
+      "secondOrderClue": "Cannot scrape off: Erythroplakia (red) >>> Leukoplakia (white) for dysplasia/SCC.",
+      "phase1Pearl": "Thinning of dysplastic epithelium and increased subepithelial vascularity produce the bright red appearance of erythroplakia.",
+      "phase2Hallmark": "Full-thickness epithelial dysplasia or invasive keratinizing SCC.",
+      "phase3Secret": "Biopsy all erythroplakia and persistent leukoplakia lesions promptly and counsel on tobacco/alcohol cessation.",
+      "dossierBullets": {
+        "p1": [
+          "Oral Candida = scrapes off; Leukoplakia/Erythroplakia = does NOT scrape off",
+          "Floor of mouth/lateral tongue are high-risk oral SCC sites"
+        ],
+        "p2": [
+          "Velvety red plaque on floor of mouth",
+          "Severe dysplasia/CIS on biopsy"
+        ],
+        "p3": [
+          "Mandatory excisional/incisional biopsy",
+          "Tobacco and alcohol cessation"
+        ]
+      }
+    },
+    {
+      "id": "RC4-07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Head, Neck & Laryngeal CA",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Neck_Mass_Adult",
+        "Supraclavicular_Virchow",
+        "Adult_Workup"
+      ],
+      "shortAnswer": "CT neck with contrast and fine-needle aspiration (FNA) of the neck mass plus panendoscopy",
+      "stem": "A 57-year-old smoker presents with a firm, painless, 3-cm fixed mass in the left anterior cervical chain present for 6 weeks without fever or tenderness. What is the most appropriate initial diagnostic workup?",
+      "clue": "Painless fixed cervical node >2–4 weeks in an adult smoker = metastatic SCC until proven otherwise.",
+      "choices": [
+        "Contrast CT of the neck and FNA biopsy of the mass (plus laryngoscopy/ENT exam)",
+        "14-day course of amoxicillin-clavulanate with no imaging",
+        "Open excisional biopsy of the node in clinic prior to ENT exam"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: A persistent (>2–4 weeks), firm, painless neck mass in an adult >40 years—especially a smoker—is metastatic squamous cell carcinoma until proven otherwise; perform contrast CT neck, FNA biopsy, and complete ENT/laryngoscopic exam.<br>Distractor exclusion: Antibiotics delay diagnosis; open excisional biopsy before FNA/ENT exam risks tumor seeding and complicates neck dissection.",
+      "secondOrderClue": "Adult + painless fixed neck mass >2–4w -> CT neck + FNA + ENT exam (NEVER open excisional biopsy first!).",
+      "phase1Pearl": "Upper aerodigestive SCC metastasizes early to jugulodigastric (level II/III) cervical lymph nodes.",
+      "phase2Hallmark": "FNA cytology shows malignant squamous cells (or p16+ if HPV+ oropharyngeal primary).",
+      "phase3Secret": "Avoid empiric antibiotics or premature open excision; refer promptly to ENT.",
+      "dossierBullets": {
+        "p1": [
+          "FNA (not open excisional biopsy) is first-line for suspicious adult neck mass",
+          "Left supraclavicular (Virchow) node = GI/thoracic malignancy"
+        ],
+        "p2": [
+          "Firm, fixed, nontender cervical node >2 cm",
+          "Malignant squamous cells on FNA"
+        ],
+        "p3": [
+          "Contrast CT neck + FNA + flexible laryngoscopy",
+          "Panendoscopy to locate occult primary"
+        ]
+      }
+    },
+    {
+      "id": "RC4-07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Head, Neck & Laryngeal CA",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Synchronous_Primary",
+        "Airway_Obstruction_ENT",
+        "Laryngeal_Tx"
+      ],
+      "shortAnswer": "Evaluate for synchronous primary aerodigestive tumors (lung/esophagus) and preserve larynx with chemoradiation if advanced",
+      "stem": "A 61-year-old man with a 45-pack-year smoking history is diagnosed with stage III supraglottic laryngeal squamous cell carcinoma. In addition to treating the larynx with concurrent chemoradiation, what second-cancer principle guides his staging chest CT?",
+      "clue": "Entire upper aerodigestive tract and lungs share the same tobacco/alcohol carcinogen exposure.",
+      "choices": [
+        "Screen for synchronous primary lung or esophageal squamous cell carcinoma ('field cancerization')",
+        "Screen for synchronous renal angiomyolipoma",
+        "Prophylactic total thyroidectomy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because tobacco and alcohol expose the entire aerodigestive mucosa ('field cancerization'), ~10–15% of head-and-neck SCC patients harbor a synchronous or metachronous primary lung or esophageal cancer; staging chest CT is essential.<br>Distractor exclusion: Renal AML and thyroidectomy are unrelated to tobacco field cancerization.",
+      "secondOrderClue": "Head & neck SCC -> Screen chest CT for synchronous lung/esophageal primary ('field cancerization').",
+      "phase1Pearl": "Diffuse mucosal carcinogen exposure creates independent clonal preneoplastic fields in mouth, larynx, esophagus, and bronchi.",
+      "phase2Hallmark": "Separate primary SCC in bronchus or esophagus.",
+      "phase3Secret": "Obtain staging chest CT (and esophagoscopy if dysphagia) and counsel aggressively on smoking/alcohol cessation.",
+      "dossierBullets": {
+        "p1": [
+          "Field cancerization = synchronous/metachronous oral, laryngeal, esophageal, lung SCC",
+          "Organ-preserving chemoradiation preferred for stage III laryngeal CA"
+        ],
+        "p2": [
+          "Normal-to-elevated Ca2+ (check PTHrP if high)",
+          "Staging CT chest rules out synchronous lung primary"
+        ],
+        "p3": [
+          "Chest CT mandatory at diagnosis",
+          "Smoking cessation reduces second primary tumor risk"
+        ]
+      }
+    },
+    {
+      "id": "RC4-08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: LDCT Screening & Resp OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "LDCT_Screening",
+        "USPSTF_Criteria",
+        "Pack_Years"
+      ],
+      "shortAnswer": "Annual low-dose helical chest CT (LDCT)",
+      "stem": "A 58-year-old asymptomatic man with a 30-pack-year smoking history (currently smokes 1 pack/day) comes in for a routine physical and asks about lung cancer screening. Which screening test is recommended?",
+      "clue": "USPSTF lung cancer screening: ages 50–80, >=20 pack-years, current smoker or quit <15 years.",
+      "choices": [
+        "Annual low-dose chest CT (LDCT)",
+        "Annual chest X-ray and sputum cytology",
+        "Serum neuron-specific enolase (NSE) and CEA every year"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: USPSTF recommends annual low-dose chest CT (LDCT) for adults aged 50–80 years who have a >=20 pack-year smoking history and currently smoke or have quit within the past 15 years.<br>Distractor exclusion: Chest X-ray and sputum cytology do not reduce lung cancer mortality; serum tumor markers are never used for screening.",
+      "secondOrderClue": "Lung cancer screening = Annual LDCT (ages 50–80, >=20 pack-years, current or quit <=15y).",
+      "phase1Pearl": "LDCT detects small stage I peripheral adenocarcinomas/NSCLCs amenable to curative resection, reducing lung cancer mortality by ~20%.",
+      "phase2Hallmark": "Early noncalcified pulmonary nodule detected prior to nodal or distant spread.",
+      "phase3Secret": "Order annual LDCT and provide intensive smoking cessation counseling/pharmacotherapy (varenicline/NRT).",
+      "dossierBullets": {
+        "p1": [
+          "Never use CXR or sputum cytology for lung cancer screening",
+          "Stop screening once quit >15 years or age >80"
+        ],
+        "p2": [
+          "Asymptomatic 58yo, 30 pack-years (meets >=20 py and 50–80 age)",
+          "Normal baseline exam"
+        ],
+        "p3": [
+          "Annual low-dose chest CT",
+          "Smoking cessation is the #1 mortality reducer"
+        ]
+      }
+    },
+    {
+      "id": "RC4-08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: LDCT Screening & Resp OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Lung_Adrenal_Mets",
+        "Lung_Metastasis_Sites",
+        "SPHERE"
+      ],
+      "shortAnswer": "Adrenal glands (alongside brain, bone, and liver)",
+      "stem": "A 66-year-old smoker with a 4.5-cm right upper lobe adenocarcinoma undergoes staging PET-CT, which shows intense FDG uptake in the primary lung mass, hilar nodes, and a 3-cm left adrenal nodule. Which unique site of distant metastasis is classically targeted by primary lung carcinoma?",
+      "clue": "'Lung mets Love affective boneheads and brainiacs' (Liver, Adrenals, Bone, Brain).",
+      "choices": [
+        "Adrenal glands (as well as brain, bone, and liver)",
+        "Ovary (Krukenberg) exclusively",
+        "Spleen and thyroid exclusively"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lung carcinoma classically metastasizes to the liver, adrenals, bone (lytic pathologic fractures), and brain—with the adrenal gland being a uniquely common target of bronchogenic carcinoma.<br>Distractor exclusion: Krukenberg ovarian metastases originate from gastric/GI adenocarcinomas; splenic metastases are rare.",
+      "secondOrderClue": "Lung cancer met sites = Liver, Adrenals, Bone, Brain ('Love affective boneheads and brainiacs').",
+      "phase1Pearl": "Rich arterial blood supply and sinusoidal fenestrations in adrenal cortex, liver, bone marrow, and brain favor hematogenous arrest.",
+      "phase2Hallmark": "FDG-avid adrenal mass on PET-CT; TTF-1+ adenocarcinoma on adrenal biopsy.",
+      "phase3Secret": "Biopsy an isolated adrenal nodule (to exclude benign adrenal adenoma) before ruling out curative lung surgery.",
+      "dossierBullets": {
+        "p1": [
+          "Not all adrenal nodules in lung cancer are mets (~30-50% are benign adenomas!)",
+          "Always confirm isolated adrenal FDG uptake before denying surgery"
+        ],
+        "p2": [
+          "3-cm FDG-avid left adrenal mass",
+          "TTF-1+ metastatic lung adenocarcinoma"
+        ],
+        "p3": [
+          "Adrenal biopsy or dedicated adrenal washout CT/MRI if solitary",
+          "Brain MRI for staging neurological mets"
+        ]
+      }
+    },
+    {
+      "id": "RC4-08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: LDCT Screening & Resp OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Resp_Viscerosomatics",
+        "T1_T4_Lungs",
+        "OMT_Mapping"
+      ],
+      "shortAnswer": "T1–T4 (upper thoracic T2–T7) sympathetic viscerosomatic reflex",
+      "stem": "A 59-year-old woman who is 3 years cancer-free following curative right upper lobectomy for stage IA lung adenocarcinoma presents with mild chronic right upper thoracic tightness. On osteopathic structural exam, she has ropy paraspinal tissue texture changes. At which spinal levels do pulmonary sympathetic viscerosomatic reflexes localize?",
+      "clue": "Match lung and bronchus sympathetic viscerosomatic innervation.",
+      "choices": [
+        "T1–T4 (specifically T2–T7 upper thoracic segments)",
+        "T10–L1 (renal/gonadal)",
+        "S2–S4 (pelvic splanchnics)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The lungs and bronchi receive sympathetic innervation from T1–T4 (extending T2–T7), producing paraspinal viscerosomatic reflexes in the upper thoracic spine, while CN X (OA/AA/C2) provides parasympathetic innervation.<br>Distractor exclusion: T10–L1 innervates the kidneys/upper ureters; S2–S4 innervates pelvic viscera/hindgut.",
+      "secondOrderClue": "Lungs viscerosomatics = T1–T4 (T2–T7); Parasympathetics = CN X (OA/AA/C2); Diaphragm = C3–C5.",
+      "phase1Pearl": "Pulmonary visceral afferents synapse in T1–T4/T7 dorsal horns, creating segmental paraspinal facilitation.",
+      "phase2Hallmark": "Chronic ropy/fibrotic paraspinal changes at T2–T5.",
+      "phase3Secret": "In a confirmed tumor-free survivor, gentle rib raising and thoracic inlet release improve chest wall mechanics.",
+      "dossierBullets": {
+        "p1": [
+          "Sympathetics: T1–T4 (T2–T7); Parasympathetics: OA/AA/C2 (CN X)",
+          "Rib raising modulates sympathetic tone and improves rib excursion"
+        ],
+        "p2": [
+          "Ropy upper thoracic paraspinal tissue texture changes",
+          "Post-thoracotomy/lobectomy rib cage restriction"
+        ],
+        "p3": [
+          "Confirm cancer-free status before thoracic OMT",
+          "Gentle rib raising + doming of diaphragm"
+        ]
+      }
+    },
+    {
+      "id": "RC4-08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: LDCT Screening & Resp OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Bone_Met_OMT_Safety",
+        "Pathologic_Fracture",
+        "HVLA_Contraindication"
+      ],
+      "shortAnswer": "Pathologic fracture risk from osteolytic bone metastases (absolute contraindication to HVLA)",
+      "stem": "A 67-year-old man with metastatic squamous cell lung cancer has bone pain in his mid-thoracic spine and ribs, with CT showing osteolytic destruction of the T6 vertebral body and left 5th rib. Why is high-velocity low-amplitude (HVLA) thrusting strictly contraindicated?",
+      "clue": "Osteolytic bone metastases weaken cortical bone.",
+      "choices": [
+        "HVLA thrusting across osteolytic bone metastases risks catastrophic pathologic vertebral/rib fracture and spinal cord compression",
+        "HVLA stimulates PTHrP secretion from the lung tumor",
+        "HVLA causes immediate pneumothorax in all patients"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Osteolytic bone metastases (common in lung, breast, kidney, thyroid cancer) destroy trabecular and cortical bone; applying HVLA thrusting is an absolute contraindication due to high risk of pathologic fracture and spinal cord injury.<br>Distractor exclusion: HVLA does not stimulate PTHrP secretion.",
+      "secondOrderClue": "Bone metastases (or active lung tumor) -> HVLA is ABSOLUTELY contraindicated (pathologic fracture / cord compression).",
+      "phase1Pearl": "Tumor-activated osteoclasts erode load-bearing vertebral cortex, lowering fracture threshold.",
+      "phase2Hallmark": "Lytic ('moth-eaten') bone lesions in T6 and 5th rib; elevated alkaline phosphatase/Ca2+.",
+      "phase3Secret": "Defer HVLA and vigorous rib springing; use gentle positioning, palliative radiation, and zoledronic acid/denosumab.",
+      "dossierBullets": {
+        "p1": [
+          "Absolute HVLA contraindications: bone mets, osteoporosis (severe), RA AA instability, fracture, malignancy",
+          "New back pain in cancer -> urgent MRI spine to rule out cord compression"
+        ],
+        "p2": [
+          "Osteolytic T6 vertebral and rib lesions on CT",
+          "Elevated serum Ca2+ / Alk Phos"
+        ],
+        "p3": [
+          "Never perform HVLA over metastatic bone",
+          "Palliative XRT + bone-modifying agent (zoledronate/denosumab)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Bone",
+          "name": "Alkaline Phosphatase",
+          "value": "295 U/L",
+          "ref": "30-120 U/L",
+          "status": "high"
+        },
+        {
+          "category": "Electrolytes",
+          "name": "Serum Ca2+",
+          "value": "11.2 mg/dL",
+          "ref": "8.5-10.5 mg/dL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "RC4-08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: LDCT Screening & Resp OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Resp_Lymphatic_OMT_Safety",
+        "Active_Cancer_Pump",
+        "Post_Op_Atelectasis"
+      ],
+      "shortAnswer": "Defer thoracic/pedal lymphatic pumps in active lung cancer; use incentive spirometry and gentle comfort OMT",
+      "stem": "A 63-year-old man with active stage IIIB lung adenocarcinoma and malignant pleural effusion is admitted for dyspnea. An osteopathic student suggests performing a vigorous thoracic lymphatic pump to clear pulmonary fluid. What is the safest management decision?",
+      "clue": "Active intrathoracic malignancy + malignant pleural effusion.",
+      "choices": [
+        "Defer thoracic lymphatic pumps due to active lung/pleural malignancy; manage effusion medically/with thoracentesis",
+        "Perform vigorous thoracic lymphatic pump followed by splenic pump",
+        "Perform bilateral thoracic HVLA to improve rib excursion"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Active intrathoracic malignancy and malignant pleural effusion are contraindications to thoracic lymphatic pumps and HVLA (risk of tumor hemorrhage, dissemination, and respiratory distress); manage with thoracentesis/IPC and medical therapy.<br>Distractor exclusion: Lymphatic pumps and HVLA are unsafe in active lung/pleural cancer.",
+      "secondOrderClue": "Active lung/pleural cancer -> Defer thoracic lymphatic pumps and HVLA; use thoracentesis/incentive spirometry.",
+      "phase1Pearl": "Mechanical chest compression over friable malignant pleural/parenchymal tumors risks bleeding and dissemination.",
+      "phase2Hallmark": "Exudative malignant effusion on CXR/CT.",
+      "phase3Secret": "Perform therapeutic thoracentesis (or indwelling pleural catheter) for dyspnea relief.",
+      "dossierBullets": {
+        "p1": [
+          "Active malignancy contraindicates lymphatic pumps",
+          "Use incentive spirometry and gentle OA/AA comfort care if desired"
+        ],
+        "p2": [
+          "Malignant pleural effusion on CT",
+          "Active stage IIIB adenocarcinoma"
+        ],
+        "p3": [
+          "Therapeutic thoracentesis / IPC for malignant effusion",
+          "Defer lymphatic pumps and thoracic HVLA"
+        ]
+      }
+    },
+    {
+      "id": "RC4-08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: LDCT Screening & Resp OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Brain_Met_Dexamethasone",
+        "Lung_Brain_Mets",
+        "Urgent_Steroids"
+      ],
+      "shortAnswer": "Administer IV dexamethasone immediately to reduce vasogenic cerebral edema and obtain brain MRI",
+      "stem": "A 65-year-old smoker with newly diagnosed NSCLC develops new-onset headache, focal left arm weakness, and a generalized seizure. Non-contrast head CT shows two ring-enhancing lesions at the gray-white junction with marked surrounding vasogenic edema and midline shift. What is the immediate medical intervention?",
+      "clue": "Symptomatic brain metastases with vasogenic edema and midline shift.",
+      "choices": [
+        "Administer IV dexamethasone immediately (plus levetiracetam for seizure) and obtain contrast brain MRI",
+        "Perform immediate lumbar puncture to rule out meningitis",
+        "Perform cranial HVLA / CV4 compression to reduce intracranial pressure"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Brain metastases (classically multiple at the gray-white junction from lung, breast, melanoma, RCC) with vasogenic edema and midline shift require immediate IV dexamethasone to reduce edema (plus an antiepileptic for seizure) and neurosurgical/radiation oncology evaluation.<br>Distractor exclusion: Lumbar puncture is contraindicated with mass effect/midline shift (herniation risk); cranial OMT is contraindicated in acute mass effect/↑ ICP.",
+      "secondOrderClue": "Symptomatic brain mets with edema -> Immediate IV dexamethasone + AED (NEVER LP with midline shift!).",
+      "phase1Pearl": "Disrupted tumor neovasculature lacks tight junctions, causing vasogenic edema that responds rapidly to corticosteroids.",
+      "phase2Hallmark": "Multiple well-demarcated lesions at the gray-white matter junction with surrounding edema.",
+      "phase3Secret": "Give IV dexamethasone + levetiracetam, obtain contrast MRI brain, and refer for stereotactic radiosurgery / whole-brain XRT.",
+      "dossierBullets": {
+        "p1": [
+          "Lung cancer is #1 source of brain metastases overall",
+          "Gray-white junction = classic location for hematogenous brain mets"
+        ],
+        "p2": [
+          "Multiple gray-white junction lesions with vasogenic edema",
+          "Midline shift on CT (LP contraindicated)"
+        ],
+        "p3": [
+          "Immediate IV dexamethasone + levetiracetam",
+          "Neurosurgery / radiosurgery consultation"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>
