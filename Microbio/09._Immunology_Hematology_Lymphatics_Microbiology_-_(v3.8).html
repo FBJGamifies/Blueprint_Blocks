@@ -1,0 +1,2663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>09. Immunology & Hematology Microbiology — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  "config": {
+    "title": "09. Immunology & Hematology Microbiology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-8 // Interactive XR Raid",
+    "lectureTag": "Block_09_Immuno_Heme_Micro_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Blood Parasites & Zoonoses"
+    },
+    {
+      "id": "cat_2",
+      "label": "Asplenia, PIDs & HIV CD4 Map"
+    },
+    {
+      "id": "cat_3",
+      "label": "Sepsis/DIC, Transfusion & Lymphatic OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "MALARIA (PLASMODIUM SPECIES)",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "BABESIA, EHRLICHIA & ANAPLASMA",
+      "particleColor": "#ffa502",
+      "gridRgb": "160, 105, 45",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "LEISHMANIA, PLAGUE & TULAREMIA",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 80, 120",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "ASPLENIA & ENCAPSULATED SEPSIS",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "PRIMARY IMMUNODEFICIENCY PATHOGENS",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "HIV CD4+ OPPORTUNISTIC THRESHOLDS",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "SEPSIS, DIC & TRANSFUSION MICRO",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 60",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "IMMUNE SEQUELAE & LYMPHATIC OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Malaria (P. falciparum, P. vivax/ovale, P. malariae)",
+      "badgeMeta": "CP 8.1 • Blood Protozoa",
+      "etiology": "Plasmodium spp. transmitted by female Anopheles mosquito; sporozoites -> liver -> merozoites -> RBCs.",
+      "pathogenesis": "RBC lysis releases pyrogens (cyclic fevers) + intravascular/extravascular hemolysis; P. falciparum makes iRBCs 'sticky' (PfEMP1 knobs) -> capillary occlusion -> cerebral/renal/lung failure.",
+      "hallmarks": "Thick/thin Giemsa smear: P. falciparum (headphone rings, banana/crescent gametocytes, irregular fever); P. vivax/ovale (48h tertian, Schüffner stippling, liver hypnozoites); P. malariae (72h quartan).",
+      "clinical": "Cyclic fevers, headache, hemolytic anemia, jaundice, splenomegaly, hypoglycemia; cerebral malaria in P. falciparum.",
+      "management": "Chloroquine (sensitive); atovaquone-proguanil or artemether-lumefantrine (resistant); IV artesunate (severe); ADD primaquine for P. vivax/ovale hypnozoites (CHECK G6PD FIRST!). Guild Master's Secret: Sickle cell trait (HbAS) protects against severe P. falciparum malaria."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Babesia, Ehrlichia & Anaplasma",
+      "badgeMeta": "CP 8.2 • Tick-Borne",
+      "etiology": "Babesia microti (Ixodes tick, NE/upper Midwest US); Ehrlichia chaffeensis (Amblyomma Lone Star tick); Anaplasma phagocytophilum (Ixodes tick).",
+      "pathogenesis": "Babesia infects RBCs directly -> hemolytic anemia (severe in asplenia). Ehrlichia replicates in monocytes; Anaplasma replicates in granulocytes/neutrophils.",
+      "hallmarks": "Babesia: intra-erythrocytic tetrads ('Maltese cross') on smear, PCR. Ehrlichia: morulae in MONOCYTES. Anaplasma: morulae in GRANULOCYTES/PMNs.",
+      "clinical": "Babesia: fever, hemolytic anemia, hemoglobinuria (no rash). Ehrlichia/Anaplasma: fever, headache, leukopenia, thrombocytopenia, ↑LFTs (usually no rash).",
+      "management": "Babesia: atovaquone + azithromycin (exchange transfusion if severe/high parasitemia). Ehrlichia/Anaplasma: oral doxycycline immediately. Guild Master's Secret: Ixodes tick transmits THREE pathogens: Borrelia (Lyme), Babesia (Maltese cross), and Anaplasma (PMN morulae)."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Leishmania, Yersinia pestis, Francisella & Relapsing Fever",
+      "badgeMeta": "CP 8.3 • RES & Vectors",
+      "etiology": "Leishmania donovani (sandfly); Yersinia pestis (flea/prairie dogs); Francisella tularensis (ticks/rabbits); Borrelia recurrentis (louse).",
+      "pathogenesis": "Leishmania replicates as amastigotes inside reticuloendothelial macrophages -> massive hepatosplenomegaly + pancytopenia. B. recurrentis: antigenic variation of Vmp surface proteins.",
+      "hallmarks": "Leishmania: macrophages containing amastigotes (kinetoplast). Y. pestis: bipolar 'safety-pin' staining. F. tularensis: small Gram- coccobacillus, cysteine-requiring.",
+      "clinical": "Visceral leishmaniasis (kala-azar): spiking fevers, massive HSM, pancytopenia, hyperpigmentation. Plague: painful inguinal/axillary buboes + shock. Tularemia: ulceroglandular.",
+      "management": "Visceral leishmaniasis: liposomal amphotericin B (or sodium stibogluconate). Plague/Tularemia: streptomycin or gentamicin (or doxycycline). Guild Master's Secret: Spiking fevers + massive hepatosplenomegaly + pancytopenia + macrophage amastigotes = Kala-azar (visceral leishmaniasis)."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Asplenia & Encapsulated Organism Sepsis",
+      "badgeMeta": "CP 8.4 • Spleen",
+      "etiology": "Surgical splenectomy, trauma, or autosplenectomy (sickle cell disease) -> loss of splenic opsonized-bacteria clearance.",
+      "pathogenesis": "Loss of splenic marginal zone macrophages and anti-polysaccharide IgM B cells impairs clearance of encapsulated bacteria and Babesia-infected RBCs.",
+      "hallmarks": "Peripheral smear: Howell-Jolly bodies (nuclear remnants in RBCs), target cells. Organisms: S. pneumoniae, H. influenzae b, N. meningitidis, Salmonella (SCD osteomyelitis), Capnocytophaga.",
+      "clinical": "Overwhelming post-splenectomy infection (OPSI): fulminant septic shock, DIC, and Waterhouse-Friderichsen-like collapse within hours.",
+      "management": "Vaccinate against S. pneumoniae, Hib, and N. meningitidis (MenACWY + MenB) >=2 wks before elective splenectomy (or 2 wks post-op if emergent); pediatric penicillin prophylaxis in SCD <5y. Guild Master's Secret: Howell-Jolly bodies on smear confirm functional or surgical asplenia."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Primary Immunodeficiencies & Specific Pathogen Signatures",
+      "badgeMeta": "CP 8.5 • PIDs",
+      "etiology": "BTK (XLA), Selective IgA, DiGeorge (22q11), CGD (NADPH oxidase), LAD-1 (CD18), Job (STAT3), IL-12R, C5-C9.",
+      "pathogenesis": "B-cell defects -> extracellular bacteria/enteroviruses/Giardia. T-cell -> viral/fungal/PJP. Phagocyte (CGD) -> catalase+ bugs. Complement (C5-C9) -> Neisseria.",
+      "hallmarks": "CGD: abnormal DHR/NBT test. LAD-1: delayed cord separation (>30d), ↑↑neutrophils, NO pus. Job: ↑↑IgE, eosinophils, cold abscesses, retained baby teeth.",
+      "clinical": "XLA: recurrent sinopulmonary + enteroviral infections after 6 mo. Selective IgA: Giardia + transfusion anaphylaxis. IL-12R: disseminated BCG/mycobacteria.",
+      "management": "XLA: IVIG (avoid live vaccines). CGD: TMP-SMX + itraconazole prophylaxis + IFN-γ. C5-C9: meningococcal vaccines. Guild Master's Secret: In CGD, catalase-positive organisms (S. aureus, Burkholderia, Serratia, Nocardia, Aspergillus) survive because host PMNs cannot make H2O2."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_2",
+      "entity": "HIV CD4+ Count Opportunistic Pathogen Thresholds",
+      "badgeMeta": "CP 8.6 • HIV/AIDS",
+      "etiology": "HIV-1 depletion of CD4+ Th1/Th17 lymphocytes -> predictable stepwise opportunistic infections.",
+      "pathogenesis": "Loss of CD4+ IFN-γ and IL-17 disables macrophage intracellular killing and mucosal neutrophil/barrier defense.",
+      "hallmarks": "<500: Candida thrush, EBV oral hairy leukoplakia, HHV-8 cutaneous Kaposi, TB. <200: PJP (ground-glass), Histoplasma, PML. <100: Toxoplasma, Cryptococcus, Cryptosporidium, Bartonella. <50: MAC, CMV.",
+      "clinical": "PJP: subacute hypoxia + ↑LDH. Cryptosporidium: chronic watery diarrhea (acid-fast oocysts). MAC: fever, night sweats, weight loss, diarrhea.",
+      "management": "PJP ppx: TMP-SMX at CD4 <200. Toxo ppx: TMP-SMX at CD4 <100. MAC Tx: clarithromycin/azithromycin + ethambutol (+ rifabutin). Guild Master's Secret: Oral thrush (scrapable) = Candida; Unscrapable lateral tongue plaque = EBV oral hairy leukoplakia."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Sepsis/DIC, Neutropenic Fever & Transfusion-Transmitted Infections",
+      "badgeMeta": "CP 8.7 • Blood Safety",
+      "etiology": "Gram-negative Lipid A (endotoxic shock/DIC); Pseudomonas in neutropenic fever; Platelets stored at 20-24°C (S. epidermidis/S. aureus).",
+      "pathogenesis": "Lipid A binds CD14/TLR4 on macrophages -> TNF-α/IL-1/NO vasodilation + Tissue Factor -> DIC. Room-temp platelet storage permits bacterial proliferation.",
+      "hallmarks": "DIC: ↓platelets, ↑PT/aPTT, ↑D-dimer, ↓fibrinogen, schistocytes. Transfusion sepsis: rapid fever/rigors/hypotension during platelet infusion.",
+      "clinical": "Neutropenic fever (ANC <500 + T >=38.3°C): medical emergency requiring immediate antipseudomonal β-lactam (cefepime, piperacillin-tazobactam, or meropenem).",
+      "management": "Stop transfusion immediately if bacterial contamination suspected -> culture bag + blood + broad IV abx. Neutropenic fever: immediate IV cefepime. Guild Master's Secret: Platelets carry the highest bacterial contamination risk of all blood products because they are stored at room temperature (20-24°C)."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "Post-Infectious Immune Sequelae & Lymphatic OMT",
+      "badgeMeta": "CP 8.8 • Immune & OMT",
+      "etiology": "Post-streptococcal GN (Type III), Acute Rheumatic Fever (Type II), Jarisch-Herxheimer, and osteopathic lymphatic drainage.",
+      "pathogenesis": "PSGN: circulating immune complexes deposit subepithelially and consume C3. ARF: M-protein molecular mimicry. Lymphatic OMT mobilizes lymph and enhances antibody/WBC circulation.",
+      "hallmarks": "PSGN: smoky/cola urine, RBC casts, ↓C3, subepithelial humps. ARF: Aschoff bodies, Anitschkow cells.",
+      "clinical": "PSGN presents 1-3 weeks post-pharyngitis or 3-6 weeks post-impetigo; IgA nephropathy presents 1-3 days (synpharyngitic).",
+      "management": "Always release the thoracic inlet FIRST before pedal/thoracic lymphatic pumps. Contraindications to splenic/lymphatic pumps: acute EBV splenomegaly (rupture risk), bacteremia/sepsis, disseminated malignancy. Guild Master's Secret: NEVER perform a splenic pump on a patient with infectious mononucleosis or malaria splenomegaly!"
+    }
+  ],
+  "questions": [
+    {
+      "id": "IH09-01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Malaria (Plasmodium spp.)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cerebral_Malaria",
+        "P_Falciparum",
+        "IV_Artesunate"
+      ],
+      "shortAnswer": "P. falciparum cerebral malaria; IV artesunate",
+      "stem": "A 34-year-old traveler returning from Nigeria without chemoprophylaxis presents with high irregular fevers, confusion progressing to stupor, hypoglycemia (46 mg/dL), hemoglobinuria, and jaundice. Thin blood smear shows multiple small 'headphone-shaped' ring trophozoites inside single RBCs and banana-shaped gametocytes. What is the diagnosis and immediate treatment?",
+      "clue": "Irregular fever + headphone rings + banana/crescent gametocytes + CNS/hypoglycemia = life-threatening malaria.",
+      "choices": [
+        "Severe Plasmodium falciparum (cerebral malaria); immediate IV artesunate",
+        "Plasmodium vivax; oral chloroquine alone",
+        "Babesia microti; oral doxycycline"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Severe/cerebral Plasmodium falciparum malaria presents with irregular fevers, coma/seizures, hypoglycemia, and multiorgan failure, with 'headphone-shaped' multiple ring forms per RBC and crescent/banana gametocytes on smear; immediate IV artesunate is first-line.<br>Distractor exclusion: P. vivax causes 48-hour tertian fevers with Schüffner stippling and rarely causes cerebral malaria; Babesia shows Maltese-cross tetrads without crescent gametocytes.",
+      "secondOrderClue": "Banana/crescent gametocytes + multiple headphone rings + coma/hypoglycemia = P. falciparum -> IV artesunate.",
+      "phase1Pearl": "P. falciparum induces PfEMP1 surface knobs on infected RBCs, causing cytoadherence to brain/renal/lung capillary endothelium.",
+      "phase2Hallmark": "Multiple delicate ring trophozoites ('headphone' form) per RBC and crescent/banana-shaped gametocytes.",
+      "phase3Secret": "Immediate IV artesunate (check G6PD if post-artesunate hemolysis or before primaquine); monitor glucose closely.",
+      "dossierBullets": {
+        "p1": [
+          "Vector: female Anopheles mosquito",
+          "P. falciparum causes cerebral malaria, ARDS, AKI, and blackwater fever",
+          "Hypoglycemia is common from parasite consumption + quinine/quinidine hyperinsulinemia"
+        ],
+        "p2": [
+          "Banana/crescent gametocytes",
+          "Multiple headphone ring forms per RBC",
+          "Parasitemia >5% = severe malaria"
+        ],
+        "p3": [
+          "Immediate IV artesunate",
+          "Treat hypoglycemia aggressively",
+          "Switch to oral artemether-lumefantrine once able to take PO"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "Glucose",
+          "value": "46 mg/dL",
+          "ref": "70-100 mg/dL",
+          "status": "low"
+        },
+        {
+          "category": "Blood Smear",
+          "name": "Parasitemia / Gametocytes",
+          "value": "8% / Crescent Forms",
+          "ref": "None",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Malaria (Plasmodium spp.)",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "P_Vivax_Ovale",
+        "Hypnozoites",
+        "Primaquine_G6PD"
+      ],
+      "shortAnswer": "Add primaquine after checking G6PD",
+      "stem": "A 28-year-old aid worker returning from India develops cyclic fevers every 48 hours. Blood smear shows enlarged infected RBCs containing Schüffner stippling (fine red granules). After treating the acute erythrocytic stage with chloroquine, what additional medication is required to prevent relapse, and what test is mandatory before giving it?",
+      "clue": "48-hour tertian fever + Schüffner stippling = dormant liver hypnozoites requiring radical cure—but one enzyme deficiency risks severe hemolysis.",
+      "choices": [
+        "Add primaquine to eradicate dormant liver hypnozoites AFTER checking G6PD activity",
+        "Add pyrimethamine alone without enzyme testing",
+        "Administer IV vancomycin for 14 days"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Plasmodium vivax and P. ovale (48-hour tertian fever, Schüffner stippling) form dormant liver hypnozoites that cause relapse months/years later; primaquine (or tafenoquine) is required to clear hypnozoites, and G6PD deficiency MUST be excluded first to avoid severe oxidative hemolysis.<br>Distractor exclusion: Chloroquine alone does not kill liver hypnozoites; pyrimethamine and vancomycin do not eradicate hypnozoites.",
+      "secondOrderClue": "P. vivax / P. ovale (48h tertian + Schüffner stippling) -> Chloroquine + PRIMAQUINE (check G6PD first!).",
+      "phase1Pearl": "Dormant hepatic hypnozoites reactivate weeks to months after blood-stage clearance.",
+      "phase2Hallmark": "Schüffner stippling (eosinophilic dots) in enlarged RBCs on Giemsa thin smear.",
+      "phase3Secret": "Chloroquine (or artemether-lumefantrine if resistant) + primaquine x 14 days (only if G6PD normal; avoid primaquine in pregnancy).",
+      "dossierBullets": {
+        "p1": [
+          "P. vivax & P. ovale = 48h tertian + hypnozoites + Schüffner stippling",
+          "P. malariae = 72h quartan (no hypnozoites)",
+          "P. falciparum = irregular severe (no hypnozoites)"
+        ],
+        "p2": [
+          "Schüffner stippling in RBC cytoplasm",
+          "48-hour fever spikes",
+          "Normal G6PD screen prior to primaquine"
+        ],
+        "p3": [
+          "Check G6PD before primaquine",
+          "Avoid primaquine in pregnancy (give weekly chloroquine until delivery)",
+          "Use atovaquone-proguanil or mefloquine for chloroquine-resistant travel ppx"
+        ]
+      }
+    },
+    {
+      "id": "IH09-01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Malaria (Plasmodium spp.)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "P_Falciparum_Endothelial_Adherence",
+        "PfEMP1_Knobs",
+        "Spleen_Evasion"
+      ],
+      "shortAnswer": "Infected RBCs become sticky -> endothelial sequestration",
+      "stem": "Unlike P. vivax, P. falciparum causes fatal cerebral ischemia and multiorgan failure even when peripheral parasitemia appears moderate. How do P. falciparum-infected RBCs evade splenic clearance and cause microvascular occlusion?",
+      "clue": "Intra-erythrocytic parasites lack MHC I, so they are invisible to CD8+ T cells—their main threat is splenic filtration.",
+      "choices": [
+        "Parasite proteins make infected RBCs 'sticky' so they adhere to peripheral capillary endothelium, avoiding splenic destruction while clogging microvessels",
+        "Parasites induce host IgE-mediated anaphylaxis in cerebral arterioles",
+        "Parasites lyse splenic macrophages directly using Panton-Valentine leukocidin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Because RBCs lack MHC Class I, P. falciparum is hidden from CD8+ T cells; to avoid recognition and clearance by splenic phagocytes, the parasite expresses adhesive knobs (PfEMP1) that make infected RBCs 'sticky,' adhering to capillary endothelium in brain, kidneys, and lungs—causing microvascular obstruction and tissue hypoxia.<br>Distractor exclusion: Malaria does not act via IgE anaphylaxis or PVL.",
+      "secondOrderClue": "P. falciparum avoids spleen by making iRBCs sticky -> endothelial sequestration -> cerebral/renal/lung hypoxia.",
+      "phase1Pearl": "Cytoadherence (sequestration) in deep capillary beds removes mature schizonts from splenic passage while occluding vital microcirculation.",
+      "phase2Hallmark": "Peripheral smear may show only ring forms (mature trophozoites/schizonts sequester in deep capillaries); cerebral microhemorrhages.",
+      "phase3Secret": "IV artesunate rapidly clears circulating and sequestered ring stages.",
+      "dossierBullets": {
+        "p1": [
+          "RBCs lack MHC I -> no CD8+ T-cell killing",
+          "Splenic phagocytes normally clear opsonized iRBCs",
+          "Stickiness -> cerebral malaria, AKI, pulmonary edema"
+        ],
+        "p2": [
+          "Sequestered iRBCs packing cerebral capillaries on autopsy",
+          "Ring forms only on peripheral smear",
+          "Elevated lactate and hypoglycemia"
+        ],
+        "p3": [
+          "Immediate IV artesunate",
+          "Avoid routine corticosteroids in cerebral malaria (harmful)",
+          "Monitor for seizures and pulmonary edema"
+        ]
+      }
+    },
+    {
+      "id": "IH09-01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Malaria (Plasmodium spp.)",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Sickle_Cell_Trait_Malaria",
+        "Balanced_Polymorphism",
+        "HbAS_Protection"
+      ],
+      "shortAnswer": "Sickle cell trait (HbAS) confers resistance to severe malaria",
+      "stem": "Why does the sickle cell β-globin mutation (Glu6Val) remain at high allele frequency in sub-Saharan Africa despite the severe morbidity of homozygous sickle cell disease?",
+      "clue": "Consider heterozygote advantage against an endemic intra-erythrocytic protozoan.",
+      "choices": [
+        "Heterozygotes (sickle cell trait, HbAS) are resistant to severe Plasmodium falciparum malaria due to premature sickling and splenic clearance of parasitized RBCs",
+        "Heterozygotes produce higher levels of IgE that neutralize Anopheles mosquito saliva",
+        "Homozygotes (HbSS) have intact splenic function that clears merozoites faster"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sickle cell trait (HbAS heterozygote advantage / balanced polymorphism) confers strong protection against severe P. falciparum malaria because parasitized HbAS RBCs sickle prematurely under low O2/acidic stress, leading to rapid splenic macrophage clearance and impaired parasite growth.<br>Distractor exclusion: HbAS does not neutralize mosquito saliva via IgE; HbSS homozygotes undergo autosplenectomy and have high mortality.",
+      "secondOrderClue": "HbAS (sickle cell trait) = balanced polymorphism protecting against severe P. falciparum malaria.",
+      "phase1Pearl": "Also G6PD deficiency, α/β-thalassemia trait, and Duffy-antigen negativity (protects against P. vivax) are malaria-selected traits.",
+      "phase2Hallmark": "Normal HbA > HbS on hemoglobin electrophoresis in HbAS; sickling test positive under hypoxia.",
+      "phase3Secret": "Malaria chemoprophylaxis is still recommended for travelers with sickle cell trait, and HbSS patients need urgent evaluation for any fever.",
+      "dossierBullets": {
+        "p1": [
+          "Balanced polymorphism (heterozygote advantage)",
+          "Duffy antigen (Fy a-b-) absence prevents P. vivax RBC entry",
+          "HbSS patients are at extreme risk of severe malaria due to autosplenectomy"
+        ],
+        "p2": [
+          "HbAS electrophoresis: ~60% HbA, ~40% HbS",
+          "Normal baseline CBC in sickle cell trait",
+          "Renal papillary necrosis / isosthenuria can occur in HbAS"
+        ],
+        "p3": [
+          "Travelers with HbAS still take malaria prophylaxis",
+          "HbSS patients need prompt antimalarial + pneumococcal protection",
+          "Screen newborns for HbSS"
+        ]
+      }
+    },
+    {
+      "id": "IH09-01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Malaria (Plasmodium spp.)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Malaria_Fever_Cycles",
+        "P_Malariae_Quartan",
+        "Blood_Smear_Dx"
+      ],
+      "shortAnswer": "Plasmodium malariae (72-hr quartan fever cycle)",
+      "stem": "A 40-year-old man who returned from West Africa 2 months ago presents with predictable fever spikes occurring every 72 hours (day 1, day 4, day 7). Thick and thin Giemsa blood smears show band-form trophozoites and 'rosette' schizonts inside normal-sized RBCs. Which species is responsible?",
+      "clue": "Match the 72-hour quartan fever cycle to the synchronous RBC schizont rupture schedule.",
+      "choices": [
+        "Plasmodium malariae",
+        "Plasmodium vivax",
+        "Plasmodium falciparum"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Plasmodium malariae has a 72-hour intra-erythrocytic cycle ('quartan' fever), forming band-shaped trophozoites and daisy-head/rosette schizonts in normal-sized RBCs without liver hypnozoites.<br>Distractor exclusion: P. vivax/ovale have 48-hour (tertian) cycles; P. falciparum has irregular/continuous fevers.",
+      "secondOrderClue": "72-hr quartan fever = P. malariae; 48-hr tertian = P. vivax/ovale; Irregular = P. falciparum.",
+      "phase1Pearl": "Synchronous rupture of RBC schizonts every 72 hours releases merozoites and GPI pyrogens, triggering TNF-α fever spikes.",
+      "phase2Hallmark": "Band-form trophozoites across RBCs; normal-sized RBCs (no Schüffner stippling).",
+      "phase3Secret": "Chloroquine (or atovaquone-proguanil); primaquine is NOT needed because P. malariae has no liver hypnozoites.",
+      "dossierBullets": {
+        "p1": [
+          "72h quartan = P. malariae (associated with nephrotic syndrome in endemic kids)",
+          "48h tertian = P. vivax / P. ovale",
+          "Irregular = P. falciparum"
+        ],
+        "p2": [
+          "Band-form trophozoites on thin smear",
+          "Normal-sized RBCs",
+          "No Schüffner stippling"
+        ],
+        "p3": [
+          "Chloroquine (if sensitive)",
+          "No primaquine needed (no hypnozoites)",
+          "Thick smear detects low parasitemia; thin smear specs species"
+        ]
+      }
+    },
+    {
+      "id": "IH09-01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Malaria (Plasmodium spp.)",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "G6PD_False_Normal_Acute",
+        "Primaquine_Hemolysis",
+        "Heinz_Bite_Cells"
+      ],
+      "shortAnswer": "Repeat G6PD assay after acute hemolysis resolves",
+      "stem": "A 25-year-old man from the Mediterranean with P. vivax malaria had an acute hemolytic episode 1 week ago after taking a sulfa antibiotic; his blood smear showed Heinz bodies and bite cells, yet his quantitative G6PD enzyme activity drawn during the acute crisis was reported as 'normal.' Before prescribing primaquine, what is the correct action?",
+      "clue": "During acute hemolysis, the oldest G6PD-deficient RBCs have already lysed, leaving young reticulocytes with transiently higher enzyme levels.",
+      "choices": [
+        "Defer primaquine and repeat the G6PD assay weeks later once acute hemolysis resolves and reticulocytosis normalizes",
+        "Give full-dose primaquine immediately because the normal crisis assay excludes G6PD deficiency",
+        "Administer IV methylene blue alongside primaquine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Quantitative G6PD activity can be FALSELY NORMAL during acute hemolysis because old G6PD-deficient RBCs have already lysed and young reticulocytes contain higher baseline G6PD levels; defer primaquine and repeat G6PD testing after recovery.<br>Distractor exclusion: Giving primaquine (or methylene blue, which also causes hemolysis in G6PD!) during undiagnosed G6PD deficiency triggers massive hemolysis.",
+      "secondOrderClue": "G6PD assay during acute hemolysis can be FALSELY NORMAL (reticulocytes ↑) -> repeat weeks later before primaquine!",
+      "phase1Pearl": "G6PD-deficient RBCs lose NADPH and reduced glutathione as they age, precipitating denatured Hb (Heinz bodies) bitten out by splenic macrophages (bite cells).",
+      "phase2Hallmark": "Heinz bodies (supravital crystal violet stain) and bite cells on peripheral smear; ↑retics, ↑LDH, ↓haptoglobin.",
+      "phase3Secret": "Wait for reticulocytosis to resolve and repeat G6PD assay before giving primaquine for P. vivax/ovale.",
+      "dossierBullets": {
+        "p1": [
+          "'Stress makes me eat bites of fava beans with Heinz ketchup'",
+          "Methylene blue is ALSO contraindicated in G6PD deficiency (use Vitamin C for methemoglobinemia)",
+          "X-linked recessive inheritance"
+        ],
+        "p2": [
+          "Heinz bodies + bite cells on smear",
+          "Falsely normal G6PD level during acute crisis",
+          "↑LDH, ↑indirect bilirubin, ↓haptoglobin"
+        ],
+        "p3": [
+          "Defer primaquine until repeat G6PD after recovery",
+          "Avoid sulfa drugs, dapsone, primaquine, nitrofurantoin, fava beans",
+          "Supportive hydration during acute hemolysis"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Hemolysis",
+          "name": "Reticulocytes / LDH",
+          "value": "8.4% / 640 U/L",
+          "ref": "0.5-2.0% / 140-280",
+          "status": "high"
+        },
+        {
+          "category": "Hemolysis",
+          "name": "Haptoglobin",
+          "value": "<10 mg/dL",
+          "ref": "30-200 mg/dL",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "IH09-02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Babesia, Ehrlichia & Anaplasma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Babesia_Asplenia",
+        "Maltese_Cross",
+        "Atovaquone_Azithromycin"
+      ],
+      "shortAnswer": "Babesia microti; atovaquone + azithromycin",
+      "stem": "A 62-year-old man from Nantucket, Massachusetts who underwent splenectomy 8 years ago after trauma presents in August with high fever, drenching sweats, dark urine, jaundice, and hemolytic anemia (Hb 7.8 g/dL, LDH 920 U/L, haptoglobin undetectable). He has no rash. Thin blood smear shows intra-erythrocytic ring forms arranged in tetrads ('Maltese cross'). What is the diagnosis and treatment?",
+      "clue": "NE US summer + asplenia + hemolytic anemia (no rash) + Maltese-cross RBC tetrads.",
+      "choices": [
+        "Babesiosis (Babesia microti); oral atovaquone plus azithromycin (plus exchange transfusion if severe)",
+        "Plasmodium falciparum malaria; IV chloroquine",
+        "Lyme disease; oral amoxicillin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Babesia microti (Ixodes scapularis tick, northeastern/north-central US) causes severe hemolytic anemia in asplenic patients (inability to clear infected RBCs), showing classic intra-erythrocytic 'Maltese cross' tetrads on smear; treatment is atovaquone + azithromycin (exchange transfusion if >10% parasitemia/severe).<br>Distractor exclusion: Chloroquine has no activity against Babesia; amoxicillin treats Lyme (which lacks Maltese crosses and hemolytic anemia).",
+      "secondOrderClue": "NE US + asplenia + hemolytic anemia + Maltese cross = Babesia -> Atovaquone + Azithromycin.",
+      "phase1Pearl": "Direct intra-erythrocytic replication lyses RBCs; asplenic patients cannot filter deformed/parasitized RBCs.",
+      "phase2Hallmark": "Intra-erythrocytic ring forms and pathognomonic tetrad ('Maltese cross') inclusions; PCR confirms.",
+      "phase3Secret": "Atovaquone + azithromycin (mild-moderate) or clindamycin + quinine + RBC exchange transfusion (severe/asplenia).",
+      "dossierBullets": {
+        "p1": [
+          "Transmitted by Ixodes scapularis (same vector as Lyme and Anaplasma)",
+          "Can also be transmitted via blood transfusion!",
+          "Asplenia = #1 risk factor for fatal babesiosis"
+        ],
+        "p2": [
+          "Maltese cross (tetrad) intra-erythrocytic rings",
+          "↑LDH, ↑indirect bili, ↓haptoglobin, hemoglobinuria",
+          "Howell-Jolly bodies on smear (asplenia)"
+        ],
+        "p3": [
+          "Atovaquone + azithromycin",
+          "Exchange transfusion if parasitemia >=10% or severe hemolysis",
+          "Check for Lyme/Anaplasma coinfection"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Hemoglobin",
+          "value": "7.8 g/dL",
+          "ref": "13.5-17.5 g/dL",
+          "status": "low"
+        },
+        {
+          "category": "Blood Smear",
+          "name": "RBC Inclusions",
+          "value": "Maltese Cross Tetrads",
+          "ref": "None",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Babesia, Ehrlichia & Anaplasma",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Ehrlichiosis",
+        "Monocyte_Morulae",
+        "Doxycycline"
+      ],
+      "shortAnswer": "Ehrlichia chaffeensis; immediate oral doxycycline",
+      "stem": "A 49-year-old camper from Missouri presents in June with high fever, severe headache, myalgias, and malaise 8 days after removing a Lone Star tick (Amblyomma americanum). He has NO rash. Labs show WBC 2,400/mm3, platelets 68,000/mm3, and AST/ALT 185/160 U/L. Peripheral blood smear reveals intracytoplasmic 'mulberry-like' clusters (morulae) inside monocytes. What is the diagnosis and treatment?",
+      "clue": "Lone Star tick + fever/headache + leukopenia + thrombocytopenia + ↑LFTs + NO rash + monocyte morulae.",
+      "choices": [
+        "Ehrlichiosis (Ehrlichia chaffeensis); start oral doxycycline immediately",
+        "Rocky Mountain spotted fever; wait for serology before starting doxycycline",
+        "Anaplasmosis; treat with single-dose ceftriaxone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ehrlichia chaffeensis (Lone Star tick Amblyomma) infects monocytes, forming mulberry-like intracytoplasmic morulae and causing fever, headache, leukopenia, thrombocytopenia, and elevated transaminases (usually without rash); start doxycycline immediately.<br>Distractor exclusion: RMSF (Dermacentor tick) classically causes a centripetal palms/soles rash, and you NEVER wait for serology; Anaplasma infects neutrophils (PMNs) and is also treated with doxycycline (not ceftriaxone).",
+      "secondOrderClue": "Lone Star tick + ↓WBC + ↓Plts + ↑LFTs + MONOCYTE morulae = Ehrlichia -> Immediate Doxycycline.",
+      "phase1Pearl": "Obligate intracellular bacterium replicates inside membrane-bound phagosomes (morulae) of monocytes/macrophages.",
+      "phase2Hallmark": "Basophilic intracytoplasmic morulae in monocytes; leukopenia, thrombocytopenia, elevated AST/ALT.",
+      "phase3Secret": "Immediate oral/IV doxycycline (safe in all ages including children <8y for tick-borne rickettsial/ehrlichial disease).",
+      "dossierBullets": {
+        "p1": [
+          "Ehrlichia = Monocytes (Amblyomma Lone Star tick)",
+          "Anaplasma = Granulocytes/PMNs (Ixodes tick)",
+          "Never delay doxycycline waiting for serology or PCR"
+        ],
+        "p2": [
+          "Morulae inside MONOCYTES",
+          "Leukopenia + thrombocytopenia + ↑AST/ALT",
+          "Usually absent rash (unlike RMSF)"
+        ],
+        "p3": [
+          "Immediate doxycycline",
+          "PCR of whole blood confirms",
+          "Avoid sulfonamides (can worsen ehrlichiosis)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "WBC / Platelets",
+          "value": "2,400 / 68,000 /mm3",
+          "ref": "4.5-11k / 150-400k",
+          "status": "low"
+        },
+        {
+          "category": "Hepatic",
+          "name": "AST / ALT",
+          "value": "185 / 160 U/L",
+          "ref": "10-40 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Babesia, Ehrlichia & Anaplasma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Ixodes_Coinfection",
+        "Lyme_Babesia_Anaplasma",
+        "Persistent_Fever"
+      ],
+      "shortAnswer": "Coinfection with Babesia or Anaplasma from Ixodes tick",
+      "stem": "A 45-year-old man treated with amoxicillin for early Lyme disease (erythema migrans) in Cape Cod develops persistent high fever, hemolytic anemia, and thrombocytopenia despite completing 7 days of amoxicillin. Which mechanism explains his lack of response to amoxicillin?",
+      "clue": "One vector carries three distinct organisms, two of which are completely resistant to β-lactams.",
+      "choices": [
+        "Ixodes scapularis coinfection with Babesia microti (protozoan) or Anaplasma phagocytophilum (obligate intracellular), neither of which responds to amoxicillin",
+        "Rapid development of β-lactamase by Borrelia burgdorferi",
+        "Jarisch-Herxheimer reaction lasting 10 consecutive days"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ixodes scapularis transmits Borrelia burgdorferi, Babesia microti, AND Anaplasma phagocytophilum; amoxicillin treats Lyme alone but misses Babesia (protozoan -> atovaquone + azithromycin) and Anaplasma (lacks peptidoglycan/intracellular -> doxycycline).<br>Distractor exclusion: Borrelia does not produce β-lactamase; Jarisch-Herxheimer resolves within 24 hours.",
+      "secondOrderClue": "Lyme failing amoxicillin with persistent fever/cytopenias = Ixodes coinfection (Babesia or Anaplasma).",
+      "phase1Pearl": "Single Ixodes tick bite can simultaneously inoculate spirochete, protozoan, and obligate intracellular rickettsia-like bacteria.",
+      "phase2Hallmark": "Check thin blood smear for Maltese cross (Babesia) vs PMN morulae (Anaplasma) + PCR.",
+      "phase3Secret": "Switch/add doxycycline (covers both Lyme and Anaplasma) and add atovaquone + azithromycin if Babesia is confirmed.",
+      "dossierBullets": {
+        "p1": [
+          "Ixodes triad: Borrelia + Babesia + Anaplasma",
+          "Doxycycline covers BOTH Lyme and Anaplasma (unlike amoxicillin)",
+          "Babesia requires atovaquone + azithromycin"
+        ],
+        "p2": [
+          "Hemolytic anemia -> Babesia (Maltese cross)",
+          "Leukopenia/thrombocytopenia/↑LFTs -> Anaplasma (PMN morulae)",
+          "PCR confirms coinfection"
+        ],
+        "p3": [
+          "Use doxycycline over amoxicillin in non-pregnant adults with Lyme",
+          "Add atovaquone + azithromycin if Babesia coinfection",
+          "Examine blood smear"
+        ]
+      }
+    },
+    {
+      "id": "IH09-02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Babesia, Ehrlichia & Anaplasma",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Anaplasma_Morulae",
+        "PMN_Granulocytes",
+        "Ixodes_Vector"
+      ],
+      "shortAnswer": "Anaplasma phagocytophilum (morulae in neutrophils)",
+      "stem": "A 55-year-old woman from Wisconsin presents with fever, rigors, headache, leukopenia, and thrombocytopenia 10 days after an Ixodes tick bite. Peripheral smear shows basophilic morulae exclusively inside neutrophils (granulocytes). Which pathogen is this?",
+      "clue": "Contrast the leukocyte target and tick vector with Ehrlichia chaffeensis.",
+      "choices": [
+        "Anaplasma phagocytophilum",
+        "Ehrlichia chaffeensis",
+        "Babesia microti"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Anaplasma phagocytophilum (human granulocytic anaplasmosis, Ixodes scapularis vector) selectively infects neutrophils/granulocytes, forming basophilic intracytoplasmic morulae.<br>Distractor exclusion: Ehrlichia chaffeensis (Lone Star tick) infects monocytes; Babesia infects RBCs (Maltese cross).",
+      "secondOrderClue": "PMN/Granulocyte morulae + Ixodes tick = Anaplasma; Monocyte morulae + Lone Star tick = Ehrlichia.",
+      "phase1Pearl": "Anaplasma binds PSGL-1 on neutrophils and inhibits phagolysosome fusion and respiratory burst.",
+      "phase2Hallmark": "Intracytoplasmic morulae inside neutrophils on buffy-coat/peripheral smear; ↓WBC, ↓platelets, ↑transaminases.",
+      "phase3Secret": "Oral doxycycline 100 mg BID x 10 days (also treats concurrent Lyme).",
+      "dossierBullets": {
+        "p1": [
+          "Anaplasma = Granulocytes/PMNs (Ixodes)",
+          "Ehrlichia = Monocytes (Amblyomma)",
+          "Both respond rapidly to doxycycline"
+        ],
+        "p2": [
+          "Morulae inside neutrophils (PMNs)",
+          "Leukopenia + thrombocytopenia + ↑LFTs",
+          "Whole-blood PCR positive"
+        ],
+        "p3": [
+          "Oral doxycycline immediately",
+          "Check for Lyme coinfection",
+          "Clinical defervescence typically within 24-48h of doxycycline"
+        ]
+      }
+    },
+    {
+      "id": "IH09-02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Babesia, Ehrlichia & Anaplasma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Babesia_vs_Malaria_Smear",
+        "No_Pigment_No_Periodicity",
+        "Exchange_Transfusion"
+      ],
+      "shortAnswer": "Maltese-cross tetrads + absence of hemozoin pigment",
+      "stem": "A blood smear from a febrile patient shows small intra-erythrocytic ring forms, raising concern for Plasmodium falciparum versus Babesia microti. Which microscopic and clinical features distinguish Babesia from P. falciparum?",
+      "clue": "One forms synchronous/banana gametocytes and dark malaria pigment; the other forms tetrads without pigment.",
+      "choices": [
+        "Babesia shows tetrad ('Maltese cross') forms, lacks hemozoin pigment and gametocytes, and has NE/Midwest US tick exposure",
+        "Babesia shows banana-shaped gametocytes and Schüffner stippling",
+        "Babesia shows 72-hour quartan fever cycles and hepatic hypnozoites"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Babesia microti is distinguished from P. falciparum by pathognomonic tetrad ('Maltese cross') ring clusters, absence of hemozoin pigment or crescent gametocytes, and endemic NE/upper Midwest US Ixodes tick exposure (or blood transfusion).<br>Distractor exclusion: Banana gametocytes belong to P. falciparum; Schüffner stippling and hypnozoites belong to P. vivax/ovale; 72-h fever belongs to P. malariae.",
+      "secondOrderClue": "Babesia vs Malaria: Maltese-cross tetrads + NO hemozoin pigment + NO gametocytes + NE US tick.",
+      "phase1Pearl": "Babesia does not digest hemoglobin into crystalline hemozoin pigment, unlike Plasmodium species.",
+      "phase2Hallmark": "Intra-erythrocytic Maltese-cross tetrads; PCR confirms Babesia microti.",
+      "phase3Secret": "Atovaquone + azithromycin; RBC exchange transfusion if parasitemia >=10%, severe hemolysis, or end-organ failure.",
+      "dossierBullets": {
+        "p1": [
+          "Maltese cross = Babesia",
+          "Headphone rings + banana gametocytes + hemozoin = P. falciparum",
+          "Do not use chloroquine for Babesia"
+        ],
+        "p2": [
+          "Maltese cross tetrads",
+          "Absence of hemozoin pigment",
+          "Absence of gametocytes/schizonts"
+        ],
+        "p3": [
+          "Atovaquone + azithromycin",
+          "Exchange transfusion for parasitemia >=10% or asplenia with severe disease",
+          "Defer blood donation permanently after babesiosis"
+        ]
+      }
+    },
+    {
+      "id": "IH09-02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Babesia, Ehrlichia & Anaplasma",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Babesia_Transfusion",
+        "Blood_Bank_Screening",
+        "Afebrile_Donor"
+      ],
+      "shortAnswer": "Transfusion-transmitted babesiosis (asymptomatic donor)",
+      "stem": "A 70-year-old hospitalized patient in Boston who has never left the hospital in 4 weeks develops fever, hemolytic anemia, and Maltese-cross RBCs 3 weeks after receiving 2 units of packed RBCs for GI bleeding. How did he acquire this infection?",
+      "clue": "Asymptomatic low-level parasitemia in blood donors can survive 4°C RBC refrigeration.",
+      "choices": [
+        "Transfusion-transmitted Babesia microti from an asymptomatic parasitemic blood donor",
+        "Airborne droplet transmission from a roommate",
+        "Reactivation of dormant Babesia liver hypnozoites"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Babesia microti can persist asymptomatically at low levels in immunocompetent blood donors and survive 4°C packed RBC storage, making it a classic transfusion-transmitted parasite in endemic regions.<br>Distractor exclusion: Babesia is not airborne and does not form liver hypnozoites.",
+      "secondOrderClue": "Post-transfusion hemolytic anemia + Maltese cross = Transfusion-transmitted Babesia microti.",
+      "phase1Pearl": "Infected donor RBCs directly inoculate recipient erythrocytes during transfusion.",
+      "phase2Hallmark": "Maltese-cross tetrads on smear; positive Babesia PCR.",
+      "phase3Secret": "Treat recipient with atovaquone + azithromycin and notify blood bank immediately to quarantine co-components and defer donor.",
+      "dossierBullets": {
+        "p1": [
+          "Babesia survives 4°C RBC refrigeration",
+          "Regional nucleic acid testing (NAT) now screens blood donors in endemic US states",
+          "Consider babesiosis in unexplained post-transfusion hemolysis"
+        ],
+        "p2": [
+          "Maltese cross on recipient blood smear",
+          "↑LDH, ↓haptoglobin, ↑retics",
+          "Negative direct Coombs test (non-immune hemolysis)"
+        ],
+        "p3": [
+          "Atovaquone + azithromycin",
+          "Notify blood bank for donor trace-back",
+          "RBC exchange if high parasitemia"
+        ]
+      }
+    },
+    {
+      "id": "IH09-03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Leishmania, Plague & Tularemia",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Visceral_Leishmaniasis",
+        "Kala_Azar",
+        "Liposomal_Ampho_B"
+      ],
+      "shortAnswer": "Visceral leishmaniasis (kala-azar); liposomal amphotericin B",
+      "stem": "A 29-year-old traveler returning from rural India presents with 3 months of spiking fevers, drenching sweats, weight loss, massive hepatosplenomegaly, darkened facial skin, and pancytopenia (WBC 1,900, Hb 7.9, platelets 54,000). Bone marrow aspirate reveals macrophages packed with oval amastigotes containing rod-shaped kinetoplasts. What is the diagnosis and treatment?",
+      "clue": "Sandfly vector + spiking fevers + massive HSM + pancytopenia + macrophage amastigotes.",
+      "choices": [
+        "Visceral leishmaniasis (kala-azar, L. donovani); IV liposomal amphotericin B (or sodium stibogluconate)",
+        "Histoplasmosis; oral fluconazole",
+        "CML; oral imatinib"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Visceral leishmaniasis (kala-azar, Leishmania donovani, sandfly vector) causes spiking fevers, massive hepatosplenomegaly, pancytopenia, and skin hyperpigmentation; bone marrow/splenic biopsy shows macrophages containing amastigotes (with kinetoplasts), and treatment is IV liposomal amphotericin B (or pentavalent antimonials like sodium stibogluconate).<br>Distractor exclusion: Histoplasma yeasts lack kinetoplasts (and fluconazole is ineffective); CML presents with marked leukocytosis/basophilia.",
+      "secondOrderClue": "Sandfly + massive HSM + pancytopenia + macrophage amastigotes (kinetoplast) = Kala-azar -> Liposomal Ampho B.",
+      "phase1Pearl": "Promastigotes injected by sandfly transform into intracellular amastigotes inside reticuloendothelial macrophages (spleen, liver, marrow).",
+      "phase2Hallmark": "Macrophages stuffed with oval amastigotes (each with nucleus + bar-shaped kinetoplast) on bone marrow/splenic aspirate.",
+      "phase3Secret": "IV liposomal amphotericin B (FDA-approved first-line) or sodium stibogluconate / miltefosine.",
+      "dossierBullets": {
+        "p1": [
+          "Sandfly vector transmits Leishmania",
+          "Cutaneous leishmaniasis (L. tropica/mexicana) = painless chronic skin ulcer",
+          "Kinetoplast distinguishes Leishmania amastigotes from Histoplasma yeasts"
+        ],
+        "p2": [
+          "Macrophages containing amastigotes with kinetoplasts",
+          "Pancytopenia + hypergammaglobulinemia",
+          "Massive hepatosplenomegaly"
+        ],
+        "p3": [
+          "IV liposomal amphotericin B",
+          "Sodium stibogluconate is alternative",
+          "Supportive transfusion if severe cytopenias"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "WBC / Hb / Plts",
+          "value": "1.9k / 7.9 / 54k",
+          "ref": "Normal",
+          "status": "low"
+        },
+        {
+          "category": "Marrow",
+          "name": "BM Aspirate",
+          "value": "Macrophage Amastigotes",
+          "ref": "None",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Leishmania, Plague & Tularemia",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bubonic_Plague",
+        "Yersinia_Pestis",
+        "Safety_Pin_Stain"
+      ],
+      "shortAnswer": "Bubonic plague (Yersinia pestis); streptomycin/gentamicin",
+      "stem": "A 32-year-old hiker in New Mexico who handled a dead prairie dog develops sudden high fever, prostration, and an exquisitely tender, swollen, erythematous right inguinal lymph node ('bubo'). Aspirate shows Gram-negative coccobacilli with bipolar 'safety-pin' staining on Wayson/Giemsa stain. What is the diagnosis and first-line treatment?",
+      "clue": "SW US prairie dog/flea + painful inguinal bubo + bipolar safety-pin Gram-negative rods.",
+      "choices": [
+        "Bubonic plague (Yersinia pestis); IV streptomycin or gentamicin (or doxycycline)",
+        "Cat-scratch disease (Bartonella); oral azithromycin",
+        "LGV (Chlamydia L1-L3); oral doxycycline"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Yersinia pestis (transmitted by fleas from rodents/prairie dogs in the SW US) causes bubonic plague (painful suppurative buboes, fever, sepsis/pneumonic spread), showing bipolar 'safety-pin' staining; treat immediately with streptomycin or gentamicin (or doxycycline/ciprofloxacin).<br>Distractor exclusion: Bartonella lacks bipolar safety-pin rods and prairie dog/flea exposure; LGV is sexually transmitted and lacks acute septic prostration.",
+      "secondOrderClue": "SW US prairie dog/flea + painful bubo + bipolar 'safety-pin' = Yersinia pestis -> Streptomycin/Gentamicin.",
+      "phase1Pearl": "Type III secretion system (Yops) + F1 capsular antigen inhibit macrophage phagocytosis and cytokine production.",
+      "phase2Hallmark": "Bipolar ('safety-pin') staining Gram-negative coccobacilli on Wayson/Giemsa/Wright stain.",
+      "phase3Secret": "Streptomycin or gentamicin (alternative: doxycycline or ciprofloxacin); droplet isolation if pneumonic plague suspected.",
+      "dossierBullets": {
+        "p1": [
+          "Reservoir: rats, prairie dogs (SW US); Vector: flea",
+          "Pneumonic plague = person-to-person respiratory droplets (needs droplet isolation!)",
+          "Alert lab (BSL-3 biohazard)"
+        ],
+        "p2": [
+          "Bipolar 'safety-pin' staining",
+          "Gram-negative coccobacilli",
+          "Suppurative necrotizing lymphadenitis (bubo)"
+        ],
+        "p3": [
+          "IV streptomycin or gentamicin",
+          "Droplet precautions if pulmonary involvement",
+          "Doxycycline prophylaxis for exposed contacts"
+        ]
+      }
+    },
+    {
+      "id": "IH09-03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Leishmania, Plague & Tularemia",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Borrelia_Recurrentis",
+        "Relapsing_Fever",
+        "Vmp_Antigenic_Variation"
+      ],
+      "shortAnswer": "Antigenic variation of variable membrane proteins (Vmp)",
+      "stem": "A homeless shelter resident infested with body lice (Pediculus humanus) develops abrupt high fever (40°C), rigors, headache, and hepatosplenomegaly that resolves after 5 days, only to recur identically 7 days later. Which bacterial mechanism causes these cyclical relapses?",
+      "clue": "Compare this louse-borne spirochete with Trypanosoma brucei—both evade IgM clearance by switching surface coats.",
+      "choices": [
+        "Programmed antigenic variation of outer variable membrane proteins (Vmp), allowing new serotypes to escape host IgM",
+        "Periodic rupture of hepatic hypnozoites every 7 days",
+        "Cyclic reactivation of latent herpesvirus from dorsal root ganglia"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Borrelia recurrentis (louse-borne relapsing fever) undergoes programmed DNA rearrangement of its variable membrane proteins (Vmp), so each wave of host IgM clears the current serotype only for a newly switched serotype to trigger another febrile relapse.<br>Distractor exclusion: Hepatic hypnozoites belong to P. vivax/ovale; DRG reactivation belongs to VZV/HSV.",
+      "secondOrderClue": "Louse-borne relapsing fever (Borrelia recurrentis) = Vmp antigenic variation -> cyclic fevers.",
+      "phase1Pearl": "B. recurrentis lacks a rodent reservoir (human-to-human via body louse, which also transmits Rickettsia prowazekii epidemic typhus).",
+      "phase2Hallmark": "Large spirochetes visible directly on Wright/Giemsa peripheral blood smear during febrile episodes.",
+      "phase3Secret": "Doxycycline or penicillin G (watch closely for severe Jarisch-Herxheimer reaction upon treatment!).",
+      "dossierBullets": {
+        "p1": [
+          "Body louse transmits: Borrelia recurrentis (relapsing fever), Rickettsia prowazekii (epidemic typhus), Bartonella quintana (trench fever)",
+          "Tick-borne relapsing fever: Borrelia hermsii",
+          "High risk of Jarisch-Herxheimer reaction with first antibiotic dose"
+        ],
+        "p2": [
+          "Spirochetes visible on routine blood smear during fever",
+          "Thrombocytopenia and elevated LFTs",
+          "Cyclic 5-day febrile episodes"
+        ],
+        "p3": [
+          "Doxycycline or penicillin G",
+          "Monitor closely for Jarisch-Herxheimer reaction",
+          "Delousing and hygiene measures"
+        ]
+      }
+    },
+    {
+      "id": "IH09-03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Leishmania, Plague & Tularemia",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Tularemia_Pathogenesis",
+        "Macrophage_Survival",
+        "Rabbit_Tick"
+      ],
+      "shortAnswer": "Facultative intracellular survival inside macrophages",
+      "stem": "A rabbit hunter in Arkansas develops a painful necrotic ulcer on his thumb, high fever, and tender axillary lymphadenopathy after skinning a wild rabbit. Biopsy shows necrotizing granulomas, and culture requires cysteine-supplemented media. How does Francisella tularensis evade initial host clearance?",
+      "clue": "Very low infectious dose (<10-50 organisms); survives phagocytosis and multiplies inside macrophages.",
+      "choices": [
+        "Escapes the phagosome to replicate intracellularly inside macrophages, inducing necrotizing granulomas",
+        "Secretes TSST-1 superantigen to paralyze all circulating neutrophils",
+        "Forms a poly-D-glutamate capsule that resists all antibiotics"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Francisella tularensis (ulceroglandular tularemia from rabbits, ticks, or deer flies) is a facultative intracellular Gram-negative coccobacillus that escapes the macrophage phagosome to replicate in the cytosol, triggering caseating/necrotizing granulomas.<br>Distractor exclusion: TSST-1 is S. aureus; poly-D-glutamate capsule is B. anthracis.",
+      "secondOrderClue": "Rabbit/tick + painful ulcer + tender LAD + cysteine media = Francisella tularensis -> Streptomycin/Gentamicin.",
+      "phase1Pearl": "Extremely low infectious dose (<10-50 organisms); major aerosol lab hazard.",
+      "phase2Hallmark": "Tiny Gram-negative coccobacilli requiring cysteine (BCYE or cysteine-enriched chocolate agar); necrotizing granulomas.",
+      "phase3Secret": "IV streptomycin or gentamicin (doxycycline/ciprofloxacin for mild cases); alert lab for BSL-3 precautions.",
+      "dossierBullets": {
+        "p1": [
+          "Vectors/reservoirs: rabbits, Dermacentor ticks, deer flies",
+          "Ulceroglandular is #1 form; typhoidal/pneumonic from aerosol",
+          "Alert microbiology lab (BSL-3 hazard)"
+        ],
+        "p2": [
+          "Requires cysteine for growth",
+          "Tiny Gram-negative coccobacilli",
+          "Necrotizing/caseating granulomas on LN biopsy"
+        ],
+        "p3": [
+          "Streptomycin or gentamicin",
+          "Alert lab (aerosol hazard)",
+          "Wear gloves when skinning wild rabbits"
+        ]
+      }
+    },
+    {
+      "id": "IH09-03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Leishmania, Plague & Tularemia",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Leishmania_vs_Histoplasma",
+        "Kinetoplast_Stain",
+        "Macrophage_Organisms"
+      ],
+      "shortAnswer": "Kinetoplast bar next to nucleus in Leishmania",
+      "stem": "On bone marrow aspirate of a febrile pancytopenic patient, numerous 2-4 µm oval organisms are seen packed inside macrophages. Which microscopic feature definitively distinguishes Leishmania donovani amastigotes from Histoplasma capsulatum yeasts?",
+      "clue": "Both are small intracellular organisms inside macrophages, but one is a protozoan with mitochondrial DNA.",
+      "choices": [
+        "Presence of a rod-shaped kinetoplast adjacent to the nucleus in Leishmania amastigotes (absent in Histoplasma)",
+        "Presence of broad-based budding in Leishmania",
+        "Acid-fast positivity on Ziehl-Neelsen stain in Leishmania"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Both Leishmania amastigotes and Histoplasma capsulatum reside inside macrophages at 2-4 µm, but Leishmania amastigotes possess a characteristic bar-shaped mitochondrial kinetoplast next to the nucleus (absent in Histoplasma, which stains with GMS/PAS fungal stains).<br>Distractor exclusion: Broad-based budding is Blastomyces; acid-fastness is Mycobacteria/Cryptosporidium.",
+      "secondOrderClue": "Macrophage 2-4 µm ovals: Kinetoplast present = Leishmania; Fungal GMS+ budding yeast = Histoplasma.",
+      "phase1Pearl": "The kinetoplast is a specialized network of mitochondrial DNA at the base of the flagellar pocket.",
+      "phase2Hallmark": "Wright-Giemsa stain reveals nucleus + rod-shaped kinetoplast ('dot and dash') inside macrophages.",
+      "phase3Secret": "Liposomal amphotericin B treats both severe visceral leishmaniasis and disseminated histoplasmosis.",
+      "dossierBullets": {
+        "p1": [
+          "Histoplasma = 'Histo hides' inside macrophages (Ohio/Mississippi river valleys, bird/bat droppings)",
+          "Leishmania = macrophage amastigotes with kinetoplast (sandfly)",
+          "Toxoplasma = crescentic tachyzoites (not round with kinetoplast)"
+        ],
+        "p2": [
+          "Rod-shaped kinetoplast + nucleus in amastigotes",
+          "Negative GMS fungal stain",
+          "Pancytopenia + hypergammaglobulinemia"
+        ],
+        "p3": [
+          "IV liposomal amphotericin B",
+          "Serology/PCR or marrow aspirate confirmation",
+          "Monitor renal function and K+ on Ampho B"
+        ]
+      }
+    },
+    {
+      "id": "IH09-03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Leishmania, Plague & Tularemia",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Hypergammaglobulinemia_Kala_Azar",
+        "Pancytopenia_HSM",
+        "Splenic_Sequestration"
+      ],
+      "shortAnswer": "Polyclonal hypergammaglobulinemia + hypersplenism",
+      "stem": "Beyond bone marrow infiltration, why does visceral leishmaniasis (kala-azar) cause severe pancytopenia alongside a markedly elevated total serum protein with polyclonal hypergammaglobulinemia?",
+      "clue": "Massive splenic enlargement traps circulating blood cells while parasite antigens drive non-specific B-cell proliferation.",
+      "choices": [
+        "Splenic sequestration (hypersplenism) destroys RBCs/WBCs/platelets while chronic parasite antigen stimulation drives polyclonal B-cell IgG/IgM production",
+        "Leishmania directly secretes a toxin that induces aplastic anemia",
+        "Leishmania causes IgG monoclonal gammopathy (multiple myeloma)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Massive splenomegaly causes hypersplenism (trapping and destroying RBCs, neutrophils, and platelets), while chronic macrophage/T-cell dysregulation drives intense polyclonal B-cell activation and hypergammaglobulinemia (elevated total protein with low albumin).<br>Distractor exclusion: Marrow is hypercellular (not aplastic); hypergammaglobulinemia is polyclonal (broad-based on SPEP), not monoclonal M-spike.",
+      "secondOrderClue": "Kala-azar labs = Pancytopenia (hypersplenism) + Polyclonal hypergammaglobulinemia + ↓Albumin.",
+      "phase1Pearl": "High globulin levels do not confer protective immunity because cell-mediated Th1 IFN-γ is required to clear amastigotes.",
+      "phase2Hallmark": "Broad-based γ-globulin peak on SPEP, reversed albumin:globulin ratio, pancytopenia.",
+      "phase3Secret": "IV liposomal amphotericin B reverses splenomegaly and pancytopenia.",
+      "dossierBullets": {
+        "p1": [
+          "Polyclonal hypergammaglobulinemia = broad γ peak on SPEP (vs narrow M-spike in myeloma)",
+          "Hypersplenism = major driver of pancytopenia",
+          "HIV/AIDS coinfection accelerates visceral leishmaniasis"
+        ],
+        "p2": [
+          "Pancytopenia + massive splenomegaly",
+          "High total protein / low albumin",
+          "Polyclonal γ-globulin elevation"
+        ],
+        "p3": [
+          "IV liposomal amphotericin B",
+          "Avoid unnecessary splenectomy",
+          "Check HIV status"
+        ]
+      }
+    },
+    {
+      "id": "IH09-04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Asplenia & Encapsulated Sepsis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "OPSI_Asplenia",
+        "SHiN_Sepsis",
+        "Empiric_Ceftriaxone_Vanc"
+      ],
+      "shortAnswer": "Overwhelming post-splenectomy infection; IV vancomycin + ceftriaxone",
+      "stem": "A 28-year-old man who had an emergent splenectomy after a motorcycle crash 3 years ago presents with 4 hours of abrupt chills, fever (40.1°C), vomiting, hypotension (BP 76/44 mmHg), and rapidly progressive purpura. Blood smear shows Howell-Jolly bodies and extracellular lancet-shaped diplococci. What is the diagnosis and immediate management?",
+      "clue": "Post-splenectomy fulminant septic shock within hours + Howell-Jolly bodies + lancet diplococci.",
+      "choices": [
+        "Overwhelming post-splenectomy infection (OPSI, S. pneumoniae); immediate IV vancomycin + ceftriaxone + fluids/vasopressors",
+        "Acute viral gastroenteritis; oral hydration and discharge",
+        "Babesiosis; wait 48 hours for PCR before starting therapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Overwhelming post-splenectomy infection (OPSI)—most commonly caused by Streptococcus pneumoniae—presents with fulminant septic shock, DIC, and high mortality within hours; give immediate IV vancomycin + ceftriaxone + aggressive sepsis resuscitation.<br>Distractor exclusion: Waiting for PCR or discharging with PO fluids is rapidly fatal in asplenic sepsis.",
+      "secondOrderClue": "Asplenia + abrupt fever/shock + Howell-Jolly bodies = OPSI (S. pneumoniae) -> Immediate IV Vanc + Ceftriaxone.",
+      "phase1Pearl": "Loss of splenic marginal zone macrophages and anti-capsular IgM allows unchecked exponential bacteremia.",
+      "phase2Hallmark": "Howell-Jolly bodies (nuclear DNA remnants inside RBCs) + extracellular lancet Gram+ diplococci.",
+      "phase3Secret": "Immediate IV vancomycin + ceftriaxone; prevent with PCV, Hib, and MenACWY/MenB vaccines.",
+      "dossierBullets": {
+        "p1": [
+          "#1 cause of OPSI = Streptococcus pneumoniae (also Hib, N. meningitidis, Capnocytophaga)",
+          "Asplenic patients with ANY fever >=38°C need urgent empiric antibiotics",
+          "Vaccinate >=2 weeks BEFORE elective splenectomy (or 2 weeks AFTER emergent splenectomy)"
+        ],
+        "p2": [
+          "Howell-Jolly bodies on peripheral smear",
+          "Lancet-shaped Gram+ diplococci",
+          "DIC labs (↓platelets, ↑PT/aPTT, ↑D-dimer)"
+        ],
+        "p3": [
+          "Immediate IV vancomycin + ceftriaxone",
+          "Aggressive fluids + norepinephrine",
+          "Ensure all encapsulated-bug vaccines are updated"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Blood Smear",
+          "name": "RBC Morphology",
+          "value": "Howell-Jolly Bodies",
+          "ref": "Absent",
+          "status": "high"
+        },
+        {
+          "category": "Coagulation",
+          "name": "Platelets / D-dimer",
+          "value": "38k / 8.5 mg/L",
+          "ref": "150-400k / <0.5",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "IH09-04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Asplenia & Encapsulated Sepsis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Sickle_Cell_Salmonella",
+        "Osteomyelitis_SCD",
+        "Vanc_Ceftriaxone"
+      ],
+      "shortAnswer": "Salmonella spp. osteomyelitis; vancomycin + ceftriaxone",
+      "stem": "A 10-year-old boy with homozygous sickle cell disease (HbSS) presents with 4 days of fever (38.9°C), refusal to walk, and focal warmth and point tenderness over his left distal femoral metaphysis. Blood cultures grow a motile, H2S-producing, non-lactose-fermenting Gram-negative rod. What is the pathogen and empiric antibiotic regimen?",
+      "clue": "Sickle cell autosplenectomy + bone infarcts predispose to this H2S+ Gram-negative rod (though S. aureus is still common).",
+      "choices": [
+        "Salmonella spp. osteomyelitis; empiric IV vancomycin plus ceftriaxone (covers both Salmonella and S. aureus)",
+        "Staphylococcus epidermidis; oral cephalexin alone",
+        "Pseudomonas aeruginosa; oral ciprofloxacin alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Although S. aureus is the #1 overall cause of osteomyelitis, Salmonella species are classically the most common cause of osteomyelitis in patients with sickle cell disease (due to autosplenectomy + gut microinfarcts + bone infarcts); empiric therapy is IV vancomycin + ceftriaxone to cover both S. aureus and Salmonella.<br>Distractor exclusion: S. epidermidis causes prosthetic joint infections; Pseudomonas causes puncture-wound osteomyelitis.",
+      "secondOrderClue": "Sickle cell osteomyelitis = Salmonella (H2S+, black on Hektoen) -> Empiric IV Vanc + Ceftriaxone.",
+      "phase1Pearl": "Bowel wall sickling microinfarcts allow Salmonella translocation; autosplenectomy impairs clearance, seeding infarcted bone.",
+      "phase2Hallmark": "H2S-positive (black colonies on Hektoen agar), motile, non-lactose-fermenting Gram-negative rods; MRI shows marrow edema/subperiosteal abscess.",
+      "phase3Secret": "IV vancomycin + ceftriaxone (narrow to ceftriaxone or fluoroquinolone once Salmonella confirmed); surgical debridement if abscess.",
+      "dossierBullets": {
+        "p1": [
+          "SCD osteomyelitis: Salmonella (#1 classic board link) + S. aureus",
+          "Penicillin prophylaxis <5 years old in SCD prevents pneumococcal sepsis",
+          "Salmonella is acid-labile (vs Shigella acid-stable)"
+        ],
+        "p2": [
+          "Black colonies on Hektoen agar (H2S+)",
+          "Motile, non-lactose-fermenting Gram- rods",
+          "MRI bone marrow edema + periosteal elevation"
+        ],
+        "p3": [
+          "Empiric IV vancomycin + ceftriaxone",
+          "Narrow to ceftriaxone/cipro if Salmonella confirmed",
+          "Surgical drainage if subperiosteal collection"
+        ]
+      }
+    },
+    {
+      "id": "IH09-04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Asplenia & Encapsulated Sepsis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Splenic_Opsonization_Mechanism",
+        "Marginal_Zone_IgM",
+        "Encapsulated_Clearance"
+      ],
+      "shortAnswer": "Loss of splenic marginal zone IgM and Fc/C3b macrophages",
+      "stem": "Why does surgical splenectomy specifically predispose patients to fulminant sepsis from encapsulated bacteria (S. pneumoniae, H. influenzae, N. meningitidis) rather than viral infections?",
+      "clue": "Antiphagocytic polysaccharide capsules are T-independent antigens cleared primarily by a specialized splenic compartment.",
+      "choices": [
+        "Loss of splenic marginal zone B cells (T-independent anti-polysaccharide IgM) and splenic cords' macrophages that clear poorly opsonized encapsulated bacteria",
+        "Complete loss of thymic CD8+ cytotoxic T-cell maturation",
+        "Loss of bone marrow neutrophil production"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Polysaccharide capsules are T-independent type 2 antigens; the spleen is the primary site of marginal zone B-cell IgM production against capsules and the primary reticuloendothelial filter clearing C3b/IgG-opsonized encapsulated bacteria.<br>Distractor exclusion: Thymic CD8+ T cells and marrow neutrophil production do not depend on the spleen.",
+      "secondOrderClue": "Asplenia -> ↓anti-polysaccharide IgM + loss of splenic macrophage filter -> encapsulated ('SHiN') sepsis.",
+      "phase1Pearl": "Without splenic marginal zone B cells and slow-flow cords of Billroth, encapsulated bacteria multiply unchecked in blood.",
+      "phase2Hallmark": "Howell-Jolly bodies and target cells on peripheral smear.",
+      "phase3Secret": "Administer PCV, Hib, MenACWY, and MenB vaccines >=14 days before elective splenectomy (or >=14 days post-op if emergent).",
+      "dossierBullets": {
+        "p1": [
+          "SHiN = S. pneumoniae, H. influenzae b, N. meningitidis",
+          "Also susceptible to Capnocytophaga (dog bite) and Babesia",
+          "Vaccines >=2 weeks pre-op (or >=2 weeks post-op) optimize antibody response"
+        ],
+        "p2": [
+          "Howell-Jolly bodies (DNA remnants normally pitted by spleen)",
+          "Target cells (↑surface area:volume)",
+          "Absent splenic shadow on imaging"
+        ],
+        "p3": [
+          "Vaccinate: PCV, Hib, MenACWY, MenB",
+          "Daily penicillin prophylaxis in children <5y with SCD",
+          "Immediate ED antibiotics for any fever"
+        ]
+      }
+    },
+    {
+      "id": "IH09-04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Asplenia & Encapsulated Sepsis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Capnocytophaga_Dog_Bite",
+        "Asplenia_Sepsis",
+        "Fusiform_Rods"
+      ],
+      "shortAnswer": "Capnocytophaga canimorsus (dog bite in asplenia)",
+      "stem": "A 52-year-old man who had a splenectomy 5 years ago is licked on a minor hand scratch by his pet dog and presents 36 hours later in septic shock, DIC, and symmetric peripheral gangrene. Blood smear shows spindle-shaped (fusiform) Gram-negative rods inside neutrophils. What is the pathogen?",
+      "clue": "Dog/cat saliva + asplenia or alcoholism + fulminant purpura fulminans + fusiform Gram- rods in PMNs.",
+      "choices": [
+        "Capnocytophaga canimorsus",
+        "Pasteurella multocida",
+        "Bartonella henselae"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Capnocytophaga canimorsus is a fastidious, fusiform Gram-negative rod in dog/cat oral flora that causes fulminant septic shock, DIC, and purpura fulminans specifically in asplenic or alcoholic patients.<br>Distractor exclusion: Pasteurella causes rapid local cellulitis/osteomyelitis (safety-pin coccobacilli) rather than fusiform rods in PMNs; Bartonella causes cat-scratch adenitis.",
+      "secondOrderClue": "Asplenia/alcoholism + dog bite/lick + DIC/shock + fusiform Gram- rods = Capnocytophaga canimorsus.",
+      "phase1Pearl": "Capsule and sialidase/catalase allow rapid bloodstream proliferation in asplenic hosts.",
+      "phase2Hallmark": "Spindle-shaped (fusiform) Gram-negative rods visible within neutrophils on peripheral buffy coat.",
+      "phase3Secret": "Immediate IV piperacillin-tazobactam or meropenem (or ampicillin-sulbactam); give amoxicillin-clavulanate prophylaxis for dog bites in asplenic patients.",
+      "dossierBullets": {
+        "p1": [
+          "Dog/cat bite in asplenic patient = give amox-clav prophylaxis immediately!",
+          "Pasteurella = <24h local cellulitis; Capnocytophaga = fulminant asplenic sepsis",
+          "DIC with symmetrical peripheral gangrene"
+        ],
+        "p2": [
+          "Fusiform Gram-negative rods inside PMNs",
+          "Howell-Jolly bodies (asplenia)",
+          "Severe thrombocytopenia + ↑D-dimer"
+        ],
+        "p3": [
+          "IV piperacillin-tazobactam or meropenem",
+          "Prophylactic amoxicillin-clavulanate after any dog/cat bite in asplenia",
+          "Aggressive sepsis/DIC support"
+        ]
+      }
+    },
+    {
+      "id": "IH09-04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Asplenia & Encapsulated Sepsis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Howell_Jolly_Bodies",
+        "Splenic_Pitting",
+        "Functional_Asplenia"
+      ],
+      "shortAnswer": "Howell-Jolly bodies (nuclear DNA remnants)",
+      "stem": "A 14-year-old girl with sickle cell disease has a routine peripheral blood smear showing basophilic, spherical purple nuclear inclusions inside mature RBCs. Which finding is this, and what does it signify?",
+      "clue": "Normally, splenic macrophages 'pit' residual nuclear chromatin from circulating erythrocytes.",
+      "choices": [
+        "Howell-Jolly bodies; indicates functional or surgical asplenia (loss of splenic pitting)",
+        "Heinz bodies; indicates G6PD deficiency oxidative hemoglobin precipitation",
+        "Pappenheimer bodies; indicates sideroblastic anemia iron granules"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Howell-Jolly bodies are basophilic nuclear DNA remnants inside RBCs that are normally 'pitted' out by splenic macrophages; their presence indicates functional asplenia (e.g., sickle cell autosplenectomy, celiac disease) or surgical splenectomy.<br>Distractor exclusion: Heinz bodies are denatured hemoglobin precipitates in G6PD deficiency (require supravital stain); Pappenheimer bodies are iron-containing siderotic granules.",
+      "secondOrderClue": "Howell-Jolly bodies = nuclear DNA remnants -> Asplenia (surgical or SCD autosplenectomy).",
+      "phase1Pearl": "Repeated sickling infarcts in the spleen cause fibrotic autosplenectomy by ~5 years of age in HbSS.",
+      "phase2Hallmark": "Single (or few) round, dark-purple basophilic inclusions at the periphery of RBCs on Wright-Giemsa smear.",
+      "phase3Secret": "Verify pneumococcal, Hib, and meningococcal immunizations and educate on urgent fever evaluation.",
+      "dossierBullets": {
+        "p1": [
+          "Howell-Jolly = DNA remnants (Asplenia)",
+          "Heinz = denatured Hb (G6PD)",
+          "Basophilic stippling = ribosomal RNA (Lead/Thalassemia)"
+        ],
+        "p2": [
+          "Single dark purple nuclear remnant in RBC",
+          "Target cells also common",
+          "Small fibrotic spleen on ultrasound"
+        ],
+        "p3": [
+          "Ensure PCV, Hib, MenACWY/MenB vaccines",
+          "Oral penicillin V prophylaxis in SCD children <5y",
+          "Urgent IV ceftriaxone for fever >=38.5°C"
+        ]
+      }
+    },
+    {
+      "id": "IH09-04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Asplenia & Encapsulated Sepsis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Splenectomy_Vaccine_Timing",
+        "Elective_vs_Emergent",
+        "Penicillin_PPX"
+      ],
+      "shortAnswer": "At least 14 days before elective splenectomy",
+      "stem": "A 30-year-old man with refractory hereditary spherocytosis is scheduled for an elective splenectomy. When should pneumococcal (PCV), Hib, and meningococcal (MenACWY + MenB) vaccinations ideally be administered?",
+      "clue": "Vaccines require functional splenic B-cell zones to generate optimal anti-capsular antibody titers.",
+      "choices": [
+        "At least 14 days BEFORE elective splenectomy (or >=14 days after emergent splenectomy)",
+        "During the immediate 24 hours after surgery before discharge",
+        "Only if the patient develops a febrile illness post-op"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vaccines against encapsulated organisms (S. pneumoniae, Hib, N. meningitidis) should be given >=14 days BEFORE an elective splenectomy (while the spleen is still present to mount an optimal response), or >=14 days after an emergent splenectomy.<br>Distractor exclusion: Immediate post-op vaccination gives suboptimal titers; waiting for fever is dangerous.",
+      "secondOrderClue": "Elective splenectomy vaccines -> >=14 days BEFORE surgery (emergent -> >=14 days AFTER).",
+      "phase1Pearl": "Intact splenic marginal zone B cells maximize T-independent/conjugated polysaccharide antibody responses.",
+      "phase2Hallmark": "Post-op peripheral smear will show new Howell-Jolly bodies and resolved spherocytosis anemia.",
+      "phase3Secret": "Give PCV, Hib, MenACWY, and MenB >=2 weeks pre-op.",
+      "dossierBullets": {
+        "p1": [
+          "Splenectomy cures anemia in Hereditary Spherocytosis (but Howell-Jolly bodies appear)",
+          "Annual influenza vaccine also reduces secondary bacterial pneumonia",
+          "Educate on lifelong OPSI fever precautions"
+        ],
+        "p2": [
+          "Pre-op HS smear: spherocytes, ↑MCHC, (+) EMA binding",
+          "Post-op smear: Howell-Jolly bodies",
+          "Target cells"
+        ],
+        "p3": [
+          "Vaccinate >=14 days pre-op (PCV, Hib, MenACWY, MenB)",
+          "Give emergent splenectomy vaccines >=14 days post-op",
+          "Lifelong fever action plan"
+        ]
+      }
+    },
+    {
+      "id": "IH09-05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Primary Immunodeficiency Pathogens",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Bruton_XLA",
+        "Enterovirus_Bacterial",
+        "IVIG_No_Live_Vaccines"
+      ],
+      "shortAnswer": "X-linked agammaglobulinemia (Bruton); IVIG (no live vaccines)",
+      "stem": "An 8-month-old boy presents with recurrent Haemophilus influenzae otitis media, Streptococcus pneumoniae pneumonia, and chronic enteroviral meningoencephalitis. Physical exam shows absent palatine tonsils and non-palpable cervical lymph nodes. Flow cytometry shows 0% CD19+ B cells and undetectable IgG, IgA, and IgM. What is the diagnosis and treatment?",
+      "clue": "Boy >6 months old (after maternal IgG wanes) + absent tonsils/B cells + encapsulated bacteria & enteroviruses.",
+      "choices": [
+        "X-linked agammaglobulinemia (Bruton, BTK mutation); lifelong IVIG and avoid live-attenuated vaccines",
+        "DiGeorge syndrome (22q11.2 deletion); thymus transplant",
+        "Selective IgA deficiency; no treatment needed"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: X-linked (Bruton) agammaglobulinemia (BTK tyrosine kinase defect blocking pre-B to mature B-cell transition) presents in boys after 6 months (as maternal transplacental IgG wanes) with recurrent bacterial and enteroviral infections, absent tonsils/lymph nodes, and absent B cells/immunoglobulins; treat with lifelong IVIG and avoid live vaccines (e.g., OPV, MMR, varicella).<br>Distractor exclusion: DiGeorge causes absent T cells, hypocalcemia, and cardiac defects; Selective IgA has normal IgG/IgM and mature B cells.",
+      "secondOrderClue": "Boy >6 mo + absent tonsils/B cells + bacteria/enterovirus = Bruton XLA (BTK) -> IVIG + NO live vaccines.",
+      "phase1Pearl": "BTK mutation halts B-cell maturation in bone marrow; absent 1° follicles and germinal centers in lymph nodes.",
+      "phase2Hallmark": "Absent CD19+/CD20+ B cells, ↓all Ig classes (IgG, IgA, IgM), absent tonsils/germinal centers.",
+      "phase3Secret": "Monthly IVIG (or SCIG) replacement + prompt antibiotics for bacterial infections; live vaccines contraindicated.",
+      "dossierBullets": {
+        "p1": [
+          "Onset >6 months when maternal IgG wanes",
+          "Enteroviruses (polio, echovirus) require antibodies for clearance -> chronic meningoencephalitis in XLA",
+          "Live vaccines (OPV, rotavirus, MMR, VZV) are contraindicated"
+        ],
+        "p2": [
+          "Absent CD19+/CD20+ B cells on flow cytometry",
+          "Undetectable IgG, IgA, IgM",
+          "Absent lymph node germinal centers"
+        ],
+        "p3": [
+          "Lifelong IVIG replacement",
+          "Avoid live-attenuated vaccines",
+          "Treat acute bacterial infections aggressively"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Flow Cytometry",
+          "name": "CD19+ B Cells",
+          "value": "0%",
+          "ref": "10-25%",
+          "status": "low"
+        },
+        {
+          "category": "Immunoglobulins",
+          "name": "IgG / IgA / IgM",
+          "value": "Undetectable",
+          "ref": "Normal",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "IH09-05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Primary Immunodeficiency Pathogens",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "CGD_NADPH_Oxidase",
+        "Catalase_Positive",
+        "TMP_SMX_Itraconazole"
+      ],
+      "shortAnswer": "Chronic granulomatous disease; TMP-SMX + itraconazole + IFN-γ",
+      "stem": "A 4-year-old boy presents with recurrent Staphylococcus aureus liver abscesses, Serratia marcescens osteomyelitis, and invasive Aspergillus pneumonia. Dihydrorhodamine (DHR) flow cytometry shows absent green fluorescence after PMA stimulation. What is the defect and lifelong prophylaxis?",
+      "clue": "Recurrent catalase-positive infections + granulomas + flat DHR oxidative burst.",
+      "choices": [
+        "Chronic granulomatous disease (NADPH oxidase defect); lifelong TMP-SMX + itraconazole prophylaxis (+ IFN-γ)",
+        "Leukocyte adhesion deficiency type 1 (CD18 defect); bone marrow transplant only",
+        "Job syndrome (STAT3 defect); anti-IgE omalizumab"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic granulomatous disease (defective NADPH oxidase -> ↓superoxide/H2O2 respiratory burst) causes recurrent infections with CATALASE-POSITIVE organisms (S. aureus, Pseudomonas, Serratia, Nocardia, Burkholderia, Aspergillus) and granulomas; manage with lifelong TMP-SMX + itraconazole prophylaxis (+ IFN-γ).<br>Distractor exclusion: LAD-1 causes delayed umbilical cord separation and absent pus; Job syndrome causes cold abscesses, ↑IgE, and retained baby teeth.",
+      "secondOrderClue": "Catalase+ bugs (S. aureus, Serratia, Aspergillus) + flat DHR = CGD (NADPH oxidase) -> TMP-SMX + Itraconazole + IFN-γ.",
+      "phase1Pearl": "Catalase-positive bacteria destroy their own H2O2; without host NADPH oxidase H2O2, myeloperoxidase cannot generate bleach (HOCl).",
+      "phase2Hallmark": "Abnormal DHR test (no fluorescence shift) and negative Nitroblue Tetrazolium (NBT) test (stays yellow instead of blue).",
+      "phase3Secret": "TMP-SMX (bacterial ppx) + itraconazole (Aspergillus ppx) + subcutaneous IFN-γ; curative stem cell transplant.",
+      "dossierBullets": {
+        "p1": [
+          "Catalase+ organisms: S. aureus, Burkholderia, Serratia, Nocardia, Aspergillus",
+          "Usually X-linked recessive (gp91phox)",
+          "Also high risk of inflammatory bowel-like granulomas"
+        ],
+        "p2": [
+          "Flat/abnormal DHR flow cytometry",
+          "Negative NBT dye reduction test",
+          "Tissue granulomas"
+        ],
+        "p3": [
+          "Lifelong TMP-SMX + itraconazole",
+          "Add IFN-γ to reduce severe infections",
+          "Avoid organic mulch/compost (Aspergillus)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Neutrophil",
+          "name": "DHR Oxidative Burst",
+          "value": "Absent (Flat)",
+          "ref": "Positive Shift",
+          "status": "low"
+        },
+        {
+          "category": "Microbiology",
+          "name": "Liver Abscess",
+          "value": "S. aureus (Catalase+)",
+          "ref": "Sterile",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Primary Immunodeficiency Pathogens",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Selective_IgA_Giardia",
+        "Transfusion_Anaphylaxis",
+        "Celiac_False_Negative"
+      ],
+      "shortAnswer": "Lack of mucosal sIgA impairs Giardia clearance",
+      "stem": "A 22-year-old man with recurrent sinusitis, chronic foul-smelling greasy diarrhea from Giardia lamblia, and a history of anaphylaxis during a prior blood transfusion is found to have undetectable serum IgA with normal IgG and IgM. Why is he uniquely susceptible to giardiasis and transfusion anaphylaxis?",
+      "clue": "One immunoglobulin dimerizes with a secretory component to guard GI/airway mucosa; patients lacking it form anti-IgA antibodies.",
+      "choices": [
+        "Lack of secretory IgA allows Giardia trophozoites to adhere to duodenal mucosa, and exposure to donor IgA triggers anti-IgA IgE/IgG anaphylaxis",
+        "Lack of IgM prevents splenic clearance of Giardia cysts",
+        "Defective CD18 prevents neutrophils from entering the duodenal lumen"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Selective IgA deficiency (#1 primary immunodeficiency) impairs mucosal sIgA protection against Giardia lamblia (and sinopulmonary bugs), and because patients have anti-IgA antibodies, transfusing IgA-containing blood products can cause severe anaphylaxis (use washed RBCs or IgA-deficient donors).<br>Distractor exclusion: IgM and CD18 are normal in Selective IgA deficiency.",
+      "secondOrderClue": "Selective IgA deficiency = Giardia + airway infections + transfusion anaphylaxis + false-negative IgA celiac test.",
+      "phase1Pearl": "Defect in B-cell class switching/differentiation into IgA-secreting plasma cells.",
+      "phase2Hallmark": "Undetectable serum IgA (<7 mg/dL) with normal IgG, IgM, and B-cell counts; false-negative anti-tTG IgA celiac screen.",
+      "phase3Secret": "Treat Giardia with metronidazole/tinidazole; use washed RBCs or IgA-deficient blood products; order IgG-based celiac tests.",
+      "dossierBullets": {
+        "p1": [
+          "Most common primary immunodeficiency",
+          "Majority are asymptomatic",
+          "Can cause false-negative celiac tTG-IgA (order tTG-IgG / DGP-IgG)"
+        ],
+        "p2": [
+          "Undetectable IgA with normal IgG and IgM",
+          "Motile pear-shaped Giardia trophozoites in stool",
+          "Normal DHR and lymphocyte subsets"
+        ],
+        "p3": [
+          "Metronidazole/tinidazole for giardiasis",
+          "Use washed RBCs / IgA-deficient blood products",
+          "Avoid unnecessary prophylactic antibiotics"
+        ]
+      }
+    },
+    {
+      "id": "IH09-05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Primary Immunodeficiency Pathogens",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "IL12R_Deficiency",
+        "MSMD_BCG",
+        "Th1_IFN_Gamma"
+      ],
+      "shortAnswer": "Impaired Th1 differentiation and ↓IFN-γ macrophage activation",
+      "stem": "An infant in a TB-endemic country develops disseminated mycobacterial lymphadenitis and osteomyelitis shortly after receiving the live-attenuated BCG vaccine. Genetic testing reveals an autosomal recessive IL-12 receptor deficiency. Why does this defect cause severe susceptibility to mycobacteria?",
+      "clue": "Macrophages secrete IL-12 to instruct CD4+ T cells to produce the key macrophage-activating cytokine.",
+      "choices": [
+        "Failure of IL-12 signaling prevents CD4+ Th1 differentiation and IFN-γ secretion, impairing macrophage killing of intracellular mycobacteria",
+        "Failure of B-cell somatic hypermutation prevents IgG opsonization of BCG",
+        "Absence of C5-C9 prevents Membrane Attack Complex lysis of mycobacteria"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: IL-12 receptor deficiency (the most common cause of Mendelian Susceptibility to Mycobacterial Disease, MSMD) blocks IL-12-driven Th1 differentiation and IFN-γ production, crippling macrophage activation against intracellular mycobacteria and Salmonella.<br>Distractor exclusion: Mycobacteria are intracellular pathogens cleared by Th1/IFN-γ cell-mediated immunity, not B-cell IgG or C5-C9 MAC.",
+      "secondOrderClue": "IL-12 receptor deficiency -> ↓Th1 + ↓IFN-γ -> disseminated BCG/mycobacteria and Salmonella.",
+      "phase1Pearl": "The IL-12 / IFN-γ positive-feedback loop between macrophages and Th1 cells is essential for granuloma formation.",
+      "phase2Hallmark": "Markedly reduced IFN-γ production; poorly formed granulomas teeming with acid-fast bacilli.",
+      "phase3Secret": "Aggressive antimycobacterial therapy + exogenous IFN-γ; avoid live BCG vaccine.",
+      "dossierBullets": {
+        "p1": [
+          "MSMD = Mendelian Susceptibility to Mycobacterial Disease",
+          "Susceptible to BCG, nontuberculous mycobacteria, and Salmonella",
+          "Give exogenous IFN-γ therapeutically"
+        ],
+        "p2": [
+          "Low/absent IFN-γ response to IL-12 stimulation",
+          "Acid-fast bacilli in bone/lymph node biopsy",
+          "Normal immunoglobulin and neutrophil burst"
+        ],
+        "p3": [
+          "Multidrug antimycobacterial therapy",
+          "Adjunctive recombinant IFN-γ",
+          "Contraindication to live BCG vaccine"
+        ]
+      }
+    },
+    {
+      "id": "IH09-05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Primary Immunodeficiency Pathogens",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "LAD1_CD18",
+        "Delayed_Cord_No_Pus",
+        "Leukocytosis"
+      ],
+      "shortAnswer": "Leukocyte adhesion deficiency type 1 (CD18 / LFA-1)",
+      "stem": "A 3-week-old newborn presents with an umbilical cord stump that remains attached beyond 30 days, an omphalitis skin ulcer completely devoid of pus, and a peripheral WBC count of 64,000/mm3 (90% neutrophils). Flow cytometry shows absent CD18 on leukocytes. What is the diagnosis?",
+      "clue": "Delayed umbilical cord separation (>30 days) + NO pus + extreme neutrophilia = neutrophils trapped in blood unable to extravasate.",
+      "choices": [
+        "Leukocyte adhesion deficiency type 1 (LAD-1; defective LFA-1 β2-integrin CD18)",
+        "Chronic granulomatous disease (defective NADPH oxidase)",
+        "Chédiak-Higashi syndrome (LYST microtubule defect)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: LAD-1 (autosomal recessive defect in CD18, the β2-integrin subunit of LFA-1/Mac-1) prevents tight neutrophil adhesion to endothelial ICAM-1 and extravasation, causing delayed umbilical cord separation (>30d), recurrent skin/mucosal infections WITHOUT pus, and marked peripheral neutrophilia.<br>Distractor exclusion: CGD has normal CD18 and forms pus/granulomas; Chédiak-Higashi causes giant phagocyte granules, albinism, and neuropathy.",
+      "secondOrderClue": "Delayed cord separation + NO pus + ↑↑WBC (neutrophils) + absent CD18 = LAD-1.",
+      "phase1Pearl": "Rolling (selectin/Sialyl-Lewis X) is intact, but tight adhesion (CD18 integrin -> ICAM-1) fails.",
+      "phase2Hallmark": "Absent CD18 on flow cytometry; extreme neutrophilia (>30,000-100,000/mm3) even without pus at infection sites.",
+      "phase3Secret": "Early hematopoietic stem cell transplantation (HSCT) is curative; aggressive antibiotics for acute infections.",
+      "dossierBullets": {
+        "p1": [
+          "Delayed cord separation (>30 days) + no pus = LAD-1",
+          "LAD-2 = defective Sialyl-Lewis X (rolling defect)",
+          "Neutrophils cannot exit blood vessels -> extreme leukocytosis"
+        ],
+        "p2": [
+          "Absent CD18 on flow cytometry",
+          "Extreme peripheral neutrophilia",
+          "Biopsy of ulcer shows NO neutrophils/pus"
+        ],
+        "p3": [
+          "Hematopoietic stem cell transplant (curative)",
+          "Prompt broad-spectrum antibiotics for infections",
+          "Avoid live bacterial vaccines"
+        ]
+      }
+    },
+    {
+      "id": "IH09-05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Primary Immunodeficiency Pathogens",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Job_Hyper_IgE",
+        "STAT3_Th17",
+        "Cold_Abscesses"
+      ],
+      "shortAnswer": "Hyper-IgE (Job) syndrome (STAT3 -> ↓Th17)",
+      "stem": "A 12-year-old girl presents with coarse facial features, severe eczema, two retained primary ('baby') teeth, a femoral fracture after minor trauma, and recurrent non-inflamed ('cold') staphylococcal skin abscesses. Labs show serum IgE 4,200 IU/mL and peripheral eosinophilia. Which transcription factor and T-helper subset are deficient?",
+      "clue": "Use the FATED / ABCDEF mnemonic: Abscesses (cold), Baby teeth retained, Coarse facies, Dermatitis, ↑IgE, Fractures.",
+      "choices": [
+        "STAT3 mutation causing deficiency of Th17 cells (impaired neutrophil recruitment)",
+        "AIRE mutation causing chronic mucocutaneous candidiasis",
+        "LYST mutation causing giant phagolysosome granules"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Autosomal dominant Hyper-IgE (Job) syndrome is caused by a STAT3 mutation leading to Th17 cell deficiency (↓IL-17 -> impaired neutrophil recruitment -> 'cold' non-inflamed S. aureus abscesses), ↑↑IgE, eosinophilia, retained baby teeth, coarse facies, eczema, and fractures.<br>Distractor exclusion: AIRE causes APS-1/CMC; LYST causes Chédiak-Higashi syndrome.",
+      "secondOrderClue": "Cold S. aureus abscesses + retained baby teeth + ↑↑IgE + fractures = Job syndrome (STAT3 -> ↓Th17).",
+      "phase1Pearl": "Th17 cells secrete IL-17 and IL-22 to recruit neutrophils to skin/lung; without STAT3, abscesses lack warm purulent inflammation ('cold').",
+      "phase2Hallmark": "Markedly elevated IgE (>2,000 IU/mL), eosinophilia, ↓Th17 cells on flow cytometry.",
+      "phase3Secret": "Anti-staphylococcal prophylaxis (TMP-SMX) + skin care/bleach baths + drain abscesses + pneumatoceles surveillance.",
+      "dossierBullets": {
+        "p1": [
+          "'Learn the ABCDEF's to get a Job STAT!'",
+          "Abscesses (cold), Baby teeth retained, Coarse facies, Derm (eczema), ↑IgE/Eos, Fractures",
+          "Prone to S. aureus pneumatoceles (lung cysts)"
+        ],
+        "p2": [
+          "Serum IgE >2,000 IU/mL + eosinophilia",
+          "Reduced/absent Th17 cells",
+          "Pneumatoceles on CXR"
+        ],
+        "p3": [
+          "TMP-SMX prophylaxis",
+          "Aggressive skin/eczema care",
+          "Drain cold abscesses"
+        ]
+      }
+    },
+    {
+      "id": "IH09-06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: HIV CD4+ Opportunistic Thresholds",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "PJP_Pneumonia",
+        "CD4_200",
+        "TMP_SMX_Steroids"
+      ],
+      "shortAnswer": "Pneumocystis jirovecii (PJP); TMP-SMX + prednisone",
+      "stem": "A 36-year-old man with untreated HIV (CD4 110/mm3) presents with 3 weeks of progressive dyspnea, dry cough, and fever. Pulse oximetry is 84% on room air, PaO2 is 58 mmHg, serum LDH is 510 U/L, and CXR shows diffuse bilateral 'ground-glass' interstitial infiltrates. BAL fluid stained with methenamine silver shows disc-shaped cysts. What is first-line treatment?",
+      "clue": "CD4 <200 + subacute hypoxia + ↑LDH + bilateral ground-glass infiltrates + PaO2 <70 mmHg.",
+      "choices": [
+        "IV/oral TMP-SMX PLUS systemic corticosteroids (prednisone) because PaO2 <70 mmHg",
+        "Oral fluconazole monotherapy",
+        "IV ceftriaxone plus azithromycin without steroids"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pneumocystis jirovecii pneumonia (PJP, CD4 <200) presents with subacute dyspnea, dry cough, elevated LDH, and bilateral ground-glass opacities; first-line therapy is TMP-SMX, and systemic corticosteroids (prednisone) MUST be added when PaO2 <70 mmHg or A-a gradient >=35 mmHg.<br>Distractor exclusion: Fluconazole does not inhibit PJP (which lacks ergosterol); ceftriaxone + azithromycin treats bacterial CAP, not PJP.",
+      "secondOrderClue": "HIV CD4 <200 + ground-glass CXR + ↑LDH + PaO2 <70 = PJP -> TMP-SMX + Prednisone.",
+      "phase1Pearl": "PJP cysts adhere to type I pneumocytes, causing alveolar exudate and severe V/Q mismatch; organism lysis during TMP-SMX worsens inflammation (hence steroids).",
+      "phase2Hallmark": "Grocott-Gomori methenamine silver (GMS) stain shows cup/disc-shaped cysts; ↑serum LDH and (1->3)-β-D-glucan.",
+      "phase3Secret": "TMP-SMX x 21 days (+ prednisone if PaO2 <70 or A-a >=35); primary prophylaxis with TMP-SMX when CD4 <200.",
+      "dossierBullets": {
+        "p1": [
+          "PJP lacks ergosterol (uses cholesterol) -> azoles and amphotericin B do NOT work!",
+          "Add steroids if PaO2 <70 mmHg or A-a gradient >=35 mmHg",
+          "Alternative PJP Tx: pentamidine, atovaquone, or primaquine + clindamycin (check G6PD)"
+        ],
+        "p2": [
+          "GMS stain: disc/crushed-ping-pong-ball cysts",
+          "Elevated serum LDH",
+          "Bilateral ground-glass opacities on CXR/CT"
+        ],
+        "p3": [
+          "TMP-SMX + prednisone (PaO2 <70)",
+          "Initiate ART within 2 weeks",
+          "Continue TMP-SMX ppx until CD4 >200 for >=3 months"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "ABG",
+          "name": "PaO2 (Room Air)",
+          "value": "58 mmHg",
+          "ref": "80-100 mmHg",
+          "status": "low"
+        },
+        {
+          "category": "Chemistry",
+          "name": "Serum LDH",
+          "value": "510 U/L",
+          "ref": "140-280 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: HIV CD4+ Opportunistic Thresholds",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "MAC_CD4_50",
+        "Azithromycin_Ethambutol",
+        "Pancytopenia_HSM"
+      ],
+      "shortAnswer": "Mycobacterium avium complex; clarithromycin/azithro + ethambutol",
+      "stem": "A 41-year-old man with AIDS (CD4 24/mm3, ART-naive) presents with 2 months of high fevers, drenching night sweats, 12 kg weight loss, watery diarrhea, and hepatosplenomegaly. Labs show alkaline phosphatase 420 U/L and pancytopenia. Blood culture grows acid-fast bacilli. What is the diagnosis and treatment?",
+      "clue": "CD4 <50 + fever/night sweats/diarrhea + ↑alk phos + acid-fast bacilli.",
+      "choices": [
+        "Disseminated Mycobacterium avium complex (MAC); clarithromycin or azithromycin plus ethambutol (+/- rifabutin)",
+        "Pneumocystis jirovecii; oral TMP-SMX",
+        "Histoplasma capsulatum; oral fluconazole"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Disseminated Mycobacterium avium complex (MAC / MAI) occurs primarily at CD4 <50/mm3, causing fever, night sweats, weight loss, diarrhea, hepatosplenomegaly, ↑alkaline phosphatase, and pancytopenia; treat with a macrolide (clarithromycin/azithromycin) + ethambutol (+/- rifabutin).<br>Distractor exclusion: PJP causes pneumonia without AFB bacteremia; Histoplasma is a fungal yeast (not AFB).",
+      "secondOrderClue": "HIV CD4 <50 + fever + night sweats + diarrhea + ↑alk phos + AFB+ = MAC -> Macrolide + Ethambutol.",
+      "phase1Pearl": "Intracellular non-tuberculous mycobacteria proliferate unchecked inside macrophages of liver, spleen, GI tract, and marrow.",
+      "phase2Hallmark": "Acid-fast bacilli on blood culture or tissue biopsy; PAS+ AND Ziehl-Neelsen+ foamy macrophages in duodenum.",
+      "phase3Secret": "Clarithromycin (or azithromycin) + ethambutol (+/- rifabutin) + start ART; routine MAC primary prophylaxis is unnecessary if ART is started immediately.",
+      "dossierBullets": {
+        "p1": [
+          "MAC = CD4 <50/mm3",
+          "Check for ethambutol optic neuritis",
+          "Rifabutin has fewer CYP interactions with ART than rifampin"
+        ],
+        "p2": [
+          "Acid-fast bacilli in blood/marrow/GI biopsy",
+          "Elevated alkaline phosphatase",
+          "Pancytopenia"
+        ],
+        "p3": [
+          "Azithromycin/clarithromycin + ethambutol",
+          "Start ART promptly",
+          "Monitor vision on ethambutol"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Immunology",
+          "name": "CD4+ Count",
+          "value": "24 /mm3",
+          "ref": "500-1,500 /mm3",
+          "status": "low"
+        },
+        {
+          "category": "Hepatic",
+          "name": "Alkaline Phosphatase",
+          "value": "420 U/L",
+          "ref": "40-130 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: HIV CD4+ Opportunistic Thresholds",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cryptosporidium_HIV",
+        "Acid_Fast_Oocysts",
+        "Nitazoxanide_ART"
+      ],
+      "shortAnswer": "Cryptosporidium parvum; acid-fast oocysts; ART + nitazoxanide",
+      "stem": "A 33-year-old man with HIV (CD4 65/mm3) presents with 4 weeks of profuse, non-bloody watery diarrhea (6 L/day) and 8 kg weight loss. Routine stool bacterial cultures and O&P are negative, but modified acid-fast stain of stool reveals 4-5 µm pink spherical oocysts. What is the most effective long-term intervention?",
+      "clue": "Chronic watery diarrhea at CD4 <100 with acid-fast oocysts; antiparasitic drugs alone work poorly without immune reconstitution.",
+      "choices": [
+        "Immune reconstitution with antiretroviral therapy (ART) alongside hydration and nitazoxanide",
+        "Oral metronidazole monotherapy for 7 days",
+        "Oral vancomycin for 10 days"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cryptosporidium species cause severe chronic watery diarrhea in AIDS (CD4 <100), diagnosed by acid-fast oocysts in stool; while nitazoxanide and hydration help, restoring CD4+ T-cell immunity with ART is the single most effective intervention to clear the infection.<br>Distractor exclusion: Metronidazole treats Giardia/Entamoeba; oral vancomycin treats C. difficile.",
+      "secondOrderClue": "AIDS CD4 <100 + chronic watery diarrhea + acid-fast stool oocysts = Cryptosporidium -> ART + Nitazoxanide.",
+      "phase1Pearl": "Sporozoites invade the brush border of enterocytes (intracellular but extracytoplasmic), causing villous blunting and secretory/malabsorptive diarrhea.",
+      "phase2Hallmark": "4-5 µm acid-fast (bright red/pink) oocysts on modified Ziehl-Neelsen/Kinyoun stool stain.",
+      "phase3Secret": "Start ART immediately + oral/IV hydration + nitazoxanide (only partially effective when CD4 <100).",
+      "dossierBullets": {
+        "p1": [
+          "Cryptosporidium oocysts are chlorine-resistant (waterpark/pool outbreaks!)",
+          "Filter water to remove oocysts",
+          "Also causes biliary/sclerosing cholangitis in AIDS"
+        ],
+        "p2": [
+          "Acid-fast oocysts (4-5 µm) in stool",
+          "Normal stool WBCs (non-inflammatory)",
+          "CD4 <100/mm3"
+        ],
+        "p3": [
+          "Initiate ART (most effective treatment)",
+          "Supportive hydration + nitazoxanide",
+          "Avoid loperamide if biliary/severe unless cleared"
+        ]
+      }
+    },
+    {
+      "id": "IH09-06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: HIV CD4+ Opportunistic Thresholds",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Histoplasma_AIDS",
+        "Oval_Yeasts_Macrophages",
+        "CD4_200"
+      ],
+      "shortAnswer": "Histoplasma capsulatum (oval yeasts inside macrophages)",
+      "stem": "A 38-year-old man from Ohio with HIV (CD4 90/mm3) presents with fever, weight loss, hepatosplenomegaly, pancytopenia, and oral mucosal ulcers. Peripheral blood buffy coat smear reveals tiny oval yeast cells packed inside macrophages. Which organism is this, and how is it treated?",
+      "clue": "'Histo hides' inside macrophages in the Ohio/Mississippi river valleys.",
+      "choices": [
+        "Histoplasma capsulatum; IV liposomal amphotericin B induction followed by oral itraconazole",
+        "Blastomyces dermatitidis; oral fluconazole",
+        "Coccidioides immitis; oral terbinafine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Disseminated Histoplasma capsulatum (Ohio/Mississippi River valleys, bird/bat droppings) occurs in HIV at CD4 <200/mm3, showing tiny (2-4 µm) oval yeasts inside macrophages (no kinetoplast); severe disseminated disease is treated with IV liposomal amphotericin B followed by oral itraconazole.<br>Distractor exclusion: Blastomyces shows large broad-based budding yeasts; Coccidioides shows large spherules with endospores.",
+      "secondOrderClue": "Ohio/Mississippi + HIV CD4 <200 + HSM/pancytopenia + oval yeasts in macrophages = Histoplasma -> Ampho B -> Itraconazole.",
+      "phase1Pearl": "Inhaled microconidia convert to budding yeasts at 37°C inside alveolar macrophages and disseminate via the reticuloendothelial system.",
+      "phase2Hallmark": "2-4 µm oval yeasts inside macrophages on buffy coat/marrow; urine/serum Histoplasma antigen is highly sensitive.",
+      "phase3Secret": "IV liposomal amphotericin B (1-2 wks) -> oral itraconazole (>=12 months) + ART.",
+      "dossierBullets": {
+        "p1": [
+          "Histo hides in macrophages (smaller than RBC)",
+          "Urine Histoplasma antigen is the fastest/most sensitive test in disseminated AIDS disease",
+          "Also causes palatal/tongue ulcers in disseminated disease"
+        ],
+        "p2": [
+          "Tiny oval yeasts inside macrophages",
+          "Urine Histoplasma antigen POSITIVE",
+          "Pancytopenia + ↑LDH + ↑ferritin"
+        ],
+        "p3": [
+          "Liposomal Ampho B -> Itraconazole",
+          "Start ART",
+          "Monitor itraconazole levels (needs acidic stomach for capsules)"
+        ]
+      }
+    },
+    {
+      "id": "IH09-06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: HIV CD4+ Opportunistic Thresholds",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Oral_Hairy_Leukoplakia_vs_Thrush",
+        "Candida_vs_EBV",
+        "CD4_500"
+      ],
+      "shortAnswer": "Thrush = scrapable Candida; OHL = unscrapable EBV",
+      "stem": "Two HIV-positive patients with CD4 counts of 340/mm3 present with white oral lesions. Patient A has white plaques on the soft palate and buccal mucosa that scrape off easily with a tongue depressor leaving an erythematous base, whereas Patient B has corrugated white plaques on the lateral tongue border that CANNOT be scraped off. Which pathogens cause these two lesions?",
+      "clue": "Use the 'scrapable vs unscrapable' bedside test at CD4 <500.",
+      "choices": [
+        "Patient A: Candida albicans (oral thrush); Patient B: Epstein-Barr virus (oral hairy leukoplakia)",
+        "Patient A: Epstein-Barr virus; Patient B: HPV-16 squamous papilloma",
+        "Patient A: Treponema pallidum; Patient B: Candida albicans"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: At CD4 <500/mm3, Candida albicans causes oral thrush (white plaques that SCRAPE OFF easily, showing pseudohyphae on KOH), whereas EBV causes oral hairy leukoplakia (corrugated white plaques on the lateral tongue that CANNOT be scraped off).<br>Distractor exclusion: Reversing scrapability is incorrect; syphilis causes snail-track mucous patches.",
+      "secondOrderClue": "CD4 <500: Scrapable white plaque = Candida thrush; UNSCRAPABLE lateral tongue plaque = EBV oral hairy leukoplakia.",
+      "phase1Pearl": "Candida forms superficial pseudohyphal mats; EBV replicates in lateral tongue squamous epithelium causing hyperparakeratosis.",
+      "phase2Hallmark": "Candida: budding yeasts & pseudohyphae on KOH; OHL: ballooning koilocyte-like epithelial cells with EBV DNA.",
+      "phase3Secret": "Thrush: topical clotrimazole troches/nystatin (or oral fluconazole); OHL: responds to ART (no specific antiviral usually needed).",
+      "dossierBullets": {
+        "p1": [
+          "Oral thrush = CD4 <500; Esophageal candidiasis (odynophagia) = CD4 <100",
+          "OHL is benign (not premalignant, unlike idiopathic leukoplakia)",
+          "Both warrant checking CD4 and starting/optimizing ART"
+        ],
+        "p2": [
+          "Thrush: scrapable + pseudohyphae on KOH",
+          "OHL: unscrapable corrugated lateral tongue",
+          "CD4 <500/mm3"
+        ],
+        "p3": [
+          "Clotrimazole/nystatin or fluconazole for thrush",
+          "Initiate/optimize ART for both",
+          "Esophageal candidiasis -> oral fluconazole"
+        ]
+      }
+    },
+    {
+      "id": "IH09-06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: HIV CD4+ Opportunistic Thresholds",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "HIV_Window_NAT",
+        "CD4_Threshold_Map",
+        "Dapsone_G6PD"
+      ],
+      "shortAnswer": "Check G6PD before prescribing dapsone for PJP",
+      "stem": "A 31-year-old man with HIV (CD4 150/mm3) has a severe sulfa allergy (Stevens-Johnson syndrome to TMP-SMX) and requires primary prophylaxis against Pneumocystis jirovecii. Before starting oral dapsone, which laboratory test is mandatory?",
+      "clue": "Dapsone is an oxidizing sulfone drug that precipitates Heinz-body hemolysis in an X-linked enzymopathy.",
+      "choices": [
+        "Quantitative G6PD enzyme assay",
+        "Serum anti-tTG IgA antibody",
+        "24-hour urine 5-HIAA"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Before starting dapsone (an alternative PJP prophylactic/treatment agent in sulfa-allergic patients), G6PD deficiency MUST be excluded to prevent severe oxidative hemolytic anemia and methemoglobinemia.<br>Distractor exclusion: Anti-tTG screens for celiac; 5-HIAA screens for carcinoid.",
+      "secondOrderClue": "Before dapsone (or primaquine/rasburicase) -> ALWAYS check G6PD level.",
+      "phase1Pearl": "Dapsone hydroxylamine metabolites generate reactive oxygen species that overwhelm NADPH/glutathione in G6PD-deficient RBCs.",
+      "phase2Hallmark": "Also monitor CBC and methemoglobin levels; atovaquone is a safe alternative if G6PD-deficient.",
+      "phase3Secret": "Check G6PD first; if normal, start dapsone (if G6PD-deficient, use oral atovaquone or inhaled pentamidine).",
+      "dossierBullets": {
+        "p1": [
+          "Dapsone adverse effects: G6PD hemolysis, methemoglobinemia, agranulocytosis",
+          "Atovaquone is safe in both sulfa allergy and G6PD deficiency",
+          "Primary PJP prophylaxis threshold: CD4 <200/mm3"
+        ],
+        "p2": [
+          "Normal G6PD level required before dapsone",
+          "CD4 <200/mm3",
+          "No Heinz/bite cells at baseline"
+        ],
+        "p3": [
+          "Order G6PD assay before dapsone",
+          "Use atovaquone if G6PD-deficient",
+          "Initiate ART"
+        ]
+      }
+    },
+    {
+      "id": "IH09-07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Sepsis, DIC & Transfusion Micro",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Neutropenic_Fever",
+        "Pseudomonas_Cefepime",
+        "ANC_500"
+      ],
+      "shortAnswer": "Neutropenic fever; immediate IV cefepime (or pip-tazo/meropenem)",
+      "stem": "A 54-year-old woman receiving consolidation chemotherapy for AML (ANC 120/mm3) presents with a single oral temperature of 38.5°C, HR 118/min, and BP 102/64 mmHg without obvious focal symptoms. What is the immediate management?",
+      "clue": "ANC <500 + fever >=38.3°C (or >=38.0°C x 1 hr) is an oncology emergency—never wait for culture results.",
+      "choices": [
+        "Draw two sets of blood cultures and start immediate empiric IV antipseudomonal β-lactam (cefepime, piperacillin-tazobactam, or meropenem)",
+        "Obtain blood cultures and observe off antibiotics until a source is identified",
+        "Prescribe oral amoxicillin-clavulanate and discharge home"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Febrile neutropenia (ANC <500/mm3 + single T >=38.3°C) is a medical emergency because patients lack neutrophils to mount focal pus/infiltrates; draw blood cultures and start an immediate IV antipseudomonal β-lactam (cefepime, piperacillin-tazobactam, or meropenem) within 1 hour.<br>Distractor exclusion: Waiting for cultures or discharging with oral amox-clav risks rapid fatal Pseudomonas sepsis.",
+      "secondOrderClue": "Neutropenic fever (ANC <500 + T >=38.3°C) -> Blood cultures + Immediate IV Cefepime / Pip-tazo / Meropenem.",
+      "phase1Pearl": "Chemotherapy-induced mucositis allows gut flora (Pseudomonas, E. coli, Klebsiella, viridans Strep) to translocate into blood without neutrophil containment.",
+      "phase2Hallmark": "ANC <500/mm3; normal CXR/UA is common even with pneumonia/UTI because neutrophils are absent.",
+      "phase3Secret": "Immediate IV cefepime (add vancomycin if catheter infection, MRSA, hemodynamic instability, or severe mucositis).",
+      "dossierBullets": {
+        "p1": [
+          "ANC = WBC × (%PMNs + %bands)",
+          "Avoid rectal exams/thermometers/suppositories in neutropenic patients (mucosal translocation!)",
+          "Add antifungal (voriconazole/ampho B/caspofungin) if fever persists >4-7 days"
+        ],
+        "p2": [
+          "ANC 120 /mm3 (<500)",
+          "Fever >=38.3 °C",
+          "Lack of pus/fluctuance despite active infection"
+        ],
+        "p3": [
+          "Immediate IV cefepime (within 1 hour)",
+          "Two sets of blood cultures (peripheral + central line if present)",
+          "Avoid rectal manipulation"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "ANC (Absolute Neutrophils)",
+          "value": "120 /mm3",
+          "ref": "1,500-8,000 /mm3",
+          "status": "low"
+        },
+        {
+          "category": "Vitals",
+          "name": "Temperature",
+          "value": "38.5 °C",
+          "ref": "36.5-37.5 °C",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Sepsis, DIC & Transfusion Micro",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Platelet_Transfusion_Sepsis",
+        "Room_Temp_Storage",
+        "S_Epidermidis_Aureus"
+      ],
+      "shortAnswer": "Bacterial contamination of platelets (20-24°C storage)",
+      "stem": "Fifteen minutes into a platelet transfusion for AML thrombocytopenia, a 60-year-old man develops high fever (39.5°C), rigors, hypotension (BP 80/48 mmHg), and tachycardia. Why do platelets carry the highest risk of bacterial sepsis among blood products, and what is the immediate action?",
+      "clue": "Compare storage temperatures: PRBCs (4°C), FFP (-18°C), vs Platelets (20-24°C with agitation).",
+      "choices": [
+        "Platelets are stored at room temperature (20-24°C), allowing skin flora (S. epidermidis, S. aureus) to proliferate; STOP transfusion immediately and start broad-spectrum IV antibiotics",
+        "Platelets are stored at -80°C, preserving viral capsids; slow the infusion rate and give acetaminophen",
+        "Platelets carry donor IgA; finish the transfusion with IV diphenhydramine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Platelets are stored at room temperature (20-24°C) to preserve platelet function, giving them the highest risk of bacterial contamination (most commonly Gram+ skin flora like S. epidermidis/S. aureus, or Gram- rods); STOP the transfusion immediately, keep IV open with NS, culture patient + bag, and start broad IV antibiotics.<br>Distractor exclusion: Slowing or finishing the infusion is dangerous in septic transfusion reaction.",
+      "secondOrderClue": "Rigors/high fever/shock during PLATELET transfusion = Bacterial sepsis (20-24°C storage) -> STOP transfusion + culture + IV Abx.",
+      "phase1Pearl": "Room-temperature agitation allows small skin-plug inocula from venipuncture to multiply rapidly to high bacterial loads.",
+      "phase2Hallmark": "Gram stain/culture of residual platelet bag matches patient blood cultures.",
+      "phase3Secret": "Stop transfusion immediately, send bag to blood bank/microbiology, draw blood cultures, give broad-spectrum IV antibiotics + fluids.",
+      "dossierBullets": {
+        "p1": [
+          "Platelets = 20-24°C -> highest bacterial contamination risk",
+          "PRBCs = 1-6°C (Yersinia enterocolitica & Babesia can survive cold!)",
+          "Febrile non-hemolytic reaction (cytokines) = milder fever without rigors/shock"
+        ],
+        "p2": [
+          "Positive Gram stain/culture from platelet bag",
+          "Sudden ↑temperature (>2°C) + rigors + hypotension",
+          "Normal direct Coombs (distinguishes from acute hemolytic reaction)"
+        ],
+        "p3": [
+          "STOP transfusion immediately",
+          "Send bag + blood for Gram stain/culture",
+          "Broad-spectrum IV antibiotics + fluid resuscitation"
+        ]
+      }
+    },
+    {
+      "id": "IH09-07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Sepsis, DIC & Transfusion Micro",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Lipid_A_TLR4_DIC",
+        "Endotoxin_Shock",
+        "Tissue_Factor"
+      ],
+      "shortAnswer": "Lipid A binds TLR4/CD14 -> TNF-α/IL-1 + Tissue Factor -> DIC",
+      "stem": "A 66-year-old man with E. coli urosepsis develops warm flushed extremities, hypotension (BP 74/40 mmHg), oozing from venipuncture sites, platelets 34,000/mm3, PT 24 sec, D-dimer 9.2 mg/L, and schistocytes on smear. Which bacterial molecule initiates both distributive shock and disseminated intravascular coagulation?",
+      "clue": "Gram-negative outer membrane glycolipid engages macrophage pattern-recognition receptors.",
+      "choices": [
+        "Lipid A of lipopolysaccharide (LPS) binding macrophage CD14/TLR4 -> TNF-α/IL-1/NO + Tissue Factor activation",
+        "Peptidoglycan cross-linking by penicillin-binding proteins",
+        "Exotoxin A ADP-ribosylation of EF-2"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Lipid A (the toxic moiety of Gram-negative LPS endotoxin) binds CD14/TLR4 on macrophages, triggering massive TNF-α, IL-1, and nitric oxide release (vasodilatory shock) plus endothelial/monocyte Tissue Factor expression and complement activation, driving DIC.<br>Distractor exclusion: PBPs synthesize cell walls; Exotoxin A inhibits protein synthesis without directly triggering LPS-TLR4 DIC.",
+      "secondOrderClue": "Gram- sepsis + DIC = Lipid A of LPS -> CD14/TLR4 -> TNF-α/IL-1/NO (shock) + Tissue Factor (DIC).",
+      "phase1Pearl": "Widespread thrombin generation consumes platelets and clotting factors while fibrinolysis elevates D-dimer and fibrin strands shear RBCs (schistocytes).",
+      "phase2Hallmark": "↓Platelets, ↑PT/aPTT, ↓fibrinogen, ↑↑D-dimer, schistocytes (microangiopathic hemolytic anemia) on smear.",
+      "phase3Secret": "Treat underlying Gram-negative infection urgently (IV antibiotics + source control) + fluids/norepinephrine + blood products if active bleeding.",
+      "dossierBullets": {
+        "p1": [
+          "LPS = O-antigen + Core polysaccharide + Lipid A (toxic end)",
+          "LPS activates: Macrophages (TLR4), Complement (C3a/C5a), Coagulation (Tissue Factor/XII)",
+          "Schistocytes = mechanical RBC shearing across fibrin strands"
+        ],
+        "p2": [
+          "↓Platelets, ↓fibrinogen, ↑PT/aPTT, ↑D-dimer",
+          "Schistocytes on peripheral smear",
+          "Gram-negative rods in blood/urine"
+        ],
+        "p3": [
+          "Immediate IV antibiotics + source control",
+          "Fluids + norepinephrine for septic shock",
+          "Cryoprecipitate/FFP/platelets if bleeding"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Coagulation",
+          "name": "Platelets / Fibrinogen",
+          "value": "34k / 85 mg/dL",
+          "ref": "150-400k / 200-400",
+          "status": "low"
+        },
+        {
+          "category": "Coagulation",
+          "name": "PT / D-dimer",
+          "value": "24s / 9.2 mg/L",
+          "ref": "11-13.5s / <0.5",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Sepsis, DIC & Transfusion Micro",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Yersinia_Cold_PRBC",
+        "Iron_Overload_Siderophore",
+        "Transfusion_Sepsis"
+      ],
+      "shortAnswer": "Yersinia enterocolitica (grows at 4°C in iron-rich PRBCs)",
+      "stem": "Which enteric Gram-negative rod is uniquely notorious for causing fatal post-transfusion septic shock from refrigerated (4°C) packed red blood cells?",
+      "clue": "This organism thrives at refrigerator temperatures and uses exogenous siderophores/iron.",
+      "choices": [
+        "Yersinia enterocolitica",
+        "Vibrio cholerae",
+        "Campylobacter jejuni"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Yersinia enterocolitica grows well at 4°C ('cold enrichment') and utilizes iron in stored packed RBCs (and in hemochromatosis/deferoxamine patients), causing fulminant endotoxin shock during PRBC transfusion.<br>Distractor exclusion: V. cholerae prefers warm alkaline water; C. jejuni grows at 42°C.",
+      "secondOrderClue": "Cold (4°C) PRBC transfusion sepsis = Yersinia enterocolitica (also thrives in hemochromatosis/iron overload).",
+      "phase1Pearl": "Cold growth at 4°C allows Y. enterocolitica from asymptomatic donor bacteremia to multiply during 4°C PRBC storage.",
+      "phase2Hallmark": "Bipolar-staining Gram-negative rod; grows at 4°C.",
+      "phase3Secret": "Stop PRBC transfusion immediately, culture bag/patient, and start broad IV Gram-negative coverage (ceftriaxone/ciprofloxacin).",
+      "dossierBullets": {
+        "p1": [
+          "Yersinia = 4°C cold growth (like Listeria)",
+          "Campylobacter = 42°C",
+          "Also avoid deferoxamine iron chelation without caution in Yersinia risk"
+        ],
+        "p2": [
+          "Growth at 4°C",
+          "Gram-negative rod (non-lactose fermenter)",
+          "Positive culture from PRBC unit"
+        ],
+        "p3": [
+          "Stop transfusion + IV ceftriaxone/ciprofloxacin",
+          "Fluid/vasopressor resuscitation",
+          "Notify blood bank"
+        ]
+      }
+    },
+    {
+      "id": "IH09-07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Sepsis, DIC & Transfusion Micro",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Ecthyma_Gangrenosum",
+        "Pseudomonas_Neutropenia",
+        "Black_Necrotic_Ulcer"
+      ],
+      "shortAnswer": "Ecthyma gangrenosum (Pseudomonas aeruginosa)",
+      "stem": "A neutropenic leukemia patient (ANC 80/mm3) develops a rapidly enlarging, painless erythematous macule on his thigh that turns into a hemorrhagic bulla and then a black necrotic ulcer with surrounding erythema. Biopsy shows perivascular Gram-negative rods invading vessel walls without neutrophils. What is this lesion and causative organism?",
+      "clue": "Pathognomonic cutaneous sign of Pseudomonas bacteremia in neutropenia.",
+      "choices": [
+        "Ecthyma gangrenosum caused by Pseudomonas aeruginosa",
+        "Pyoderma gangrenosum caused by ulcerative colitis",
+        "Anthrax eschar caused by Bacillus anthracis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ecthyma gangrenosum is pathognomonic for Pseudomonas aeruginosa bacteremia (endotoxin/elastase/exotoxin A invading dermal vessels -> ischemic black necrotic ulcer), seen classically in neutropenic or immunocompromised patients.<br>Distractor exclusion: Pyoderma gangrenosum is sterile/neutrophilic (associated with IBD); anthrax eschar follows livestock/wool exposure with large Gram+ rods.",
+      "secondOrderClue": "Neutropenia + black necrotic skin ulcer = Ecthyma gangrenosum (Pseudomonas aeruginosa) -> IV Cefepime/Pip-tazo.",
+      "phase1Pearl": "Pseudomonas elastase degrades vascular elastic lamina while Exotoxin A inhibits EF-2, causing perivascular bacterial invasion and ischemic necrosis.",
+      "phase2Hallmark": "Black necrotic central eschar with erythematous halo; Gram-negative oxidase+ rods invading vessel walls (few PMNs due to neutropenia).",
+      "phase3Secret": "Immediate IV antipseudomonal β-lactam (cefepime, piperacillin-tazobactam, ceftazidime, or meropenem) + aminoglycoside/fluoroquinolone if severe.",
+      "dossierBullets": {
+        "p1": [
+          "Pathognomonic for Pseudomonas bacteremia",
+          "Oxidase+, non-lactose fermenting, blue-green pyocyanin pigment, grape-like odor",
+          "Biopsy shows bacteria in vessel walls with minimal PMNs"
+        ],
+        "p2": [
+          "Black necrotic ulcer with erythematous rim",
+          "Perivascular Gram- rods invading blood vessels",
+          "Positive blood cultures for P. aeruginosa"
+        ],
+        "p3": [
+          "Immediate IV cefepime / pip-tazo / meropenem",
+          "Check susceptibilities (high MDR risk)",
+          "Remove infected central lines if source"
+        ]
+      }
+    },
+    {
+      "id": "IH09-07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Sepsis, DIC & Transfusion Micro",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Blood_Donor_NAT",
+        "Window_Period_Screening",
+        "HIV_HCV_HBV"
+      ],
+      "shortAnswer": "Nucleic Acid Amplification Testing (NAT) for viral RNA/DNA",
+      "stem": "Why has routine Nucleic Acid Amplification Testing (NAT) of all donated blood units reduced the transfusion-transmission window period for HIV and HCV compared with antibody ELISA testing alone?",
+      "clue": "Antibodies take weeks to months to seroconvert, whereas viral nucleic acids appear in plasma within days.",
+      "choices": [
+        "NAT directly detects viral RNA/DNA days after donor infection, long before host IgG/IgM seroconversion occurs",
+        "NAT sterilizes all bacteria and viruses in donor plasma using UV light",
+        "NAT detects donor CD4+ T-cell counts"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Nucleic Acid Amplification Testing (NAT) directly amplifies HIV RNA, HCV RNA, and HBV DNA in donor plasma, shrinking the infectious 'window period' from weeks/months (antibody ELISA) down to ~7-10 days.<br>Distractor exclusion: NAT is a screening test (not a pathogen-reduction sterilization step) and does not measure CD4 counts.",
+      "secondOrderClue": "Blood bank NAT = detects HIV/HCV/HBV RNA/DNA directly -> drastically shrinks serologic window period.",
+      "phase1Pearl": "Viremia precedes measurable humoral seroconversion by weeks.",
+      "phase2Hallmark": "Routine blood bank screening: HIV-1/2 Ab + NAT, HCV Ab + NAT, HBsAg + anti-HBc + HBV NAT, HTLV-1/2, syphilis, WNV, T. cruzi, Babesia (endemic).",
+      "phase3Secret": "Discard and permanently defer any NAT-positive donor unit.",
+      "dossierBullets": {
+        "p1": [
+          "NAT shrinks HIV window to ~9-11 days and HCV window to ~7-10 days",
+          "Leukoreduction removes WBCs -> prevents CMV transmission and febrile non-hemolytic reactions",
+          "Irradiation prevents TA-GVHD in immunocompromised/HLA-matched recipients"
+        ],
+        "p2": [
+          "Detects viral RNA/DNA prior to antibody rise",
+          "Prevents window-period transfusion transmission",
+          "Paired with serologic screening"
+        ],
+        "p3": [
+          "Quarantine/discard positive units",
+          "Leukoreduce to prevent CMV",
+          "Irradiate for immunocompromised/T-cell-deficient recipients"
+        ]
+      }
+    },
+    {
+      "id": "IH09-08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Immune Sequelae & Lymphatic OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "PSGN_vs_IgA",
+        "Low_C3",
+        "Type_III_Hypersensitivity"
+      ],
+      "shortAnswer": "Post-streptococcal glomerulonephritis (↓C3, 2 wks post-pharyngitis)",
+      "stem": "A 9-year-old boy presents with periorbital edema, hypertension (144/92 mmHg), and cola-colored urine 2 weeks after an untreated sore throat. Urinalysis shows RBCs and dysmorphic RBC casts, serum ASO/anti-DNase B are elevated, and serum C3 is markedly decreased. What is the diagnosis and primary management?",
+      "clue": "1-3 weeks post-pharyngitis (or 3-6 wks post-impetigo) + nephritic syndrome + LOW C3 (unlike IgA nephropathy).",
+      "choices": [
+        "Post-streptococcal glomerulonephritis (PSGN); supportive care with salt/fluid restriction and loop diuretics/antihypertensives",
+        "IgA nephropathy (Berger disease); immediate cyclophosphamide",
+        "Minimal change disease; high-dose prednisone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Post-streptococcal glomerulonephritis (PSGN, Type III hypersensitivity after nephritogenic GABHS M-protein strains) presents 1-3 weeks after pharyngitis (or 3-6 wks after impetigo) with hematuria, RBC casts, hypertension, edema, and LOW serum C3; management is supportive (loop diuretics, BP control, sodium restriction; antibiotics do not reverse established PSGN).<br>Distractor exclusion: IgA nephropathy presents 1-3 days ('synpharyngitic') with NORMAL C3; minimal change is nephrotic without RBC casts.",
+      "secondOrderClue": "2 wks post-strep + cola urine + RBC casts + ↓C3 = PSGN (vs IgA 1-3 days + normal C3).",
+      "phase1Pearl": "Circulating IgG-streptococcal immune complexes deposit subepithelially and activate complement, consuming C3 and recruiting PMNs.",
+      "phase2Hallmark": "LM: hypercellular glomeruli; IF: granular ('lumpy-bumpy') IgG and C3; EM: subepithelial humps.",
+      "phase3Secret": "Supportive fluid/salt restriction, furosemide, and antihypertensives (most children recover completely).",
+      "dossierBullets": {
+        "p1": [
+          "PSGN = Type III immune complex + ↓C3 + subepithelial humps",
+          "ARF = Type II molecular mimicry + normal C3",
+          "IgA nephropathy = synpharyngitic (1-3 days) + normal C3"
+        ],
+        "p2": [
+          "Low serum C3 (normalizes in 6-8 weeks)",
+          "Granular IgG + C3 on immunofluorescence",
+          "Subepithelial electron-dense humps on EM"
+        ],
+        "p3": [
+          "Supportive BP control + loop diuretics",
+          "Treat active GABHS only if still culture-positive (prevents spread, not PSGN)",
+          "Follow C3 to confirm normalization at 8 weeks"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Immunology",
+          "name": "Serum C3",
+          "value": "32 mg/dL",
+          "ref": "80-160 mg/dL",
+          "status": "low"
+        },
+        {
+          "category": "Urinalysis",
+          "name": "Microscopy",
+          "value": "Dysmorphic RBCs & RBC Casts",
+          "ref": "None",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "IH09-08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Immune Sequelae & Lymphatic OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "EBV_Splenomegaly_OMT",
+        "Splenic_Pump_Contraindication",
+        "Thoracic_Inlet"
+      ],
+      "shortAnswer": "Splenic pump is CONTRAINDICATED in EBV splenomegaly",
+      "stem": "A 19-year-old college student recovering from EBV infectious mononucleosis has persistent cervical lymphadenopathy and palpable splenomegaly (4 cm below left costal margin). Which osteopathic technique is ABSOLUTELY CONTRAINDICATED, and why?",
+      "clue": "EBV causes fragile splenic hyperplasia; manual compression of the spleen risks catastrophic hemorrhage.",
+      "choices": [
+        "Splenic pump (and aggressive abdominal/thoracic lymphatic pumps) due to risk of splenic rupture",
+        "Gentle suboccipital (OA) soft-tissue release",
+        "Gentle thoracic inlet myofascial release after clearance"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Splenic pump is absolutely contraindicated in patients with infectious mononucleosis (EBV), malaria, leukemia/lymphoma, or any acute splenomegaly because the enlarged, friable spleen is at high risk of traumatic rupture and fatal hemoperitoneum.<br>Distractor exclusion: Gentle OA or thoracic inlet MFR does not compress the spleen.",
+      "secondOrderClue": "EBV / Malaria / Leukemia splenomegaly -> Splenic pump is ABSOLUTELY CONTRAINDICATED (rupture risk!).",
+      "phase1Pearl": "EBV triggers intense CD8+ T-cell proliferation in splenic PALS, stretching and thinning the splenic capsule.",
+      "phase2Hallmark": "Palpable splenomegaly, reactive Downey atypical lymphocytes, positive Monospot.",
+      "phase3Secret": "Avoid splenic pump and restrict contact sports/heavy lifting for >=3-4 weeks until splenomegaly resolves on exam/US.",
+      "dossierBullets": {
+        "p1": [
+          "Splenic pump contraindications: EBV/mononucleosis, malaria, leukemia/lymphoma, coagulopathy, acute abdomen",
+          "Thoracic inlet MUST always be opened first before any safe lymphatic pump",
+          "Pedal/thoracic pumps are also contraindicated in active sepsis, DVT, and disseminated cancer"
+        ],
+        "p2": [
+          "Palpable splenomegaly",
+          "Atypical CD8+ Downey lymphocytes",
+          "Positive heterophile (Monospot) test"
+        ],
+        "p3": [
+          "Avoid splenic pump and abdominal compression",
+          "Restrict contact sports >=1 month",
+          "Supportive hydration and rest"
+        ]
+      }
+    },
+    {
+      "id": "IH09-08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Immune Sequelae & Lymphatic OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Lymphatic_Pump_Contraindications",
+        "Cancer_Sepsis_DVT",
+        "Thoracic_Inlet_First"
+      ],
+      "shortAnswer": "Open thoracic inlet first; avoid pumps in sepsis/DVT/cancer",
+      "stem": "A 65-year-old hospitalized patient with acute gram-negative urosepsis (positive blood cultures) and a left femoral DVT has bilateral lower extremity edema. Why are pedal and thoracic lymphatic pumps contraindicated in this patient?",
+      "clue": "Mechanically forcing interstitial fluid into central circulation can dislodge clots or worsen bacteremia.",
+      "choices": [
+        "Lymphatic pumps can mobilize bacterial endotoxins/organisms into systemic circulation (worsening sepsis) and dislodge a DVT (causing PE)",
+        "Lymphatic pumps cause immediate splenic infarction in all patients >60 years",
+        "Lymphatic pumps selectively paralyze the phrenic nerve"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Active bacteremia/sepsis, acute DVT, and disseminated malignancy are absolute contraindications to vigorous lymphatic pumps (pedal/thoracic/splenic) because increased lymph flow can seed systemic sepsis or embolize a thrombus.<br>Distractor exclusion: Lymphatic pumps do not cause universal splenic infarction >60y or paralyze the phrenic nerve.",
+      "secondOrderClue": "Lymphatic pump contraindications: Acute sepsis/bacteremia, DVT, disseminated cancer, acute fracture, EBV splenomegaly.",
+      "phase1Pearl": "External rhythmic compression transiently increases lymphatic and venous return.",
+      "phase2Hallmark": "Positive blood cultures, leukocytosis, non-compressible femoral vein on Doppler ultrasound.",
+      "phase3Secret": "Treat urosepsis with IV antibiotics and DVT with anticoagulation; defer lymphatic pumps until infection and clot are controlled.",
+      "dossierBullets": {
+        "p1": [
+          "Always open Thoracic Inlet (Sibson fascia) FIRST before any lymphatic technique",
+          "Relative vs absolute contraindications: acute sepsis/DVT/metastatic cancer = avoid pumps",
+          "Gentle myofascial release of restricted tissues is safer when acute crisis resolves"
+        ],
+        "p2": [
+          "Positive blood cultures (bacteremia)",
+          "Non-compressible femoral vein on Doppler US",
+          "Bilateral pitting edema"
+        ],
+        "p3": [
+          "Defer pedal/thoracic lymphatic pumps",
+          "Treat sepsis with IV antibiotics and DVT with anticoagulation",
+          "Open thoracic inlet first once medically cleared"
+        ]
+      }
+    },
+    {
+      "id": "IH09-08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Immune Sequelae & Lymphatic OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Lymphatic_OMT_Sequence",
+        "Thoracic_Inlet_Sibson",
+        "Terminal_Drainage"
+      ],
+      "shortAnswer": "Thoracic inlet (Sibson fascia) -> diaphragm -> peripheral pumps",
+      "stem": "In a stable, non-septic patient recovering from pneumonia who is cleared for osteopathic lymphatic drainage, what is the correct anatomic sequence of treatment?",
+      "clue": "Drainage must be cleared from central venous terminus outward to avoid peripheral congestion.",
+      "choices": [
+        "Release thoracic inlet FIRST -> respiratory/pelvic diaphragms -> regional/pedal lymphatic pumps -> recheck thoracic inlet",
+        "Perform pedal pump FIRST -> abdominal pump -> thoracic inlet LAST",
+        "Perform splenic pump -> lumbar HVLA -> thoracic inlet"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Proper osteopathic lymphatic sequencing ALWAYS opens the central terminus first: (1) Thoracic inlet (Sibson fascia) release, (2) Thoracoabdominal/pelvic diaphragm doming, (3) Thoracic/pedal/regional lymphatic pumps, and (4) Reassess thoracic inlet.<br>Distractor exclusion: Pumping peripherally before opening the thoracic inlet backs up lymph against a restricted outlet.",
+      "secondOrderClue": "Lymphatic OMT Rule: Thoracic Inlet FIRST -> Diaphragms -> Peripheral/Thoracic Pumps -> Recheck Inlet.",
+      "phase1Pearl": "Both the thoracic duct (left venous angle) and right lymphatic duct (right venous angle) traverse the thoracic inlet.",
+      "phase2Hallmark": "Asymmetric first rib/clavicle/Sibson fascia tension on palpation.",
+      "phase3Secret": "Complete the central-to-peripheral sequence cleanly.",
+      "dossierBullets": {
+        "p1": [
+          "Thoracic duct drains everything EXCEPT right head/neck/arm/thorax (right lymphatic duct)",
+          "Inlet first prevents 'traffic jam' at subclavian-IJ junction",
+          "Doming the respiratory diaphragm restores the primary thoracoabdominal pressure pump"
+        ],
+        "p2": [
+          "Restricted Sibson fascia / 1st rib",
+          "Restricted diaphragmatic excursion",
+          "Post-pneumonia resolving congestion"
+        ],
+        "p3": [
+          "Thoracic inlet MFR FIRST",
+          "Diaphragm doming -> thoracic/pedal pump",
+          "Recheck thoracic inlet"
+        ]
+      }
+    },
+    {
+      "id": "IH09-08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Immune Sequelae & Lymphatic OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "PSGN_Biopsy_EM",
+        "Subepithelial_Humps",
+        "Lumpy_Bumpy"
+      ],
+      "shortAnswer": "Granular IgG/C3 IF + subepithelial electron-dense humps",
+      "stem": "A renal biopsy is performed on an adult with persistent nephritic syndrome 3 weeks after streptococcal cellulitis. Which immunofluorescence and electron microscopy findings confirm post-streptococcal glomerulonephritis (PSGN)?",
+      "clue": "Contrast subepithelial humps (PSGN) with linear IgG (Goodpasture) and subendothelial tram-track (MPGN).",
+      "choices": [
+        "Granular ('lumpy-bumpy') IgG and C3 on immunofluorescence and subepithelial electron-dense 'humps' on EM",
+        "Linear IgG deposition along the GBM on immunofluorescence with normal EM",
+        "Normal immunofluorescence with diffuse podocyte foot process effacement on EM"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: PSGN demonstrates hypercellular glomeruli on LM, granular ('starry sky' / 'lumpy-bumpy') IgG and C3 on immunofluorescence, and classic subepithelial electron-dense 'humps' on electron microscopy.<br>Distractor exclusion: Linear IgG describes Goodpasture syndrome; normal IF with foot process effacement describes minimal change disease.",
+      "secondOrderClue": "PSGN histology = Hypercellular LM + Granular ('lumpy-bumpy') IgG/C3 IF + Subepithelial humps on EM.",
+      "phase1Pearl": "Circulating immune complexes lodge beneath podocytes (subepithelial) and activate complement.",
+      "phase2Hallmark": "Granular IgG + C3; subepithelial humps; ↓serum C3.",
+      "phase3Secret": "Supportive BP/volume management (loop diuretics); C3 normalizes within 6-8 weeks.",
+      "dossierBullets": {
+        "p1": [
+          "PSGN = Subepithelial humps + ↓C3",
+          "Membranous = Subepithelial spikes/domes + normal C3",
+          "MPGN = Subendothelial tram-track + ↓C3"
+        ],
+        "p2": [
+          "Granular IgG and C3 on IF",
+          "Subepithelial electron-dense humps on EM",
+          "Hypercellular glomeruli with PMNs on LM"
+        ],
+        "p3": [
+          "Supportive loop diuretics + BP control",
+          "Check C3 normalization at 8 weeks",
+          "Biopsy only if atypical/adult or persistent ↓C3 >8w"
+        ]
+      }
+    },
+    {
+      "id": "IH09-08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Immune Sequelae & Lymphatic OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Chapmans_Spleen_Thymus",
+        "Immune_Viscerosomatics",
+        "T1_T4_T7_T8"
+      ],
+      "shortAnswer": "Spleen (T7-T8 left) & Thoracic inlet / T1-T4 sympathetics",
+      "stem": "On osteopathic structural exam of a patient recovering from recurrent upper respiratory infections, you identify viscerosomatic paraspinal hypertonicity at T1-T4 and a shotty, pea-sized anterior Chapman reflex point at the left 7th-8th intercostal space near the costochondral junction. Which organ correlates with this left 7th-8th ICS Chapman point?",
+      "clue": "Right 7th-8th ICS is pancreas/gallbladder/liver region; left 7th-8th ICS corresponds to the primary blood-filtering lymphoid organ.",
+      "choices": [
+        "Spleen (left 7th-8th intercostal space) alongside T1-T4 thoracic/bronchial sympathetics",
+        "Appendix (tip of right 12th rib)",
+        "Bladder (periumbilical / pubic tubercle)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The anterior Chapman reflex for the spleen is located at the left 7th-8th intercostal space (near the costochondral junction), while T1-T4 represents upper thoracic/respiratory sympathetic outflow.<br>Distractor exclusion: Appendix Chapman point is at the tip of the right 12th rib; bladder is periumbilical/pubic.",
+      "secondOrderClue": "Chapman point at Left 7th-8th ICS = Spleen (Right 5th-6th ICS = Liver; Tip of R 12th rib = Appendix).",
+      "phase1Pearl": "Viscerosomatic and Chapman reflexes reflect localized myofascial/lymphatic congestion from autonomic afferent traffic.",
+      "phase2Hallmark": "Small, smooth, tender, non-pulsatile 2-3 mm gangliform nodule at left 7th-8th ICS.",
+      "phase3Secret": "Treat with gentle rotary pressure (15-30 sec) only if no acute splenomegaly/rupture risk, paired with thoracic inlet release.",
+      "dossierBullets": {
+        "p1": [
+          "Spleen Chapman point: Left 7th-8th ICS (anterior)",
+          "Adrenal/Kidney Chapman points: ~2 inches superior and 1 inch lateral to umbilicus",
+          "Never perform vigorous splenic compression in acute EBV/malaria"
+        ],
+        "p2": [
+          "Left 7th-8th ICS anterior Chapman point",
+          "T1-T4 paraspinal TART changes",
+          "Normal splenic size on exam"
+        ],
+        "p3": [
+          "Gentle rotary inhibition of Chapman point (if non-enlarged spleen)",
+          "Thoracic inlet release + T1-T4 rib raising",
+          "Ensure vaccinations are current"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

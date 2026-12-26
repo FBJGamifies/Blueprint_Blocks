@@ -1,0 +1,2473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>05. MSK Microbiology — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+window.LECTURE_DATA = {
+  "config": {
+    "title": "05. MSK Microbiology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-5 // Interactive XR Raid",
+    "lectureTag": "Block_05_MSK_Microbiology_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Osteomyelitis, Septic Arthritis & Prosthetics"
+    },
+    {
+      "id": "cat_2",
+      "label": "Necrotizing Infections, Bites & Tetanus"
+    },
+    {
+      "id": "cat_3",
+      "label": "Lyme, Fungi, Parasites & MSK OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "OSTEOMYELITIS & POTT DISEASE",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "SEPTIC ARTHRITIS (SA / GC)",
+      "particleColor": "#ffa502",
+      "gridRgb": "160, 105, 45",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "NECROTIZING FASCIITIS & GAS GANGRENE",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 80, 120",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "CELLULITIS, ERYSIPELAS & BITES",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 60",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "TETANUS & TOXIC SHOCK",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "LYME ARTHRITIS, SPOROTHRIX & LEPROSY",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "TRICHINELLA & REACTIVE ARTHRITIS",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "ARTHROCENTESIS & MSK OMT SAFETY",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Osteomyelitis (S. aureus, Salmonella, Pseudomonas, Pott Disease)",
+      "badgeMeta": "CP 5.1 • Bone",
+      "etiology": "S. aureus (#1 overall), Salmonella (sickle cell), Pseudomonas (puncture through sneaker/DM/IVDU), M. tuberculosis (Pott disease).",
+      "pathogenesis": "Metaphyseal capillary loops slow flow in children -> bacterial seeding -> necrotic bone (sequestrum) + reactive new bone shell (involucrum).",
+      "hallmarks": "MRI is most sensitive early; X-ray shows lytic sequestrum + sclerotic involucrum chronically; bone biopsy + culture is gold standard.",
+      "clinical": "Localized bone pain, fever, point tenderness, ↑ESR/CRP; Pott disease affects thoracic/lumbar vertebral bodies + discs.",
+      "management": "Obtain blood/bone cultures -> IV antibiotics x4-6 wks (vancomycin + ceftriaxone/cefepime if Pseudomonas risk); surgical debridement if sequestrum/abscess. Guild Master's Secret: Nail through rubber sneaker = Pseudomonas osteomyelitis."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Septic Arthritis (S. aureus, N. gonorrhoeae, S. epidermidis Prosthetic)",
+      "badgeMeta": "CP 5.2 • Joint",
+      "etiology": "S. aureus (#1 non-gonococcal overall), N. gonorrhoeae (sexually active young adults), S. epidermidis (prosthetic joints).",
+      "pathogenesis": "Hematogenous synovial seeding -> PMN proteases destroy articular cartilage within 24-48 hours.",
+      "hallmarks": "Synovial fluid WBC >50,000/mm3 (>90% PMNs), ↓glucose, negative crystals; GC causes migratory tenosynovitis + pustular dermatitis.",
+      "clinical": "Hot, swollen, erythematous monoarticular joint with severe pain on passive ROM (vs. DGI triad: polyarthralgia, tenosynovitis, skin pustules).",
+      "management": "Emergent arthrocentesis + surgical joint washout/drainage + IV vancomycin (S. aureus) or IV ceftriaxone (GC). Guild Master's Secret: Never delay joint drainage in non-gonococcal septic arthritis."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_2",
+      "entity": "Necrotizing Fasciitis, Gas Gangrene (C. perfringens) & Vibrio vulnificus",
+      "badgeMeta": "CP 5.3 • Surgical Emergency",
+      "etiology": "S. pyogenes (monomicrobial Type II), polymicrobial anaerobes/enterics (Type I/Fournier), C. perfringens (soil/trauma), V. vulnificus (seawater/oysters).",
+      "pathogenesis": "C. perfringens α-toxin (lecithinase/phospholipase C) destroys cell membranes -> myonecrosis + gas. Streptococcal superantigens -> shock.",
+      "hallmarks": "Pain out of proportion to exam, wooden induration, crepitus, hemorrhagic bullae, rapid progression; C. perfringens = boxcar Gram+ rods, double-zone hemolysis.",
+      "clinical": "Surgical emergency: rapid necrosis along fascial planes with systemic toxicity/shock.",
+      "management": "EMERGENT surgical debridement FIRST + IV vancomycin + piperacillin-tazobactam (or meropenem) + CLINDAMYCIN (suppresses toxin synthesis). Guild Master's Secret: Clindamycin stops bacterial toxin synthesis in necrotizing fasciitis and gas gangrene."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Cellulitis, Erysipelas, Bite Wounds (Pasteurella, Eikenella) & Bartonella",
+      "badgeMeta": "CP 5.4 • SSTI/Bites",
+      "etiology": "GABHS/S. aureus (cellulitis/erysipelas), Pasteurella multocida (cat/dog bite), Eikenella corrodens (human fight bite), Bartonella henselae.",
+      "pathogenesis": "Erysipelas invades superficial dermis/lymphatics (raised sharp border); cellulitis involves deeper dermis/subcutis (indistinct border).",
+      "hallmarks": "Pasteurella: bipolar-staining Gram- coccobacillus, rapid onset <24h. Bartonella: stellate necrotizing granulomas (Warthin-Starry+).",
+      "clinical": "Cat bite -> rapid painful cellulitis/tenosynovitis <24h; human fist-to-mouth -> Eikenella; cat scratch -> tender regional LAD.",
+      "management": "Erysipelas/non-purulent cellulitis: cephalexin/penicillin (purulent/MRSA: TMP-SMX/doxy/vanc). Bites: amoxicillin-clavulanate. Bartonella: azithromycin. Guild Master's Secret: Cat/dog/human bites ALL get amoxicillin-clavulanate."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "Tetanus (Clostridium tetani) & Staphylococcal/Streptococcal Toxic Shock",
+      "badgeMeta": "CP 5.5 • Toxins",
+      "etiology": "Clostridium tetani (anaerobic spore-forming Gram+ rod, soil/rusty nail); S. aureus TSST-1; S. pyogenes SpeA.",
+      "pathogenesis": "Tetanospasmin travels retrogradely via motor axons to spinal Renshaw interneurons -> cleaves synaptobrevin (SNARE) -> blocks GABA/glycine release.",
+      "hallmarks": "C. tetani: terminal spores ('tennis racket' / drumstick); spastic paralysis, trismus (lockjaw), risus sardonicus, opisthotonos.",
+      "clinical": "Unvaccinated puncture wound -> painful muscle spasms triggered by noise/light; TSS = fever, hypotension, erythroderma, >=3 organ systems.",
+      "management": "Tetanus: TIG (human tetanus immune globulin) + metronidazole + benzodiazepines + Tdap at separate site. Dirty wound: Tdap if >=5 yrs (+ TIG if <3 doses/unknown). Guild Master's Secret: Botulinum = flaccid (NMJ ACh↓); Tetanus = spastic (spinal GABA/glycine↓)."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_3",
+      "entity": "Lyme Arthritis, Sporothrix schenckii & Mycobacterial Soft Tissue",
+      "badgeMeta": "CP 5.6 • Lyme/Fungi",
+      "etiology": "Borrelia burgdorferi (late Lyme), Sporothrix schenckii (rose thorn), Mycobacterium marinum (fish tank), M. leprae (armadillo/respiratory).",
+      "pathogenesis": "Sporothrix conidia inoculated by rose thorns -> ascending nodular lymphangitis. M. leprae: Th1 (tuberculoid, few bacilli) vs. Th2 (lepromatous, foamy Virchow cells).",
+      "hallmarks": "Lyme: large painless-to-mildly-painful knee effusion (WBC 10k-50k). Sporothrix: cigar-shaped budding yeast. M. leprae: cool-skin predilection, thickened nerves.",
+      "clinical": "Chronic monoarticular knee swelling in endemic area; gardener with ascending forearm nodules; aquarium cleaner with hand ulcer.",
+      "management": "Lyme arthritis: oral doxycycline x28 days (IV ceftriaxone if refractory). Sporotrichosis: oral itraconazole. Leprosy: dapsone + rifampin (+ clofazimine if lepromatous). Guild Master's Secret: Sporothrix = rose gardener's ascending lymphangitis -> itraconazole."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Trichinella spiralis & HLA-B27 Reactive Arthritis",
+      "badgeMeta": "CP 5.7 • Myositis/ReA",
+      "etiology": "Trichinella spiralis (undercooked pork/bear/wild game); Reactive arthritis (Campylobacter, Chlamydia, Shigella, Salmonella, Yersinia).",
+      "pathogenesis": "Trichinella larvae encyst inside skeletal myocytes, reprogramming them into 'nurse cells'. ReA: sterile HLA-B27 cross-reactive synovitis 1-4 wks post-infection.",
+      "hallmarks": "Trichinella: periorbital edema, severe myalgias, eosinophilia, ↑CK, encysted larvae in muscle biopsy. ReA: 'can't see, can't pee, can't bend my knee' + circinate balanitis.",
+      "clinical": "Bear/pork eater with myositis + periorbital edema + eosinophilia; young man with asymmetric oligoarthritis + enthesitis post-diarrhea/urethritis.",
+      "management": "Trichinellosis: albendazole/mebendazole + corticosteroids (for severe myositis/CNS). ReA: NSAIDs first-line (+ sulfasalazine/DMARDs if chronic). Guild Master's Secret: Trichinella = undercooked pork/bear -> myalgias + periorbital edema + eosinophilia."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "MSK Sepsis Diagnostics & OMT Safety Integration",
+      "badgeMeta": "CP 5.8 • Diagnostics/OMT",
+      "etiology": "Synovial fluid analysis (cell count, Gram stain, crystals, culture), bone MRI/biopsy, MSK OMT contraindications.",
+      "pathogenesis": "Septic joint/osteomyelitis creates local pus, hyperemia, and bone fragility; mechanical thrusting/pumps risk fracture or hematogenous spread.",
+      "hallmarks": "Septic synovial fluid: >50,000 WBC/mm3 (>90% PMNs), turbid; inflammatory (RA/gout): 2,000-50,000; OA: <2,000.",
+      "clinical": "Always rule out septic arthritis before intra-articular steroid injection; never perform HVLA on osteomyelitic/metastatic bone.",
+      "management": "Perform arthrocentesis BEFORE antibiotics; avoid HVLA & vigorous lymphatic pumps in acute osteomyelitis/septic joint/abscess. Guild Master's Secret: Rheumatoid arthritis atlantoaxial (AA) instability is an absolute contraindication to cervical HVLA."
+    }
+  ],
+  "questions": [
+    {
+      "id": "MM01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Osteomyelitis & Pott Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Pseudomonas_Sneaker",
+        "Puncture_Osteomyelitis",
+        "Cefepime_Cipro"
+      ],
+      "shortAnswer": "Pseudomonas aeruginosa; surgical debridement + IV cefepime/ciprofloxacin",
+      "stem": "A 14-year-old boy steps on a rusty nail through the rubber sole of his sneaker. Ten days later, he develops worsening foot pain, swelling, erythema, and fever (38.7°C). MRI reveals calcaneal osteomyelitis. What is the most likely pathogen and targeted therapy?",
+      "clue": "Nail through rubber sneaker sole = Pseudomonas aeruginosa osteomyelitis -> cefepime/pip-tazo/ciprofloxacin.",
+      "hasLabs": true,
+      "choices": [
+        "Pseudomonas aeruginosa; surgical debridement plus IV cefepime or ciprofloxacin",
+        "Staphylococcus aureus; oral cephalexin alone",
+        "Clostridium tetani; IV metronidazole alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Puncture wounds through the foam/rubber soles of sneakers classically inoculate Pseudomonas aeruginosa (which colonizes moist sneaker foam) into the calcaneus/metatarsals; treat with debridement plus antipseudomonal therapy (cefepime, pip-tazo, or ciprofloxacin).<br>Distractor exclusion: S. aureus is #1 overall osteomyelitis (and cephalexin misses Pseudomonas/MRSA); C. tetani causes spastic paralysis, not osteomyelitis.",
+      "secondOrderClue": "Nail through rubber sneaker = Pseudomonas osteomyelitis -> Debridement + Cefepime/Ciprofloxacin.",
+      "phase1Pearl": "Moisture in sneaker rubber harbors Pseudomonas; direct inoculation bypasses skin barrier into periosteum.",
+      "phase2Hallmark": "Oxidase-positive, non-lactose-fermenting Gram-negative rod; MRI marrow edema (low T1, high T2).",
+      "phase3Secret": "Debride necrotic bone/foreign body and treat 4-6 weeks with antipseudomonal antibiotics (+ update tetanus).",
+      "dossierBullets": {
+        "p1": [
+          "Sneaker foam retains moisture favoring Pseudomonas",
+          "Check tetanus immunization status for any puncture wound"
+        ],
+        "p2": [
+          "MRI is gold standard for acute osteomyelitis",
+          "Oxidase+, grape-like odor, blue-green pyocyanin"
+        ],
+        "p3": [
+          "Surgical debridement + cefepime/ciprofloxacin x4-6 wks",
+          "Oral ciprofloxacin can complete therapy in adults/older adolescents"
+        ]
+      },
+      "labs": [
+        {
+          "category": "Inflammatory",
+          "name": "ESR / CRP",
+          "value": "68 mm/hr / 9.2 mg/dL",
+          "ref": "<15 / <0.5",
+          "status": "high"
+        },
+        {
+          "category": "Imaging",
+          "name": "Foot MRI",
+          "value": "Calcaneal Marrow Edema + Abscess",
+          "ref": "Normal Marrow",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MM01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Osteomyelitis & Pott Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Pediatric_Metaphysis",
+        "Capillary_Loops",
+        "Sequestrum_Involucrum"
+      ],
+      "shortAnswer": "Sharp hairpin capillary loops in the growing metaphysis have sluggish blood flow, trapping bacteria",
+      "stem": "Why does hematogenous osteomyelitis in children preferentially localize to the metaphysis of long bones (e.g., distal femur, proximal tibia) rather than the epiphysis or diaphysis?",
+      "clue": "Metaphyseal nutrient arteries make sharp hairpin turns into sinusoidal veins, slowing flow and lacking phagocytes.",
+      "hasLabs": false,
+      "choices": [
+        "Metaphyseal capillaries form sharp hairpin loops with sluggish flow and sparse phagocytes, allowing bacteria to seed",
+        "Epiphyseal cartilage secretes growth factors that lyse neutrophils",
+        "The diaphysis has no arterial blood supply in children"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In children, metaphyseal nutrient arteries form sharp hairpin loops beneath the growth plate (physis) where blood flow slows and sinusoidal endothelium lacks phagocytic macrophages—creating an ideal nidus for hematogenous S. aureus seeding.<br>Distractor exclusion: Epiphyseal cartilage does not lyse neutrophils; the diaphysis has a nutrient artery.",
+      "secondOrderClue": "Pediatric hematogenous osteomyelitis = Metaphysis (sluggish hairpin capillary loops).",
+      "phase1Pearl": "Infection raises intramedullary pressure -> pus tracks through Volkmann/Haversian canals -> subperiosteal abscess.",
+      "phase2Hallmark": "Dead necrotic bone fragment (sequestrum) encased by reactive new periosteal bone (involucrum).",
+      "phase3Secret": "MRI detects marrow edema within 24-48 hours (X-ray takes 10-14 days).",
+      "dossierBullets": {
+        "p1": [
+          "Children: metaphysis (open physis limits epiphyseal spread except infants <18 mo)",
+          "Adults: vertebral bodies (hematogenous) or contiguous foot ulcers (DM)"
+        ],
+        "p2": [
+          "Sequestrum = dead necrotic bone; Involucrum = reactive new bone shell",
+          "Plain X-ray is normal for first 10-14 days"
+        ],
+        "p3": [
+          "Obtain blood cultures + bone biopsy/aspirate before antibiotics if stable",
+          "4-6 weeks IV/high-bioavailability antibiotics"
+        ]
+      }
+    },
+    {
+      "id": "MM01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Osteomyelitis & Pott Disease",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Pott_Disease",
+        "Vertebral_TB",
+        "Psoas_Abscess"
+      ],
+      "shortAnswer": "Hematogenous M. tuberculosis seeding of anterior vertebral bodies -> disc destruction & cold psoas abscess",
+      "stem": "A 42-year-old immigrant develops 4 months of progressive thoracic back pain, night sweats, and a painless fluctuant mass in the right groin below the inguinal ligament. Spine MRI shows collapse of T11-T12 vertebral bodies with intervening disc destruction and paraspinal fluid tracking along the psoas. What is the pathogenesis?",
+      "clue": "Pott disease (vertebral TB) destroys anterior vertebral bodies/discs and tracks down the psoas sheath ('cold abscess').",
+      "hasLabs": false,
+      "choices": [
+        "Hematogenous M. tuberculosis forms caseating granulomas in vertebral bodies that collapse anteriorly and track along the psoas fascia",
+        "E. coli ascends from the bladder into the thoracic spine",
+        "Metastatic prostate carcinoma erodes the intervertebral disc"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pott disease (tuberculous spondylitis) spreads hematogenously to highly vascular thoracic/lumbar vertebral bodies, causing anterior wedge collapse (kyphosis/gibbus) and 'cold' paraspinal abscesses that track inferiorly within the psoas sheath to the groin.<br>Distractor exclusion: Metastatic cancer spares the avascular intervertebral disc (unlike infection/Pott disease); E. coli does not cause cold caseating psoas abscesses.",
+      "secondOrderClue": "Vertebral collapse + disc destruction + cold psoas abscess = Pott disease (M. tuberculosis) -> RIPE!",
+      "phase1Pearl": "Caseating necrosis weakens anterior vertebral cortex -> gibbus deformity + spinal cord compression.",
+      "phase2Hallmark": "Caseating granulomas with Langhans giant cells and acid-fast bacilli; disc + adjacent endplate destruction on MRI.",
+      "phase3Secret": "Treat with 6-9 months of RIPE therapy + surgical decompression if neurologic deficit or instability.",
+      "dossierBullets": {
+        "p1": [
+          "Unlike spinal metastases, vertebral osteomyelitis/Pott disease crosses the intervertebral disc",
+          "Psoas sheath runs from T12-L5 to lesser trochanter of femur"
+        ],
+        "p2": [
+          "Anterior vertebral body collapse (gibbus) + disc narrowing",
+          "CT-guided biopsy shows caseating granulomas & AFB"
+        ],
+        "p3": [
+          "RIPE therapy (2 mo RIPE -> 4-7 mo RI)",
+          "Neurosurgical decompression if cord compression/instability"
+        ]
+      }
+    },
+    {
+      "id": "MM01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Osteomyelitis & Pott Disease",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Chronic_Osteomyelitis_Xray",
+        "Sequestrum_Involucrum",
+        "MRI_Gold_Standard"
+      ],
+      "shortAnswer": "Sequestrum (necrotic bone) and involucrum (reactive periosteal bone); bone biopsy/culture",
+      "stem": "A 50-year-old man with a nonhealing tibial fracture from 8 months ago has a draining sinus tract. Plain radiograph shows a dense, detached island of necrotic bone surrounded by a thick shell of reactive new bone. What are these two radiographic findings called?",
+      "clue": "Detached dead bone = Sequestrum; surrounding reactive new bone shell = Involucrum.",
+      "hasLabs": false,
+      "choices": [
+        "Sequestrum (necrotic bone) surrounded by involucrum (reactive new bone shell)",
+        "Codman triangle surrounded by onion-skinning",
+        "Osteophyte surrounded by subchondral sclerosis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Chronic osteomyelitis forms a sequestrum (avascular necrotic bone harboring biofilm bacteria) surrounded by an involucrum (sheath of reactive periosteal new bone).<br>Distractor exclusion: Codman triangle/onion-skinning belong to osteosarcoma/Ewing sarcoma; osteophytes/subchondral sclerosis belong to osteoarthritis.",
+      "secondOrderClue": "Chronic osteomyelitis: Sequestrum (dead bone) + Involucrum (new reactive bone) -> Surgical debridement required!",
+      "phase1Pearl": "Avascular sequestrum prevents antibiotic delivery, causing persistent draining sinus tracts.",
+      "phase2Hallmark": "Lytic bone focus with detached dense sequestrum and surrounding sclerotic involucrum.",
+      "phase3Secret": "Antibiotics alone fail—surgical sequestrectomy (removal of dead bone) + 6 weeks targeted antibiotics is required.",
+      "dossierBullets": {
+        "p1": [
+          "Cloaca = opening in involucrum draining pus to skin sinus tract",
+          "Long-standing draining sinus tract -> squamous cell carcinoma (Marjolin ulcer)"
+        ],
+        "p2": [
+          "Sequestrum = avascular dead bone; Involucrum = reactive bone",
+          "Bone biopsy + culture (not superficial sinus swab!) identifies pathogen"
+        ],
+        "p3": [
+          "Surgical debridement of sequestrum + 6 wks IV antibiotics",
+          "Never rely on superficial sinus tract swab (shows skin flora)"
+        ]
+      }
+    },
+    {
+      "id": "MM01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Osteomyelitis & Pott Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Osteomyelitis_MRI",
+        "Early_Detection",
+        "Bone_Biopsy"
+      ],
+      "shortAnswer": "MRI of the affected bone (most sensitive early imaging) + bone biopsy/culture",
+      "stem": "A 60-year-old diabetic man has 5 days of fever, focal tenderness over the L3 vertebra, and elevated ESR/CRP, but plain lumbar X-rays are completely normal. Which imaging study is most sensitive for acute osteomyelitis?",
+      "clue": "Plain X-rays lag 10-14 days behind acute osteomyelitis; MRI is the gold standard imaging test!",
+      "hasLabs": false,
+      "choices": [
+        "MRI with gadolinium contrast of the spine",
+        "Repeat plain X-ray in 2 days",
+        "DEXA bone mineral density scan"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Plain radiographs require 30-50% bone mineral loss (10-14 days) to detect osteomyelitis; MRI is >90% sensitive and specific within 24-48 hours, showing marrow edema and epidural/paraspinal abscesses.<br>Distractor exclusion: Repeat X-ray at day 7 remains insensitive; DEXA measures osteoporosis.",
+      "secondOrderClue": "Acute osteomyelitis (<14 days): Normal X-ray -> Order MRI (gold standard imaging)!",
+      "phase1Pearl": "Early marrow edema and hyperemia appear immediately on T1/T2 MRI before cortical bone resorption.",
+      "phase2Hallmark": "Low T1 signal, high T2/STIR signal in vertebral marrow and disc space.",
+      "phase3Secret": "If neurologically intact, obtain CT-guided bone biopsy/blood cultures before starting IV vancomycin + ceftriaxone/cefepime.",
+      "dossierBullets": {
+        "p1": [
+          "X-ray misses first 10-14 days of acute osteomyelitis",
+          "3-phase bone scan is alternative if MRI contraindicated"
+        ],
+        "p2": [
+          "MRI: ↓T1, ↑T2 marrow edema + disc enhancement",
+          "ESR and CRP are sensitive but nonspecific"
+        ],
+        "p3": [
+          "MRI -> blood cultures / CT-guided bone biopsy -> targeted IV abx",
+          "Emergent decompression + empiric abx if cord compression/neuro deficit"
+        ]
+      }
+    },
+    {
+      "id": "MM01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Osteomyelitis & Pott Disease",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Sickle_Cell_Osteo",
+        "Salmonella_vs_Staph",
+        "Empiric_Osteo"
+      ],
+      "shortAnswer": "IV vancomycin PLUS IV ceftriaxone (covers both S. aureus and Salmonella)",
+      "stem": "A 12-year-old girl with sickle cell anemia presents with fever (39.3°C), leukocytosis, and focal pain/swelling over her left humeral diaphysis. Blood cultures are pending. What empiric IV antibiotic regimen covers the two most likely pathogens?",
+      "clue": "In sickle cell osteomyelitis, Salmonella is classic (#2) and S. aureus is #1—cover BOTH with vancomycin + ceftriaxone!",
+      "hasLabs": false,
+      "choices": [
+        "IV vancomycin plus IV ceftriaxone (covers both S. aureus/MRSA and Salmonella)",
+        "Oral amoxicillin monotherapy",
+        "IV nafcillin monotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: While Salmonella is classically associated with sickle cell osteomyelitis, S. aureus remains common; empiric therapy before culture results must cover BOTH MRSA/MSSA (vancomycin) AND Salmonella (ceftriaxone).<br>Distractor exclusion: Amoxicillin and nafcillin miss MRSA and Salmonella (nafcillin has zero Gram-negative activity).",
+      "secondOrderClue": "Sickle cell osteomyelitis empiric Rx = Vancomycin + Ceftriaxone (covers S. aureus + Salmonella).",
+      "phase1Pearl": "Diaphyseal bone infarcts + functional asplenia allow Salmonella and S. aureus to seed necrotic marrow.",
+      "phase2Hallmark": "Diaphyseal involvement on MRI; Howell-Jolly bodies on smear.",
+      "phase3Secret": "Narrow antibiotics once blood/bone aspiration cultures speciate.",
+      "dossierBullets": {
+        "p1": [
+          "Vaso-occlusive bone crisis vs. osteomyelitis can mimic each other—↑WBC/fever/single site favors osteomyelitis",
+          "Salmonella = H2S+ motile non-lactose fermenter"
+        ],
+        "p2": [
+          "MRI distinguishes marrow infarction from subperiosteal abscess/osteomyelitis",
+          "Howell-Jolly bodies confirm functional asplenia"
+        ],
+        "p3": [
+          "Empiric IV vancomycin + ceftriaxone",
+          "Surgical drainage if subperiosteal abscess"
+        ]
+      }
+    },
+    {
+      "id": "MM02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Septic Arthritis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Staph_Septic_Arthritis",
+        "Synovial_50k",
+        "Joint_Washout"
+      ],
+      "shortAnswer": "Staphylococcus aureus septic arthritis; emergent arthrocentesis/washout + IV vancomycin",
+      "stem": "A 65-year-old man with rheumatoid arthritis develops an acutely hot, swollen, exquisitely painful right knee with fever (38.9°C) and inability to bear weight or tolerate passive motion. Arthrocentesis yields turbid fluid with 82,000 WBC/mm3 (94% PMNs), no crystals, and Gram+ cocci in clusters. What is the diagnosis and immediate management?",
+      "clue": "Hot monoarticular joint + >50,000 PMNs + Gram+ clusters = S. aureus septic arthritis -> surgical washout + IV vancomycin.",
+      "hasLabs": true,
+      "choices": [
+        "Staphylococcus aureus septic arthritis; surgical joint drainage/washout plus IV vancomycin",
+        "Rheumatoid arthritis flare; intra-articular triamcinolone injection",
+        "Pseudogout; oral colchicine without drainage"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Non-gonococcal septic arthritis (S. aureus #1, especially in RA/prosthetic/DM) is an orthopedic emergency: synovial WBC >50,000/mm3 (>90% PMNs) with Gram+ clusters requires emergent surgical/arthroscopic washout and IV vancomycin.<br>Distractor exclusion: Injecting steroids into a septic joint is disastrous; gout/pseudogout can coexist with sepsis so Gram stain/culture rules.",
+      "secondOrderClue": "Hot monoarthritis + >50,000 PMNs + Gram+ clusters = S. aureus septic joint -> Surgical washout + IV Vancomycin!",
+      "phase1Pearl": "Bacterial toxins and PMN collagenases/elastases irreversibly destroy articular cartilage within 24-48 hours.",
+      "phase2Hallmark": "Turbid synovial fluid >50,000 WBC/mm3 (>90% PMNs), ↓glucose, Gram+ cocci in clusters.",
+      "phase3Secret": "Perform urgent orthopedic washout + IV vancomycin (narrow to cefazolin/nafcillin if MSSA).",
+      "dossierBullets": {
+        "p1": [
+          "RA damages synovium, making it the #1 risk factor for non-gonococcal septic arthritis",
+          "Cartilage destruction begins within 24-48 hours"
+        ],
+        "p2": [
+          "Synovial WBC >50,000/mm3 (>90% PMNs)",
+          "Gram stain + culture before antibiotics"
+        ],
+        "p3": [
+          "Urgent surgical washout/drainage + IV vancomycin",
+          "NEVER inject intra-articular steroids before ruling out infection"
+        ]
+      },
+      "labs": [
+        {
+          "category": "Synovial Fluid",
+          "name": "WBC / % PMNs",
+          "value": "82,000 /mm3 (94% PMNs)",
+          "ref": "<200 /mm3",
+          "status": "high"
+        },
+        {
+          "category": "Synovial Fluid",
+          "name": "Crystals / Gram",
+          "value": "None / Gram+ Clusters",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MM02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Septic Arthritis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Gonococcal_Arthritis",
+        "DGI_Triad",
+        "Complement_C5_C9"
+      ],
+      "shortAnswer": "Neisseria gonorrhoeae; disseminated gonococcal infection (DGI) — check terminal complement (C5–C9) if recurrent",
+      "stem": "A 22-year-old sexually active woman presents with migratory polyarthralgias, painful extensor tenosynovitis of the wrists, and 4 hemorrhagic pustules on her distal extremities, followed by a swollen left knee. Why do some patients develop recurrent disseminated Neisseria bacteremia?",
+      "clue": "Terminal complement (C5–C9 MAC) deficiency predisposes to recurrent Neisseria bacteremia (DGI & meningococcemia).",
+      "hasLabs": false,
+      "choices": [
+        "Terminal complement (C5–C9 membrane attack complex) deficiency impairs serum bactericidal lysis of Neisseria",
+        "IgA1 protease deficiency traps Neisseria in the synovium",
+        "NADPH oxidase deficiency prevents killing of catalase-negative Neisseria"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Disseminated gonococcal infection (DGI) presents with migratory polyarthralgias, tenosynovitis, and pustular skin lesions (or monoarticular purulent arthritis); recurrent disseminated Neisseria (gonorrhoeae or meningitidis) strongly suggests terminal complement (C5–C9 MAC) deficiency.<br>Distractor exclusion: IgA1 protease is made by Neisseria; CGD (NADPH oxidase) predisposes to catalase-positive organisms.",
+      "secondOrderClue": "Migratory polyarthralgia + tenosynovitis + skin pustules = DGI (N. gonorrhoeae) -> IV Ceftriaxone; recurrent = check C5-C9 (CH50)!",
+      "phase1Pearl": "MAC (C5b-9) is essential to lyse Gram-negative Neisseria outer membranes in blood.",
+      "phase2Hallmark": "Intracellular Gram-negative diplococci (often sparse in DGI synovial fluid -> also culture/NAAT cervix/urethra/pharynx/rectum).",
+      "phase3Secret": "Treat DGI with IV ceftriaxone (+ doxycycline if Chlamydia not excluded) and test CH50 if recurrent.",
+      "dossierBullets": {
+        "p1": [
+          "DGI triad: migratory polyarthralgia + tenosynovitis + pustular rash",
+          "Synovial culture is positive in <50% of DGI -> test mucosal sites (NAAT)"
+        ],
+        "p2": [
+          "CH50 screening detects terminal complement (C5-C9) deficiency",
+          "Intracellular Gram- diplococci on Thayer-Martin"
+        ],
+        "p3": [
+          "IV ceftriaxone (step down to oral cefixime once improving)",
+          "Co-treat Chlamydia unless excluded by NAAT"
+        ]
+      }
+    },
+    {
+      "id": "MM02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Septic Arthritis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cartilage_Destruction",
+        "PMN_Proteases",
+        "Septic_Joint_Urgency"
+      ],
+      "shortAnswer": "Bacterial toxins and PMN-released matrix metalloproteinases/elastases rapidly digest articular cartilage",
+      "stem": "Why does non-gonococcal S. aureus septic arthritis require emergent joint drainage within hours, unlike gout or rheumatoid arthritis?",
+      "clue": "PMN lysosomal proteases + bacterial toxins + elevated intra-articular pressure cause irreversible cartilage necrosis within 24-48h.",
+      "hasLabs": false,
+      "choices": [
+        "Bacterial enzymes and neutrophil proteases (elastase/MMPs) rapidly degrade type II collagen and proteoglycans in articular cartilage",
+        "S. aureus causes immediate avascular necrosis of the femoral shaft",
+        "Synovial fluid crystals mechanically shatter the meniscus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Inside the closed joint space, S. aureus proliferation recruits massive numbers of neutrophils that release elastase, collagenase, and ROS, degrading proteoglycans and type II collagen within 24-48 hours while high pressure compromises synovial blood flow.<br>Distractor exclusion: Crystals cause gout/pseudogout (not S. aureus); femoral shaft AVN is not the acute mechanism.",
+      "secondOrderClue": "Septic joint = PMN proteases + ↑pressure destroy articular cartilage within 24-48h -> Emergent drainage!",
+      "phase1Pearl": "Cartilage is avascular and cannot regenerate once proteoglycans and collagen are digested.",
+      "phase2Hallmark": "Purulent synovial fluid >50,000 WBC/mm3 (>90% PMNs), low glucose, high LDH.",
+      "phase3Secret": "Serial needle aspiration or arthroscopic/open surgical washout + IV antibiotics.",
+      "dossierBullets": {
+        "p1": [
+          "Articular cartilage (Type II collagen) has minimal regenerative capacity",
+          "Delayed drainage >48h leads to permanent joint ankylosis/OA"
+        ],
+        "p2": [
+          "WBC >50,000/mm3 (>90% PMNs)",
+          "Synovial glucose <50% of serum glucose"
+        ],
+        "p3": [
+          "Emergent orthopedic washout/drainage + IV antibiotics",
+          "Immobilize briefly for pain, then early PT once infection controlled"
+        ]
+      }
+    },
+    {
+      "id": "MM02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Septic Arthritis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Prosthetic_Joint_Infection",
+        "Staph_epidermidis",
+        "Biofilm_Rifampin"
+      ],
+      "shortAnswer": "Staphylococcus epidermidis (coagulase-negative, novobiocin-sensitive, biofilm); rifampin + vancomycin/debridement",
+      "stem": "Nine months after total knee arthroplasty, a 71-year-old woman develops insidious knee pain and a draining sinus tract. Joint aspiration grows catalase-positive, coagulase-negative, novobiocin-sensitive Gram-positive cocci in clusters. Which organism and virulence factor are responsible?",
+      "clue": "Subacute prosthetic joint infection (3-12 mo) + coagulase(-) novobiocin-S clusters = S. epidermidis biofilm.",
+      "hasLabs": false,
+      "choices": [
+        "Staphylococcus epidermidis; extracellular polysaccharide biofilm",
+        "Staphylococcus saprophyticus; urease enzyme",
+        "Streptococcus pyogenes; M protein"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Staphylococcus epidermidis (catalase+, coagulase-, novobiocin-sensitive) is the classic cause of delayed prosthetic joint infection, persisting in an adherent polysaccharide biofilm on metal/polyethylene hardware.<br>Distractor exclusion: S. saprophyticus is novobiocin-resistant (UTI); S. pyogenes is catalase-negative chains.",
+      "secondOrderClue": "Prosthetic joint + coagulase(-) novobiocin-S = S. epidermidis biofilm -> Vancomycin + Rifampin + hardware exchange.",
+      "phase1Pearl": "Biofilm bacteria enter stationary phase, resisting cell-wall-active antibiotics alone.",
+      "phase2Hallmark": "Coagulase-negative, novobiocin-sensitive Gram+ cocci in clusters.",
+      "phase3Secret": "Combine IV vancomycin + oral rifampin (penetrates biofilm) with surgical debridement/prosthesis exchange.",
+      "dossierBullets": {
+        "p1": [
+          "Early PJI (<3 mo): S. aureus; Delayed (3-12 mo): S. epidermidis",
+          "Rifampin penetrates biofilm (never use rifampin as monotherapy!)"
+        ],
+        "p2": [
+          "Coagulase-, novobiocin-sensitive clusters",
+          "Multiple positive deep cultures rule out skin contamination"
+        ],
+        "p3": [
+          "Vancomycin + rifampin + two-stage (or DAIR) surgical exchange",
+          "Never give rifampin alone (rapid resistance)"
+        ]
+      }
+    },
+    {
+      "id": "MM02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Septic Arthritis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Gout_vs_Septic",
+        "Concurrent_Infection",
+        "Crystal_Gram_Stain"
+      ],
+      "shortAnswer": "ALWAYS perform Gram stain and culture on synovial fluid—gout/pseudogout can coexist with septic arthritis",
+      "stem": "A 68-year-old man with known gout presents with an acutely swollen, red, febrile knee (38.8°C). Arthrocentesis reveals needle-shaped negatively birefringent crystals AND 76,000 WBC/mm3 (93% PMNs). Why must you still send Gram stain and culture and treat empirically until negative?",
+      "clue": "Crystals in synovial fluid NEVER rule out concurrent septic arthritis!",
+      "hasLabs": false,
+      "choices": [
+        "Crystal arthropathy and septic arthritis can coexist; high WBC (>50,000) and fever require Gram stain, culture, and empiric IV antibiotics until ruled out",
+        "Needle-shaped crystals are pathognomonic for S. aureus",
+        "Gout permanently sterilizes the joint against bacteria"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gouty and pseudogout joints have damaged synovium that predisposes to secondary bacterial seeding—finding crystals NEVER excludes septic arthritis. With WBC >50,000 and fever, send Gram stain/culture and treat empirically until cultures are negative.<br>Distractor exclusion: MSU crystals are endogenous purine precipitates, not bacteria.",
+      "secondOrderClue": "Crystals on arthrocentesis NEVER exclude septic arthritis—always send Gram stain & culture!",
+      "phase1Pearl": "Prior crystal-damaged synovium increases risk of hematogenous bacterial seeding.",
+      "phase2Hallmark": "Both intracellular needle-shaped negatively birefringent MSU crystals AND >50,000 PMNs.",
+      "phase3Secret": "Start empiric IV vancomycin + ceftriaxone after arthrocentesis; stop antibiotics if cultures stay negative at 48-72h.",
+      "dossierBullets": {
+        "p1": [
+          "Concurrent gout + septic arthritis occurs in ~1-5% of hot joints",
+          "Always order the 4 C's on synovial fluid: Cell count, Crystals, Culture, Gram stain"
+        ],
+        "p2": [
+          "WBC >50,000 (>90% PMNs) raises strong suspicion for coexisting sepsis",
+          "MSU = needle-shaped, negatively birefringent (yellow when parallel)"
+        ],
+        "p3": [
+          "Empiric IV antibiotics + drainage until cultures negative",
+          "Avoid intra-articular steroids until infection excluded"
+        ]
+      }
+    },
+    {
+      "id": "MM02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Septic Arthritis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "DGI_Treatment",
+        "Ceftriaxone_IV",
+        "GC_Arthritis"
+      ],
+      "shortAnswer": "IV ceftriaxone (+ doxycycline if Chlamydia not excluded); drainage if purulent effusion",
+      "stem": "A 24-year-old man presents with fever, pustules on his hands, wrist tenosynovitis, and a moderately swollen right knee. Urine NAAT is positive for Neisseria gonorrhoeae and negative for Chlamydia trachomatis. What is the first-line treatment?",
+      "clue": "Disseminated gonococcal infection (DGI) -> IV ceftriaxone (no doxycycline needed since Chlamydia NAAT is negative).",
+      "hasLabs": false,
+      "choices": [
+        "IV ceftriaxone (plus therapeutic needle aspiration if large knee effusion)",
+        "Oral ciprofloxacin monotherapy",
+        "Oral doxycycline monotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Disseminated gonococcal infection (DGI) is treated inpatient with IV ceftriaxone (1 g q24h) until 24-48h after clinical improvement, then stepped down to oral cefixime; since Chlamydia NAAT is negative, doxycycline is unnecessary.<br>Distractor exclusion: Gonococci have widespread fluoroquinolone and tetracycline resistance.",
+      "secondOrderClue": "DGI Rx = IV Ceftriaxone (+ needle aspiration if large effusion; add doxycycline ONLY if Chlamydia not excluded).",
+      "phase1Pearl": "Ceftriaxone achieves high bactericidal synovial fluid and serum levels.",
+      "phase2Hallmark": "Pustular/necrotic hemorrhagic skin lesions + tenosynovitis + oligoarthritis.",
+      "phase3Secret": "Screen for HIV/syphilis and treat all sexual partners from the past 60 days.",
+      "dossierBullets": {
+        "p1": [
+          "Widespread fluoroquinolone/tetracycline resistance in N. gonorrhoeae",
+          "DGI rarely destroys cartilage as rapidly as S. aureus"
+        ],
+        "p2": [
+          "Positive mucosal NAAT (urine/cervix/pharynx/rectum)",
+          "Synovial WBC often 30k-60k in purulent GC arthritis"
+        ],
+        "p3": [
+          "IV ceftriaxone -> oral cefixime",
+          "Partner notification + HIV/syphilis screening"
+        ]
+      }
+    },
+    {
+      "id": "MM03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Necrotizing Fasciitis & Gas Gangrene",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Necrotizing_Fasciitis",
+        "Pain_Out_Of_Proportion",
+        "Emergent_Debridement"
+      ],
+      "shortAnswer": "Necrotizing fasciitis; EMERGENT surgical debridement + IV vancomycin + pip-tazo + clindamycin",
+      "stem": "A 52-year-old diabetic man develops severe, agonizing right thigh pain out of proportion to minimal skin erythema, along with fever (39.4°C), BP 82/48 mmHg, wooden-hard subcutaneous induration, and hemorrhagic bullae. What is the diagnosis and single most critical immediate step?",
+      "clue": "Pain out of proportion + wooden induration + bullae + shock = Necrotizing fasciitis -> EMERGENT surgical debridement + Vancomycin + Pip-tazo + Clindamycin!",
+      "hasLabs": true,
+      "choices": [
+        "Necrotizing fasciitis; emergent surgical debridement PLUS IV vancomycin, piperacillin-tazobactam, and clindamycin",
+        "Simple cellulitis; oral cephalexin and leg elevation",
+        "Deep vein thrombosis; immediate heparin drip without surgery"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Necrotizing fasciitis (Type I polymicrobial in DM; Type II monomicrobial GABHS/MRSA) presents with pain out of proportion, wooden induration, hemorrhagic bullae, and shock; survival depends on EMERGENT surgical debridement PLUS broad IV antibiotics (vancomycin + pip-tazo/meropenem + clindamycin to halt toxin synthesis).<br>Distractor exclusion: Delaying surgery for MRI or treating as simple cellulitis is rapidly fatal.",
+      "secondOrderClue": "Pain out of proportion + wooden induration + bullae + shock = Necrotizing fasciitis -> SURGERY FIRST + Vanc + Pip-tazo + Clindamycin!",
+      "phase1Pearl": "Bacteria spread rapidly along avascular deep fascia, thrombosing perforating vessels -> ischemic skin necrosis and anesthesia.",
+      "phase2Hallmark": "Dishwater-gray necrotic fascia that separates effortlessly on 'finger test'; liquefactive fascial necrosis.",
+      "phase3Secret": "Take immediately to OR for surgical debridement; NEVER delay surgery for MRI.",
+      "dossierBullets": {
+        "p1": [
+          "Type I = polymicrobial (DM, perineal Fournier gangrene); Type II = monomicrobial GABHS/S. aureus",
+          "Skin anesthesia develops as cutaneous nerves infarct"
+        ],
+        "p2": [
+          "'Dishwater' gray fluid + lack of bleeding + positive 'finger test'",
+          "↑CK, ↑lactate, ↓Na+, ↑WBC (LRINEC score)"
+        ],
+        "p3": [
+          "Emergent surgical debridement + Vanc + Pip-tazo/Meropenem + Clindamycin",
+          "Clindamycin inhibits 50S ribosomal exotoxin synthesis"
+        ]
+      },
+      "labs": [
+        {
+          "category": "Sepsis / BMP",
+          "name": "Lactate / Sodium",
+          "value": "4.8 mmol/L / 128 mEq/L",
+          "ref": "<2.0 / 135-145",
+          "status": "high"
+        },
+        {
+          "category": "CBC",
+          "name": "WBC Count",
+          "value": "24,500 /mm3",
+          "ref": "4,500-11,000 /mm3",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MM03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Necrotizing Fasciitis & Gas Gangrene",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Clostridium_perfringens_Alpha",
+        "Lecithinase",
+        "Gas_Gangrene"
+      ],
+      "shortAnswer": "α-toxin (lecithinase / phospholipase C) hydrolyzes cell membrane phospholipids -> myonecrosis & hemolysis",
+      "stem": "A 36-year-old motorcyclist with a soil-contaminated open femur fracture develops excruciating pain, tense edema, subcutaneous crepitus, and bronze-purple skin discoloration 24 hours post-injury. What is the molecular mechanism of Clostridium perfringens α-toxin?",
+      "clue": "C. perfringens α-toxin is a lecithinase (phospholipase C) that destroys myocyte, RBC, and endothelial membranes.",
+      "hasLabs": false,
+      "choices": [
+        "α-toxin is a lecithinase (phospholipase C) that cleaves cell membrane phospholipids, causing myonecrosis and hemolysis",
+        "α-toxin ADP-ribosylates EF-2 to halt myocyte protein synthesis",
+        "α-toxin cleaves SNARE proteins at the neuromuscular junction"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clostridium perfringens (obligate anaerobic, spore-forming, boxcar Gram+ rod) secretes α-toxin—a lecithinase (phospholipase C) that hydrolyzes lecithin in myocyte, RBC, and capillary membranes, causing fulminant myonecrosis, gas production (fermentation), and intravascular hemolysis.<br>Distractor exclusion: EF-2 inhibition is diphtheria/Pseudomonas; SNARE cleavage is botulinum/tetanus.",
+      "secondOrderClue": "Soil trauma + crepitus + myonecrosis + boxcar Gram+ rods = C. perfringens -> α-toxin (lecithinase / phospholipase C).",
+      "phase1Pearl": "Anaerobic fermentation of muscle glycogen/glucose generates H2 and CO2 gas (crepitus on palpation/X-ray).",
+      "phase2Hallmark": "Large boxcar Gram+ rods with few/no PMNs (α-toxin lyses PMNs); double-zone β-hemolysis; Nagler egg-yolk test+.",
+      "phase3Secret": "Emergent surgical debridement/amputation + IV penicillin G + clindamycin.",
+      "dossierBullets": {
+        "p1": [
+          "No PMNs in wound Gram stain despite severe infection (lysed by θ- and α-toxins)",
+          "Can also cause spontaneous gas gangrene (C. septicum) in colon cancer/neutropenia"
+        ],
+        "p2": [
+          "Subcutaneous/intramuscular gas on X-ray; double-zone β-hemolysis",
+          "Nagler reaction on egg-yolk agar (lecithinase)"
+        ],
+        "p3": [
+          "Emergent debridement + IV penicillin G + clindamycin",
+          "Consider hyperbaric oxygen as adjunct only after surgery"
+        ]
+      }
+    },
+    {
+      "id": "MM03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Necrotizing Fasciitis & Gas Gangrene",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Vibrio_vulnificus_Cellulitis",
+        "Cirrhosis_Iron",
+        "Hemorrhagic_Bullae"
+      ],
+      "shortAnswer": "Cirrhosis/hemochromatosis impairs hepatic clearance and provides free iron for Vibrio vulnificus growth",
+      "stem": "A 56-year-old man with alcoholic cirrhosis wades in warm Gulf Coast seawater with a small shin abrasion (and ate raw oysters) and 24 hours later develops septic shock and large hemorrhagic bullae on his leg. Why does liver disease predispose to fatal Vibrio vulnificus infection?",
+      "clue": "Cirrhosis impairs Kupffer cell clearance and elevates free serum iron, fueling fulminant V. vulnificus sepsis.",
+      "hasLabs": false,
+      "choices": [
+        "Cirrhosis impairs hepatic reticuloendothelial clearance and elevates free iron/transferrin saturation, accelerating V. vulnificus proliferation",
+        "Cirrhosis increases gastric acid, activating V. vulnificus spores",
+        "Alcohol directly converts V. parahaemolyticus into V. vulnificus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Vibrio vulnificus (halophilic, curved, oxidase+ Gram- rod in warm seawater/raw oysters) thrives in high-iron environments; cirrhosis and hemochromatosis cause high transferrin saturation (free iron) and impaired Kupffer clearance, leading to rapid hemorrhagic bullous cellulitis and >50% mortality.<br>Distractor exclusion: Cirrhosis decreases gastric acid clearance rather than activating spores (Vibrio does not form spores).",
+      "secondOrderClue": "Cirrhosis/hemochromatosis + seawater/oysters + hemorrhagic bullae = Vibrio vulnificus -> Doxycycline + Ceftriaxone!",
+      "phase1Pearl": "Free iron fuels rapid bacterial replication -> metalloproteases/cytolysins -> hemorrhagic bullae and shock.",
+      "phase2Hallmark": "Curved, halophilic, oxidase-positive Gram-negative rod; hemorrhagic bullae and necrotizing fasciitis.",
+      "phase3Secret": "Treat IMMEDIATELY with doxycycline + ceftriaxone (or cefotaxime) plus surgical debridement.",
+      "dossierBullets": {
+        "p1": [
+          "Warn all cirrhotic/hemochromatosis patients to avoid raw oysters and warm seawater with open wounds",
+          "Unlike V. cholerae, V. vulnificus causes invasive bullous wound sepsis"
+        ],
+        "p2": [
+          "Hemorrhagic bullae + septic shock",
+          "Curved oxidase+ Gram-negative rod"
+        ],
+        "p3": [
+          "IV doxycycline + ceftriaxone + urgent surgical debridement",
+          "Do not delay antibiotics"
+        ]
+      }
+    },
+    {
+      "id": "MM03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Necrotizing Fasciitis & Gas Gangrene",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Gas_Gangrene_Histology",
+        "Boxcar_Gram_Pos",
+        "Absent_PMNs"
+      ],
+      "shortAnswer": "Clostridium perfringens; large 'boxcar' Gram-positive rods with gas bubbles and absent PMNs",
+      "stem": "Intraoperative muscle biopsy and Gram stain from a patient with traumatic thigh crepitus and myonecrosis show pale, swollen, necrotic muscle fibers separated by gas bubbles and numerous large, rectangular ('boxcar') Gram-positive rods with strikingly few neutrophils. Which organism is this?",
+      "clue": "Myonecrosis + gas + boxcar Gram+ rods + ABSENT PMNs = Clostridium perfringens.",
+      "hasLabs": false,
+      "choices": [
+        "Clostridium perfringens",
+        "Staphylococcus aureus",
+        "Streptococcus pyogenes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: C. perfringens forms large rectangular ('boxcar') Gram-positive rods; θ-toxin (perfringolysin O) and α-toxin lyse infiltrating neutrophils, producing the classic paradox of overwhelming myonecrosis with absent PMNs on Gram stain.<br>Distractor exclusion: S. aureus and S. pyogenes are Gram-positive cocci that elicit intense PMN pus.",
+      "secondOrderClue": "Boxcar Gram+ rods + gas + ABSENT PMNs = Clostridium perfringens.",
+      "phase1Pearl": "Toxins lyse neutrophils and endothelial cells, preventing purulent pus formation ('dishwater' exudate).",
+      "phase2Hallmark": "Boxcar Gram+ rods, empty gas spaces in muscle, lysed/absent PMNs.",
+      "phase3Secret": "Emergent debridement + IV penicillin G + clindamycin.",
+      "dossierBullets": {
+        "p1": [
+          "Spores are rarely seen in tissue smears of C. perfringens",
+          "Double-zone β-hemolysis on blood agar"
+        ],
+        "p2": [
+          "Rectangular 'boxcar' Gram+ rods with absent PMNs",
+          "Gas dissecting muscle planes on X-ray/CT"
+        ],
+        "p3": [
+          "Emergent surgical debridement + IV penicillin G + clindamycin",
+          "Amputation if extensive irreversible myonecrosis"
+        ]
+      }
+    },
+    {
+      "id": "MM03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Necrotizing Fasciitis & Gas Gangrene",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Fournier_Gangrene",
+        "Polymicrobial_Type_I",
+        "Perineal_Necrosis"
+      ],
+      "shortAnswer": "Fournier gangrene (Type I polymicrobial necrotizing fasciitis); emergent surgical debridement + broad IV abx",
+      "stem": "A 61-year-old man with poorly controlled type 2 diabetes on an SGLT2 inhibitor develops rapidly worsening perineal pain, scrotal swelling, fever, and subcutaneous crepitus extending onto the lower abdominal wall. What is the diagnosis and required management?",
+      "clue": "Diabetic/SGLT2i + perineal/scrotal pain + crepitus = Fournier gangrene -> emergent surgical debridement + Vanc + Pip-tazo + Clindamycin.",
+      "hasLabs": false,
+      "choices": [
+        "Fournier gangrene (polymicrobial necrotizing fasciitis); emergent surgical debridement plus IV vancomycin, piperacillin-tazobactam, and clindamycin",
+        "Acute epididymitis; oral doxycycline and scrotal elevation",
+        "Hydrocele; outpatient urology follow-up"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Fournier gangrene is Type I polymicrobial necrotizing fasciitis of the perineum/genitalia (aerobes + anaerobes, strongly associated with DM and SGLT2 inhibitors); it requires immediate surgical debridement and broad-spectrum IV antibiotics (vancomycin + pip-tazo/meropenem + clindamycin).<br>Distractor exclusion: Epididymitis and hydrocele lack crepitus, systemic toxicity, and fascial necrosis.",
+      "secondOrderClue": "DM/SGLT2i + perineal/scrotal crepitus + shock = Fournier gangrene -> Emergent surgery + Vanc + Pip-tazo + Clindamycin.",
+      "phase1Pearl": "Synergistic aerobic-anaerobic fascial thrombosis spreads rapidly along Colles and Scarpa fascia.",
+      "phase2Hallmark": "Polymicrobial Gram+/Gram- rods and cocci; gas along perineal fascial planes.",
+      "phase3Secret": "Emergent surgical debridement + stop SGLT2 inhibitor + broad IV antibiotics.",
+      "dossierBullets": {
+        "p1": [
+          "FDA warning: SGLT2 inhibitors ↑risk of Fournier gangrene",
+          "Spreads along Colles fascia -> Dartos -> Scarpa fascia"
+        ],
+        "p2": [
+          "Subcutaneous gas in perineum/scrotum on CT/X-ray",
+          "Pain out of proportion + skin necrosis"
+        ],
+        "p3": [
+          "Emergent surgical debridement + Vanc + Pip-tazo + Clindamycin",
+          "Discontinue SGLT2 inhibitor"
+        ]
+      }
+    },
+    {
+      "id": "MM03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Necrotizing Fasciitis & Gas Gangrene",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Clindamycin_Toxin_Suppression",
+        "50S_Inhibitor",
+        "Necrotizing_Adjunct"
+      ],
+      "shortAnswer": "Add IV clindamycin (inhibits 50S ribosomal exotoxin synthesis)",
+      "stem": "A patient with suspected Group A Streptococcus necrotizing fasciitis is scheduled for emergent OR debridement and started on IV vancomycin plus piperacillin-tazobactam. Which additional antibiotic must be added immediately to halt ongoing exotoxin production?",
+      "clue": "Clindamycin inhibits 50S ribosomal translation, shutting off bacterial superantigen/exotoxin synthesis even in stationary phase!",
+      "hasLabs": false,
+      "choices": [
+        "Add IV clindamycin (suppresses 50S ribosomal exotoxin/M-protein synthesis)",
+        "Add IV gentamicin for Gram-negative synergy",
+        "Add oral metronidazole"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In high-inoculum necrotizing fasciitis (especially GABHS and C. perfringens), stationary-phase bacteria downregulate PBPs (the 'Eagle effect'), reducing β-lactam efficacy; clindamycin binds the 50S ribosome to immediately halt exotoxin (SpeA, α-toxin) and M-protein synthesis.<br>Distractor exclusion: Gentamicin does not inhibit GABHS exotoxins; pip-tazo already covers anaerobes.",
+      "secondOrderClue": "Necrotizing fasciitis / Gas gangrene / TSS -> ALWAYS add Clindamycin (50S toxin shutoff)!",
+      "phase1Pearl": "Eagle effect: high-density stationary bacteria stop dividing, making β-lactams less active while toxins keep being made.",
+      "phase2Hallmark": "Monomicrobial β-hemolytic chains (GABHS) or boxcar rods (C. perfringens).",
+      "phase3Secret": "IV vancomycin + pip-tazo (or penicillin G for confirmed GABHS) + IV clindamycin.",
+      "dossierBullets": {
+        "p1": [
+          "Clindamycin bypasses the Eagle effect (works in stationary phase)",
+          "Shuts off SpeA/TSST-1/α-toxin synthesis immediately"
+        ],
+        "p2": [
+          "Gram+ cocci in chains (GABHS) or boxcar rods",
+          "Monitor for C. difficile post-recovery"
+        ],
+        "p3": [
+          "Add IV clindamycin immediately",
+          "Pair with emergent surgical debridement"
+        ]
+      }
+    },
+    {
+      "id": "MM04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Cellulitis, Erysipelas & Bites",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Pasteurella_multocida",
+        "Cat_Bite",
+        "Amox_Clav"
+      ],
+      "shortAnswer": "Pasteurella multocida; oral amoxicillin-clavulanate (do NOT suture puncture wounds)",
+      "stem": "Eight hours after being bitten on the hand by her cat, a 33-year-old woman develops intense pain, swelling, erythema, and serosanguinous drainage. Gram stain shows small Gram-negative coccobacilli with bipolar ('safety-pin') staining. What is the organism and first-line outpatient antibiotic?",
+      "clue": "Cat/dog bite + rapid (<24h) cellulitis + bipolar Gram- coccobacilli = Pasteurella multocida -> Amoxicillin-clavulanate!",
+      "hasLabs": true,
+      "choices": [
+        "Pasteurella multocida; oral amoxicillin-clavulanate",
+        "Staphylococcus aureus; oral cephalexin",
+        "Bartonella henselae; oral azithromycin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pasteurella multocida (cat/dog oral flora) causes rapidly progressive cellulitis, tenosynovitis, or osteomyelitis within 24 hours of a bite, appearing as bipolar-staining Gram-negative coccobacilli; treat with amoxicillin-clavulanate (covers Pasteurella, anaerobes, and MSSA).<br>Distractor exclusion: Cephalexin misses Pasteurella and anaerobes; Bartonella causes subacute lymphadenopathy weeks after a scratch.",
+      "secondOrderClue": "Cat/dog bite (<24h) + bipolar Gram- coccobacilli = Pasteurella multocida -> Amoxicillin-clavulanate.",
+      "phase1Pearl": "Sharp cat teeth inject oral flora deep into tendon sheaths and periosteum.",
+      "phase2Hallmark": "Small Gram-negative coccobacilli with bipolar staining; catalase+, oxidase+, indole+.",
+      "phase3Secret": "Give amoxicillin-clavulanate (doxycycline + metronidazole if severe PCN allergy); do NOT suture cat bite punctures.",
+      "dossierBullets": {
+        "p1": [
+          "Cat bites have higher infection rate (>50%) than dog bites (deep puncture)",
+          "Never primarily close hand/cat puncture bites"
+        ],
+        "p2": [
+          "Bipolar ('safety-pin') Gram-negative coccobacillus",
+          "Catalase+, oxidase+, indole+"
+        ],
+        "p3": [
+          "Amoxicillin-clavulanate (prophylaxis & treatment)",
+          "Irrigate copiously and leave puncture wounds open"
+        ]
+      },
+      "labs": [
+        {
+          "category": "Microbiology",
+          "name": "Wound Gram Stain",
+          "value": "Bipolar Gram- Coccobacilli",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Biochemical",
+          "name": "Catalase / Oxidase / Indole",
+          "value": "All Positive (+)",
+          "ref": "Negative",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "MM04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Cellulitis, Erysipelas & Bites",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Erysipelas_vs_Cellulitis",
+        "Superficial_Lymphatics",
+        "GABHS"
+      ],
+      "shortAnswer": "Erysipelas involves superficial dermis and dermal lymphatics (sharply demarcated raised border) vs. deeper subcutis in cellulitis",
+      "stem": "A 64-year-old woman presents with acute fever and a bright-red, indurated, 'peau d'orange' plaque on her cheek with a sharply demarcated, raised advancing border. Why is the border so sharp compared with typical lower-extremity cellulitis?",
+      "clue": "Erysipelas (GABHS) is confined to the superficial dermis and dermal lymphatics; cellulitis extends into deeper subcutis.",
+      "hasLabs": false,
+      "choices": [
+        "Erysipelas involves the superficial dermis and dermal lymphatics, creating a raised, sharply demarcated border",
+        "Erysipelas is restricted to the stratum corneum without lymphatic involvement",
+        "Cellulitis is caused exclusively by Gram-negative rods in fat"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Erysipelas (almost always Streptococcus pyogenes) is a superficial infection of the upper dermis and superficial lymphatics, producing a raised, bright-red, peau d'orange plaque with sharply demarcated borders (classically on face or shins), whereas cellulitis extends into deep dermis/subcutaneous fat with indistinct borders.<br>Distractor exclusion: Stratum corneum infection is impetigo; cellulitis is usually GABHS/S. aureus.",
+      "secondOrderClue": "Erysipelas = superficial dermis/lymphatics -> raised, SHARP border (GABHS); Cellulitis = deep dermis/subcutis -> indistinct border.",
+      "phase1Pearl": "Superficial dermal edema tethers hair follicles ('peau d'orange') and spreads via dermal lymphatics.",
+      "phase2Hallmark": "Intense superficial dermal edema and neutrophilic infiltrate around dilated lymphatics.",
+      "phase3Secret": "Treat erysipelas with oral penicillin/amoxicillin or cephalexin (IV ceftriaxone/cefazolin if systemic toxicity).",
+      "dossierBullets": {
+        "p1": [
+          "GABHS causes >90% of erysipelas",
+          "Often accompanied by fever/chills and lymphangitic streaking"
+        ],
+        "p2": [
+          "Sharply demarcated, raised, bright-red border + peau d'orange",
+          "Facial butterfly or lower-extremity distribution"
+        ],
+        "p3": [
+          "Penicillin, amoxicillin, or cephalexin",
+          "Elevate affected limb and treat tinea pedis if entry portal"
+        ]
+      }
+    },
+    {
+      "id": "MM04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Cellulitis, Erysipelas & Bites",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Bartonella_henselae",
+        "Cat_Scratch_Disease",
+        "Bacillary_Angiomatosis"
+      ],
+      "shortAnswer": "Immune status determines histology: stellate necrotizing granulomas (immunocompetent) vs. bacillary angiomatosis (HIV)",
+      "stem": "A 14-year-old girl scratched by a kitten develops a papule and tender epitrochlear/axillary lymphadenopathy, whereas an untreated HIV patient (CD4 40/mm3) exposed to kittens develops violaceous vascular skin nodules resembling Kaposi sarcoma. How does host immunity alter Bartonella henselae pathology?",
+      "clue": "Immunocompetent = Cat-scratch disease (stellate granulomas); HIV CD4 <100 = Bacillary angiomatosis (neutrophil-rich vascular proliferation).",
+      "hasLabs": false,
+      "choices": [
+        "Intact Th1 immunity forms stellate necrotizing granulomas (cat-scratch disease), whereas HIV CD4 <100 permits VEGF-driven vascular proliferation (bacillary angiomatosis)",
+        "Bartonella converts into HHV-8 in HIV patients",
+        "Immunocompetent hosts clear Bartonella via IgE mast cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Bartonella henselae (small pleomorphic Gram-negative rod, Warthin-Starry silver+) causes self-limited cat-scratch disease with stellate necrotizing granulomas in immunocompetent hosts, but induces angioproliferative violaceous nodules (bacillary angiomatosis, neutrophilic infiltrate vs. HHV-8 lymphocytic Kaposi) in AIDS.<br>Distractor exclusion: HHV-8 causes Kaposi sarcoma (not Bartonella); IgE does not clear Bartonella.",
+      "secondOrderClue": "Bartonella henselae: Healthy = Cat-scratch (stellate granulomas); AIDS = Bacillary angiomatosis (neutrophils + Warthin-Starry+) -> Azithromycin/Doxy.",
+      "phase1Pearl": "In immunocompromised hosts, Bartonella stimulates macrophage VEGF release -> endothelial proliferation.",
+      "phase2Hallmark": "Warthin-Starry silver stain highlights pleomorphic bacilli; stellate microabscesses (healthy) vs. capillary proliferation with PMNs (HIV).",
+      "phase3Secret": "Cat-scratch disease: azithromycin (shortens LAD); Bacillary angiomatosis: doxycycline or erythromycin x3 months.",
+      "dossierBullets": {
+        "p1": [
+          "Distinguish bacillary angiomatosis (PMNs + Warthin-Starry+, responds to doxycycline) from Kaposi sarcoma (HHV-8, spindle cells)",
+          "Fleas transmit Bartonella between cats"
+        ],
+        "p2": [
+          "Warthin-Starry silver stain positive",
+          "Stellate necrotizing granulomas (cat-scratch) vs. neutrophilic vascular nodules (BA)"
+        ],
+        "p3": [
+          "Azithromycin (cat-scratch); Doxycycline/erythromycin (bacillary angiomatosis)",
+          "Avoid cat scratches in severe HIV"
+        ]
+      }
+    },
+    {
+      "id": "MM04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Cellulitis, Erysipelas & Bites",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Eikenella_corrodens",
+        "Fight_Bite",
+        "Clenched_Fist"
+      ],
+      "shortAnswer": "Eikenella corrodens; surgical hand washout + IV ampicillin-sulbactam",
+      "stem": "Two days after punching another person in the mouth, a 25-year-old man presents with a swollen, erythematous, tender right 3rd MCP joint held in slight flexion with pain on passive extension. Culture grows facultative anaerobic Gram-negative rods that pit agar and smell like bleach. What is the pathogen and management?",
+      "clue": "Clenched-fist human 'fight bite' + MCP joint + bleach odor/agar pitting = Eikenella corrodens -> Ampicillin-sulbactam + washout.",
+      "hasLabs": false,
+      "choices": [
+        "Eikenella corrodens; surgical exploration/washout plus IV ampicillin-sulbactam (or oral amox-clav)",
+        "Pasteurella multocida; oral clindamycin monotherapy",
+        "Staphylococcus epidermidis; suture the laceration closed"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clenched-fist injuries ('fight bites') inoculate human oral flora—including Eikenella corrodens (a HACEK facultative anaerobic Gram-negative rod that pits agar and has a bleach-like odor), S. aureus, and oral anaerobes—into the MCP joint/extensor tendon; treat with surgical washout + ampicillin-sulbactam or amox-clav.<br>Distractor exclusion: Clindamycin alone misses Eikenella; never suture human bite wounds.",
+      "secondOrderClue": "Fight bite (clenched fist -> MCP) + bleach odor = Eikenella corrodens -> Washout + Amp-sulbactam / Amox-clav.",
+      "phase1Pearl": "Extension of finger retracts inoculated bacteria proximally into the MCP capsule and tendon sheath.",
+      "phase2Hallmark": "Small Gram-negative rod; pits blood/chocolate agar; bleach-like odor.",
+      "phase3Secret": "Surgical exploration/washout to rule out septic MCP joint/tenosynovitis + IV ampicillin-sulbactam.",
+      "dossierBullets": {
+        "p1": [
+          "Clindamycin, cephalexin, and macrolides miss Eikenella",
+          "HACEK organism (also causes endocarditis)"
+        ],
+        "p2": [
+          "Pits agar + bleach-like odor",
+          "X-ray hand to rule out retained tooth fragment or 'boxer's fracture'"
+        ],
+        "p3": [
+          "Surgical washout + ampicillin-sulbactam (or amox-clav)",
+          "Never close human fight-bite wounds primarily"
+        ]
+      }
+    },
+    {
+      "id": "MM04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Cellulitis, Erysipelas & Bites",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Impetigo_Honey_Crusted",
+        "S_aureus_GABHS",
+        "Mupirocin"
+      ],
+      "shortAnswer": "Impetigo (S. aureus / GABHS); topical mupirocin (localized) or oral cephalexin (extensive)",
+      "stem": "A 5-year-old boy develops clusters of superficial vesicles around his nose and mouth that rupture and leave thick, golden 'honey-crusted' plaques. Gram stain of the exudate shows Gram-positive cocci in clusters. What is the diagnosis and treatment if localized?",
+      "clue": "Honey-crusted perioral lesions = Nonbullous impetigo (S. aureus #1, GABHS) -> topical mupirocin (or oral cephalexin if widespread).",
+      "hasLabs": false,
+      "choices": [
+        "Impetigo; topical mupirocin ointment (if localized) or oral cephalexin (if extensive)",
+        "Erysipelas; IV vancomycin",
+        "Herpes gladiatorum; oral acyclovir"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Nonbullous impetigo ('honey-crusted' plaques) is caused by S. aureus (#1) or S. pyogenes; localized disease is treated with topical mupirocin (or retapamulin), while extensive/bullous disease uses oral cephalexin/dicloxacillin (TMP-SMX/doxy if MRSA).<br>Distractor exclusion: Erysipelas is a deeper dermal lymphatic plaque; herpes shows grouped vesicles on an erythematous base with PCR/Tzanck multinucleated giant cells.",
+      "secondOrderClue": "Honey-crusted perioral plaques = Impetigo -> Topical mupirocin (localized) or Oral cephalexin (extensive).",
+      "phase1Pearl": "Superficial intraepidermal subcorneal pustules; bullous impetigo is caused by S. aureus exfoliative toxin cleaving desmoglein-1.",
+      "phase2Hallmark": "Subcorneal neutrophilic pustules with Gram+ cocci in clusters (or chains).",
+      "phase3Secret": "Topical mupirocin for limited lesions; oral cephalexin/TMP-SMX for extensive disease.",
+      "dossierBullets": {
+        "p1": [
+          "Impetigo caused by GABHS can trigger PSGN (never ARF)",
+          "Bullous impetigo = S. aureus exfoliative toxin (desmoglein-1)"
+        ],
+        "p2": [
+          "Golden 'honey-crusted' plaques",
+          "Subcorneal epidermal split"
+        ],
+        "p3": [
+          "Topical mupirocin (limited) or oral cephalexin (widespread)",
+          "Contagious—keep lesions covered and wash hands"
+        ]
+      }
+    },
+    {
+      "id": "MM04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Cellulitis, Erysipelas & Bites",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Purulent_Cellulitis_MRSA",
+        "I_and_D_Abscess",
+        "TMP_SMX_Doxy"
+      ],
+      "shortAnswer": "Incision and drainage (I&D) + oral TMP-SMX or doxycycline (for CA-MRSA)",
+      "stem": "A 26-year-old wrestler presents with a painful, fluctuant 4-cm abscess on his forearm with surrounding erythema and no systemic fever. Which management is indicated?",
+      "clue": "Fluctuant skin abscess -> Incision & Drainage (I&D) is primary; add TMP-SMX or doxycycline for CA-MRSA if surrounding cellulitis/comorbidities.",
+      "hasLabs": false,
+      "choices": [
+        "Incision and drainage (I&D) plus oral TMP-SMX or doxycycline (for CA-MRSA)",
+        "Oral amoxicillin without drainage",
+        "Topical hydrocortisone cream"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Any fluctuant cutaneous abscess requires incision and drainage (I&D) as the primary therapy; when surrounding cellulitis, size >2 cm, or immunosuppression is present, add oral CA-MRSA coverage (TMP-SMX, doxycycline, or clindamycin).<br>Distractor exclusion: Amoxicillin has zero MRSA activity and fails without drainage; steroids worsen infection.",
+      "secondOrderClue": "Fluctuant skin abscess = I&D FIRST + TMP-SMX or Doxycycline (CA-MRSA); non-purulent cellulitis = Cephalexin.",
+      "phase1Pearl": "Abscess cavity is acidic and poorly penetrated by antibiotics without drainage.",
+      "phase2Hallmark": "Loculated dermal/subcutaneous pus; Gram+ cocci in clusters.",
+      "phase3Secret": "Perform I&D, send pus for culture, and prescribe TMP-SMX or doxycycline if surrounding cellulitis.",
+      "dossierBullets": {
+        "p1": [
+          "CA-MRSA is #1 cause of purulent abscesses in the US",
+          "Non-purulent cellulitis is usually GABHS -> cephalexin"
+        ],
+        "p2": [
+          "Fluctuance on palpation (or bedside ultrasound)",
+          "S. aureus coagulase forms fibrin wall"
+        ],
+        "p3": [
+          "I&D + TMP-SMX or doxycycline",
+          "Screen household contacts if recurrent MRSA furunculosis"
+        ]
+      }
+    },
+    {
+      "id": "MM05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: Tetanus & Toxic Shock",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Clostridium_tetani",
+        "Tetanus_Management",
+        "TIG_Metronidazole"
+      ],
+      "shortAnswer": "Tetanus (Clostridium tetani); human TIG + IV metronidazole + benzodiazepines + Tdap",
+      "stem": "An unvaccinated 44-year-old gardener steps on a dirty nail and presents 8 days later with trismus (lockjaw), grimacing facial spasms (risus sardonicus), and painful arched-back spasms (opisthotonos) triggered by loud noises. What is the diagnosis and complete immediate management?",
+      "clue": "Unvaccinated + dirty puncture + lockjaw + risus sardonicus + opisthotonos = Tetanus -> TIG + Metronidazole + Benzodiazepines + Tdap.",
+      "hasLabs": true,
+      "choices": [
+        "Tetanus (C. tetani); human tetanus immune globulin (TIG), IV metronidazole, benzodiazepines, and Tdap at a separate site",
+        "Botulism; equine antitoxin and IV penicillin",
+        "Strychnine poisoning; oral activated charcoal alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tetanus (C. tetani) causes spastic paralysis (trismus, risus sardonicus, opisthotonos); treat immediately with human TIG (neutralizes unbound toxin), IV metronidazole (preferred over penicillin because penicillin antagonizes GABA_A), benzodiazepines (GABA_A agonism), wound debridement, and Tdap at a separate site.<br>Distractor exclusion: Botulism causes flaccid paralysis; strychnine blocks postsynaptic glycine receptors without a 8-day wound incubation.",
+      "secondOrderClue": "Lockjaw + risus sardonicus + opisthotonos = Tetanus -> TIG + Metronidazole + Benzodiazepine + Tdap (separate site).",
+      "phase1Pearl": "Tetanospasmin blocks spinal inhibitory GABA and glycine release -> unopposed α-motor neuron firing.",
+      "phase2Hallmark": "Obligate anaerobic Gram+ rod with terminal endospores ('tennis racket' / drumstick).",
+      "phase3Secret": "Secure airway early (laryngospasm risk), keep in quiet/dark room, give TIG + metronidazole + diazepam/lorazepam.",
+      "dossierBullets": {
+        "p1": [
+          "Tetanus does NOT confer natural immunity—ALWAYS give Tdap!",
+          "Metronidazole preferred over penicillin (penicillin is a GABA_A antagonist)"
+        ],
+        "p2": [
+          "Terminal spores ('tennis racket' / drumstick)",
+          "Normal CSF and alert sensorium"
+        ],
+        "p3": [
+          "TIG + IV metronidazole + benzodiazepines + Tdap",
+          "Manage in quiet, dark ICU environment"
+        ]
+      },
+      "labs": [
+        {
+          "category": "Microbiology",
+          "name": "Wound Gram Stain",
+          "value": "Gram+ Rods w/ Terminal Spores",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Chemistry",
+          "name": "Serum CK",
+          "value": "2,400 U/L (Spasm Rhabdo)",
+          "ref": "30-200 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MM05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: Tetanus & Toxic Shock",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Tetanospasmin_Mechanism",
+        "Retrograde_Axonal",
+        "GABA_Glycine_Block"
+      ],
+      "shortAnswer": "Retrograde axonal transport to spinal Renshaw interneurons -> cleaves synaptobrevin (SNARE) -> blocks GABA & glycine release",
+      "stem": "How does Clostridium tetani toxin produce spastic paralysis, whereas Clostridium botulinum toxin produces flaccid paralysis, even though both cleave SNARE proteins?",
+      "clue": "Botulinum acts at the peripheral NMJ (blocks excitatory ACh); Tetanospasmin travels retrogradely to spinal cord (blocks inhibitory GABA/glycine).",
+      "hasLabs": false,
+      "choices": [
+        "Tetanospasmin travels retrogradely up motor axons to spinal inhibitory interneurons, cleaving synaptobrevin to block GABA and glycine release",
+        "Tetanospasmin stimulates peripheral nicotinic ACh receptors directly",
+        "Tetanospasmin destroys cerebellar Purkinje cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Both toxins are zinc metalloproteases that cleave SNARE proteins, but botulinum stays at the peripheral NMJ blocking excitatory ACh release (flaccid paralysis), whereas tetanospasmin undergoes retrograde axonal transport (dynein) into the spinal cord, blocking inhibitory GABA and glycine release from Renshaw interneurons (spastic paralysis).<br>Distractor exclusion: Tetanospasmin does not stimulate nAChRs directly or destroy Purkinje cells.",
+      "secondOrderClue": "Botulinum = peripheral NMJ SNARE cleavage (↓ACh -> flaccid); Tetanus = spinal interneuron SNARE cleavage (↓GABA/glycine -> spastic).",
+      "phase1Pearl": "Loss of inhibitory Renshaw interneuron input causes simultaneous contraction of agonist and antagonist muscles.",
+      "phase2Hallmark": "Terminal spherical spores ('tennis racket' appearance) in anaerobic Gram+ rods.",
+      "phase3Secret": "Benzodiazepines enhance GABA_A opening to counter loss of inhibitory tone.",
+      "dossierBullets": {
+        "p1": [
+          "Retrograde transport via dynein along motor axons",
+          "Autonomic instability (labile BP/HR) is major ICU complication"
+        ],
+        "p2": [
+          "'Tennis racket' / drumstick terminal spores",
+          "Autoclave required to kill spores"
+        ],
+        "p3": [
+          "TIG neutralizes unbound toxin only",
+          "Benzodiazepines + magnesium/neuromuscular blockade if refractory spasms"
+        ]
+      }
+    },
+    {
+      "id": "MM05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: Tetanus & Toxic Shock",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "TSST1_Superantigen",
+        "MHC_II_TCR",
+        "Cytokine_Storm"
+      ],
+      "shortAnswer": "TSST-1 cross-links MHC-II on APCs and the Vβ region of TCR outside the antigen-binding cleft",
+      "stem": "A 19-year-old woman with retained nasal packing after septoplasty develops fever (40.1°C), BP 76/44 mmHg, diffuse macular erythroderma, vomiting, and ↑AST/ALT/Cr. How does S. aureus TSST-1 trigger this shock?",
+      "clue": "Superantigens cross-link MHC-II and TCR-β externally, activating up to 20% of all T cells -> massive IL-1, IL-2, IFN-γ, TNF-α storm.",
+      "hasLabs": false,
+      "choices": [
+        "TSST-1 binds outside the antigen-binding groove to cross-link MHC-II and TCR Vβ, activating ~20% of T cells to release IL-1, IL-2, IFN-γ, and TNF-α",
+        "TSST-1 lyses erythrocytes via lecithinase C",
+        "TSST-1 binds IgG Fc regions to activate C5-C9"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: TSST-1 is a superantigen that binds MHC class II on APCs and the variable β-chain of TCRs outside the peptide-binding cleft, nonspecifically activating up to 20% of CD4+ T cells and triggering a massive IL-1, IL-2, IFN-γ, and TNF-α cytokine storm.<br>Distractor exclusion: Lecithinase is C. perfringens α-toxin; Fc-IgG binding is Protein A.",
+      "secondOrderClue": "Tampon / nasal packing + fever + hypotension + rash + >=3 organs = Staph TSS (TSST-1 superantigen -> IL-1/IL-2/IFN-γ/TNF-α).",
+      "phase1Pearl": "Polyclonal T-cell activation bypasses antigen specificity.",
+      "phase2Hallmark": "Catalase+, coagulase+ Gram+ cocci in clusters; desquamation of palms/soles 1-2 weeks later.",
+      "phase3Secret": "Remove foreign body (packing/tampon) + IV fluids + IV vancomycin + clindamycin (shuts off TSST-1 synthesis).",
+      "dossierBullets": {
+        "p1": [
+          "Normal T-cell activation is <0.01%; superantigens activate ~20%",
+          "Strep TSS (GABHS SpeA/C) is associated with painful deep soft-tissue infection/bacteremia"
+        ],
+        "p2": [
+          "Fever >=38.9°C, SBP <=90, diffuse erythroderma + desquamation, >=3 organ systems",
+          "↑AST/ALT, ↑Cr, ↓platelets"
+        ],
+        "p3": [
+          "Remove packing/tampon + IV fluids/pressors + Vancomycin + Clindamycin",
+          "Add IVIG in severe refractory TSS"
+        ]
+      }
+    },
+    {
+      "id": "MM05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: Tetanus & Toxic Shock",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Tetanus_Tennis_Racket",
+        "Terminal_Spores",
+        "Obligate_Anaerobe"
+      ],
+      "shortAnswer": "Clostridium tetani (obligate anaerobic Gram-positive rod with terminal spores)",
+      "stem": "Wound culture from a deep puncture injury grows obligate anaerobic Gram-positive rods that swell at one pole due to spherical terminal endospores, resembling a 'tennis racket' or drumstick. Which organism is isolated?",
+      "clue": "Terminal spherical spores ('tennis racket' / drumstick) = Clostridium tetani.",
+      "hasLabs": false,
+      "choices": [
+        "Clostridium tetani",
+        "Clostridium botulinum",
+        "Bacillus anthracis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clostridium tetani is an obligate anaerobic, spore-forming Gram-positive rod whose spherical terminal endospores give it a classic 'tennis racket' or drumstick morphology.<br>Distractor exclusion: C. botulinum has subterminal spores; B. anthracis is an aerobic rod with central/subterminal spores and 'medusa head' colonies.",
+      "secondOrderClue": "Terminal 'tennis racket' / drumstick spore = Clostridium tetani.",
+      "phase1Pearl": "Low oxidation-reduction potential in necrotic/devitalized puncture wounds allows spore germination.",
+      "phase2Hallmark": "Gram+ rod with terminal spherical endospore ('tennis racket').",
+      "phase3Secret": "Debride devitalized tissue and give TIG + metronidazole + Tdap.",
+      "dossierBullets": {
+        "p1": [
+          "Requires anaerobic necrotic tissue to germinate",
+          "Autoclaving (121°C under pressure) is required to kill spores"
+        ],
+        "p2": [
+          "Terminal spherical endospore ('tennis racket' / drumstick)",
+          "Swarming thin film on anaerobic blood agar"
+        ],
+        "p3": [
+          "Metronidazole + TIG + wound debridement",
+          "Tdap booster every 10 years (5 years if dirty wound)"
+        ]
+      }
+    },
+    {
+      "id": "MM05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: Tetanus & Toxic Shock",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Tetanus_Wound_Algorithm",
+        "Tdap_vs_TIG",
+        "Dirty_Wound_5_Years"
+      ],
+      "shortAnswer": "Administer BOTH Tdap AND human TIG (at separate sites) for dirty wound if <3 prior doses or unknown",
+      "stem": "A 30-year-old man with a deep, soil-contaminated laceration from a farm tool is unsure of his childhood vaccination history (cannot confirm >=3 tetanus doses). What post-exposure prophylaxis is required?",
+      "clue": "Dirty/contaminated wound + <3 doses or unknown history -> BOTH Tdap AND TIG! (>=3 doses + dirty wound -> Tdap only if >=5 yrs).",
+      "hasLabs": false,
+      "choices": [
+        "Give BOTH Tdap vaccine AND human tetanus immune globulin (TIG) at separate anatomic sites",
+        "Give Tdap vaccine alone without TIG",
+        "Give TIG alone without Tdap"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: For a dirty/contaminated wound (soil, puncture, crush, burn): if <3 prior doses or unknown history, give BOTH Tdap AND human TIG (passive + active immunity at separate sites); if >=3 prior doses, give Tdap alone only if >=5 years since last dose (10 years for clean wounds).<br>Distractor exclusion: Giving Tdap alone leaves the patient unprotected during the 7-14 day antibody lag; TIG alone gives no long-term immunity.",
+      "secondOrderClue": "Tetanus Wound Rule: Clean = Tdap if >=10y (TIG if <3/unknown? NO, clean <3/unknown = Tdap only!); Dirty = Tdap if >=5y; Dirty + <3/unknown = Tdap + TIG!",
+      "phase1Pearl": "TIG provides immediate neutralizing IgG while Tdap stimulates active anti-toxoid memory.",
+      "phase2Hallmark": "Soil-contaminated devitalized wound.",
+      "phase3Secret": "Irrigate and debride wound + give Tdap and TIG in separate limbs.",
+      "dossierBullets": {
+        "p1": [
+          "Clean minor wound + unknown/<3 doses = Tdap ONLY (no TIG)",
+          "Dirty wound + unknown/<3 doses = Tdap + TIG"
+        ],
+        "p2": [
+          "5-year cutoff for dirty wounds; 10-year cutoff for clean wounds",
+          "Separate syringes and separate injection sites"
+        ],
+        "p3": [
+          "Give BOTH Tdap + TIG at separate sites",
+          "Debride necrotic tissue"
+        ]
+      }
+    },
+    {
+      "id": "MM05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: Tetanus & Toxic Shock",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Strep_TSS_vs_Staph",
+        "Necrotizing_SSTI",
+        "Clindamycin_IVIG"
+      ],
+      "shortAnswer": "Streptococcal toxic shock syndrome (GABHS); surgical debridement + IV penicillin G + clindamycin",
+      "stem": "A 40-year-old man with a minor leg abrasion develops severe local pain, fever (39.8°C), hypotension (BP 74/40 mmHg), acute kidney injury, and positive blood cultures for β-hemolytic, bacitracin-sensitive Gram-positive cocci in chains. What is the diagnosis and treatment?",
+      "clue": "Severe soft-tissue pain + shock + bacteremia with GABHS = Streptococcal TSS -> Debridement + Penicillin G + Clindamycin (± IVIG).",
+      "hasLabs": false,
+      "choices": [
+        "Streptococcal toxic shock-like syndrome (S. pyogenes); surgical exploration/debridement plus IV penicillin G and clindamycin",
+        "Staphylococcal TSS; oral cephalexin",
+        "Erysipelas; outpatient observation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Unlike Staph TSS (usually mucosal/tampon/packing with negative blood cultures), Streptococcal toxic shock-like syndrome (GABHS SpeA/C superantigen) typically arises from a painful skin/soft-tissue infection (often necrotizing fasciitis) with positive blood cultures; treat with surgical debridement + IV penicillin G + clindamycin (± IVIG).<br>Distractor exclusion: Oral cephalexin and observation are inadequate for septic shock.",
+      "secondOrderClue": "Painful skin/soft-tissue infection + shock + GABHS bacteremia = Strep TSS -> Surgery + Penicillin G + Clindamycin.",
+      "phase1Pearl": "Streptococcal pyrogenic exotoxins (SpeA/C) act as superantigens; M protein forms fibrinogen-neutrophil aggregates causing vascular leak.",
+      "phase2Hallmark": "β-hemolytic, bacitracin-sensitive, PYR+ Gram+ cocci in chains.",
+      "phase3Secret": "Emergent surgical evaluation + IV penicillin G + IV clindamycin (+ IVIG if refractory).",
+      "dossierBullets": {
+        "p1": [
+          "Strep TSS: painful SSTI + bacteremia common; Staph TSS: tampon/packing + blood cultures usually negative",
+          "Mortality of Strep TSS is >30%"
+        ],
+        "p2": [
+          "GABHS bacteremia + shock + ↑CK/Cr",
+          "Bacitracin-sensitive, PYR-positive"
+        ],
+        "p3": [
+          "Surgical debridement + IV penicillin G + clindamycin",
+          "Clindamycin shuts off SpeA/M-protein synthesis"
+        ]
+      }
+    },
+    {
+      "id": "MM06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Lyme Arthritis, Sporothrix & Leprosy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Lyme_Arthritis",
+        "Monoarticular_Knee",
+        "Doxycycline_28d"
+      ],
+      "shortAnswer": "Late Lyme arthritis (Borrelia burgdorferi); oral doxycycline for 28 days",
+      "stem": "A 37-year-old landscaper from Connecticut presents with 6 weeks of recurrent, massive, mildly painful right knee swelling without fever. Synovial fluid shows 28,000 WBC/mm3 (75% PMNs), no crystals, and negative routine culture. Two-tier Lyme IgG ELISA and Western blot are strongly positive. What is the diagnosis and first-line treatment?",
+      "clue": "Endemic Northeast + massive chronic knee effusion + positive IgG Western blot = Lyme arthritis -> Oral doxycycline x28 days!",
+      "hasLabs": true,
+      "choices": [
+        "Late Lyme arthritis; oral doxycycline (or amoxicillin) for 28 days",
+        "Acute S. aureus septic arthritis; emergent arthrotomy and IV vancomycin",
+        "Gout; oral allopurinol"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Late Lyme disease classically presents months after an untreated tick bite with intermittent or chronic monoarticular/oligoarticular arthritis of large joints (especially the knee) and positive IgG serology; first-line therapy is oral doxycycline (or amoxicillin/cefuroxime) for 28 days.<br>Distractor exclusion: S. aureus septic arthritis presents acutely with severe pain/fever and >50,000 WBC; allopurinol is not for acute gout or Lyme.",
+      "secondOrderClue": "Connecticut/NE + large chronic knee effusion + Lyme IgG(+) = Lyme arthritis -> Oral Doxycycline x28 days.",
+      "phase1Pearl": "Persistent spirochete antigens in synovium drive chronic lymphoplasmacytic synovitis and proliferative pannus.",
+      "phase2Hallmark": "Synovial fluid WBC 10,000-50,000/mm3; synovial biopsy shows onion-skinning obliterative endarteritis.",
+      "phase3Secret": "Oral doxycycline 100 mg BID x28 days (use IV ceftriaxone x14-28d if refractory or concomitant neuroborreliosis).",
+      "dossierBullets": {
+        "p1": [
+          "Knee is involved in >90% of Lyme arthritis cases",
+          "Often surprisingly minimal pain despite massive effusion"
+        ],
+        "p2": [
+          "Strongly positive IgG Western blot (late stage)",
+          "Synovial PCR for B. burgdorferi DNA often positive"
+        ],
+        "p3": [
+          "Oral doxycycline x28 days (first-line)",
+          "IV ceftriaxone if persistent arthritis after oral course"
+        ]
+      },
+      "labs": [
+        {
+          "category": "Serology",
+          "name": "Lyme IgG Western Blot",
+          "value": "Positive (8/10 bands)",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "Synovial Fluid",
+          "name": "WBC Count",
+          "value": "28,000 /mm3",
+          "ref": "<200 /mm3",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MM06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Lyme Arthritis, Sporothrix & Leprosy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Leprosy_Th1_Th2",
+        "Tuberculoid_vs_Lepromatous",
+        "Cool_Skin"
+      ],
+      "shortAnswer": "Strong Th1 (IL-12/IFN-γ) cell-mediated immunity -> tuberculoid leprosy; weak Th1 / Th2 (IL-4/IL-10) -> lepromatous leprosy",
+      "stem": "Two patients are infected with Mycobacterium leprae. Patient A has 2 well-demarcated hypopigmented anesthetic plaques with granulomas and rare bacilli, whereas Patient B has diffuse symmetric nodules, 'leonine facies,' loss of eyebrows, and foamy macrophages packed with acid-fast bacilli. What determines these opposite phenotypes?",
+      "clue": "Th1 (IL-12/IFN-γ) containment = Tuberculoid (paucibacillary); Th2 (IL-4/IL-10) failure = Lepromatous (multibacillary).",
+      "hasLabs": false,
+      "choices": [
+        "Strong Th1 (IFN-γ) cell-mediated immunity produces tuberculoid leprosy, whereas a Th2 (IL-4/IL-10) response produces lepromatous leprosy",
+        "Patient B was infected by a completely different bacterial species",
+        "Lepromatous leprosy is caused by IgE-mediated Type I hypersensitivity"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: M. leprae cannot grow at 37°C (prefers cool skin/superficial nerves); host T-cell polarization dictates outcome: a robust Th1 (IL-12, IFN-γ) response contains bacilli in granulomas (tuberculoid, lepromin+), whereas a Th2 (IL-4, IL-10) humoral response fails to kill intracellular bacilli, yielding multibacillary lepromatous leprosy (lepromin-).<br>Distractor exclusion: Both are caused by M. leprae and are not IgE-mediated.",
+      "secondOrderClue": "Leprosy: Th1 = Tuberculoid (few bugs, well-demarcated, lepromin+); Th2 = Lepromatous (leonine facies, Virchow cells, lepromin-).",
+      "phase1Pearl": "Inability to grow at core body temperature restricts M. leprae to cooler extremities, earlobes, nose, and superficial nerves.",
+      "phase2Hallmark": "Tuberculoid: epithelioid granulomas, rare AFB; Lepromatous: foamy Virchow macrophages packed with AFB (Fite stain).",
+      "phase3Secret": "Tuberculoid: dapsone + rifampin (6 mo); Lepromatous: dapsone + rifampin + clofazimine (12 mo).",
+      "dossierBullets": {
+        "p1": [
+          "Nine-banded armadillo is the classic US reservoir (Texas/Louisiana)",
+          "Check G6PD before starting dapsone"
+        ],
+        "p2": [
+          "Fite/acid-fast stain: globi of AFB in foamy Virchow cells (lepromatous)",
+          "Thickened palpable peripheral nerves (ulnar, peroneal, great auricular)"
+        ],
+        "p3": [
+          "Dapsone + rifampin (add clofazimine for lepromatous)",
+          "Note: clofazimine causes reddish-brown skin hyperpigmentation"
+        ]
+      }
+    },
+    {
+      "id": "MM06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Lyme Arthritis, Sporothrix & Leprosy",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Sporothrix_schenckii",
+        "Rose_Gardener",
+        "Cigar_Shaped_Yeast"
+      ],
+      "shortAnswer": "Sporothrix schenckii (sporotrichosis); oral itraconazole",
+      "stem": "A 51-year-old rose gardener pricks his thumb on a thorn and 3 weeks later develops a painless ulcerating nodule at the puncture site, followed by a linear chain of tender erythematous nodules ascending his forearm. Biopsy reveals oval, 'cigar-shaped' budding yeasts. What is the diagnosis and treatment?",
+      "clue": "Rose thorn + ascending nodular lymphangitis + cigar-shaped yeasts = Sporothrix schenckii -> Itraconazole!",
+      "hasLabs": false,
+      "choices": [
+        "Sporothrix schenckii; oral itraconazole",
+        "Nocardia brasiliensis; oral penicillin V",
+        "Mycobacterium marinum; oral fluconazole"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sporothrix schenckii (thermally dimorphic fungus on rose thorns/sphagnum moss) causes traumatic inoculation followed by ascending nodular lymphangitis along lymphatic channels, showing cigar-shaped budding yeasts on biopsy; treat with oral itraconazole (or potassium iodide).<br>Distractor exclusion: Nocardia is treated with TMP-SMX (not penicillin); M. marinum is an AFB treated with clarithromycin/ethambutol/rifampin.",
+      "secondOrderClue": "Rose thorn + ascending forearm nodules + cigar-shaped yeasts = Sporothrix -> Oral Itraconazole.",
+      "phase1Pearl": "Conidia inoculated into dermis -> 37°C shift to yeast -> spreads proximally along dermal/epidermal lymphatics.",
+      "phase2Hallmark": "Oval/elongated 'cigar-shaped' budding yeasts on GMS/PAS stain (often asteroid bodies).",
+      "phase3Secret": "Oral itraconazole for 3-6 months (liposomal ampho B if disseminated in HIV).",
+      "dossierBullets": {
+        "p1": [
+          "Thermally dimorphic: 25°C hyphae/rosette conidia -> 37°C cigar-shaped yeast",
+          "Classic differential for ascending lymphangitis: Sporothrix, Nocardia, M. marinum"
+        ],
+        "p2": [
+          "Cigar-shaped budding yeasts + asteroid bodies",
+          "Ascending subcutaneous nodules along lymphatic chain"
+        ],
+        "p3": [
+          "Oral itraconazole x3-6 months",
+          "Potassium iodide (SSKI) is historical alternative"
+        ]
+      }
+    },
+    {
+      "id": "MM06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Lyme Arthritis, Sporothrix & Leprosy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Mycobacterium_marinum",
+        "Fish_Tank_Granuloma",
+        "Aquarium_Ulcer"
+      ],
+      "shortAnswer": "Mycobacterium marinum (fish tank granuloma); clarithromycin + ethambutol (or rifampin/doxycycline)",
+      "stem": "A 34-year-old pet-store employee who cleans tropical fish tanks bare-handed develops a chronic violaceous verrucous plaque on his right index finger with ascending forearm nodules. Biopsy shows granulomas with acid-fast bacilli that grow best at 30–32°C. Which organism is this?",
+      "clue": "Aquarium / fish tank + finger ulcer/ascending nodules + AFB growing at 30-32°C = Mycobacterium marinum.",
+      "hasLabs": false,
+      "choices": [
+        "Mycobacterium marinum (fish tank granuloma)",
+        "Sporothrix schenckii",
+        "Erysipelothrix rhusiopathiae"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Mycobacterium marinum inhabits freshwater/saltwater aquariums and swimming pools, enters minor skin abrasions, grows optimally at cooler temperatures (30-32°C), and causes 'fish tank granuloma' (finger plaque ± sporotrichoid lymphangitis) with AFB+ granulomas.<br>Distractor exclusion: Sporothrix is a fungus (cigar-shaped yeasts, AFB-); Erysipelothrix causes erysipeloid from handling raw fish/pork without AFB granulomas.",
+      "secondOrderClue": "Fish tank / aquarium + finger ulcer + AFB growing at 30-32°C = Mycobacterium marinum -> Clarithromycin + Ethambutol.",
+      "phase1Pearl": "Cool-temperature preference restricts M. marinum to extremities/skin.",
+      "phase2Hallmark": "Acid-fast bacilli in noncaseating/caseating granulomas; photochromogenic yellow pigment in light.",
+      "phase3Secret": "Treat with clarithromycin + ethambutol (or rifampin) for 3-4 months.",
+      "dossierBullets": {
+        "p1": [
+          "Optimum growth at 30-32°C (fails at 37°C)",
+          "Mimics sporotrichosis clinically (distinguished by AFB stain/culture)"
+        ],
+        "p2": [
+          "Acid-fast bacilli on Ziehl-Neelsen stain",
+          "Yellow pigment when exposed to light (Runyon group I photochromogen)"
+        ],
+        "p3": [
+          "Clarithromycin + ethambutol (or doxycycline/TMP-SMX if mild)",
+          "Wear waterproof gloves when cleaning aquariums"
+        ]
+      }
+    },
+    {
+      "id": "MM06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Lyme Arthritis, Sporothrix & Leprosy",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Refractory_Lyme_Arthritis",
+        "IV_Ceftriaxone",
+        "Antibiotic_Refractory"
+      ],
+      "shortAnswer": "4-week course of IV ceftriaxone (for persistent Lyme arthritis after oral doxycycline)",
+      "stem": "A patient with confirmed Lyme arthritis of the knee completes 28 days of oral doxycycline with only partial improvement and persistent large joint effusion. What is the next recommended antimicrobial step?",
+      "clue": "Lyme arthritis failing initial 28d oral doxycycline -> repeat with 2-4 weeks of IV ceftriaxone.",
+      "hasLabs": false,
+      "choices": [
+        "Administer a 14–28 day course of IV ceftriaxone",
+        "Start lifelong oral vancomycin",
+        "Perform immediate total knee arthroplasty"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Patients with Lyme arthritis who have persistent synovitis after a 28-day oral doxycycline course receive a 14-28 day course of IV ceftriaxone; if synovitis persists despite negative synovial PCR (post-infectious autoimmune), treat with NSAIDs/DMARDs (hydroxychloroquine/methotrexate).<br>Distractor exclusion: Vancomycin does not treat Borrelia; arthroplasty is not acute infection management.",
+      "secondOrderClue": "Lyme arthritis failing 28d PO doxycycline -> IV Ceftriaxone x14-28d (then NSAIDs/DMARDs if PCR-negative autoimmune).",
+      "phase1Pearl": "IV ceftriaxone eradicates residual synovial spirochetes.",
+      "phase2Hallmark": "Proliferative synovitis with onion-skinning obliterative endarteritis.",
+      "phase3Secret": "Test synovial fluid PCR if effusion persists after IV ceftriaxone to separate persistent infection from post-infectious synovitis.",
+      "dossierBullets": {
+        "p1": [
+          "~10% develop antibiotic-refractory (autoimmune) Lyme arthritis post-clearance",
+          "HLA-DR4 predisposes to refractory autoimmune synovitis"
+        ],
+        "p2": [
+          "Synovial Borrelia PCR helps guide whether further abx needed",
+          "IgG remains positive lifelong—do not retest serology for cure"
+        ],
+        "p3": [
+          "IV ceftriaxone x14-28 days",
+          "NSAIDs/DMARDs (or arthroscopic synovectomy) if refractory after IV course"
+        ]
+      }
+    },
+    {
+      "id": "MM06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Lyme Arthritis, Sporothrix & Leprosy",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Leprosy_Reversal_Reactions",
+        "Type_1_vs_ENL",
+        "Thalidomide_Steroids"
+      ],
+      "shortAnswer": "Prednisone (Type 1 reversal reaction) or thalidomide/prednisone (Type 2 erythema nodosum leprosum)",
+      "stem": "Shortly after starting multidrug therapy for lepromatous leprosy, a patient develops acute fever, painful erythematous subcutaneous nodules, neuritis, and uveitis (erythema nodosum leprosum / Type 2 lepra reaction). How do you manage this without stopping leprosy antibiotics?",
+      "clue": "Lepra reactions (Type 1 reversal / Type 2 ENL) are treated with PREDNISONE (and thalidomide for ENL) while CONTINUING anti-leprosy drugs!",
+      "hasLabs": false,
+      "choices": [
+        "Continue leprosy antibiotics and add systemic corticosteroids (prednisone) or thalidomide (if nonpregnant)",
+        "Stop all anti-leprosy antibiotics immediately and start vancomycin",
+        "Switch to oral fluconazole"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Type 2 lepra reaction (erythema nodosum leprosum, ENL) is a Type III immune-complex reaction triggered by M. leprae antigen release during therapy; CONTINUE dapsone/rifampin/clofazimine and add prednisone (or thalidomide in nonpregnant patients, noting severe phocomelia teratogenicity).<br>Distractor exclusion: Stopping antibiotics allows bacterial relapse; vancomycin and fluconazole are ineffective.",
+      "secondOrderClue": "ENL (Type 2 lepra reaction) = Immune-complex flare -> CONTINUE leprosy drugs + Prednisone (or Thalidomide if nonpregnant).",
+      "phase1Pearl": "Antibiotic-killed bacilli release antigens -> immune complexes + TNF-α surge.",
+      "phase2Hallmark": "Neutrophilic leukocytoclastic vasculitis in subcutaneous fat (ENL).",
+      "phase3Secret": "Continue multidrug therapy + prednisone (or thalidomide with strict REMS pregnancy prevention).",
+      "dossierBullets": {
+        "p1": [
+          "Thalidomide inhibits TNF-α (causes phocomelia—contraindicated in pregnancy)",
+          "Never stop dapsone/rifampin/clofazimine during lepra reaction"
+        ],
+        "p2": [
+          "Painful red nodules + fever + neuritis/uveitis during treatment",
+          "Type III immune-complex vasculitis"
+        ],
+        "p3": [
+          "Continue leprosy therapy + prednisone/thalidomide",
+          "Urgent nerve decompression/steroids if acute motor neuritis"
+        ]
+      }
+    },
+    {
+      "id": "MM07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Trichinella & Reactive Arthritis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Trichinella_spiralis",
+        "Periorbital_Edema",
+        "Undercooked_Bear_Pork"
+      ],
+      "shortAnswer": "Trichinella spiralis; albendazole/mebendazole + corticosteroids (if severe myositis/CNS)",
+      "stem": "Two weeks after eating undercooked wild bear meat on a hunting trip, a 41-year-old man develops fever, severe proximal muscle pain, splinter hemorrhages, and marked bilateral periorbital edema. Labs show WBC 18,000/mm3 with 28% eosinophils and CK 3,100 U/L. What is the diagnosis and treatment?",
+      "clue": "Undercooked pork/bear/walrus + severe myalgias + periorbital edema + ↑eosinophils + ↑CK = Trichinella spiralis!",
+      "hasLabs": true,
+      "choices": [
+        "Trichinella spiralis; albendazole (or mebendazole) plus prednisone for severe myositis",
+        "Taenia solium; praziquantel alone",
+        "Toxoplasma gondii; pyrimethamine + sulfadiazine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Trichinella spiralis larvae are ingested in undercooked pork, bear, or wild game; after intestinal maturation, newborn larvae migrate hematogenously into striated skeletal muscle (including extraocular/diaphragm/masseter), causing fever, myalgias, periorbital edema, splinter hemorrhages, marked eosinophilia, and ↑CK; treat with albendazole + corticosteroids.<br>Distractor exclusion: T. solium causes brain/subcutaneous cysticerci without acute periorbital edema/myositis; Toxoplasma lacks marked eosinophilia.",
+      "secondOrderClue": "Undercooked pork/bear + myalgias + periorbital edema + ↑CK + ↑eosinophils = Trichinella -> Albendazole + Steroids.",
+      "phase1Pearl": "Newborn larvae invade skeletal myocytes and transform them into collagen-encapsulated 'nurse cells'.",
+      "phase2Hallmark": "Encysted coiled larvae inside striated muscle 'nurse cells' with eosinophilic myositis.",
+      "phase3Secret": "Give albendazole/mebendazole (kills intestinal adults/early larvae) + prednisone (blunts inflammatory myositis/myocarditis).",
+      "dossierBullets": {
+        "p1": [
+          "Stool O&P is negative (larvae encyst in muscle, not shed in stool!)",
+          "Periorbital edema reflects extraocular muscle larval invasion"
+        ],
+        "p2": [
+          "Encysted larvae in skeletal muscle 'nurse cells' on deltoid/gastrocnemius biopsy",
+          "Marked eosinophilia + ↑CK"
+        ],
+        "p3": [
+          "Albendazole/mebendazole + prednisone (if severe/cardiac/CNS)",
+          "Cook pork and wild game to >=160°F (71°C)"
+        ]
+      },
+      "labs": [
+        {
+          "category": "CBC",
+          "name": "Eosinophils",
+          "value": "28% (5,040 /mm3)",
+          "ref": "1-4%",
+          "status": "high"
+        },
+        {
+          "category": "Muscle",
+          "name": "Serum CK",
+          "value": "3,100 U/L",
+          "ref": "30-200 U/L",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MM07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Trichinella & Reactive Arthritis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Nurse_Cell",
+        "Trichinella_Encystment",
+        "Muscle_Invasion"
+      ],
+      "shortAnswer": "Larvae penetrate striated myocytes and reprogram them into collagen-encapsulated 'nurse cells' with angiogenesis",
+      "stem": "How do Trichinella spiralis larvae survive for years inside host skeletal muscle without being destroyed by the immune system?",
+      "clue": "Trichinella larvae invade myocytes and induce a collagen capsule + capillary rete ('nurse cell' complex).",
+      "hasLabs": false,
+      "choices": [
+        "Larvae invade striated myocytes and reprogram them into collagen-encapsulated 'nurse cells' surrounded by a capillary network",
+        "Larvae secrete IgA1 protease to dissolve muscle sarcomeres",
+        "Larvae transform into adult worms inside bone marrow"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Unlike most helminths, Trichinella spiralis completes its entire life cycle in one host: newborn larvae enter striated skeletal myocytes, dedifferentiate the myofiber, stimulate VEGF angiogenesis, and form a protective collagenous 'nurse cell' capsule that shields the larva for years.<br>Distractor exclusion: Larvae do not secrete IgA1 protease or mature in bone marrow.",
+      "secondOrderClue": "Trichinella = intracellular skeletal muscle parasite -> reprograms myocyte into collagen 'nurse cell'.",
+      "phase1Pearl": "High-activity muscles (extraocular, masseter, tongue, diaphragm, deltoid) have highest blood flow and larval density.",
+      "phase2Hallmark": "Coiled larvae inside basophilic 'nurse cell' surrounded by eosinophils on muscle biopsy.",
+      "phase3Secret": "Albendazole + prednisone; myocarditis/encephalitis are the main fatal complications.",
+      "dossierBullets": {
+        "p1": [
+          "Skeletal muscle (high O2/activity) is preferred—cardiac larvae die without encysting but cause eosinophilic myocarditis",
+          "Single host completes entire cycle"
+        ],
+        "p2": [
+          "Basophilic 'nurse cell' with coiled larva + collagen capsule",
+          "Serology (ELISA) + muscle biopsy confirm diagnosis"
+        ],
+        "p3": [
+          "Albendazole/mebendazole + corticosteroids",
+          "Monitor troponin/ECG if chest pain or dyspnea"
+        ]
+      }
+    },
+    {
+      "id": "MM07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Trichinella & Reactive Arthritis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Reactive_Arthritis",
+        "HLA_B27",
+        "Post_Infectious_Triad"
+      ],
+      "shortAnswer": "Reactive arthritis (HLA-B27); oral NSAIDs first-line",
+      "stem": "Three weeks after an episode of Campylobacter jejuni bloody diarrhea, a 28-year-old man develops asymmetric swelling of his right knee and left ankle, bilateral Achilles enthesitis, painless oral ulcers, conjunctivitis, and dysuria with sterile pyuria. Which HLA allele and first-line treatment apply?",
+      "clue": "'Can't see, can't pee, can't bend my knee' 1-4 wks post-GI/GU infection = Reactive arthritis (HLA-B27) -> NSAIDs!",
+      "hasLabs": false,
+      "choices": [
+        "HLA-B27 (reactive arthritis); oral NSAIDs (e.g., naproxen/indomethacin)",
+        "HLA-DR4 (rheumatoid arthritis); immediate IV vancomycin",
+        "HLA-B51 (Behçet); colchicine monotherapy"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Reactive arthritis (seronegative spondyloarthropathy) occurs 1-4 weeks after GI (Campylobacter, Shigella, Salmonella, Yersinia) or GU (Chlamydia) infection in HLA-B27+ patients, presenting with asymmetric lower-extremity oligoarthritis, enthesitis, conjunctivitis/uveitis, and urethritis; first-line therapy is NSAIDs.<br>Distractor exclusion: Vancomycin is for septic arthritis (joint fluid is sterile in ReA); HLA-B51 is Behçet disease.",
+      "secondOrderClue": "Post-GI/GU (1-4 wks) + oligoarthritis + conjunctivitis + urethritis = Reactive arthritis (HLA-B27) -> NSAIDs!",
+      "phase1Pearl": "Bacterial antigens trigger CD8+ T-cell cross-reactivity with HLA-B27 in synovium and entheses.",
+      "phase2Hallmark": "Sterile inflammatory synovial fluid (2,000-50,000 WBC, negative Gram/culture); keratoderma blennorrhagicum; circinate balanitis.",
+      "phase3Secret": "Treat with high-dose NSAIDs; add sulfasalazine/methotrexate if chronic (>6 months); treat active Chlamydia if present.",
+      "dossierBullets": {
+        "p1": [
+          "Triggers: 'Can't climb a tree' — Campylobacter, Chlamydia, Shigella, Salmonella, Yersinia",
+          "Joint fluid is STERILE (unlike septic arthritis)"
+        ],
+        "p2": [
+          "HLA-B27 positive (~50-80%); RF/anti-CCP negative",
+          "Keratoderma blennorrhagicum (palms/soles) + circinate balanitis (glans)"
+        ],
+        "p3": [
+          "High-dose NSAIDs first-line",
+          "Sulfasalazine or TNF-α inhibitor if chronic/refractory"
+        ]
+      }
+    },
+    {
+      "id": "MM07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Trichinella & Reactive Arthritis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Taenia_Muscle_Cysts",
+        "Cigar_Calcifications",
+        "Cysticercosis_Muscle"
+      ],
+      "shortAnswer": "Taenia solium muscular cysticercosis (calcified 'rice-grain' / cigar-shaped cysts in thigh muscles)",
+      "stem": "An asymptomatic 45-year-old man who had a thigh X-ray after a minor fall is found to have dozens of small, elongated, 'rice-grain' (cigar-shaped) calcifications aligned parallel to the skeletal muscle fibers. Which parasite causes this incidental finding?",
+      "clue": "Calcified 'rice-grain' / cigar-shaped soft-tissue cysts parallel to muscle fibers = Taenia solium cysticercosis.",
+      "hasLabs": false,
+      "choices": [
+        "Taenia solium (muscular cysticercosis)",
+        "Trichinella spiralis (microscopic nurse cells)",
+        "Clostridium perfringens (gas gangrene)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Dead Taenia solium cysticerci in skeletal muscle undergo dystrophic calcification, producing characteristic macroscopic 'rice-grain' or 'cigar-shaped' calcifications oriented parallel to muscle fibers on plain X-ray.<br>Distractor exclusion: Trichinella cysts are microscopic (<1 mm) and rarely visible macroscopically on plain X-ray; C. perfringens produces lucent gas streaks, not calcifications.",
+      "secondOrderClue": "Macroscopic 'rice-grain' calcifications parallel to muscle fibers on X-ray = Taenia solium cysticercosis.",
+      "phase1Pearl": "Ingestion of T. solium eggs -> oncospheres encyst in brain, eye, and skeletal muscle -> calcify upon death.",
+      "phase2Hallmark": "Macroscopic oval calcified cysticerci parallel to skeletal muscle bundles.",
+      "phase3Secret": "No treatment needed for dead, calcified asymptomatic muscle cysts; obtain brain MRI/CT to exclude neurocysticercosis if seizures/headache.",
+      "dossierBullets": {
+        "p1": [
+          "Live cysts do not show on X-ray; dead calcified cysts appear as 'rice grains'",
+          "Check for neurocysticercosis if neurologic symptoms"
+        ],
+        "p2": [
+          "Elongated 'rice-grain' / cigar-shaped calcifications on plain X-ray",
+          "Parallel to skeletal muscle fiber orientation"
+        ],
+        "p3": [
+          "Observe asymptomatic calcified muscle cysts",
+          "Albendazole + steroids only for viable neurocysticercosis"
+        ]
+      }
+    },
+    {
+      "id": "MM07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Trichinella & Reactive Arthritis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "ReA_Chlamydia_Trigger",
+        "Doxycycline_Plus_NSAID",
+        "Sterile_Joint"
+      ],
+      "shortAnswer": "Oral NSAIDs for arthritis PLUS oral doxycycline/azithromycin for active Chlamydia urethritis",
+      "stem": "A 24-year-old man develops acute asymmetric right knee/left ankle arthritis and conjunctivitis 2 weeks after untreated dysuria. Urine NAAT is positive for Chlamydia trachomatis, while knee synovial fluid is sterile (WBC 18,000/mm3, Gram stain negative). What is the complete management?",
+      "clue": "ReA triggered by active Chlamydia -> NSAIDs (for sterile arthritis) + Doxycycline (to eradicate active Chlamydia & treat partner).",
+      "hasLabs": false,
+      "choices": [
+        "Oral NSAIDs for the reactive arthritis PLUS oral doxycycline (7 days) for Chlamydia trachomatis (and treat partner)",
+        "IV vancomycin for 4 weeks for septic arthritis",
+        "Oral doxycycline alone without NSAIDs"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Reactive arthritis synovial fluid is sterile (treat joint inflammation with NSAIDs), but active Chlamydia trachomatis urethritis must still be eradicated with doxycycline 100 mg BID x7d (plus partner treatment) to prevent reinfection and transmission.<br>Distractor exclusion: Vancomycin treats Gram+ septic joints (not sterile ReA/Chlamydia); doxycycline alone does not relieve acute synovitis.",
+      "secondOrderClue": "Chlamydia-triggered ReA -> NSAIDs (arthritis) + Doxycycline 7d (Chlamydia + partner).",
+      "phase1Pearl": "Eradicating active Chlamydia stops persistent mucosal antigen shedding, though synovitis responds to NSAIDs.",
+      "phase2Hallmark": "Sterile inflammatory synovial fluid (18,000 WBC, negative Gram/culture); positive urine Chlamydia NAAT.",
+      "phase3Secret": "NSAIDs + doxycycline x7d + partner therapy.",
+      "dossierBullets": {
+        "p1": [
+          "Antibiotics do NOT cure established GI-triggered ReA (Campylobacter/Shigella), only active Chlamydia",
+          "Screen for HIV and other STIs"
+        ],
+        "p2": [
+          "Sterile inflammatory synovial fluid (2,000-50,000 WBC)",
+          "Positive urine Chlamydia NAAT"
+        ],
+        "p3": [
+          "NSAIDs + doxycycline x7d + partner treatment",
+          "Intra-articular steroid injection if monoarticular and infection ruled out"
+        ]
+      }
+    },
+    {
+      "id": "MM07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Trichinella & Reactive Arthritis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Trichinella_Steroids",
+        "Myocarditis_Prevention",
+        "Albendazole_Course"
+      ],
+      "shortAnswer": "Add systemic corticosteroids (prednisone) to albendazole",
+      "stem": "A patient with confirmed trichinellosis (Trichinella spiralis) develops worsening severe myalgias, dysphagia, and mild troponin elevation as antiparasitic therapy is initiated. What adjunctive medication must be added immediately?",
+      "clue": "Severe trichinellosis (myositis/myocarditis/CNS) requires systemic corticosteroids alongside albendazole to blunt larval-death inflammation.",
+      "hasLabs": false,
+      "choices": [
+        "Systemic corticosteroids (prednisone) alongside albendazole",
+        "Double the dose of albendazole and stop all anti-inflammatories",
+        "Switch albendazole to oral metronidazole"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In severe trichinellosis (marked myositis, myocarditis, pneumonitis, or CNS involvement), dying larvae trigger intense eosinophilic inflammation; add systemic corticosteroids (prednisone) immediately alongside albendazole/mebendazole.<br>Distractor exclusion: Withholding steroids risks fatal eosinophilic myocarditis; metronidazole has no activity against nematodes.",
+      "secondOrderClue": "Severe Trichinella (myositis/myocarditis/CNS) -> Albendazole + Prednisone!",
+      "phase1Pearl": "Corticosteroids suppress eosinophilic degranulation and myocardial/diaphragmatic edema.",
+      "phase2Hallmark": "Eosinophilic myositis/myocarditis with elevated CK and troponin.",
+      "phase3Secret": "Prednisone 40-60 mg/day + albendazole x10-14 days + telemetry monitoring.",
+      "dossierBullets": {
+        "p1": [
+          "Eosinophilic myocarditis is a leading cause of death in severe trichinellosis",
+          "Steroids blunt Herxheimer-like larval lysis inflammation"
+        ],
+        "p2": [
+          "↑Troponin, ↑CK, ↑eosinophils",
+          "ECG changes (nonspecific ST-T or conduction block)"
+        ],
+        "p3": [
+          "Add prednisone immediately alongside albendazole",
+          "Monitor cardiac telemetry and respiratory muscle strength"
+        ]
+      }
+    },
+    {
+      "id": "MM08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: Arthrocentesis & MSK OMT Safety",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Synovial_Fluid_Tiers",
+        "Arthrocentesis_First",
+        "PMN_Percent"
+      ],
+      "shortAnswer": "Septic arthritis (>50,000 WBC, >90% PMNs) vs. Inflammatory (2,000–50,000) vs. Non-inflammatory (<2,000)",
+      "stem": "A 55-year-old man presents with an acutely swollen knee. Arthrocentesis shows cloudy yellow fluid with WBC 42,000/mm3 (82% PMNs), no crystals, and negative Gram stain; another patient has WBC 1,100/mm3 (15% PMNs). How are these two synovial fluid profiles classified?",
+      "clue": "Non-inflammatory (OA) = <2,000; Inflammatory (RA/Gout/Lyme) = 2,000-50,000; Septic = >50,000 (>90% PMNs)—though partial/GC septic joints can overlap 20k-50k!",
+      "hasLabs": true,
+      "choices": [
+        "42,000/mm3 is Inflammatory (though still send culture to exclude early/GC septic arthritis); 1,100/mm3 is Non-inflammatory (osteoarthritis)",
+        "42,000/mm3 is Normal; 1,100/mm3 is Septic arthritis",
+        "Both profiles exclude inflammatory and infectious arthritis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Synovial fluid WBC <2,000/mm3 (<25% PMNs) is non-inflammatory (OA, trauma); 2,000-50,000/mm3 is inflammatory (gout, pseudogout, RA, ReA, Lyme—yet early/GC septic arthritis can fall here, so culture is mandatory); >50,000/mm3 (>90% PMNs) is classic septic arthritis.<br>Distractor exclusion: Normal synovial fluid has <200 WBC/mm3.",
+      "secondOrderClue": "Synovial WBC: <200 Normal | <2,000 Non-inflammatory (OA) | 2k-50k Inflammatory (RA/Gout/Lyme) | >50k Septic (>90% PMNs).",
+      "phase1Pearl": "Synovial capillary permeability and chemokine release scale with inflammatory vs. bacterial burden.",
+      "phase2Hallmark": "Clear/straw (<2,000) vs. cloudy/yellow (2,000-50,000) vs. turbid/purulent (>50,000).",
+      "phase3Secret": "Always send synovial culture and Gram stain on any new unexplained effusion before injecting steroids.",
+      "dossierBullets": {
+        "p1": [
+          "Early S. aureus or DGI can have WBC 20,000-50,000 -> never skip culture",
+          "Never inject intra-articular steroids until septic arthritis is excluded"
+        ],
+        "p2": [
+          "Normal: <200; OA: <2,000; Inflammatory: 2k-50k; Septic: >50,000 (>90% PMNs)",
+          "4 C's: Cell count, Crystals, Culture, Gram stain"
+        ],
+        "p3": [
+          "Send 4 C's on arthrocentesis before antibiotics",
+          "Withhold intra-articular steroids until infection ruled out"
+        ]
+      },
+      "labs": [
+        {
+          "category": "Synovial Fluid",
+          "name": "Inflammatory Range",
+          "value": "2,000–50,000 /mm3",
+          "ref": "<200 Normal",
+          "status": "high"
+        },
+        {
+          "category": "Synovial Fluid",
+          "name": "Septic Threshold",
+          "value": ">50,000 /mm3 (>90% PMNs)",
+          "ref": "<200 Normal",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "MM08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: Arthrocentesis & MSK OMT Safety",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "RA_AA_Instability",
+        "HVLA_Contraindication",
+        "Transverse_Ligament"
+      ],
+      "shortAnswer": "Chronic pannus inflammation erodes the transverse ligament of the atlas (C1), risking spinal cord compression with HVLA",
+      "stem": "A 58-year-old woman with long-standing rheumatoid arthritis requests cervical HVLA for neck stiffness. Why is cervical HVLA strictly contraindicated in rheumatoid arthritis?",
+      "clue": "RA pannus erodes the transverse ligament of C1 -> atlantoaxial (AA) instability -> HVLA risks fatal cord compression!",
+      "hasLabs": false,
+      "choices": [
+        "Rheumatoid pannus weakens/ruptures the transverse ligament of C1 (atlantoaxial instability), risking C1-C2 subluxation and spinal cord injury",
+        "RA fuses the C1-C2 joint completely so it cannot move",
+        "HVLA triggers acute gouty tophi in the cervical spine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rheumatoid arthritis causes synovial pannus formation at the atlantoaxial (C1-C2) joint that erodes the odontoid process and transverse ligament of the atlas, causing AA instability; cervical HVLA can subluxate C1 on C2 and compress the high cervical spinal cord.<br>Distractor exclusion: RA causes instability (not ankylosis) at AA; Down syndrome also carries AA instability.",
+      "secondOrderClue": "Rheumatoid arthritis / Down syndrome = Atlantoaxial (AA) instability -> ABSOLUTE contraindication to cervical HVLA!",
+      "phase1Pearl": "Synovial pannus (TNF-α/IL-1/MMPs) destroys the transverse ligament stabilizing the dens against C1.",
+      "phase2Hallmark": "Atlantodental interval (ADI) >3 mm in adults (>5 mm in children) on flexion-extension lateral C-spine X-ray.",
+      "phase3Secret": "Use gentle myofascial release/suboccipital inhibition only if cleared; NEVER perform cervical HVLA.",
+      "dossierBullets": {
+        "p1": [
+          "Also screen Down syndrome patients before contact sports/cervical manipulation",
+          "AA joint provides 50% of cervical rotation"
+        ],
+        "p2": [
+          "ADI >3 mm on flexion-extension lateral radiograph",
+          "Erosion of odontoid (dens) and transverse ligament"
+        ],
+        "p3": [
+          "Cervical HVLA is ABSOLUTELY contraindicated in RA",
+          "Use gentle indirect/myofascial techniques only"
+        ]
+      }
+    },
+    {
+      "id": "MM08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: Arthrocentesis & MSK OMT Safety",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Osteomyelitis_HVLA_Contra",
+        "Pathologic_Fracture",
+        "MSK_OMT_Safety"
+      ],
+      "shortAnswer": "Infected bone undergoes osteolysis and cortical thinning -> forceful HVLA risks pathologic fracture and bacteremic spread",
+      "stem": "A patient with thoracic vertebral osteomyelitis (T6–T7) asks for thoracic HVLA to relieve mid-back spasms. Why is HVLA over the infected segment contraindicated?",
+      "clue": "Osteomyelitis weakens cortical/trabecular bone (pathologic fracture risk) and risks disseminating infection.",
+      "hasLabs": false,
+      "choices": [
+        "Active osteomyelitis weakens bone architecture (risking pathologic fracture/cord collapse) and manipulation can disseminate bacteria",
+        "HVLA increases osteoblast mineralization too rapidly",
+        "Thoracic HVLA blocks antibiotic entry into vertebral discs"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Acute osteomyelitis, bone malignancy/metastasis, severe osteoporosis, and fractures are absolute contraindications to HVLA at the affected region because mechanical thrusting risks pathologic fracture, vertebral collapse, and hematogenous dissemination of pus/bacteria.<br>Distractor exclusion: HVLA does not accelerate mineralization or block antibiotic diffusion.",
+      "secondOrderClue": "Osteomyelitis / Bone tumor / Severe osteoporosis / Fracture = NO HVLA (pathologic fracture & sepsis risk)!",
+      "phase1Pearl": "Osteoclastic bone resorption (RANKL) weakens trabeculae and endplates.",
+      "phase2Hallmark": "Vertebral marrow edema and cortical erosion on MRI.",
+      "phase3Secret": "Treat with targeted IV antibiotics + bracing if unstable; use only gentle distant comfort positioning if cleared.",
+      "dossierBullets": {
+        "p1": [
+          "Absolute HVLA contraindications: osteomyelitis, bone tumor/mets, acute fracture, RA AA instability, cauda equina, acute DVT/aneurysm",
+          "Wait for full bone healing and infection cure"
+        ],
+        "p2": [
+          "MRI shows cortical destruction and marrow edema",
+          "Elevated ESR/CRP"
+        ],
+        "p3": [
+          "NO HVLA over osteomyelitis",
+          "IV antibiotics + orthopedic/neurosurgical stabilization"
+        ]
+      }
+    },
+    {
+      "id": "MM08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: Arthrocentesis & MSK OMT Safety",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Joint_Effusion_Cell_Count",
+        "OA_vs_RA_vs_Septic",
+        "Noninflammatory"
+      ],
+      "shortAnswer": "Osteoarthritis / trauma (non-inflammatory: <2,000 WBC/mm3, <25% PMNs, clear/viscous)",
+      "stem": "A 70-year-old man with chronic knee pain has a cool joint effusion without fever. Arthrocentesis yields clear, straw-colored, viscous fluid with WBC 850/mm3 (12% PMNs), no crystals, and negative Gram stain. Which category does this represent?",
+      "clue": "Clear viscous fluid + <2,000 WBC (<25% PMNs) = Non-inflammatory (Osteoarthritis / Trauma).",
+      "hasLabs": false,
+      "choices": [
+        "Non-inflammatory effusion (osteoarthritis / mechanical trauma)",
+        "Inflammatory effusion (rheumatoid arthritis / crystal arthropathy)",
+        "Septic arthritis (bacterial infection)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clear, viscous synovial fluid with WBC <2,000/mm3 and <25% PMNs defines a non-inflammatory effusion, classic for osteoarthritis or mechanical/meniscal trauma.<br>Distractor exclusion: Inflammatory effusions have 2,000-50,000 WBC/mm3 (loss of viscosity); septic effusions typically exceed 50,000 WBC/mm3 with >90% PMNs.",
+      "secondOrderClue": "<2,000 WBC (<25% PMNs) + clear/viscous = Non-inflammatory (OA/trauma).",
+      "phase1Pearl": "Degenerative cartilage wear causes mild mechanical synovitis without intense neutrophil recruitment.",
+      "phase2Hallmark": "Clear, high-viscosity ('good string sign' hyaluronan) fluid; WBC <2,000/mm3.",
+      "phase3Secret": "Manage conservatively with physical therapy, weight loss, topical/oral NSAIDs, or intra-articular steroid if severe.",
+      "dossierBullets": {
+        "p1": [
+          "Intact hyaluronan preserves high fluid viscosity ('string sign')",
+          "PMNs destroy hyaluronan -> watery fluid in septic/inflammatory joints"
+        ],
+        "p2": [
+          "WBC <2,000/mm3, <25% PMNs",
+          "Clear, straw-colored, high viscosity"
+        ],
+        "p3": [
+          "PT, acetaminophen/topical NSAIDs, weight loss",
+          "Intra-articular steroid safe once infection/crystals excluded"
+        ]
+      }
+    },
+    {
+      "id": "MM08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: Arthrocentesis & MSK OMT Safety",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "MSK_Lymphatic_Sequence",
+        "Post_Cellulitis_Edema",
+        "Thoracic_Inlet"
+      ],
+      "shortAnswer": "Release thoracic inlet FIRST -> dome diaphragm -> gentle effleurage/pedal pump ONLY after infection is controlled",
+      "stem": "A patient recovering from lower-extremity cellulitis (now afebrile x72h on oral cephalexin with resolving erythema) has residual ankle/calf lymphedema. What is the correct OMT approach?",
+      "clue": "Once acute infection is controlled, open proximal drainage FIRST (thoracic inlet -> diaphragm -> popliteal/inguinal fascia) before distal effleurage/pedal pump.",
+      "hasLabs": false,
+      "choices": [
+        "Confirm infection is resolving on antibiotics, then release thoracic inlet FIRST -> dome diaphragm -> gentle distal effleurage/pedal pump",
+        "Perform vigorous deep calf kneading directly over acute erythematous cellulitis before antibiotics",
+        "Apply high-velocity ankle HVLA without opening proximal lymphatics"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: During acute active cellulitis/abscess/sepsis, lymphatic pumps are contraindicated (risk of bacterial spread). Once afebrile and responding on antibiotics, open proximal bottlenecks FIRST (thoracic inlet -> diaphragm -> pelvic/inguinal/popliteal fascia) before gentle distal effleurage/pedal pump.<br>Distractor exclusion: Pumping over untreated acute cellulitis spreads bacteria; distal-first creates proximal congestion.",
+      "secondOrderClue": "Resolving SSTI edema: Antibiotics controlling infection -> Thoracic inlet FIRST -> Diaphragm -> Gentle distal drainage.",
+      "phase1Pearl": "Clearing proximal venous/lymphatic outflow allows interstitial edema to resorb without pooling.",
+      "phase2Hallmark": "Resolving erythema, afebrile, residual pitting edema.",
+      "phase3Secret": "Elevate leg, continue antibiotics, and follow proximal-to-distal lymphatic OMT.",
+      "dossierBullets": {
+        "p1": [
+          "Never perform lymphatic pumps over untreated acute cellulitis/abscess/DVT",
+          "Always rule out DVT before calf manipulation/pumps"
+        ],
+        "p2": [
+          "Check calf for DVT (unilateral swelling/Wells/ultrasound) first",
+          "Release thoracic inlet, diaphragm, and inguinal/popliteal regions"
+        ],
+        "p3": [
+          "Thoracic inlet first -> diaphragm -> gentle distal effleurage",
+          "Compression stockings once acute cellulitis resolved"
+        ]
+      }
+    },
+    {
+      "id": "MM08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: Arthrocentesis & MSK OMT Safety",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Septic_Joint_OMT",
+        "No_Joint_Manipulation",
+        "Antibiotics_Washout"
+      ],
+      "shortAnswer": "Defer all OMT to the infected joint; prioritize emergent arthrocentesis, orthopedic washout, and IV antibiotics",
+      "stem": "A 50-year-old man with acute S. aureus septic arthritis of the right shoulder (awaiting OR washout) asks if Muscle Energy or articulatory OMT can restore his shoulder range of motion now. What is the correct decision?",
+      "clue": "Acute septic arthritis = ABSOLUTE contraindication to local joint manipulation/OMT -> emergent washout + IV antibiotics!",
+      "hasLabs": false,
+      "choices": [
+        "Defer all OMT on the infected shoulder; prioritize emergent orthopedic washout and IV antibiotics",
+        "Perform gentle articulatory OMT on the septic glenohumeral joint immediately",
+        "Apply Spencer 7-stage shoulder articulatory technique before antibiotics"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: An acutely infected (septic) joint is an absolute contraindication to local articulatory, HVLA, or Muscle Energy techniques, which worsen pain, intra-articular pressure, cartilage damage, and bacteremic seeding; proceed directly to OR washout and IV antibiotics.<br>Distractor exclusion: Spencer technique and articulatory OMT are for adhesive capsulitis/somatic dysfunction, NEVER acute septic arthritis.",
+      "secondOrderClue": "Acute septic joint = NO local OMT (no Spencer, no ME, no HVLA) -> Emergent washout + IV antibiotics!",
+      "phase1Pearl": "Mechanical joint compression increases intra-articular pressure and accelerates cartilage proteolysis.",
+      "phase2Hallmark": "Purulent synovial fluid (>50,000 PMNs) with Gram+ cocci in clusters.",
+      "phase3Secret": "Emergent surgical washout + IV vancomycin; begin gentle PT/OMT only after infection is eradicated.",
+      "dossierBullets": {
+        "p1": [
+          "Spencer technique is for adhesive capsulitis, NOT septic arthritis",
+          "Cartilage destruction occurs within 24-48 hours"
+        ],
+        "p2": [
+          "Severe pain on even 5° passive micromotion",
+          "Synovial WBC >50,000/mm3 (>90% PMNs)"
+        ],
+        "p3": [
+          "Emergent surgical washout + IV vancomycin",
+          "Rehabilitation/OMT only after infection resolves"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

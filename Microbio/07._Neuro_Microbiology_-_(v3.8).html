@@ -1,0 +1,2688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>07. Neuro Microbiology — XR 3-Lane Diagnostic Runner (v4.3 Blueprint Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/2</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: [THEME TAG]</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">[Clinical vignette stem — Replace with your lecture vignette when injecting data.]</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">[Option A — Correct Answer Placeholder]</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">[Option B — Distractor 1 Placeholder]</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">[Option C — Distractor 2 Placeholder]</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">[Hint placeholder — Replace with 1-sentence clue.]</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">[INSERT COURSE KICKER] // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">[INSERT LECTURE TITLE] — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 [Diagnostic Lab Profile Placeholder]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT — [Short Answer]</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">[LO &amp; Phase Reference]</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — [Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">[Run Summary — Placeholder Blueprint]</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   PURE PLACEHOLDER LECTURE DATA PAYLOAD (NO HARDCODED MEDICAL CONTENT)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  "config": {
+    "title": "07. Neuro Microbiology — Diagnostic Runner",
+    "kicker": "COMLEX-USA CP-10 // Interactive XR Raid",
+    "lectureTag": "Block_07_Neuro_Micro_48Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000
+  },
+  "codexTags": [
+    {
+      "id": "cat_1",
+      "label": "Bacterial Meningitis & Neurotoxins"
+    },
+    {
+      "id": "cat_2",
+      "label": "Spirochetes, TB & Fungal CNS"
+    },
+    {
+      "id": "cat_3",
+      "label": "CNS Parasites, Abscess & OMT"
+    }
+  ],
+  "themes": {
+    "1": {
+      "tag": "NEONATAL & PEDIATRIC MENINGITIS",
+      "particleColor": "#ff4757",
+      "gridRgb": "160, 55, 70",
+      "railColor": "#34a88f"
+    },
+    "2": {
+      "tag": "ADULT MENINGITIS & DEXAMETHASONE",
+      "particleColor": "#ffa502",
+      "gridRgb": "160, 105, 45",
+      "railColor": "#34a88f"
+    },
+    "3": {
+      "tag": "TETANUS & BOTULISM NEUROTOXINS",
+      "particleColor": "#ff6b9d",
+      "gridRgb": "140, 80, 120",
+      "railColor": "#34a88f"
+    },
+    "4": {
+      "tag": "NEUROSYPHILIS & LYME CNS",
+      "particleColor": "#54a0ff",
+      "gridRgb": "55, 100, 165",
+      "railColor": "#34a88f"
+    },
+    "5": {
+      "tag": "TB, CRYPTOCOCCUS & NOCARDIA CNS",
+      "particleColor": "#00d2d3",
+      "gridRgb": "45, 130, 145",
+      "railColor": "#34a88f"
+    },
+    "6": {
+      "tag": "TOXOPLASMA, NAEGLERIA & T. BRUCEI",
+      "particleColor": "#a29bfe",
+      "gridRgb": "100, 90, 165",
+      "railColor": "#34a88f"
+    },
+    "7": {
+      "tag": "NEUROCYSTICERCOSIS & BRAIN ABSCESS",
+      "particleColor": "#f5dc62",
+      "gridRgb": "135, 120, 60",
+      "railColor": "#34a88f"
+    },
+    "8": {
+      "tag": "CSF PROTOCOL, LP & CRANIAL OMT",
+      "particleColor": "#1dd1a1",
+      "gridRgb": "50, 135, 105",
+      "railColor": "#34a88f"
+    }
+  },
+  "codex": [
+    {
+      "lo": 1,
+      "tag": "cat_1",
+      "entity": "Neonatal & Pediatric Bacterial Meningitis (GBS, E. coli K1, Hib)",
+      "badgeMeta": "CP 10.1 • Pediatrics",
+      "etiology": "Neonates: GBS (S. agalactiae), E. coli (K1 capsule), Listeria. Infants/children: S. pneumoniae, N. meningitidis, Hib (unvaccinated).",
+      "pathogenesis": "Nasopharyngeal colonization (IgA protease in Hib/S. pneumo/Neisseria) -> bacteremia (capsule blocks C3b) -> choroid plexus invasion -> PMN cytokine edema.",
+      "hallmarks": "CSF: ↑PMNs, ↓glucose (<40 or <2/3 serum), ↑protein, (+) Gram stain. Hib grows on chocolate agar (Factors X + V).",
+      "clinical": "Neonate: fever/hypothermia, lethargy, poor feeding, bulging fontanelle. Older child: headache, photophobia, nuchal rigidity, Kernig/Brudzinski signs.",
+      "management": "Neonate: ampicillin + gentamicin (or cefotaxime). Child: vancomycin + ceftriaxone. Hib contacts: rifampin. Guild Master's Secret: E. coli K1 capsule and GBS sialic-acid capsule are the top two causes of neonatal meningitis."
+    },
+    {
+      "lo": 2,
+      "tag": "cat_1",
+      "entity": "Adult Bacterial Meningitis (S. pneumoniae, N. meningitidis, Listeria)",
+      "badgeMeta": "CP 10.2 • Adult CNS",
+      "etiology": "S. pneumoniae (#1 overall adult), N. meningitidis (dorms/barracks/C5-C9), Listeria (>50y, pregnant, immunocompromised).",
+      "pathogenesis": "Pneumococcal capsule + IgA protease; Listeria actin rockets; dexamethasone blunts TNF-α/IL-1 subarachnoid inflammation.",
+      "hallmarks": "S. pneumo: lancet Gram+ diplococci, optochin-S, Quellung+. N. meningitidis: Gram- diplococci, maltose+glucose+. Listeria: tumbling Gram+ rods.",
+      "clinical": "Fever, nuchal rigidity, altered mental status; petechial rash in meningococcemia; cranial nerve palsies/rhombencephalitis in Listeria.",
+      "management": "Adults 18-50y: vancomycin + ceftriaxone + dexamethasone (given BEFORE or WITH 1st abx dose for S. pneumo). >50y/immunocompromised: ADD ampicillin. Guild Master's Secret: Give dexamethasone BEFORE or WITH the first antibiotic dose to reduce hearing loss/mortality in S. pneumoniae meningitis."
+    },
+    {
+      "lo": 3,
+      "tag": "cat_1",
+      "entity": "Neurotoxins (Clostridium tetani & Clostridium botulinum)",
+      "badgeMeta": "CP 10.3 • SNARE Toxins",
+      "etiology": "C. tetani (puncture wound spores); C. botulinum (adult preformed toxin in home-canned food; infant honey spore ingestion).",
+      "pathogenesis": "Both cleave SNARE proteins! Tetanospasmin: retrograde axonal transport -> blocks GABA/glycine from Renshaw cells -> spastic paralysis. Botulinum: blocks ACh release at NMJ -> flaccid paralysis.",
+      "hallmarks": "Spore-forming obligate anaerobic Gram+ rods; C. tetani 'tennis racket' terminal spores. Clinical diagnosis (no sensory deficits in either).",
+      "clinical": "Tetanus: trismus (lockjaw), risus sardonicus, opisthotonos. Botulism (5 Ds): diplopia, dysarthria, dysphagia, dyspnea, descending flaccid paralysis ('floppy baby').",
+      "management": "Tetanus: TIG + metronidazole + diazepam + Tdap + debridement. Botulism: equine antitoxin (adults) / BabyBIG (infants) + airway support. Guild Master's Secret: Never give honey to infants <1 year old (botulinum spores germinate in immature gut)."
+    },
+    {
+      "lo": 4,
+      "tag": "cat_2",
+      "entity": "Neurosyphilis & Lyme Neuroborreliosis",
+      "badgeMeta": "CP 10.4 • Spirochetes",
+      "etiology": "Treponema pallidum (tertiary/early neurosyphilis); Borrelia burgdorferi (Ixodes tick).",
+      "pathogenesis": "Syphilis: obliterative endarteritis + dorsal column/root demyelination (tabes dorsalis) or cortical paresis. Lyme: spirochetal cranial neuritis and lymphocytic meningitis.",
+      "hallmarks": "Neurosyphilis: Argyll Robertson pupil (accommodates, no light reaction), CSF VDRL+, Romberg+. Lyme: bilateral CN VII Bell palsy + lymphocytic CSF.",
+      "clinical": "Tabes dorsalis: broad-based sensory ataxia, lancinating pains, Charcot joints. Lyme: erythema migrans -> bilateral facial palsy, meningitis, AV block.",
+      "management": "Neurosyphilis: IV aqueous penicillin G x 10-14 days. Lyme meningitis/CNS: IV ceftriaxone (oral doxycycline for isolated CN VII palsy). Guild Master's Secret: Bilateral Bell palsy in an endemic summer hiker = Lyme disease until proven otherwise."
+    },
+    {
+      "lo": 5,
+      "tag": "cat_2",
+      "entity": "TB, Cryptococcus, Coccidioides & Nocardia CNS Infections",
+      "badgeMeta": "CP 10.5 • Chronic CNS",
+      "etiology": "M. tuberculosis, Cryptococcus neoformans (HIV CD4 <100), Coccidioides immitis (SW US), Nocardia asteroides (immunocompromised).",
+      "pathogenesis": "Cryptococcus: glucuronoxylomannan capsule blocks phagocytosis and clogs arachnoid villi -> severe ↑ICP. TB: basilar exudate -> CN palsies + hydrocephalus.",
+      "hallmarks": "TB/Fungal CSF: ↑lymphocytes, ↓glucose, ↑protein. Cryptococcus: India ink halo, CrAg+, opening pressure >250 mmH2O. Nocardia: branching weakly acid-fast Gram+ rods.",
+      "clinical": "Subacute headache, fever, cranial nerve palsies (TB/Cocci), stroke-like deficits or brain abscess (Nocardia).",
+      "management": "Cryptococcus: liposomal amphotericin B + flucytosine -> fluconazole + serial LPs for ↑ICP. TB meningitis: RIPE + dexamethasone. Nocardia: TMP-SMX. Guild Master's Secret: Delay ART 4-6 weeks in cryptococcal meningitis to prevent fatal IRIS."
+    },
+    {
+      "lo": 6,
+      "tag": "cat_3",
+      "entity": "CNS Protozoa (Toxoplasma, Naegleria fowleri, Trypanosoma brucei)",
+      "badgeMeta": "CP 10.6 • Protozoa",
+      "etiology": "Toxoplasma gondii (HIV CD4 <100, cat feces/undercooked meat); Naegleria fowleri (warm freshwater); T. brucei (tsetse fly).",
+      "pathogenesis": "Naegleria invades olfactory neuroepithelium via cribriform plate -> hemorrhagic meningoencephalitis. T. brucei: VSG antigenic variation -> recurrent fevers.",
+      "hallmarks": "Toxoplasma: MULTIPLE ring-enhancing basal ganglia lesions on MRI (vs solitary EBV PCNSL). Naegleria: motile amebas in CSF. T. brucei: trypomastigotes on blood/CSF smear.",
+      "clinical": "Toxoplasma: headache, fever, focal deficits, seizures. Naegleria: rapidly fatal (<1 wk) meningoencephalitis after lake swimming. T. brucei: Winterbottom sign + somnolence.",
+      "management": "Toxoplasma: sulfadiazine + pyrimethamine + folinic acid (TMP-SMX ppx CD4 <100). Naegleria: amphotericin B + miltefosine. T. brucei: suramin (blood) / melarsoprol (CNS). Guild Master's Secret: In AIDS CD4 <100 with ring-enhancing lesions, treat empirically for Toxoplasma first; biopsy/consider PCNSL if no response in 1-2 weeks."
+    },
+    {
+      "lo": 7,
+      "tag": "cat_3",
+      "entity": "Neurocysticercosis & Bacterial Brain/Epidural Abscess",
+      "badgeMeta": "CP 10.7 • Mass Lesions",
+      "etiology": "Taenia solium (ingesting EGGS from fecal-contaminated water/food); Brain abscess (sinusitis/otitis/dental anaerobes/Strep, or endocarditis); Epidural abscess (S. aureus).",
+      "pathogenesis": "T. solium oncospheres cross gut wall -> encyst in brain parenchyma -> degenerate and calcify -> focal seizures. Brain abscess: cerebritis -> necrotic core + collagen capsule.",
+      "hallmarks": "Neurocysticercosis: 'Swiss cheese' cystic lesions with scolex/calcifications on brain CT/MRI. Brain abscess: ring-enhancing lesion with restricted diffusion on DWI.",
+      "clinical": "Neurocysticercosis: new-onset adult seizures in endemic traveler/immigrant. Brain abscess: headache, fever, focal deficit. Epidural abscess: fever + midline back pain + neuro deficit.",
+      "management": "Neurocysticercosis: albendazole + praziquantel + corticosteroids (BEFORE antiparasitics to blunt edema) + AEDs. Brain abscess: metronidazole + ceftriaxone + vancomycin + neurosurgical aspiration. Guild Master's Secret: Ingesting T. solium CYSTS in undercooked pork causes GI taeniasis; ingesting EGGS causes neurocysticercosis."
+    },
+    {
+      "lo": 8,
+      "tag": "cat_3",
+      "entity": "CSF 3-Tube Protocol, LP Contraindications & Cranial/Cervical OMT",
+      "badgeMeta": "CP 10.8 • LP & OMT",
+      "etiology": "Diagnostic lumbar puncture protocol, herniation prevention, and autonomic/lymphatic OMT.",
+      "pathogenesis": "Elevated ICP (Cushing triad: ↑BP, ↓HR, irregular respirations; papilledema; focal deficit) risks uncal/tonsillar herniation if LP is performed before head CT.",
+      "hallmarks": "3 CSF tubes: #1 Serology/PCR, #2 Biochemistry (glucose/protein), #3 Bacteriology (Gram stain + culture, most precious). LP needle traverses skin -> supraspinous -> interspinous -> ligamentum flavum -> epidural -> dura -> arachnoid.",
+      "clinical": "Viral CSF: ↑lymphocytes, NORMAL glucose. Bacterial CSF: ↑PMNs, ↓glucose. Fungal/TB CSF: ↑lymphocytes, ↓glucose.",
+      "management": "Head CT BEFORE LP if immunocompromised, papilledema, focal deficit, seizure, or altered mentation (start abx FIRST, never delay for CT!). OMT: OA/AA/C2 for CN X vagal balance; avoid CV4/HVLA in acute meningitis or elevated ICP. Guild Master's Secret: Arachnoid mater is the LAST layer punctured before entering the subarachnoid lumbar cistern."
+    }
+  ],
+  "questions": [
+    {
+      "id": "NM07-01-Q1",
+      "lo": 1,
+      "loTitle": "LO 1: Neonatal & Pediatric Meningitis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Neonatal_Meningitis",
+        "E_Coli_K1",
+        "Ampicillin_Gentamicin"
+      ],
+      "shortAnswer": "E. coli (K1) or GBS; ampicillin + gentamicin",
+      "stem": "A 4-day-old full-term neonate becomes lethargic, feeds poorly, and develops a rectal temperature of 38.6°C and a bulging anterior fontanelle. CSF shows 1,800 WBC/mm3 (90% PMNs), glucose 18 mg/dL, and protein 210 mg/dL. Which two pathogens account for the majority of early-onset cases, and what is first-line empiric therapy?",
+      "clue": "Early-onset neonatal meningitis is acquired from maternal genitourinary/GI flora; remember the K1 capsule and CAMP+ coccus.",
+      "choices": [
+        "Streptococcus agalactiae (GBS) and Escherichia coli (K1); IV ampicillin plus gentamicin",
+        "Neisseria meningitidis and Streptococcus pneumoniae; IV ceftriaxone monotherapy",
+        "Haemophilus influenzae type b and Staphylococcus aureus; IV vancomycin alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Early-onset neonatal bacterial meningitis is predominantly caused by Streptococcus agalactiae (GBS) and Escherichia coli (K1 capsule), with Listeria monocytogenes third; empiric therapy is IV ampicillin + gentamicin (or cefotaxime).<br>Distractor exclusion: N. meningitidis and S. pneumoniae predominate in older infants/children/adults; vancomycin alone misses Gram-negative rods and Listeria.",
+      "secondOrderClue": "Neonatal meningitis (<1 mo) = GBS + E. coli K1 (+ Listeria) -> IV ampicillin + gentamicin.",
+      "phase1Pearl": "Maternal birth canal colonization seeds the neonate lacking transplacental anti-capsular IgG.",
+      "phase2Hallmark": "CSF: ↑PMNs, ↓glucose (<40 mg/dL or <50% serum), ↑protein.",
+      "phase3Secret": "IV ampicillin + gentamicin (or ampicillin + cefotaxime); avoid ceftriaxone in neonates due to bilirubin displacement.",
+      "dossierBullets": {
+        "p1": [
+          "Top 2 neonatal meningitis bugs: GBS and E. coli K1",
+          "Listeria is #3 -> hence ampicillin is mandatory",
+          "Preterm/LBW neonates have higher risk"
+        ],
+        "p2": [
+          "CSF: >1,000 PMNs, ↓glucose, ↑protein",
+          "E. coli lactose+ pink colonies on MacConkey",
+          "GBS CAMP(+) arrowhead hemolysis"
+        ],
+        "p3": [
+          "IV ampicillin + gentamicin",
+          "Avoid ceftriaxone in hyperbilirubinemic neonates",
+          "Add acyclovir if HSV vesicles or temporal/seizure features"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "WBC Count",
+          "value": "1,800 /mm3 (90% PMN)",
+          "ref": "0-20 /mm3",
+          "status": "high"
+        },
+        {
+          "category": "CSF",
+          "name": "Glucose",
+          "value": "18 mg/dL",
+          "ref": "45-80 mg/dL",
+          "status": "low"
+        },
+        {
+          "category": "CSF",
+          "name": "Protein",
+          "value": "210 mg/dL",
+          "ref": "15-100 mg/dL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-01-Q2",
+      "lo": 1,
+      "loTitle": "LO 1: Neonatal & Pediatric Meningitis",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Hib_Meningitis",
+        "Unvaccinated_Child",
+        "Rifampin_Prophylaxis"
+      ],
+      "shortAnswer": "Haemophilus influenzae type b; ceftriaxone",
+      "stem": "An unvaccinated 18-month-old boy presents with high fever, irritability, photophobia, and nuchal rigidity. CSF Gram stain shows small pleomorphic Gram-negative coccobacilli. After starting IV ceftriaxone, what prophylaxis is required for his unvaccinated 3-year-old sibling at home?",
+      "clue": "Small Gram-negative coccobacilli in an unvaccinated toddler points to PRP-encapsulated Hib; close contacts need carrier eradication.",
+      "choices": [
+        "Oral rifampin prophylaxis for close household contacts",
+        "Intramuscular benzathine penicillin G for all contacts",
+        "No prophylaxis is needed once the index case receives ceftriaxone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Haemophilus influenzae type b (Hib) meningitis in an unvaccinated child is treated with IV ceftriaxone, and close household/daycare contacts (especially with unvaccinated children <4 years) require oral rifampin prophylaxis to eradicate nasopharyngeal carriage.<br>Distractor exclusion: Benzathine penicillin G has poor activity against Hib; index treatment does not clear carriage in contacts.",
+      "secondOrderClue": "Unvaccinated child + Gram- coccobacilli meningitis = Hib -> IV ceftriaxone + Rifampin for household contacts.",
+      "phase1Pearl": "Polyribosylribitol phosphate (PRP) capsule resists phagocytosis; conjugate Hib vaccine (2-18 mo) links PRP to diphtheria toxoid.",
+      "phase2Hallmark": "Requires Chocolate agar containing Factor X (hematin) and Factor V (NAD+); shows satellitism around S. aureus.",
+      "phase3Secret": "IV ceftriaxone for meningitis (amoxicillin-clavulanate for mucosal otitis/sinusitis); rifampin for close contacts.",
+      "dossierBullets": {
+        "p1": [
+          "Hib conjugate vaccine given at 2-18 months dramatically reduced Hib meningitis",
+          "Nontypeable (unencapsulated) H. influenzae causes otitis/COPD exacerbations",
+          "IgA protease aids nasopharyngeal colonization"
+        ],
+        "p2": [
+          "Small Gram-negative coccobacilli",
+          "Grows on chocolate agar (Factors X + V)",
+          "Satellitism around S. aureus on blood agar"
+        ],
+        "p3": [
+          "IV ceftriaxone for Hib meningitis",
+          "Oral rifampin prophylaxis for close contacts",
+          "Catch up Hib vaccination after recovery"
+        ]
+      }
+    },
+    {
+      "id": "NM07-01-Q3",
+      "lo": 1,
+      "loTitle": "LO 1: Neonatal & Pediatric Meningitis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "E_Coli_K1_Capsule",
+        "Sialic_Acid_Mimicry",
+        "Neonatal_Virulence"
+      ],
+      "shortAnswer": "K1 capsular polysaccharide (molecular mimicry)",
+      "stem": "Which specific virulence factor enables certain Escherichia coli strains—unlike routine uropathogenic P-fimbriated strains—to survive in the neonatal bloodstream and cause neonatal meningitis?",
+      "clue": "Compare P pili (urinary tract attachment) with the specific antiphagocytic capsule linked to neonatal CNS invasion.",
+      "choices": [
+        "K1 capsular polysaccharide resisting complement opsonization",
+        "Heat-labile (LT) enterotoxin increasing intracellular cAMP",
+        "Shiga-like toxin inactivating the 60S ribosomal subunit"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: E. coli strains expressing the K1 capsular polysaccharide (composed of α-2,8-linked polysialic acid, mimicking host neural cell adhesion molecules) resist complement-mediated opsonization and cause neonatal meningitis and pneumonia.<br>Distractor exclusion: LT enterotoxin causes ETEC watery diarrhea; Shiga-like toxin causes EHEC bloody diarrhea and HUS.",
+      "secondOrderClue": "E. coli virulence map: P pili = UTI; K1 capsule = Neonatal meningitis; LT/ST = ETEC; Shiga-like = EHEC.",
+      "phase1Pearl": "Polysialic acid K1 capsule evades alternative complement C3b binding and poorly stimulates neonatal antibody responses.",
+      "phase2Hallmark": "Lactose-fermenting Gram-negative rods (pink on MacConkey, metallic green sheen on EMB agar).",
+      "phase3Secret": "Ampicillin + gentamicin (or cefotaxime) for neonatal E. coli K1 meningitis.",
+      "dossierBullets": {
+        "p1": [
+          "P fimbriae = cystitis and pyelonephritis",
+          "K1 capsule = neonatal meningitis and pneumonia",
+          "Neonates lack maternal IgM (does not cross placenta)"
+        ],
+        "p2": [
+          "Pink colonies on MacConkey agar",
+          "Metallic green sheen on EMB agar",
+          "Indole-positive"
+        ],
+        "p3": [
+          "Ampicillin + gentamicin (or cefotaxime)",
+          "Check CSF clearance on repeat LP if slow response",
+          "Monitor for hydrocephalus"
+        ]
+      }
+    },
+    {
+      "id": "NM07-01-Q4",
+      "lo": 1,
+      "loTitle": "LO 1: Neonatal & Pediatric Meningitis",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Meningitis_Pathogenesis",
+        "IgA_Protease",
+        "Choroid_Plexus"
+      ],
+      "shortAnswer": "IgA protease -> bacteremia -> choroid plexus invasion",
+      "stem": "The three classic respiratory-acquired bacterial causes of childhood meningitis (S. pneumoniae, N. meningitidis, and H. influenzae type b) share which initial mucosal virulence mechanism before invading the bloodstream and crossing the choroid plexus?",
+      "clue": "To establish nasopharyngeal colonization, all three encapsulated pathogens must cleave the dominant mucosal immunoglobulin.",
+      "choices": [
+        "Secretion of IgA protease to cleave mucosal secretory IgA",
+        "Production of coagulase to form a protective fibrin clot",
+        "Secretion of urease to alkalinize nasopharyngeal mucus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: S. pneumoniae, N. meningitidis, and H. influenzae all secrete IgA protease to cleave secretory IgA on respiratory mucosa, enabling colonization prior to capsular-protected bacteremia and choroid plexus invasion.<br>Distractor exclusion: Coagulase is produced by S. aureus; urease is produced by H. pylori and Proteus.",
+      "secondOrderClue": "IgA protease triad: S. pneumoniae, N. meningitidis (and gonorrhoeae), H. influenzae ('SHiN').",
+      "phase1Pearl": "Once in CSF (which has very low complement and IgG levels), bacteria multiply rapidly and trigger TNF-α/IL-1 BBB breakdown.",
+      "phase2Hallmark": "CSF shows marked PMN pleocytosis, hypoglycorrhachia (glucose consumption + impaired GLUT1 transport), and elevated protein.",
+      "phase3Secret": "Prompt empiric IV antibiotics + dexamethasone (when indicated) to limit subarachnoid inflammatory damage.",
+      "dossierBullets": {
+        "p1": [
+          "'SHiN' organisms all have polysaccharide capsules AND IgA protease",
+          "CSF naturally lacks effective opsonins",
+          "Inflammatory cytokines drive cerebral edema and sensorineural deafness"
+        ],
+        "p2": [
+          "PMN predominance in CSF",
+          "CSF glucose <40 mg/dL (<2/3 serum)",
+          "Elevated CSF protein"
+        ],
+        "p3": [
+          "Immediate empiric IV antibiotics",
+          "Supportive airway and ICP management",
+          "Audiology follow-up post-meningitis"
+        ]
+      }
+    },
+    {
+      "id": "NM07-01-Q5",
+      "lo": 1,
+      "loTitle": "LO 1: Neonatal & Pediatric Meningitis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Hib_Chocolate_Agar",
+        "Factors_X_V",
+        "Satellitism"
+      ],
+      "shortAnswer": "Factor X (hematin) and Factor V (NAD+)",
+      "stem": "A pediatric CSF specimen fails to grow on standard 5% sheep blood agar, but grows tiny dewdrop colonies around a streak of Staphylococcus aureus and grows abundantly on heated chocolate agar. Which two growth factors are required by this organism?",
+      "clue": "Sheep RBCs must be lysed by heat (chocolate agar) or S. aureus β-hemolysin to release intracellular cofactors.",
+      "choices": [
+        "Factor X (hematin) and Factor V (NAD+)",
+        "Cysteine and ferric iron",
+        "Bile salts and crystal violet"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Haemophilus influenzae requires BOTH Factor X (hematin) and Factor V (NAD+) for growth; heating blood (chocolate agar) lyses RBCs to release Factor V and inactivate NADases, and S. aureus β-hemolysin releases Factor V to produce satellitism.<br>Distractor exclusion: Cysteine and iron are required by Legionella on BCYE agar; bile salts and crystal violet are components of MacConkey agar.",
+      "secondOrderClue": "H. influenzae = Chocolate agar with Factor X (hematin) + Factor V (NAD+); satellitism near S. aureus.",
+      "phase1Pearl": "H. influenzae lacks enzymes to synthesize protoporphyrin IX (needs Factor X) and requires exogenous NAD+ (Factor V).",
+      "phase2Hallmark": "Small Gram-negative coccobacilli; satellitism around S. aureus colonies on blood agar.",
+      "phase3Secret": "IV ceftriaxone for Hib meningitis; oral amoxicillin-clavulanate for nontypeable H. influenzae otitis/sinusitis.",
+      "dossierBullets": {
+        "p1": [
+          "Chocolate agar = lysed RBCs releasing Factor V + Factor X",
+          "S. aureus provides Factor V via hemolysis (satellitism)",
+          "H. ducreyi requires Factor X only"
+        ],
+        "p2": [
+          "Dewdrop colonies on chocolate agar",
+          "Gram-negative coccobacilli",
+          "No growth on plain blood agar alone"
+        ],
+        "p3": [
+          "IV ceftriaxone for meningitis",
+          "Rifampin prophylaxis for close contacts",
+          "Hib conjugate vaccine prevents invasive disease"
+        ]
+      }
+    },
+    {
+      "id": "NM07-01-Q6",
+      "lo": 1,
+      "loTitle": "LO 1: Neonatal & Pediatric Meningitis",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Pediatric_Meningitis_Sequelae",
+        "SNHL_Pneumococcus",
+        "Subdural_Effusion"
+      ],
+      "shortAnswer": "Sensorineural hearing loss (cochlear inflammation)",
+      "stem": "A 3-year-old boy recovers from Streptococcus pneumoniae meningitis after a delayed presentation. Before hospital discharge, which mandatory follow-up evaluation is required due to the most common permanent neurologic sequela of bacterial meningitis in children?",
+      "clue": "Subarachnoid inflammation spreads along the cochlear aqueduct/CN VIII into the inner ear.",
+      "choices": [
+        "Formal audiology evaluation for sensorineural hearing loss",
+        "Serial echocardiograms for rheumatic mitral stenosis",
+        "Routine colonoscopy for Streptococcus gallolyticus"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Sensorineural hearing loss (resulting from labyrinthitis/cochlear and CN VIII inflammatory damage) is the most common permanent neurologic sequela of childhood bacterial meningitis (especially S. pneumoniae), requiring formal audiology screening prior to or shortly after discharge.<br>Distractor exclusion: Rheumatic carditis follows GABHS pharyngitis; colonoscopy is indicated for S. gallolyticus bacteremia/endocarditis.",
+      "secondOrderClue": "#1 permanent sequela of childhood bacterial meningitis = Sensorineural hearing loss -> formal audiology test.",
+      "phase1Pearl": "Bacterial toxins and PMN inflammatory exudate spread via the cochlear aqueduct to damage organ of Corti hair cells.",
+      "phase2Hallmark": "Early dexamethasone reduces cochlear inflammation and lowers SNHL risk, especially in Hib and S. pneumoniae.",
+      "phase3Secret": "Obtain formal brainstem auditory evoked response (BAER) or behavioral audiometry before discharge.",
+      "dossierBullets": {
+        "p1": [
+          "S. pneumoniae has highest risk of SNHL and mortality",
+          "Subdural effusions can also complicate pediatric meningitis",
+          "Dexamethasone reduces SNHL in Hib/pneumococcal meningitis"
+        ],
+        "p2": [
+          "PMN exudate along basal cisterns and CN VIII",
+          "Brain MRI may show leptomeningeal enhancement or subdural effusion",
+          "Abnormal BAER/audiogram"
+        ],
+        "p3": [
+          "Mandatory audiology evaluation",
+          "Early cochlear implant referral if profound SNHL develops",
+          "Ensure PCV vaccination"
+        ]
+      }
+    },
+    {
+      "id": "NM07-02-Q1",
+      "lo": 2,
+      "loTitle": "LO 2: Adult Meningitis & Dexamethasone",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Adult_Meningitis",
+        "S_Pneumoniae",
+        "Dexamethasone_Timing"
+      ],
+      "shortAnswer": "S. pneumoniae; vancomycin + ceftriaxone + dexamethasone",
+      "stem": "A 44-year-old man with chronic otitis media presents with fever (39.4°C), severe headache, nuchal rigidity, and confusion. CSF shows 2,400 WBC/mm3 (92% PMNs), glucose 19 mg/dL, protein 240 mg/dL, and Gram-positive lancet-shaped diplococci. What is the optimal empiric treatment and steroid timing?",
+      "clue": "#1 adult bacterial meningitis pathogen; steroids must blunt the cytokine burst triggered when β-lactams lyse the cell wall.",
+      "choices": [
+        "IV vancomycin + ceftriaxone + dexamethasone given BEFORE or WITH the first antibiotic dose",
+        "IV ceftriaxone alone followed by oral prednisone 48 hours later",
+        "IV ampicillin + gentamicin without corticosteroids"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Streptococcus pneumoniae is the #1 cause of adult bacterial meningitis; empiric therapy is IV vancomycin + ceftriaxone (to cover penicillin/cephalosporin-resistant pneumococci) PLUS IV dexamethasone given BEFORE or WITH the first antibiotic dose to reduce mortality and neurologic sequelae.<br>Distractor exclusion: Ceftriaxone alone misses resistant pneumococci and delayed steroids do not blunt initial bacteriolytic inflammation; ampicillin + gentamicin is the neonatal regimen.",
+      "secondOrderClue": "Adult meningitis (18-50y) = Vanc + Ceftriaxone + Dexamethasone BEFORE/WITH 1st antibiotic dose.",
+      "phase1Pearl": "Bacteriolysis of S. pneumoniae releases cell-wall teichoic acids and peptidoglycan, spiking CSF TNF-α and cerebral edema.",
+      "phase2Hallmark": "Lancet-shaped Gram-positive diplococci, α-hemolytic, optochin-sensitive, bile-soluble, Quellung-positive.",
+      "phase3Secret": "Continue dexamethasone x 4 days if S. pneumoniae is confirmed; discontinue dexamethasone if another pathogen is identified.",
+      "dossierBullets": {
+        "p1": [
+          "#1 cause of adult bacterial meningitis = S. pneumoniae",
+          "Vancomycin covers cephalosporin-resistant S. pneumoniae",
+          "Asplenia and CSF leaks (basilar skull fx) predispose to pneumococcal meningitis"
+        ],
+        "p2": [
+          "Lancet-shaped Gram+ diplococci",
+          "Optochin-sensitive and bile-soluble",
+          "Quellung reaction positive (capsular swelling)"
+        ],
+        "p3": [
+          "Vanc + Ceftriaxone + Dexamethasone (before/with 1st abx)",
+          "Discontinue vancomycin only if susceptibilities confirm pan-sensitive strain",
+          "Pneumococcal vaccination post-recovery if indicated"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "WBC Count",
+          "value": "2,400 /mm3 (92% PMN)",
+          "ref": "0-5 /mm3",
+          "status": "high"
+        },
+        {
+          "category": "CSF",
+          "name": "Glucose",
+          "value": "19 mg/dL",
+          "ref": "45-80 mg/dL",
+          "status": "low"
+        },
+        {
+          "category": "CSF",
+          "name": "Protein",
+          "value": "240 mg/dL",
+          "ref": "15-45 mg/dL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-02-Q2",
+      "lo": 2,
+      "loTitle": "LO 2: Adult Meningitis & Dexamethasone",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Elderly_Meningitis",
+        "Listeria_Empiric",
+        "Ampicillin_Add"
+      ],
+      "shortAnswer": "Add IV ampicillin for Listeria monocytogenes",
+      "stem": "A 68-year-old man on chronic prednisone for polymyalgia rheumatica presents with 2 days of fever, headache, ataxia, and cranial nerve VI palsy. CSF shows pleocytosis and low glucose. Beyond vancomycin and ceftriaxone, which antibiotic MUST be added to his empiric regimen?",
+      "clue": "Adults >50 years old and immunocompromised hosts are vulnerable to a cold-growing Gram-positive rod not covered by ceftriaxone.",
+      "choices": [
+        "IV ampicillin to cover Listeria monocytogenes",
+        "IV metronidazole to cover Bacteroides fragilis",
+        "Oral doxycycline to cover Mycoplasma pneumoniae"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: In adults >50 years old, pregnant patients, and patients with impaired cell-mediated immunity (steroids, transplant, alcohol use), IV ampicillin MUST be added to vancomycin + ceftriaxone to cover Listeria monocytogenes (causes meningitis and brainstem rhombencephalitis).<br>Distractor exclusion: Bacteroides is not a typical community meningitis pathogen; Mycoplasma does not require empiric doxycycline in acute purulent meningitis.",
+      "secondOrderClue": "Meningitis >50y or immunocompromised = Vanc + Ceftriaxone + AMPICILLIN (for Listeria).",
+      "phase1Pearl": "Cell-mediated (Th1/macrophage) immunity is required to clear intracellular Listeria; steroids impair macrophage activation.",
+      "phase2Hallmark": "Gram-positive rods with tumbling motility at 25°C; may show lower CSF WBCs or mixed lymphs/PMNs in immunocompromised hosts.",
+      "phase3Secret": "Add IV ampicillin (2 g IV q4h); switch to ampicillin + gentamicin if Listeria is confirmed.",
+      "dossierBullets": {
+        "p1": [
+          "Listeria causes brainstem rhombencephalitis (CN palsies + ataxia)",
+          "Cephalosporins have zero activity against Listeria",
+          "Acquired from unpasteurized dairy/deli meats"
+        ],
+        "p2": [
+          "Small Gram+ rods with narrow β-hemolysis",
+          "Tumbling motility at room temperature",
+          "Brainstem/cerebellar MRI lesions in rhombencephalitis"
+        ],
+        "p3": [
+          "Add IV ampicillin if age >50, pregnant, or immunocompromised",
+          "Avoid dexamethasone if Listeria is confirmed",
+          "TMP-SMX is alternative in severe penicillin allergy"
+        ]
+      }
+    },
+    {
+      "id": "NM07-02-Q3",
+      "lo": 2,
+      "loTitle": "LO 2: Adult Meningitis & Dexamethasone",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Dexamethasone_Mechanism",
+        "Teichoic_Acid",
+        "Cytokine_Blunting"
+      ],
+      "shortAnswer": "Suppresses TNF-α/IL-1 release triggered by bacterial lysis",
+      "stem": "Why does administering dexamethasone 10-20 minutes before (or simultaneously with) the first dose of ceftriaxone improve survival in pneumococcal meningitis, whereas giving it hours later is ineffective?",
+      "clue": "Bactericidal β-lactams suddenly shatter the pneumococcal cell wall, flooding the subarachnoid space with inflammatory debris.",
+      "choices": [
+        "It blunts the acute TNF-α and IL-1β surge triggered by antibiotic-induced cell-wall lysis",
+        "It directly inhibits pneumococcal autolysin and penicillin-binding proteins",
+        "It increases CSF penetration of vancomycin across an intact blood-brain barrier"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rapid lysis of S. pneumoniae by ceftriaxone/vancomycin releases cell-wall fragments (teichoic acid, peptidoglycan) that trigger massive microglial/macrophage TNF-α and IL-1β release, worsening cerebral edema and ICP; early dexamethasone blunts this cytokine cascade.<br>Distractor exclusion: Dexamethasone has no direct antibacterial effect on PBPs, and reducing BBB inflammation actually decreases (rather than increases) vancomycin CSF entry slightly—though net clinical outcome improves.",
+      "secondOrderClue": "Early dexamethasone in S. pneumo meningitis = blunts TNF-α/IL-1β burst from cell-wall lysis.",
+      "phase1Pearl": "Subarachnoid TNF-α/IL-1β increases BBB permeability, causing vasogenic edema, vasculitis, and elevated ICP.",
+      "phase2Hallmark": "Elevated CSF lactate and protein, marked PMN infiltration of leptomeninges.",
+      "phase3Secret": "Give dexamethasone 0.15 mg/kg IV q6h x 4 days, starting before or with the first antibiotic dose.",
+      "dossierBullets": {
+        "p1": [
+          "Timing is critical: before or with 1st antibiotic dose",
+          "Greatest mortality benefit in S. pneumoniae meningitis",
+          "Reduces hearing loss in Hib meningitis"
+        ],
+        "p2": [
+          "Leptomeningeal purulent exudate",
+          "Vasogenic + cytotoxic cerebral edema",
+          "Markedly elevated CSF protein"
+        ],
+        "p3": [
+          "Dexamethasone BEFORE/WITH 1st antibiotic dose",
+          "Continue x 4 days only if S. pneumoniae (or Hib)",
+          "Stop steroids if non-pneumococcal pathogen (e.g., Listeria)"
+        ]
+      }
+    },
+    {
+      "id": "NM07-02-Q4",
+      "lo": 2,
+      "loTitle": "LO 2: Adult Meningitis & Dexamethasone",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Meningococcemia_Petechiae",
+        "LOS_DIC",
+        "C5_C9_MAC"
+      ],
+      "shortAnswer": "LOS endotoxin activates TLR4 -> DIC & microvascular thrombosis",
+      "stem": "A 19-year-old military recruit with fever and nuchal rigidity rapidly develops non-blanching petechiae on his trunk and extremities, progressing to purpura and toe necrosis. Which bacterial component drives this coagulopathy?",
+      "clue": "Neisseria species lack classic long-chain LPS O-antigen, instead shedding outer membrane blebs rich in a potent truncated glycolipid.",
+      "choices": [
+        "Lipooligosaccharide (LOS) endotoxin activating TLR4, cytokines, and tissue factor -> DIC",
+        "Exfoliative toxin A cleaving desmoglein-1 in the epidermis",
+        "Panton-Valentine leukocidin forming pores in neutrophil membranes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Neisseria meningitidis sheds outer membrane blebs rich in lipooligosaccharide (LOS) endotoxin, which activates macrophage TLR4/CD14, complement, and tissue factor, triggering septic shock, microvascular thrombosis, and DIC (petechiae -> purpura -> gangrene).<br>Distractor exclusion: Exfoliative toxin A causes SSSS; PVL is a S. aureus cytotoxin.",
+      "secondOrderClue": "Meningococcemia petechiae/DIC = LOS endotoxin -> TLR4 + tissue factor -> microvascular thrombosis.",
+      "phase1Pearl": "Rapidly multiplying meningococci shed LOS-rich outer membrane vesicles into blood and CSF.",
+      "phase2Hallmark": "Thrombocytopenia, ↑PT/aPTT, ↑D-dimer, ↓fibrinogen, and Gram-negative diplococci in blood/CSF.",
+      "phase3Secret": "Immediate IV ceftriaxone (or penicillin G) + fluid resuscitation + rifampin/ciprofloxacin/ceftriaxone for close contacts.",
+      "dossierBullets": {
+        "p1": [
+          "Droplet precautions for first 24 hours of therapy",
+          "Screen for C5-C9 deficiency if recurrent",
+          "Waterhouse-Friderichsen = bilateral adrenal hemorrhage"
+        ],
+        "p2": [
+          "Non-blanching petechiae and purpura",
+          "Gram-negative diplococci (maltose + glucose+)",
+          "Consumptive coagulopathy (DIC labs)"
+        ],
+        "p3": [
+          "Immediate IV ceftriaxone",
+          "Droplet isolation x 24h",
+          "Rifampin prophylaxis for close contacts"
+        ]
+      }
+    },
+    {
+      "id": "NM07-02-Q5",
+      "lo": 2,
+      "loTitle": "LO 2: Adult Meningitis & Dexamethasone",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Pneumococcus_Identification",
+        "Optochin_Bile",
+        "Quellung"
+      ],
+      "shortAnswer": "Optochin-sensitive, bile-soluble, Quellung-positive",
+      "stem": "A CSF culture from an adult with meningitis grows α-hemolytic, catalase-negative Gram-positive diplococci. Which pair of laboratory findings confirms Streptococcus pneumoniae and distinguishes it from viridans streptococci?",
+      "clue": "Use the 'O-B-Q' triad for pneumococcus versus resistant oral streptococci.",
+      "choices": [
+        "Optochin-sensitive and bile-soluble (with positive Quellung reaction)",
+        "Optochin-resistant and bile-insoluble",
+        "Bacitracin-sensitive and PYR-positive"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Streptococcus pneumoniae is α-hemolytic, optochin-sensitive, bile-soluble, and Quellung-positive (capsular swelling with type-specific antisera), whereas viridans streptococci are optochin-resistant and bile-insoluble.<br>Distractor exclusion: Optochin-R/bile-insoluble describes viridans streptococci; bacitracin-S/PYR+ describes S. pyogenes.",
+      "secondOrderClue": "S. pneumoniae = α-hemolytic + Optochin-sensitive + Bile-soluble + Quellung(+).",
+      "phase1Pearl": "Polysaccharide capsule (>90 serotypes) is the major virulence factor preventing phagocytosis.",
+      "phase2Hallmark": "Lancet-shaped Gram-positive diplococci; green α-hemolysis on blood agar; zone of inhibition around optochin ('P') disk.",
+      "phase3Secret": "Vancomycin + ceftriaxone + dexamethasone empirically for pneumococcal meningitis; vaccinate asplenic/elderly patients (PCV20/21).",
+      "dossierBullets": {
+        "p1": [
+          "'OVRPS' = Optochin-S (Pneumo) vs Viridans Resistant",
+          "Quellung reaction = capsular swelling with specific antiserum",
+          "IgA protease cleaves mucosal sIgA"
+        ],
+        "p2": [
+          "Lancet-shaped Gram+ diplococci",
+          "Optochin-sensitive + bile-soluble",
+          "Quellung-positive capsule"
+        ],
+        "p3": [
+          "IV vancomycin + ceftriaxone + dexamethasone",
+          "PCV vaccination for adults >=65y or asplenic/CSF leak",
+          "Check penicillin/ceftriaxone MICs"
+        ]
+      }
+    },
+    {
+      "id": "NM07-02-Q6",
+      "lo": 2,
+      "loTitle": "LO 2: Adult Meningitis & Dexamethasone",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Basilar_Skull_Fx_Meningitis",
+        "CSF_Rhinorrhea",
+        "Pneumococcus_Repeat"
+      ],
+      "shortAnswer": "Streptococcus pneumoniae (CSF leak)",
+      "stem": "Three weeks after a motor vehicle collision with a cribriform plate fracture and clear watery rhinorrhea (β2-transferrin positive), a 34-year-old man develops acute bacterial meningitis. Which pathogen is the most common cause of post-traumatic recurrent meningitis associated with a CSF leak?",
+      "clue": "Clear rhinorrhea after trauma indicates a communication between the colonized nasopharynx and the subarachnoid space.",
+      "choices": [
+        "Streptococcus pneumoniae",
+        "Staphylococcus epidermidis",
+        "Toxoplasma gondii"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Streptococcus pneumoniae is the most common cause of bacterial meningitis following a basilar skull fracture with a CSF leak (otorrhea or rhinorrhea), as nasopharyngeal pneumococci ascend through the dural defect.<br>Distractor exclusion: S. epidermidis causes VP shunt infections; Toxoplasma causes brain abscesses in AIDS.",
+      "secondOrderClue": "Basilar skull fx + CSF rhinorrhea (β2-transferrin+) + meningitis = Streptococcus pneumoniae.",
+      "phase1Pearl": "Dural tear creates a direct conduit from the colonized nasopharynx to the subarachnoid space.",
+      "phase2Hallmark": "β2-transferrin is specific for CSF in nasal/ear fluid; Halo ('ring') sign on gauze.",
+      "phase3Secret": "Empiric vancomycin + ceftriaxone + dexamethasone; neurosurgical dural repair if leak persists and pneumococcal vaccination.",
+      "dossierBullets": {
+        "p1": [
+          "β2-transferrin is the gold-standard lab test for CSF leak",
+          "Prophylactic antibiotics are NOT recommended for simple CSF leaks",
+          "VP shunt meningitis = S. epidermidis (remove shunt)"
+        ],
+        "p2": [
+          "β2-transferrin POSITIVE in nasal fluid",
+          "Cribriform plate / temporal bone fracture on CT",
+          "Lancet Gram+ diplococci in CSF"
+        ],
+        "p3": [
+          "Vancomycin + ceftriaxone + dexamethasone",
+          "Pneumococcal vaccination",
+          "Surgical repair if persistent CSF leak"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Fluid",
+          "name": "Nasal Fluid β2-Transferrin",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        },
+        {
+          "category": "CSF",
+          "name": "WBC Count",
+          "value": "3,100 /mm3 (94% PMN)",
+          "ref": "0-5 /mm3",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-03-Q1",
+      "lo": 3,
+      "loTitle": "LO 3: Tetanus & Botulism Neurotoxins",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Tetanus_Presentation",
+        "Trismus_Opisthotonos",
+        "TIG_Metronidazole"
+      ],
+      "shortAnswer": "Tetanus (C. tetani); TIG + metronidazole + diazepam",
+      "stem": "An unvaccinated 55-year-old gardener steps on a rusty nail and presents 9 days later with difficulty opening his jaw (trismus), a fixed grimace (risus sardonicus), and painful arched-back spasms triggered by loud noises. Sensation and mentation are intact. What is the diagnosis and immediate management?",
+      "clue": "Spastic paralysis (trismus, risus sardonicus, opisthotonos) with intact mentation after a dirty wound.",
+      "choices": [
+        "Tetanus (C. tetani); human tetanus immunoglobulin (TIG) + IV metronidazole + diazepam + wound debridement",
+        "Strychnine poisoning; activated charcoal alone without antibiotics",
+        "Botulism (C. botulinum); equine botulinum antitoxin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Clostridium tetani produces tetanospasmin, causing spastic paralysis (trismus, risus sardonicus, opisthotonos); management requires human tetanus immunoglobulin (TIG) to neutralize unbound toxin, IV metronidazole (or penicillin) to eradicate bacteria, benzodiazepines (diazepam) for spasms, wound debridement, and Tdap vaccination.<br>Distractor exclusion: Strychnine blocks postsynaptic glycine receptors without a wound/incubation period; botulism causes descending FLACCID paralysis.",
+      "secondOrderClue": "Dirty wound + trismus + risus sardonicus + opisthotonos = Tetanus -> TIG + metronidazole + diazepam + Tdap.",
+      "phase1Pearl": "Tetanospasmin travels retrogradely to the spinal cord and cleaves SNARE proteins in inhibitory Renshaw interneurons.",
+      "phase2Hallmark": "Noninvasive localized wound; Gram+ spore-forming obligate anaerobic rods with terminal 'tennis racket' spores.",
+      "phase3Secret": "Neutralize free toxin with TIG, give metronidazole + diazepam, debride wound, and vaccinate (infection does NOT confer immunity).",
+      "dossierBullets": {
+        "p1": [
+          "Tetanus disease does NOT confer natural immunity -> must vaccinate",
+          "Autonomic instability (labile BP/HR) is a major cause of death",
+          "Keep patient in dark, quiet room to minimize spasm triggers"
+        ],
+        "p2": [
+          "Terminal 'tennis racket' endospores",
+          "Obligate anaerobic Gram+ rods",
+          "Diagnosis is clinical (cultures often negative)"
+        ],
+        "p3": [
+          "TIG (human) + IV metronidazole",
+          "IV diazepam for muscle spasms",
+          "Wound debridement + Tdap at separate site from TIG"
+        ]
+      }
+    },
+    {
+      "id": "NM07-03-Q2",
+      "lo": 3,
+      "loTitle": "LO 3: Tetanus & Botulism Neurotoxins",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Infant_Botulism",
+        "Honey_Spores",
+        "BabyBIG"
+      ],
+      "shortAnswer": "Infant botulism; human botulinum Ig (BabyBIG)",
+      "stem": "A 4-month-old exclusively breastfed infant who was recently given raw honey to soothe teething develops 3 days of constipation, weak cry, poor suck, ptosis, and generalized hypotonia ('floppy baby') with absent deep tendon reflexes. How is the pathophysiology different from adult foodborne botulism, and what is the specific treatment?",
+      "clue": "Adults ingest preformed toxin; infants under 1 year lack mature gut flora to outcompete ingested spores.",
+      "choices": [
+        "Infant ingests C. botulinum spores that germinate in the gut and produce toxin in vivo; treat with human botulinum immunoglobulin (BabyBIG)",
+        "Infant ingests preformed heat-stable toxin; treat with oral vancomycin",
+        "Infant acquires maternal IgG against ACh receptors; treat with pyridostigmine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Infant botulism ('floppy baby syndrome') occurs when infants <1 year ingest C. botulinum spores (classically in honey or dust), which colonize and germinate in the immature gut to produce botulinum toxin in vivo; treatment is human botulinum immunoglobulin (BabyBIG) and airway support.<br>Distractor exclusion: Botulinum toxin is heat-LABILE (not heat-stable), and antibiotics are avoided in infant botulism because bacterial lysis releases more toxin; pyridostigmine treats myasthenia gravis.",
+      "secondOrderClue": "Infant + honey + constipation + floppy hypotonia = Infant botulism (spores germinate in gut) -> BabyBIG (no antibiotics).",
+      "phase1Pearl": "Immature infant gut microbiota cannot prevent C. botulinum spore germination and local toxin production.",
+      "phase2Hallmark": "Descending flaccid paralysis, symmetric cranial nerve palsies (ptosis, weak cry, poor gag), afebrile, normal CSF.",
+      "phase3Secret": "Administer BabyBIG (human-derived botulinum immune globulin) + supportive ventilation; avoid aminoglycosides/antibiotics.",
+      "dossierBullets": {
+        "p1": [
+          "Never give honey to infants <12 months",
+          "Adults: ingest preformed heat-labile toxin (home-canned foods) -> equine antitoxin",
+          "5 Ds of botulism: Diplopia, Dysarthria, Dysphagia, Dyspnea, Descending flaccid paralysis"
+        ],
+        "p2": [
+          "Normal CSF and normal brain MRI",
+          "Electromyography shows incremental response at high-frequency stimulation",
+          "Stool toxin bioassay/PCR confirms"
+        ],
+        "p3": [
+          "Human botulinum immunoglobulin (BabyBIG)",
+          "Avoid antibiotics (lyse gut bacteria -> ↑toxin release)",
+          "Monitor FVC/airway closely"
+        ]
+      }
+    },
+    {
+      "id": "NM07-03-Q3",
+      "lo": 3,
+      "loTitle": "LO 3: Tetanus & Botulism Neurotoxins",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "SNARE_Proteins",
+        "Renshaw_Cells",
+        "Tetanus_vs_Botulinum"
+      ],
+      "shortAnswer": "Both cleave SNARE proteins (inhibitory CNS vs NMJ)",
+      "stem": "Tetanospasmin and botulinum toxin produce opposite clinical phenotypes (spastic vs. flaccid paralysis) despite sharing the exact same molecular enzymatic activity. What is their shared molecular target, and what determines their opposite effects?",
+      "clue": "One blocks inhibitory interneurons in the spinal cord, while the other blocks excitatory motor neurons at the periphery.",
+      "choices": [
+        "Both are proteases that cleave SNARE proteins; tetanospasmin blocks GABA/glycine release in spinal Renshaw cells, whereas botulinum blocks ACh release at the NMJ",
+        "Both inhibit acetylcholinesterase; tetanospasmin acts centrally and botulinum acts peripherally",
+        "Both block voltage-gated Na+ channels; tetanospasmin opens Cl- channels and botulinum closes Ca2+ channels"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Both tetanospasmin and botulinum toxin are zinc-dependent proteases that cleave SNARE proteins (synaptobrevin/SNAP-25/syntaxin) to block vesicle fusion: tetanospasmin undergoes retrograde axonal transport to spinal Renshaw cells to block GABA/glycine (unopposed α-motor firing -> spastic paralysis), whereas botulinum acts at the peripheral NMJ to block ACh release (flaccid paralysis).<br>Distractor exclusion: Neither inhibits acetylcholinesterase or voltage-gated Na+ channels.",
+      "secondOrderClue": "Tetanus & Botulinum BOTH cleave SNARE proteins: Tetanus blocks GABA/glycine (spastic); Botulinum blocks ACh (flaccid).",
+      "phase1Pearl": "Retrograde axonal transport (dynein) carries tetanospasmin across the synapse from α-motor neurons into inhibitory Renshaw interneurons.",
+      "phase2Hallmark": "Both organisms are Gram-positive, spore-forming, obligate anaerobic rods.",
+      "phase3Secret": "Tetanus: TIG + metronidazole + diazepam; Botulism: antitoxin + ventilatory support.",
+      "dossierBullets": {
+        "p1": [
+          "Tetanospasmin cleaves synaptobrevin (VAMP)",
+          "Botulinum serotypes cleave SNAP-25, synaptobrevin, or syntaxin",
+          "Botox (local botulinum toxin A) treats focal dystonia, achalasia, hyperhidrosis"
+        ],
+        "p2": [
+          "Spastic (tetanus) vs Flaccid (botulism)",
+          "Intact sensation in both",
+          "Gram+ spore-forming obligate anaerobic rods"
+        ],
+        "p3": [
+          "Tetanus: TIG + metronidazole + diazepam",
+          "Botulism: equine antitoxin (adults) / BabyBIG (infants)",
+          "Airway protection in both"
+        ]
+      }
+    },
+    {
+      "id": "NM07-03-Q4",
+      "lo": 3,
+      "loTitle": "LO 3: Tetanus & Botulism Neurotoxins",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Adult_Botulism",
+        "Home_Canned_Food",
+        "5_Ds"
+      ],
+      "shortAnswer": "Preformed heat-labile toxin in home-canned food",
+      "stem": "Two adults develop acute symmetric cranial nerve palsies (diplopia, dysarthria, dysphagia), fixed dilated pupils, and descending flaccid paralysis 18 hours after eating home-canned green beans. Why does boiling home-canned food for 10 minutes before eating prevent this syndrome?",
+      "clue": "Contrast the thermal stability of the toxin itself with the thermal stability of the bacterial endospores.",
+      "choices": [
+        "Botulinum toxin is a heat-labile protein inactivated by boiling, even though C. botulinum spores require pressure-cooking (>121°C) to destroy",
+        "Boiling kills preformed vegetative bacteria in the stomach before they can invade the blood",
+        "Boiling converts SNARE-cleaving protease into an inactive toxoid vaccine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Adult foodborne botulism is caused by ingestion of preformed, heat-labile botulinum exotoxin; boiling food for 10 minutes denatures the toxin (whereas killing heat-resistant spores during canning requires autoclaving/pressure canning at >121°C).<br>Distractor exclusion: Adult botulism is an intoxication (not invasive bacteremia); boiling destroys the toxin rather than creating a vaccine.",
+      "secondOrderClue": "Adult botulism = preformed HEAT-LABILE toxin (home-canned food) -> 5 Ds + dilated pupils.",
+      "phase1Pearl": "Anaerobic low-acid canned environments allow spores to germinate and secrete toxin; toxin blocks peripheral cholinergic (NMJ + autonomic) ACh release.",
+      "phase2Hallmark": "Symmetric descending flaccid paralysis, normal sensory exam, normal CSF, afebrile.",
+      "phase3Secret": "Administer equine serum heptavalent botulinum antitoxin immediately + monitor FVC/intubate early.",
+      "dossierBullets": {
+        "p1": [
+          "5 Ds: Diplopia, Dysarthria, Dysphagia, Dyspnea, Descending flaccid paralysis",
+          "Autonomic cholinergic block -> dry mouth, ileus, dilated/sluggish pupils",
+          "No fever (unlike GBS/tick paralysis?—both afebrile, but botulism is descending with early CNs)"
+        ],
+        "p2": [
+          "Afebrile symmetric descending flaccid paralysis",
+          "Early bulbar palsies (CN III, IV, VI, IX, X)",
+          "Normal CSF protein and cell count"
+        ],
+        "p3": [
+          "Equine botulinum antitoxin immediately (do not wait for mouse bioassay)",
+          "Serial FVC monitoring; intubate if FVC <15-20 mL/kg",
+          "Boil home-canned foods to denature heat-labile toxin"
+        ]
+      }
+    },
+    {
+      "id": "NM07-03-Q5",
+      "lo": 3,
+      "loTitle": "LO 3: Tetanus & Botulism Neurotoxins",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Tetanus_Spores",
+        "Tennis_Racket",
+        "Wound_Prophylaxis"
+      ],
+      "shortAnswer": "TIG + Tdap booster (dirty wound, <3 doses/unknown)",
+      "stem": "A 42-year-old man with an unknown tetanus immunization history sustains a deep, soil-contaminated laceration on his forearm while farming. On Gram stain of debrided tissue, Gram-positive rods with terminal round endospores ('tennis racket' appearance) are noted. What is the correct tetanus prophylaxis in the ED?",
+      "clue": "For a dirty/contaminated wound, <3 prior doses (or unknown history) requires BOTH passive and active immunization.",
+      "choices": [
+        "Administer BOTH Tdap vaccine AND human tetanus immunoglobulin (TIG) at separate injection sites",
+        "Administer Tdap vaccine alone without TIG",
+        "Administer TIG alone without Tdap vaccine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: For a dirty/contaminated wound in a patient with <3 lifetime tetanus doses or unknown immunization history, give BOTH Tdap vaccine AND human TIG (at separate anatomic sites) plus wound debridement.<br>Distractor exclusion: Tdap alone is only sufficient if >=3 lifetime doses and last dose <5 years (dirty) or <10 years (clean); TIG alone gives only temporary passive immunity.",
+      "secondOrderClue": "Dirty wound + <3 doses/unknown = Tdap + TIG (separate sites); >=3 doses + dirty + >=5 yrs = Tdap only.",
+      "phase1Pearl": "TIG neutralizes circulating unbound tetanospasmin immediately while Tdap stimulates active anti-toxoid IgG.",
+      "phase2Hallmark": "C. tetani: Gram-positive, obligate anaerobic rods with terminal spherical endospores ('tennis racket' / 'drumstick').",
+      "phase3Secret": "Clean wound: Tdap if >=10 yrs (or <3 doses); Dirty wound: Tdap if >=5 yrs, PLUS TIG if <3 doses or unknown.",
+      "dossierBullets": {
+        "p1": [
+          "Clean/minor wound: Tdap if >=10 yrs; +TIG only if <3/unknown",
+          "Dirty wound: Tdap if >=5 yrs; +TIG if <3/unknown",
+          "Give Tdap and TIG in different extremities"
+        ],
+        "p2": [
+          "Terminal 'tennis racket' endospores",
+          "Obligate anaerobe",
+          "Motile"
+        ],
+        "p3": [
+          "Tdap + TIG at separate sites",
+          "Thorough wound debridement",
+          "Update immunization record"
+        ]
+      }
+    },
+    {
+      "id": "NM07-03-Q6",
+      "lo": 3,
+      "loTitle": "LO 3: Tetanus & Botulism Neurotoxins",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Botulism_vs_GBS_MG",
+        "Descending_vs_Ascending",
+        "Edrophonium_CSF"
+      ],
+      "shortAnswer": "Botulism: descending, early bulbar, normal CSF",
+      "stem": "A 36-year-old man presents with acute diplopia, ptosis, dysarthria, and symmetric descending arm-to-leg weakness with absent DTRs and normal sensation. Which combination of diagnostic findings differentiates botulism from Guillain-Barré syndrome (GBS) and Myasthenia Gravis (MG)?",
+      "clue": "Contrast direction of paralysis, pupil involvement, CSF protein, and repetitive nerve stimulation.",
+      "choices": [
+        "Normal CSF protein (vs albuminocytologic dissociation in GBS) and incremental CMAP on high-frequency repetitive stimulation (vs decremental in MG)",
+        "Albuminocytologic dissociation in CSF and decremental CMAP on repetitive stimulation",
+        "Markedly elevated CSF PMNs and sensory loss in a stocking-glove distribution"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Botulism features descending paralysis with early bulbar/pupillary involvement, NORMAL CSF protein (unlike GBS albuminocytologic dissociation and ascending paralysis), and an INCREMENTAL response on high-frequency repetitive nerve stimulation (presynaptic Ca2+/ACh block, similar to LEMS, whereas MG shows a decremental response).<br>Distractor exclusion: GBS has ascending paralysis and ↑CSF protein; MG spares pupils and shows decremental CMAP.",
+      "secondOrderClue": "Botulism = descending + dilated pupils + normal CSF + incremental EMG (vs GBS ascending + ↑CSF protein; MG decremental).",
+      "phase1Pearl": "Presynaptic blockade of ACh vesicle exocytosis at both skeletal NMJ and autonomic cholinergic synapses.",
+      "phase2Hallmark": "Normal CSF (WBC <5, normal protein), incremental CMAP at 50 Hz repetitive stimulation.",
+      "phase3Secret": "Equine botulinum antitoxin + airway/ventilatory support.",
+      "dossierBullets": {
+        "p1": [
+          "Botulism = descending + pupillary involvement",
+          "GBS = ascending + albuminocytologic dissociation",
+          "MG = fatigable ptosis/diplopia, normal pupils, decremental EMG"
+        ],
+        "p2": [
+          "Normal CSF protein and cell count",
+          "Incremental response on high-frequency EMG",
+          "Serum/stool mouse bioassay or PCR"
+        ],
+        "p3": [
+          "Equine antitoxin immediately",
+          "Avoid aminoglycosides (worsen NMJ block)",
+          "Serial FVC monitoring"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "WBC Count",
+          "value": "2 /mm3",
+          "ref": "0-5 /mm3",
+          "status": "normal"
+        },
+        {
+          "category": "CSF",
+          "name": "Protein",
+          "value": "34 mg/dL",
+          "ref": "15-45 mg/dL",
+          "status": "normal"
+        }
+      ]
+    },
+    {
+      "id": "NM07-04-Q1",
+      "lo": 4,
+      "loTitle": "LO 4: Neurosyphilis & Lyme CNS",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Lyme_Neuroborreliosis",
+        "Bilateral_Bell_Palsy",
+        "IV_Ceftriaxone"
+      ],
+      "shortAnswer": "Lyme disease; IV ceftriaxone (meningitis) / doxycycline (isolated CN VII)",
+      "stem": "A 33-year-old hiker from Connecticut presents in July with 1 week of severe headache, neck stiffness, and bilateral facial nerve (CN VII) palsy. He recalls an expanding circular erythematous rash on his thigh 3 weeks ago. CSF shows 140 WBC/mm3 (92% lymphocytes), glucose 58 mg/dL, and protein 92 mg/dL. What is the diagnosis and treatment?",
+      "clue": "Summer hiker in New England + expanding annular rash + bilateral CN VII palsy + lymphocytic meningitis.",
+      "choices": [
+        "Lyme neuroborreliosis (Borrelia burgdorferi); IV ceftriaxone for meningitis",
+        "HSV-1 encephalitis; oral acyclovir",
+        "Sarcoidosis; high-dose oral prednisone alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Borrelia burgdorferi (Lyme disease, Ixodes scapularis tick) causes early disseminated neuroborreliosis—classically bilateral CN VII (Bell) palsy and lymphocytic meningitis ('FACE': Facial nerve palsy, Arthritis, Cardiac block, Erythema migrans); Lyme meningitis is treated with IV ceftriaxone (isolated facial palsy without meningitis can be treated with oral doxycycline).<br>Distractor exclusion: HSV-1 causes temporal lobe hemorrhage and altered mental status without erythema migrans; sarcoidosis causes bilateral hilar adenopathy and hypercalcemia.",
+      "secondOrderClue": "Bilateral Bell palsy + lymphocytic meningitis + erythema migrans = Lyme -> IV ceftriaxone.",
+      "phase1Pearl": "Tick transmission requires ~36-48 hours of attachment as spirochetes shift from OspA to OspC.",
+      "phase2Hallmark": "Erythema migrans ('bull's-eye' rash); CSF lymphocytic pleocytosis with normal glucose; 2-tier ELISA -> Western blot.",
+      "phase3Secret": "IV ceftriaxone for Lyme meningitis or carditis (3rd-degree AV block); oral doxycycline for erythema migrans, arthritis, or isolated CN VII palsy (amoxicillin if pregnant or <8y).",
+      "dossierBullets": {
+        "p1": [
+          "FACE: Facial nerve palsy (bilateral), Arthritis, Cardiac block, Erythema migrans",
+          "Vector: Ixodes scapularis (also carries Babesia and Anaplasma)",
+          "Early erythema migrans is a clinical diagnosis (do not wait for serology)"
+        ],
+        "p2": [
+          "Lymphocytic CSF with normal glucose",
+          "2-tier testing: ELISA followed by Western blot",
+          "Spirochete visualized on Wright/Giemsa (larger than T. pallidum)"
+        ],
+        "p3": [
+          "IV ceftriaxone for Lyme meningitis",
+          "Oral doxycycline for isolated CN VII palsy or erythema migrans",
+          "Amoxicillin in pregnancy or children <8y (for Lyme)"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "WBC Count",
+          "value": "140 /mm3 (92% Lymphs)",
+          "ref": "0-5 /mm3",
+          "status": "high"
+        },
+        {
+          "category": "CSF",
+          "name": "Glucose",
+          "value": "58 mg/dL",
+          "ref": "45-80 mg/dL",
+          "status": "normal"
+        },
+        {
+          "category": "Serology",
+          "name": "Lyme 2-Tier IgM/IgG",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-04-Q2",
+      "lo": 4,
+      "loTitle": "LO 4: Neurosyphilis & Lyme CNS",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "General_Paresis",
+        "Neurosyphilis",
+        "IV_Penicillin_G"
+      ],
+      "shortAnswer": "General paresis (neurosyphilis); IV aqueous penicillin G",
+      "stem": "A 54-year-old man presents with 8 months of progressive personality changes, grandiose delusions, memory loss, hyperreflexia, and small pupils that constrict on near gaze but fail to constrict to bright light. Serum FTA-ABS and CSF VDRL are positive. What is the diagnosis and treatment?",
+      "clue": "Late parenchymal neurosyphilis causing dementia/psychosis ('general paresis of the insane') + Argyll Robertson pupils.",
+      "choices": [
+        "Late neurosyphilis (general paresis); 10-14 days of IV aqueous penicillin G",
+        "Late latent syphilis; single-dose IM benzathine penicillin G",
+        "Early primary syphilis; oral doxycycline for 14 days"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: General paresis is a late parenchymal manifestation of tertiary neurosyphilis presenting with dementia, psychosis/personality changes, and Argyll Robertson pupils; neurosyphilis requires a 10-14 day course of IV aqueous penicillin G.<br>Distractor exclusion: Single-dose IM benzathine penicillin G does NOT achieve treponemicidal CSF levels (and late latent requires 3 weekly IM doses anyway); doxycycline is not first-line for neurosyphilis.",
+      "secondOrderClue": "Dementia/psychosis + Argyll Robertson pupil + CSF VDRL+ = General paresis -> 2-wk IV aqueous penicillin G.",
+      "phase1Pearl": "Chronic cortical spirochetal invasion causes neuronal loss, gliosis, and frontotemporal cortical atrophy.",
+      "phase2Hallmark": "CSF lymphocytic pleocytosis, ↑protein, and reactive CSF VDRL (high specificity); cortical atrophy on MRI.",
+      "phase3Secret": "IV aqueous crystalline penicillin G for 10-14 days (desensitize if penicillin-allergic).",
+      "dossierBullets": {
+        "p1": [
+          "Neurosyphilis can occur at ANY stage (early aseptic meningitis/uveitis vs late tabes/general paresis)",
+          "Argyll Robertson pupil = accommodates, does NOT react to light",
+          "Check HIV status in all patients with neurosyphilis"
+        ],
+        "p2": [
+          "CSF VDRL POSITIVE (specific, though ~30-70% sensitive)",
+          "CSF lymphocytic pleocytosis + ↑protein",
+          "Frontotemporal cortical atrophy"
+        ],
+        "p3": [
+          "10-14 days IV aqueous penicillin G",
+          "Repeat LP every 6 months until CSF WBC normalizes",
+          "Penicillin desensitization if allergic"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "CSF VDRL",
+          "value": "POSITIVE",
+          "ref": "Non-reactive",
+          "status": "high"
+        },
+        {
+          "category": "CSF",
+          "name": "WBC Count",
+          "value": "48 /mm3 (95% Lymphs)",
+          "ref": "0-5 /mm3",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-04-Q3",
+      "lo": 4,
+      "loTitle": "LO 4: Neurosyphilis & Lyme CNS",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Tabes_Dorsalis_Mechanism",
+        "Dorsal_Columns",
+        "Charcot_Joint"
+      ],
+      "shortAnswer": "Dorsal column and dorsal sensory root demyelination",
+      "stem": "A patient with tabes dorsalis from tertiary neurosyphilis develops loss of vibration and proprioception in the feet, a positive Romberg sign, absent ankle reflexes, and painless destruction of the knee joint (Charcot joint). Which spinal cord structures are selectively damaged?",
+      "clue": "Loss of proprioception, vibration, and sensory ataxia mimics vitamin B12 dorsal-column loss.",
+      "choices": [
+        "Dorsal columns (fasciculus gracilis/cuneatus) and dorsal sensory nerve roots",
+        "Anterior horn α-motor neurons and ventral roots",
+        "Spinothalamic tracts in the anterior white commissure"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tabes dorsalis results from T. pallidum-induced degeneration and demyelination of the dorsal columns and dorsal sensory roots, causing loss of proprioception/vibration, broad-based sensory ataxia, positive Romberg sign, lightning pains, and neuropathic (Charcot) joints.<br>Distractor exclusion: Anterior horn loss causes flaccid LMN paralysis (polio/SMA); anterior white commissure lesions cause bilateral cape-like pain/temperature loss (syringomyelia).",
+      "secondOrderClue": "Tabes dorsalis = dorsal columns + dorsal sensory roots -> ↓proprioception/vibration + Romberg+ + Charcot joint.",
+      "phase1Pearl": "Spirochetal inflammation of dorsal root entry zones leads to ascending Wallerian degeneration of dorsal columns.",
+      "phase2Hallmark": "Gross pallor and atrophy of the dorsal columns on myelin-stained spinal cord cross-section.",
+      "phase3Secret": "IV aqueous penicillin G x 10-14 days (halts progression, though established dorsal column damage may persist).",
+      "dossierBullets": {
+        "p1": [
+          "Tabes dorsalis mimics B12 deficiency (but B12 also hits lateral corticospinal -> Babinski+)",
+          "Loss of protective joint sensation -> Charcot arthropathy",
+          "Lancinating 'lightning' pains in legs"
+        ],
+        "p2": [
+          "Dorsal column demyelination/atrophy",
+          "Absent DTRs (afferent limb of reflex arc damaged)",
+          "Argyll Robertson pupils"
+        ],
+        "p3": [
+          "IV aqueous penicillin G x 10-14 days",
+          "Orthotics/joint protection for Charcot joint",
+          "Check serum B12 as part of ataxia workup"
+        ]
+      }
+    },
+    {
+      "id": "NM07-04-Q4",
+      "lo": 4,
+      "loTitle": "LO 4: Neurosyphilis & Lyme CNS",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Borrelia_Antigenic_Variation",
+        "VlsE_OspC",
+        "Tick_Attachment"
+      ],
+      "shortAnswer": "VlsE antigenic variation + OspA->OspC switch",
+      "stem": "How does Borrelia burgdorferi persist in mammalian hosts and evade antibody-mediated clearance during disseminated Lyme neuroborreliosis and arthritis?",
+      "clue": "Compare its surface protein switching in the tick midgut versus the mammalian bloodstream.",
+      "choices": [
+        "Recombination of the vlsE surface lipoprotein locus for antigenic variation (and OspA->OspC transition)",
+        "Production of IgA protease and a sialic-acid capsule",
+        "Inhibition of phagolysosome fusion via mycolic acid cord factor"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Borrelia burgdorferi evades host antibodies through frequent genetic recombination at the vlsE locus (antigenic variation of surface lipoproteins) and downregulates OspA while upregulating OspC during tick feeding/transmission.<br>Distractor exclusion: IgA protease + capsule describes SHiN bacteria; cord factor belongs to M. tuberculosis.",
+      "secondOrderClue": "Borrelia persistence = vlsE antigenic variation (and OspA in tick -> OspC in host).",
+      "phase1Pearl": "OspA binds tick midgut; blood meal warms the tick, triggering switch to OspC for mammalian invasion and vlsE switching for persistence.",
+      "phase2Hallmark": "Large spirochete visible on Wright/Giemsa stain (unlike tiny T. pallidum); cultured on BSK medium.",
+      "phase3Secret": "Single-dose doxycycline (200 mg) within 72 hours of removing an engorged Ixodes tick (>=36h attachment) in endemic areas prevents Lyme.",
+      "dossierBullets": {
+        "p1": [
+          "Requires >=36 hours of tick attachment for transmission",
+          "Borrelia recurrentis (louse) also uses antigenic variation (relapsing fever)",
+          "Ixodes vector also transmits Babesia and Anaplasma"
+        ],
+        "p2": [
+          "Lymphocytic CSF with normal glucose",
+          "2-tier ELISA -> Western blot",
+          "Too large/slow-growing for routine culture"
+        ],
+        "p3": [
+          "Prophylaxis: single-dose doxycycline 200 mg if tick attached >=36h in endemic area",
+          "IV ceftriaxone for CNS/cardiac Lyme",
+          "Oral doxycycline for early localized/arthritis"
+        ]
+      }
+    },
+    {
+      "id": "NM07-04-Q5",
+      "lo": 4,
+      "loTitle": "LO 4: Neurosyphilis & Lyme CNS",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "CSF_VDRL_vs_FTA",
+        "Neurosyphilis_Testing",
+        "Specificity_Sensitivity"
+      ],
+      "shortAnswer": "CSF VDRL is highly specific; serum FTA-ABS rules out",
+      "stem": "A patient with suspected neurosyphilis has a reactive serum FTA-ABS, a reactive serum RPR (1:64), and a CSF showing 35 lymphocytes/mm3 and protein 78 mg/dL, but a non-reactive CSF VDRL. How should the CSF VDRL result be interpreted?",
+      "clue": "CSF VDRL is the opposite of serum VDRL in terms of sensitivity versus specificity.",
+      "choices": [
+        "CSF VDRL is highly SPECIFIC but poorly sensitive (~30-70%), so a negative CSF VDRL does NOT rule out neurosyphilis",
+        "CSF VDRL is 100% sensitive, so a negative result completely excludes neurosyphilis",
+        "CSF VDRL has high false-positive rates in SLE, so it cannot be trusted"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Unlike serum VDRL (sensitive screen), CSF VDRL is highly SPECIFIC for neurosyphilis (a positive result confirms it), but has limited sensitivity (30-70%), so a negative CSF VDRL does NOT exclude neurosyphilis when CSF pleocytosis/↑protein and reactive serum FTA-ABS are present (CSF FTA-ABS is sensitive to help rule it out).<br>Distractor exclusion: CSF VDRL is NOT 100% sensitive; serum VDRL (not CSF VDRL) has frequent SLE false positives.",
+      "secondOrderClue": "CSF VDRL = high SPECIFICITY, low sensitivity (negative does NOT rule out neurosyphilis); CSF FTA-ABS = high sensitivity.",
+      "phase1Pearl": "Intrathecal antibody production may be below CSF VDRL detection threshold in early or parenchymal neurosyphilis.",
+      "phase2Hallmark": "CSF WBC >5-10/mm3 (lymphocytes) and ↑CSF protein support neurosyphilis when serum FTA-ABS is positive.",
+      "phase3Secret": "Treat with 10-14 days IV aqueous penicillin G if clinical syndrome + CSF pleocytosis/↑protein + positive serum treponemal test.",
+      "dossierBullets": {
+        "p1": [
+          "Serum VDRL/RPR = sensitive screen; Serum FTA-ABS = specific confirmatory",
+          "CSF VDRL = specific confirmatory; CSF FTA-ABS = sensitive rule-out",
+          "Avoid traumatic tap (blood contamination causes false+ CSF VDRL)"
+        ],
+        "p2": [
+          "CSF lymphocytic pleocytosis (>5 WBC/mm3)",
+          "CSF protein >45 mg/dL",
+          "Reactive serum FTA-ABS"
+        ],
+        "p3": [
+          "Treat with IV aqueous penicillin G x 10-14d",
+          "Follow CSF WBC count at 6 months",
+          "Check HIV status"
+        ]
+      }
+    },
+    {
+      "id": "NM07-04-Q6",
+      "lo": 4,
+      "loTitle": "LO 4: Neurosyphilis & Lyme CNS",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Ocular_Syphilis",
+        "Early_Neurosyphilis",
+        "Anterior_Uveitis"
+      ],
+      "shortAnswer": "Early neurosyphilis / ocular syphilis; IV penicillin G",
+      "stem": "A 30-year-old man with a palmar-plantar maculopapular rash and oral 'snail-track' mucous patches develops acute blurry vision, photophobia, and eye pain. Slit-lamp exam reveals anterior uveitis (cells and flare). Which stage complication is this, and how does it alter management?",
+      "clue": "Ocular syphilis and symptomatic early neurosyphilis can occur during secondary syphilis and require CNS-penetrating therapy.",
+      "choices": [
+        "Ocular syphilis (early neurosyphilis); treat with 10-14 days of IV aqueous penicillin G",
+        "Uncomplicated secondary syphilis; single-dose IM benzathine penicillin G",
+        "Gonococcal conjunctivitis; topical erythromycin ointment alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Ocular syphilis (anterior/posterior uveitis, panuveitis) and cranial nerve deficits can occur during secondary syphilis as early neurosyphilis; any ocular or otic syphilis MUST be treated with a full 10-14 day neurosyphilis regimen of IV aqueous penicillin G.<br>Distractor exclusion: Single-dose IM benzathine penicillin G does not penetrate the eye/CSF adequately; erythromycin ointment treats neonatal gonococcal conjunctivitis.",
+      "secondOrderClue": "Secondary syphilis + uveitis/CN deficit = Ocular/Early Neurosyphilis -> full 10-14d IV aqueous penicillin G.",
+      "phase1Pearl": "Early hematogenous dissemination seeds the meninges, cranial nerves, and uveal tract.",
+      "phase2Hallmark": "Slit-lamp anterior/posterior uveitis; reactive serum RPR and FTA-ABS; 'snail-track' oral mucous patches.",
+      "phase3Secret": "10-14 days of IV aqueous penicillin G (+ ophthalmology co-management).",
+      "dossierBullets": {
+        "p1": [
+          "Secondary syphilis = rash on palms/soles + condylomata lata + mucous patches",
+          "Ocular/otic syphilis is treated identically to neurosyphilis",
+          "Screen for HIV coinfection"
+        ],
+        "p2": [
+          "Anterior/posterior uveitis on slit lamp",
+          "High-titer reactive RPR + FTA-ABS",
+          "Snail-track oral mucous patches"
+        ],
+        "p3": [
+          "IV aqueous penicillin G x 10-14 days",
+          "Prompt ophthalmology evaluation",
+          "Monitor for Jarisch-Herxheimer reaction"
+        ]
+      }
+    },
+    {
+      "id": "NM07-05-Q1",
+      "lo": 5,
+      "loTitle": "LO 5: TB, Cryptococcus & Nocardia CNS",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Cryptococcal_Meningitis",
+        "HIV_CD4_100",
+        "Amphotericin_Flucytosine"
+      ],
+      "shortAnswer": "Cryptococcus neoformans; liposomal amphotericin B + flucytosine",
+      "stem": "A 35-year-old man with untreated HIV (CD4 count 38/mm3) presents with 2 weeks of worsening headache, nausea, and diplopia. LP reveals an opening pressure of 340 mmH2O, 55 WBC/mm3 (92% lymphocytes), glucose 20 mg/dL, and protein 155 mg/dL. CSF cryptococcal antigen (CrAg) is positive. What is the first-line induction regimen and ICP management?",
+      "clue": "HIV CD4 <100 + extreme opening pressure + lymphocytic/low-glucose CSF = encapsulated yeast from pigeon droppings.",
+      "choices": [
+        "IV liposomal amphotericin B + oral flucytosine x 2 weeks (then fluconazole) PLUS serial therapeutic LPs",
+        "Oral fluconazole monotherapy PLUS immediate initiation of ART today",
+        "IV ceftriaxone + vancomycin PLUS ventriculoperitoneal shunt before antifungals"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cryptococcal meningitis (HIV CD4 <100) requires induction with IV liposomal amphotericin B + flucytosine (x2 weeks) followed by fluconazole consolidation/maintenance, PLUS serial therapeutic lumbar punctures to relieve extreme ICP; ART is delayed 4-6 weeks to avoid fatal IRIS.<br>Distractor exclusion: Fluconazole monotherapy is inferior for induction, and starting ART immediately risks fatal IRIS; antibacterial therapy does not treat Cryptococcus.",
+      "secondOrderClue": "HIV CD4 <100 + opening pressure >250 + ↓CSF glucose + CrAg+ = Cryptococcus -> Ampho B + flucytosine + serial LPs (delay ART 4-6w).",
+      "phase1Pearl": "Polysaccharide glucuronoxylomannan capsule clogs arachnoid villi, blocking CSF reabsorption and causing communicating hydrocephalus.",
+      "phase2Hallmark": "Narrow-based budding encapsulated yeast on India ink (clear halo) or mucicarmine stain; CrAg is most sensitive.",
+      "phase3Secret": "Ampho B + flucytosine -> fluconazole; serial LPs for opening pressure >250 mmH2O; delay ART 4-6 weeks.",
+      "dossierBullets": {
+        "p1": [
+          "Pigeon droppings reservoir (inhaled -> hematogenous CNS spread)",
+          "Opening pressure >250 mmH2O is classic",
+          "Delay ART 4-6 weeks to prevent Immune Reconstitution Inflammatory Syndrome (IRIS)"
+        ],
+        "p2": [
+          "India ink clear halo (encapsulated yeast)",
+          "Mucicarmine-positive red capsule",
+          "CSF CrAg >99% sensitive/specific"
+        ],
+        "p3": [
+          "Induction: Liposomal Ampho B + Flucytosine",
+          "Consolidation/maintenance: Fluconazole",
+          "Serial therapeutic LPs for elevated ICP"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "Opening Pressure",
+          "value": "340 mmH2O",
+          "ref": "70-200 mmH2O",
+          "status": "high"
+        },
+        {
+          "category": "CSF",
+          "name": "WBC / Glucose",
+          "value": "55/mm3 (92% L) / 20 mg/dL",
+          "ref": "0-5 / 45-80",
+          "status": "low"
+        },
+        {
+          "category": "CSF",
+          "name": "Cryptococcal Antigen",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-05-Q2",
+      "lo": 5,
+      "loTitle": "LO 5: TB, Cryptococcus & Nocardia CNS",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Nocardia_Brain_Abscess",
+        "Weakly_Acid_Fast",
+        "TMP_SMX"
+      ],
+      "shortAnswer": "Nocardia asteroides; TMP-SMX",
+      "stem": "A 52-year-old renal transplant recipient on tacrolimus and prednisone presents with productive cough, a cavitary right upper lobe lung nodule, and new left-sided hemiparesis. Brain MRI shows two ring-enhancing lesions. Lung biopsy reveals filamentous, branching, Gram-positive, weakly acid-fast rods. What is the pathogen and first-line treatment?",
+      "clue": "Immunocompromised + lung nodule + brain abscess + branching weakly acid-fast Gram+ rods (vs oral Actinomyces).",
+      "choices": [
+        "Nocardia asteroides; high-dose TMP-SMX",
+        "Actinomyces israelii; IV penicillin G",
+        "Aspergillus fumigatus; oral voriconazole"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Nocardia asteroides is an aerobic, filamentous, branching, weakly acid-fast Gram-positive rod found in soil that causes pulmonary cavitary lesions and hematogenous brain abscesses in immunocompromised hosts; first-line treatment is TMP-SMX.<br>Distractor exclusion: Actinomyces is an ANAEROBIC, non-acid-fast branching rod causing jaw/pelvic sulfur granules; Aspergillus shows septate hyphae branching at 45°.",
+      "secondOrderClue": "Immunocompromised + lung + brain abscess + branching weakly acid-fast Gram+ = Nocardia -> TMP-SMX.",
+      "phase1Pearl": "Obligate aerobe with mycolic acids in cell wall (hence weakly acid-fast) that disseminates hematogenously from lungs to CNS.",
+      "phase2Hallmark": "Beaded, branching filamentous Gram-positive rods that stain partially acid-fast (modified Kinyoun stain).",
+      "phase3Secret": "High-dose TMP-SMX (add imipenem or amikacin for severe/disseminated CNS disease).",
+      "dossierBullets": {
+        "p1": [
+          "SNAP: Sulfa (TMP-SMX) for Nocardia; Actinomyces = Penicillin",
+          "Nocardia = Aerobe, Acid-fast (weak), Abscesses in lung/brain",
+          "Actinomyces = Anaerobe, Not acid-fast, jaw/IUD sulfur granules"
+        ],
+        "p2": [
+          "Filamentous branching Gram+ rods",
+          "Weakly acid-fast on modified Kinyoun stain",
+          "Ring-enhancing brain abscesses on MRI"
+        ],
+        "p3": [
+          "High-dose TMP-SMX (6-12 months for CNS)",
+          "Consider neurosurgical drainage if large abscess",
+          "Reduce immunosuppression if feasible"
+        ]
+      }
+    },
+    {
+      "id": "NM07-05-Q3",
+      "lo": 5,
+      "loTitle": "LO 5: TB, Cryptococcus & Nocardia CNS",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "TB_Meningitis",
+        "Basilar_Exudate",
+        "RIPE_Steroids"
+      ],
+      "shortAnswer": "Basilar meningeal exudate -> CN palsies & hydrocephalus",
+      "stem": "A 48-year-old man from a TB-endemic country presents with 3 weeks of fever, weight loss, headache, and new right CN III and CN VI palsies. CSF shows 220 WBC/mm3 (88% lymphocytes), glucose 24 mg/dL, and protein 280 mg/dL. Brain MRI shows thick enhancement of the basal cisterns. Why do cranial nerve palsies and hydrocephalus occur so frequently in tuberculous meningitis?",
+      "clue": "M. tuberculosis triggers a dense granulomatous inflammatory response at a specific anatomic region of the brain base.",
+      "choices": [
+        "Thick gelatinous basilar exudate encases exiting cranial nerves and obstructs CSF outflow at the basal cisterns",
+        "Hematogenous emboli occlude the middle cerebral artery lenticulostriate branches",
+        "Mycobacterial exotoxin selectively destroys anterior horn motor neurons"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Tuberculous meningitis forms a thick, fibrinous/gelatinous exudate in the basal cisterns (basilar meningitis) that entraps exiting cranial nerves (CN III, IV, VI, VII) and blocks CSF reabsorption/foramina, causing communicating/obstructive hydrocephalus.<br>Distractor exclusion: Lenticulostriate occlusion causes pure motor lacunar strokes; anterior horn destruction is poliovirus.",
+      "secondOrderClue": "TB meningitis = thick BASILAR exudate -> CN palsies (III, VI) + hydrocephalus + ↓CSF glucose/↑↑protein.",
+      "phase1Pearl": "Rupture of a subependymal/subpial Rich focus releases M. tuberculosis into the subarachnoid space, driving Th1 granulomatous exudate.",
+      "phase2Hallmark": "CSF: lymphocytic pleocytosis, low glucose (<40), markedly elevated protein (100-500 mg/dL), basilar enhancement on MRI.",
+      "phase3Secret": "RIPE therapy (rifampin, isoniazid, pyrazinamide, ethambutol) PLUS adjunctive corticosteroids (dexamethasone) to reduce mortality and hydrocephalus.",
+      "dossierBullets": {
+        "p1": [
+          "CSF profile: Lymphs + ↓glucose + ↑↑protein (looks like fungal)",
+          "Basilar cistern enhancement on MRI",
+          "Cobweb clot forms on standing CSF"
+        ],
+        "p2": [
+          "Lymphocytic CSF + glucose <40 + very high protein",
+          "Acid-fast bacilli (low sensitivity; send NAAT/GeneXpert + culture)",
+          "Basilar meningeal enhancement"
+        ],
+        "p3": [
+          "RIPE + adjunctive dexamethasone",
+          "Always give pyridoxine (B6) with isoniazid",
+          "Neurosurgical VP shunt/EVD if symptomatic hydrocephalus"
+        ]
+      }
+    },
+    {
+      "id": "NM07-05-Q4",
+      "lo": 5,
+      "loTitle": "LO 5: TB, Cryptococcus & Nocardia CNS",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cryptococcus_Capsule",
+        "Arachnoid_Villi",
+        "Urease_Phenoloxidase"
+      ],
+      "shortAnswer": "Glucuronoxylomannan capsule clogs arachnoid villi",
+      "stem": "What mechanism accounts for the dangerously elevated CSF opening pressures (>300 mmH2O) and vision loss frequently observed in HIV patients with cryptococcal meningitis?",
+      "clue": "Cryptococcus sheds its thick polysaccharide coat into the CSF, mechanically impairing outflow.",
+      "choices": [
+        "Shedding of the polysaccharide capsule (glucuronoxylomannan) clogs arachnoid granulations, impairing CSF reabsorption",
+        "Rapid fungal proliferation causes acute purulent neutrophil lysis of the choroid plexus",
+        "Cryptococcal ergosterol synthesis directly constricts the dural venous sinuses"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Cryptococcus neoformans sheds its thick glucuronoxylomannan polysaccharide capsule into the subarachnoid space, mechanically obstructing arachnoid villi (granulations) and impairing CSF outflow, causing severe communicating hydrocephalus and optic nerve compression.<br>Distractor exclusion: Neutrophilic lysis is minimal in AIDS cryptococcosis; ergosterol is a cell membrane lipid, not a vasoconstrictor.",
+      "secondOrderClue": "Cryptococcus ↑↑ICP = shed polysaccharide capsule clogs arachnoid villi -> serial therapeutic LPs.",
+      "phase1Pearl": "Urease and phenoloxidase (melanin production on birdseed agar) also aid CNS invasion and oxidative stress resistance.",
+      "phase2Hallmark": "Encapsulated yeast (5-10 µm) with narrow-based budding; clear halo on India ink.",
+      "phase3Secret": "Serial daily therapeutic lumbar punctures to keep opening pressure <200 mmH2O alongside amphotericin B + flucytosine.",
+      "dossierBullets": {
+        "p1": [
+          "Unlike brain mass lesions, communicating hydrocephalus allows safe serial LPs",
+          "Urease+ (rapid urease test) and phenoloxidase+ (melanin)",
+          "Flucytosine causes bone marrow suppression (monitor CBC)"
+        ],
+        "p2": [
+          "Opening pressure >250 mmH2O",
+          "Clear halo on India ink / red capsule on mucicarmine",
+          "Narrow-based unequal budding"
+        ],
+        "p3": [
+          "Serial therapeutic LPs for ↑ICP",
+          "Liposomal Ampho B + flucytosine induction",
+          "Fluconazole consolidation/maintenance"
+        ]
+      }
+    },
+    {
+      "id": "NM07-05-Q5",
+      "lo": 5,
+      "loTitle": "LO 5: TB, Cryptococcus & Nocardia CNS",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Coccidioides_Meningitis",
+        "Spherules_Endospores",
+        "Lifelong_Fluconazole"
+      ],
+      "shortAnswer": "Coccidioides immitis; lifelong oral fluconazole",
+      "stem": "A 40-year-old agricultural worker from Phoenix, Arizona develops chronic meningitis 3 months after an influenza-like illness with erythema nodosum and arthralgias ('desert rheumatism'). CSF shows lymphocytic pleocytosis, eosinophils, and low glucose. Biopsy of a meningeal nodule reveals large thick-walled spherules packed with endospores. What is the pathogen and required duration of therapy?",
+      "clue": "Southwestern US dust + erythema nodosum + CSF eosinophils + spherules with endospores = dimorphic fungus requiring lifelong suppression.",
+      "choices": [
+        "Coccidioides immitis; lifelong oral fluconazole",
+        "Histoplasma capsulatum; 7-day course of oral itraconazole",
+        "Blastomyces dermatitidis; single-dose IV amphotericin B"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Coccidioides immitis (endemic to the Southwestern US/San Joaquin Valley) forms large thick-walled spherules filled with endospores at 37°C; coccidioidal meningitis (often featuring CSF eosinophils) requires LIFELONG oral fluconazole because relapse is nearly universal if stopped.<br>Distractor exclusion: Histoplasma forms small intracellular yeasts in macrophages (Ohio/Mississippi); Blastomyces forms broad-based budding yeasts.",
+      "secondOrderClue": "SW US + spherules with endospores + chronic meningitis = Coccidioides -> LIFELONG fluconazole.",
+      "phase1Pearl": "Inhaled arthroconidia transform into giant tissue spherules (30-60 µm) that rupture to release endospores.",
+      "phase2Hallmark": "Spherules packed with endospores on tissue/sputum; CSF eosinophilia + lymphocytic pleocytosis + ↓glucose.",
+      "phase3Secret": "High-dose oral fluconazole (lifelong for coccidioidal meningitis; amphotericin B for severe non-meningeal/pregnancy).",
+      "dossierBullets": {
+        "p1": [
+          "Endemic to Arizona, California San Joaquin Valley, New Mexico",
+          "Erythema nodosum + arthralgias = 'desert rheumatism'",
+          "CSF eosinophilia is a classic clue"
+        ],
+        "p2": [
+          "Large spherules filled with endospores (larger than RBCs)",
+          "CSF eosinophils + lymphocytes + ↓glucose",
+          "Complement-fixing IgG titers correlate with dissemination"
+        ],
+        "p3": [
+          "Lifelong oral fluconazole for CNS meningitis",
+          "Amphotericin B in pregnancy (azoles teratogenic)",
+          "Monitor for hydrocephalus"
+        ]
+      }
+    },
+    {
+      "id": "NM07-05-Q6",
+      "lo": 5,
+      "loTitle": "LO 5: TB, Cryptococcus & Nocardia CNS",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Mucor_Rhinocerebral",
+        "DKA_90_Degree",
+        "Amphotericin_Debridement"
+      ],
+      "shortAnswer": "Mucor / Rhizopus; IV amphotericin B + surgical debridement",
+      "stem": "A 56-year-old man with poorly controlled diabetes presenting in DKA develops fever, facial pain, periorbital edema, cranial nerve III/VI palsies, and a black necrotic eschar on his hard palate. Biopsy of the eschar shows broad, ribbon-like, non-septate hyphae branching at 90° angles invading blood vessel walls. What is the diagnosis and emergent management?",
+      "clue": "DKA + black palatal/nasal eschar + broad 90° non-septate hyphae invading vessels.",
+      "choices": [
+        "Rhinocerebral mucormycosis (Mucor/Rhizopus); emergent surgical debridement + IV liposomal amphotericin B + DKA correction",
+        "Aspergillus sinusitis; outpatient oral voriconazole alone",
+        "Orbital cellulitis (S. aureus); oral cephalexin"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Rhinocerebral mucormycosis (Mucor/Rhizopus) occurs in DKA and neutropenia, presenting with black necrotic nasal/palatal eschar and cranial nerve deficits from angioinvasion of broad, non-septate (pauciseptate) hyphae branching at 90°; emergent surgical debridement + IV liposomal amphotericin B + correcting ketoacidosis are mandatory.<br>Distractor exclusion: Aspergillus has 45° septate hyphae and is treated with voriconazole (voriconazole has NO activity against Mucorales!).",
+      "secondOrderClue": "DKA + black eschar + 90° non-septate hyphae = Mucor -> Emergent debridement + IV liposomal Ampho B.",
+      "phase1Pearl": "Acidosis and hyperglycemia impair neutrophil chemotaxis and free up serum iron (ketone reductase), promoting Mucorales angioinvasion.",
+      "phase2Hallmark": "Broad, irregular, non-septate hyphae with 90° right-angle branching and vascular thrombosis/infarction.",
+      "phase3Secret": "Emergent surgical debridement + IV liposomal amphotericin B (step down to posaconazole/isavuconazole) + reverse DKA.",
+      "dossierBullets": {
+        "p1": [
+          "Voriconazole does NOT cover Mucor!",
+          "Mucor = 90° non-septate; Aspergillus = 45° septate",
+          "Spread via cribriform plate -> cavernous sinus thrombosis"
+        ],
+        "p2": [
+          "Broad non-septate hyphae branching at 90°",
+          "Angioinvasion with hemorrhagic necrosis",
+          "Metabolic acidosis + hyperglycemia"
+        ],
+        "p3": [
+          "Emergent surgical debridement",
+          "IV liposomal amphotericin B",
+          "Correct DKA/hyperglycemia immediately"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "BMP",
+          "name": "Glucose / Bicarbonate",
+          "value": "540 mg/dL / 9 mEq/L",
+          "ref": "70-100 / 22-28",
+          "status": "low"
+        },
+        {
+          "category": "ABG",
+          "name": "Arterial pH",
+          "value": "7.14",
+          "ref": "7.35-7.45",
+          "status": "low"
+        }
+      ]
+    },
+    {
+      "id": "NM07-06-Q1",
+      "lo": 6,
+      "loTitle": "LO 6: Toxoplasma, Naegleria & T. brucei",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Toxoplasma_AIDS",
+        "Ring_Enhancing_MRI",
+        "Sulfadiazine_Pyrimethamine"
+      ],
+      "shortAnswer": "Toxoplasma gondii; sulfadiazine + pyrimethamine + folinic acid",
+      "stem": "A 32-year-old man with HIV (CD4 42/mm3, non-adherent to ART) presents with 1 week of headache, low-grade fever, confusion, and a new focal motor seizure. Brain MRI with contrast shows three ring-enhancing lesions in the basal ganglia and corticomedullary junction with surrounding edema. What is the most likely diagnosis and first-line empiric therapy?",
+      "clue": "Multiple ring-enhancing basal ganglia lesions in AIDS (CD4 <100) vs solitary EBV CNS lymphoma.",
+      "choices": [
+        "Cerebral toxoplasmosis; oral sulfadiazine + pyrimethamine + leucovorin (folinic acid)",
+        "Primary CNS lymphoma (EBV); immediate whole-brain radiation without biopsy",
+        "Progressive multifocal leukoencephalopathy (JC virus); IV cidofovir"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Reactivation of latent Toxoplasma gondii in AIDS (CD4 <100) classically causes multiple ring-enhancing lesions (often in basal ganglia) with mass effect; first-line empiric therapy is sulfadiazine + pyrimethamine + leucovorin (folinic acid).<br>Distractor exclusion: EBV PCNSL is typically solitary (or fewer lesions) and is pursued if empiric Toxoplasma therapy fails after 1-2 weeks; PML causes non-enhancing white matter lesions without mass effect.",
+      "secondOrderClue": "AIDS CD4 <100 + multiple ring-enhancing lesions = Toxoplasma -> sulfadiazine + pyrimethamine + folinic acid.",
+      "phase1Pearl": "Loss of Th1 CD4+ IFN-γ control allows latent bradyzoite tissue cysts to reactivate into destructive tachyzoites.",
+      "phase2Hallmark": "Multiple ring-enhancing lesions on T1+contrast MRI with surrounding vasogenic edema; positive Toxoplasma IgG.",
+      "phase3Secret": "Sulfadiazine + pyrimethamine + leucovorin; if no clinical/radiographic improvement in 1-2 weeks, biopsy for PCNSL. Prophylaxis: TMP-SMX when CD4 <100.",
+      "dossierBullets": {
+        "p1": [
+          "Toxo = Multiple ring-enhancing lesions; PCNSL = Often solitary",
+          "PML (JC virus) = Non-enhancing, no mass effect",
+          "Prophylaxis with TMP-SMX when CD4 <100 (and <200 for PJP)"
+        ],
+        "p2": [
+          "Multiple ring-enhancing basal ganglia lesions",
+          "Mass effect and perilesional edema",
+          "Positive serum Toxoplasma IgG"
+        ],
+        "p3": [
+          "Sulfadiazine + pyrimethamine + folinic acid (leucovorin)",
+          "TMP-SMX prophylaxis if CD4 <100",
+          "Brain biopsy if refractory at 1-2 weeks"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Immunology",
+          "name": "CD4+ Count",
+          "value": "42 /mm3",
+          "ref": "500-1,500 /mm3",
+          "status": "low"
+        },
+        {
+          "category": "Serology",
+          "name": "Toxoplasma IgG",
+          "value": "POSITIVE",
+          "ref": "Negative",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-06-Q2",
+      "lo": 6,
+      "loTitle": "LO 6: Toxoplasma, Naegleria & T. brucei",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Naegleria_Fowleri",
+        "Warm_Freshwater",
+        "Cribriform_Plate"
+      ],
+      "shortAnswer": "Naegleria fowleri; amphotericin B (+ miltefosine)",
+      "stem": "A healthy 14-year-old boy develops fulminant headache, fever, stiff neck, anosmia, seizures, and rapid coma 4 days after diving into a warm freshwater lake in Texas. CSF shows 3,200 PMNs, RBCs, glucose 12 mg/dL, protein 310 mg/dL, and negative Gram stain. Wet mount of warm CSF reveals motile trophozoites. What is the pathogen and portal of entry?",
+      "clue": "Warm freshwater lake + olfactory/cribriform entry + rapidly fatal hemorrhagic meningoencephalitis with motile CSF amebas.",
+      "choices": [
+        "Naegleria fowleri entering via the olfactory nerve through the cribriform plate",
+        "Acanthamoeba entering via contact lens corneal abrasion",
+        "Cryptococcus neoformans entering via pulmonary inhalation"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Naegleria fowleri causes primary amebic meningoencephalitis (PAM) after swimming/diving in warm freshwater; trophozoites penetrate the nasal mucosa and ascend along olfactory nerves through the cribriform plate, causing rapidly fatal hemorrhagic meningoencephalitis (treat with amphotericin B + miltefosine/azithromycin/rifampin).<br>Distractor exclusion: Acanthamoeba causes granulomatous amebic encephalitis in immunocompromised hosts and keratitis in contact lens wearers; Cryptococcus is an encapsulated yeast.",
+      "secondOrderClue": "Warm freshwater swimming + rapid fatal meningitis + CSF amebas = Naegleria fowleri (cribriform plate).",
+      "phase1Pearl": "Flagellated/ameboid trophozoites destroy olfactory bulbs and frontal/temporal cortex via cytolytic enzymes and phagocytosis.",
+      "phase2Hallmark": "Purulent/hemorrhagic CSF mimicking bacterial meningitis (↑PMNs, ↓glucose) with negative Gram stain; motile amebas on wet mount.",
+      "phase3Secret": "Aggressive IV + intrathecal amphotericin B + miltefosine + rifampin + azithromycin (mortality >95%).",
+      "dossierBullets": {
+        "p1": [
+          "Enters CNS via olfactory nerve through cribriform plate",
+          "Warm freshwater lakes/rivers or neti pots with unboiled tap water",
+          "Mimics bacterial meningitis on CSF (PMNs + ↓glucose) but Gram stain negative"
+        ],
+        "p2": [
+          "Motile amebic trophozoites in fresh warm CSF",
+          "Hemorrhagic necrosis of olfactory bulbs/frontal lobes",
+          "PMNs + RBCs + ↓glucose in CSF"
+        ],
+        "p3": [
+          "IV/intrathecal amphotericin B + miltefosine",
+          "Avoid nose-diving in warm stagnant freshwater",
+          "Use sterile/boiled water for nasal irrigation"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "WBC Count",
+          "value": "3,200 /mm3 (90% PMN)",
+          "ref": "0-5 /mm3",
+          "status": "high"
+        },
+        {
+          "category": "CSF",
+          "name": "Glucose",
+          "value": "12 mg/dL",
+          "ref": "45-80 mg/dL",
+          "status": "low"
+        },
+        {
+          "category": "CSF",
+          "name": "Wet Mount",
+          "value": "Motile Amebas",
+          "ref": "None",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-06-Q3",
+      "lo": 6,
+      "loTitle": "LO 6: Toxoplasma, Naegleria & T. brucei",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Trypanosoma_Brucei",
+        "VSG_Antigenic_Variation",
+        "Melarsoprol"
+      ],
+      "shortAnswer": "Variant Surface Glycoprotein (VSG) antigenic variation",
+      "stem": "A traveler returning from sub-Saharan Africa after a painful tsetse fly bite develops posterior cervical lymphadenopathy (Winterbottom sign), undulating fevers, and progressive daytime somnolence. Which parasite mechanism explains the recurring waves of fever and parasitemia?",
+      "clue": "The bloodstream protozoan sequentially switches a dense surface coat encoded by >1,000 silent genes.",
+      "choices": [
+        "Programmed genetic switching of Variant Surface Glycoprotein (VSG) coats (antigenic variation)",
+        "Intracellular replication inside red blood cells lacking MHC Class I",
+        "Encystment within skeletal muscle myocytes as nurse cells"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Trypanosoma brucei (African sleeping sickness, transmitted by painful tsetse fly bite) undergoes programmed antigenic variation by switching its Variant Surface Glycoprotein (VSG) coat, evading host IgM antibodies and causing recurring fever spikes.<br>Distractor exclusion: Intra-erythrocytic MHC-I evasion describes Plasmodium/Babesia; nurse cells describe Trichinella spiralis.",
+      "secondOrderClue": "T. brucei recurring fevers = VSG antigenic variation; Tsetse fly; Suramin (blood) / Melarsoprol (CNS).",
+      "phase1Pearl": "Each time host IgM clears the dominant VSG clone, a new subpopulation expressing a switched VSG gene expands.",
+      "phase2Hallmark": "Flagellated trypomastigotes with undulating membrane on peripheral blood smear or CSF; Mott cells (morular plasma cells) in CSF.",
+      "phase3Secret": "Suramin for hemolymphatic (blood-borne) disease; melarsoprol (or eflornithine/fexinidazole) for CNS penetration ('I sure am mellow when I'm sleeping').",
+      "dossierBullets": {
+        "p1": [
+          "Painful tsetse fly bite (Glossina) -> chancre + Winterbottom posterior cervical LAD",
+          "T. brucei gambiense (West, chronic) vs T. brucei rhodesiense (East, acute)",
+          "Contrast with T. cruzi (painless kissing bug feces -> Chagas)"
+        ],
+        "p2": [
+          "Trypomastigotes in blood smear or CSF",
+          "Mott cells in CSF",
+          "Elevated serum/CSF IgM"
+        ],
+        "p3": [
+          "Suramin (blood-borne) / Melarsoprol (CNS)",
+          "Melarsoprol causes reactive encephalopathy in ~5-10%",
+          "Vector control and bed nets"
+        ]
+      }
+    },
+    {
+      "id": "NM07-06-Q4",
+      "lo": 6,
+      "loTitle": "LO 6: Toxoplasma, Naegleria & T. brucei",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Toxoplasma_vs_PCNSL",
+        "FDG_PET_Thallium",
+        "AIDS_CNS"
+      ],
+      "shortAnswer": "FDG-PET / Thallium SPECT (hypermetabolic in PCNSL)",
+      "stem": "An AIDS patient (CD4 30/mm3) with a solitary 3.5 cm ring-enhancing periventricular lesion fails to improve after 14 days of sulfadiazine + pyrimethamine. Before proceeding to stereotactic brain biopsy, which functional imaging pattern favors EBV-driven primary CNS lymphoma over toxoplasmosis?",
+      "clue": "Malignant B-cell lymphoma is metabolically hyperactive compared with a necrotic protozoal abscess.",
+      "choices": [
+        "Hypermetabolic uptake on FDG-PET (or increased thallium-201 SPECT uptake) and positive CSF EBV PCR",
+        "Hypometabolic uptake on FDG-PET and negative CSF EBV PCR",
+        "Non-enhancing T2-hyperintense white matter tracts without mass effect"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Primary CNS lymphoma (EBV-driven B-cell lymphoma in AIDS) shows HYPERMETABOLIC uptake on FDG-PET / Thallium-201 SPECT and positive CSF EBV PCR (often solitary/periventricular), whereas Toxoplasma abscesses are hypometabolic.<br>Distractor exclusion: Hypometabolic lesions favor Toxoplasma; non-enhancing white matter lesions without mass effect describe JC virus PML.",
+      "secondOrderClue": "AIDS CNS mass failing Toxo Tx -> FDG-PET hypermetabolic + CSF EBV PCR+ = Primary CNS Lymphoma.",
+      "phase1Pearl": "EBV LMP-1 transforms B cells when CD8+ cytotoxic T-cell surveillance collapses at CD4 <50-100/mm3.",
+      "phase2Hallmark": "Periventricular/corpus callosum ring-enhancing lesion; perivascular sheets of atypical CD20+ B lymphoblasts on biopsy.",
+      "phase3Secret": "High-dose methotrexate-based chemotherapy + ART (avoiding premature steroids before biopsy if possible, as steroids lyse lymphoma cells and yield false-negative biopsy).",
+      "dossierBullets": {
+        "p1": [
+          "Empiric Toxoplasma Tx first for ring-enhancing lesions in AIDS",
+          "Avoid steroids prior to lymphoma biopsy unless herniating",
+          "JC virus PML = non-enhancing, no mass effect"
+        ],
+        "p2": [
+          "Hypermetabolic FDG-PET / Thallium-201 SPECT",
+          "CSF EBV DNA PCR positive",
+          "CD20+ B-cell infiltrate on biopsy"
+        ],
+        "p3": [
+          "Stereotactic biopsy if refractory to 1-2w Toxo therapy",
+          "Initiate ART + high-dose methotrexate",
+          "TMP-SMX ppx if CD4 <100"
+        ]
+      }
+    },
+    {
+      "id": "NM07-06-Q5",
+      "lo": 6,
+      "loTitle": "LO 6: Toxoplasma, Naegleria & T. brucei",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Toxoplasma_Prophylaxis",
+        "Pyrimethamine_Folinic",
+        "TMP_SMX_Threshold"
+      ],
+      "shortAnswer": "TMP-SMX prophylaxis at CD4 <100 (or <200 for PJP)",
+      "stem": "A 29-year-old man newly diagnosed with HIV has a CD4 count of 85/mm3 and a positive serum Toxoplasma IgG antibody, though he is completely asymptomatic. Which prophylactic medication is indicated?",
+      "clue": "One daily oral sulfa/DHFR-inhibitor combination prevents both Pneumocystis pneumonia and Toxoplasma reactivation.",
+      "choices": [
+        "Oral TMP-SMX (trimethoprim-sulfamethoxazole) daily",
+        "Oral azithromycin weekly",
+        "Oral fluconazole daily"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: HIV patients with positive Toxoplasma IgG require primary prophylaxis with oral TMP-SMX when CD4+ count drops <100 cells/mm3 (which also covers PJP at CD4 <200).<br>Distractor exclusion: Azithromycin prophylaxis is for MAC (historically CD4 <50 if not on ART); fluconazole is not active against Toxoplasma.",
+      "secondOrderClue": "CD4 <100 + Toxo IgG+ -> TMP-SMX prophylaxis (alternative: dapsone + pyrimethamine + leucovorin).",
+      "phase1Pearl": "Sulfamethoxazole (dihydropteroate synthase) + trimethoprim (DHFR) synergistically block protozoal folate synthesis.",
+      "phase2Hallmark": "Check G6PD before dapsone; monitor CBC/renal function on TMP-SMX.",
+      "phase3Secret": "Start TMP-SMX prophylaxis and initiate ART promptly (may discontinue prophylaxis once CD4 >200 for >3 months on ART).",
+      "dossierBullets": {
+        "p1": [
+          "CD4 <200: TMP-SMX for PJP",
+          "CD4 <100 + Toxo IgG+: TMP-SMX for Toxoplasma",
+          "CD4 <50 (not on ART): Azithromycin for MAC"
+        ],
+        "p2": [
+          "CD4 <100/mm3",
+          "Positive Toxoplasma IgG",
+          "Normal baseline brain exam"
+        ],
+        "p3": [
+          "TMP-SMX DS 1 tab PO daily",
+          "Initiate ART",
+          "Counsel to avoid undercooked meat and cat litter"
+        ]
+      }
+    },
+    {
+      "id": "NM07-06-Q6",
+      "lo": 6,
+      "loTitle": "LO 6: Toxoplasma, Naegleria & T. brucei",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Pyrimethamine_Leucovorin",
+        "Megaloblastic_Anemia",
+        "Folinic_Acid"
+      ],
+      "shortAnswer": "Leucovorin (folinic acid) prevents host marrow suppression",
+      "stem": "When treating cerebral toxoplasmosis with sulfadiazine plus pyrimethamine, why is oral leucovorin (folinic acid) co-administered throughout therapy?",
+      "clue": "Pyrimethamine inhibits dihydrofolate reductase (DHFR) in both the parasite and human bone marrow.",
+      "choices": [
+        "Leucovorin bypasses pyrimethamine's inhibition of host DHFR to prevent megaloblastic anemia and pancytopenia",
+        "Leucovorin directly lyses Toxoplasma bradyzoites inside retinal cysts",
+        "Leucovorin alkalinizes urine to prevent sulfadiazine crystalluria"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Pyrimethamine potently inhibits dihydrofolate reductase (DHFR), risking host bone marrow suppression (megaloblastic anemia, leukopenia, thrombocytopenia); leucovorin (folinic acid, N5-formyl-THF) bypasses DHFR in human cells (while Toxoplasma cannot transport exogenous folinic acid), rescuing host marrow.<br>Distractor exclusion: Leucovorin has no direct antiparasitic lytic activity and does not alkalinize urine.",
+      "secondOrderClue": "Pyrimethamine (DHFR inhibitor) + Leucovorin (folinic acid) -> rescues host bone marrow without rescuing Toxoplasma.",
+      "phase1Pearl": "Reduced folate is essential for thymidylate (dTMP) and purine DNA synthesis in rapidly dividing marrow progenitors.",
+      "phase2Hallmark": "Without leucovorin: macrocytic/megaloblastic anemia with hypersegmented neutrophils and pancytopenia.",
+      "phase3Secret": "Always co-prescribe leucovorin with pyrimethamine and monitor CBC twice weekly.",
+      "dossierBullets": {
+        "p1": [
+          "Sulfadiazine inhibits dihydropteroate synthase; pyrimethamine inhibits DHFR",
+          "Hydrate well to prevent sulfadiazine nephrolithiasis/crystalluria",
+          "Same rescue principle as methotrexate + leucovorin"
+        ],
+        "p2": [
+          "Prevents macrocytic anemia and thrombocytopenia",
+          "Normal MCV and retic count preserved",
+          "Monitor CBC and Cr"
+        ],
+        "p3": [
+          "Co-administer leucovorin daily",
+          "Maintain hydration for sulfadiazine",
+          "Treat for at least 6 weeks + clinical/MRI resolution"
+        ]
+      }
+    },
+    {
+      "id": "NM07-07-Q1",
+      "lo": 7,
+      "loTitle": "LO 7: Neurocysticercosis & Brain Abscess",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Neurocysticercosis",
+        "Taenia_Solium_Eggs",
+        "Albendazole_Steroids"
+      ],
+      "shortAnswer": "Neurocysticercosis (T. solium eggs); albendazole + steroids",
+      "stem": "A 26-year-old man from rural Mexico with no prior medical history presents after a new-onset generalized tonic-clonic seizure. Non-contrast head CT reveals multiple 1 cm parenchymal cysts—some with punctate calcifications and an eccentric scolex ('Swiss cheese' appearance). How did he acquire this infection, and what is first-line medical management?",
+      "clue": "Distinguish eating larval cysts in pork (intestinal tapeworm) from ingesting eggs in fecally contaminated food/water.",
+      "choices": [
+        "Ingestion of Taenia solium eggs; treat with albendazole (+ praziquantel) AND corticosteroids + anti-epileptic drug",
+        "Ingestion of Taenia saginata cysts in beef; treat with ivermectin alone",
+        "Ingestion of Taenia solium cysts in pork; treat with metronidazole alone"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Neurocysticercosis occurs when humans ingest Taenia solium EGGS (fecal-oral contamination from a human tapeworm carrier); MRI/CT shows 'Swiss cheese' cysts with eccentric scolex or calcifications, and viable cysts are treated with albendazole (+ praziquantel) PLUS corticosteroids (to blunt inflammatory edema from dying cysts) and AEDs.<br>Distractor exclusion: Ingesting T. solium cysts in undercooked pork causes intestinal taeniasis (not CNS cysts); T. saginata does not cause human cysticercosis.",
+      "secondOrderClue": "New adult seizure + 'Swiss cheese' brain cysts = Neurocysticercosis (T. solium EGGS) -> Albendazole + Steroids + AED.",
+      "phase1Pearl": "Ingested eggs hatch into oncospheres that penetrate the intestinal mucosa, enter blood, and encyst in brain, eyes, and muscle.",
+      "phase2Hallmark": "'Swiss cheese' brain on CT/MRI; cystic lesions with eccentric dot (scolex) or calcified nodules ('starry night').",
+      "phase3Secret": "Start corticosteroids BEFORE or WITH albendazole (+ praziquantel if >2 cysts) and levetiracetam/phenytoin; rule out ocular cysts first.",
+      "dossierBullets": {
+        "p1": [
+          "Eggs -> Neurocysticercosis; Cysts in undercooked pork -> GI Taeniasis",
+          "T. solium scolex has hooks (T. saginata lacks hooks and does not cause cysticercosis)",
+          "Calcified-only lesions need AEDs only (no antiparasitics)"
+        ],
+        "p2": [
+          "'Swiss cheese' parenchymal cysts on MRI/CT",
+          "Eccentric scolex inside cyst",
+          "Peripheral eosinophilia may be absent"
+        ],
+        "p3": [
+          "Corticosteroids + albendazole (+ praziquantel)",
+          "Anti-epileptic drug (levetiracetam)",
+          "Fundoscopic exam to rule out ocular cysticercosis before albendazole"
+        ]
+      }
+    },
+    {
+      "id": "NM07-07-Q2",
+      "lo": 7,
+      "loTitle": "LO 7: Neurocysticercosis & Brain Abscess",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Brain_Abscess",
+        "Ring_Enhancing_DWI",
+        "Contiguous_Spread"
+      ],
+      "shortAnswer": "Bacterial brain abscess; vanc + ceftriaxone + metronidazole",
+      "stem": "A 39-year-old man with chronic maxillary sinusitis and poor dentition presents with 10 days of worsening frontal headache, fever (38.3°C), and new right arm weakness. MRI shows a solitary 3 cm left frontal ring-enhancing lesion with bright central restricted diffusion on DWI. What is the diagnosis and empiric management?",
+      "clue": "Sinus/dental source + ring-enhancing lesion with central DWI restriction (pus) = bacterial brain abscess.",
+      "choices": [
+        "Bacterial brain abscess; IV vancomycin + ceftriaxone + metronidazole + neurosurgical aspiration",
+        "Glioblastoma; immediate lumbar puncture before imaging",
+        "Toxoplasmosis; oral pyrimethamine + sulfadiazine"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Contiguous spread from sinusitis, otitis/mastoiditis, or dental infections commonly causes a polymicrobial bacterial brain abscess (viridans streptococci, oral anaerobes, S. aureus), showing a ring-enhancing lesion with central DWI restriction; treat with IV vancomycin + ceftriaxone (or cefepime) + metronidazole + neurosurgical aspiration.<br>Distractor exclusion: Glioblastoma typically lacks uniform central DWI pus restriction; LP is contraindicated with a large mass lesion (herniation risk).",
+      "secondOrderClue": "Sinus/dental source + ring-enhancing DWI-bright lesion = Brain abscess -> Vanc + Ceftriaxone + Metronidazole + aspiration.",
+      "phase1Pearl": "Direct venous/osteomyelitic extension (frontal/ethmoid sinus -> frontal lobe; otitis/mastoiditis -> temporal lobe/cerebellum).",
+      "phase2Hallmark": "Smooth thin-walled ring enhancement with central hyperintensity on diffusion-weighted imaging (DWI) and surrounding edema.",
+      "phase3Secret": "Empiric IV vancomycin + ceftriaxone + metronidazole + stereotactic aspiration/drainage (avoid LP!).",
+      "dossierBullets": {
+        "p1": [
+          "Otitis/mastoiditis -> temporal lobe or cerebellar abscess",
+          "Sinusitis/dental -> frontal lobe abscess",
+          "Cyanotic CHD (R-to-L shunt) bypasses lung filter -> hematogenous brain abscess"
+        ],
+        "p2": [
+          "Central restricted diffusion on DWI (viscous pus)",
+          "Smooth uniform enhancing capsule",
+          "Avoid LP due to herniation risk"
+        ],
+        "p3": [
+          "IV vancomycin + ceftriaxone + metronidazole",
+          "Neurosurgical aspiration for culture & decompression",
+          "Dexamethasone only if significant mass effect/edema"
+        ]
+      }
+    },
+    {
+      "id": "NM07-07-Q3",
+      "lo": 7,
+      "loTitle": "LO 7: Neurocysticercosis & Brain Abscess",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Taenia_Solium_Lifecycle",
+        "Eggs_vs_Cysts",
+        "Cysticercosis_Path"
+      ],
+      "shortAnswer": "Human acts as dead-end intermediate host (ingests eggs)",
+      "stem": "Why can a strict vegetarian who has never eaten pork still develop neurocysticercosis?",
+      "clue": "Focus on the infectious stage of Taenia solium that causes tissue cysts versus the stage that causes intestinal tapeworm.",
+      "choices": [
+        "Neurocysticercosis is acquired by ingesting T. solium eggs from food or water contaminated by a human tapeworm carrier's feces",
+        "T. solium eggs survive on beef muscle and transform into cysts after cooking",
+        "Adult T. solium worms migrate directly from the skin into the bloodstream"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Humans develop neurocysticercosis by ingesting Taenia solium EGGS shed in the feces of a human tapeworm carrier (fecal-oral route, contaminated produce/water), acting as an accidental intermediate host; eating undercooked pork containing larval cysts causes intestinal taeniasis (tapeworm) instead.<br>Distractor exclusion: Beef carries T. saginata (no cysticercosis); T. solium does not penetrate skin.",
+      "secondOrderClue": "Vegetarian with neurocysticercosis = fecal-oral ingestion of T. solium EGGS (not pork cysts).",
+      "phase1Pearl": "Gastric acid dissolves the egg shell, releasing oncospheres that penetrate intestinal venules and encyst in CNS, eyes, and muscle.",
+      "phase2Hallmark": "Calcified 'rice-grain' cysts may also appear on thigh/muscle X-rays.",
+      "phase3Secret": "Albendazole + steroids for viable parenchymal cysts; screen household contacts for intestinal taeniasis.",
+      "dossierBullets": {
+        "p1": [
+          "Pork cysts -> adult gut tapeworm (taeniasis)",
+          "Fecal eggs -> tissue cysts (neurocysticercosis)",
+          "Stool O&P shows proglottids/eggs in taeniasis, NOT usually in pure cysticercosis"
+        ],
+        "p2": [
+          "Cysticercal wall + scolex with hooklets on biopsy",
+          "Swiss-cheese MRI lesions",
+          "Calcified muscle cysts on soft-tissue XR"
+        ],
+        "p3": [
+          "Albendazole + corticosteroids + AEDs",
+          "Screen household for tapeworm carrier (treat with single-dose praziquantel)",
+          "Hand hygiene and clean water"
+        ]
+      }
+    },
+    {
+      "id": "NM07-07-Q4",
+      "lo": 7,
+      "loTitle": "LO 7: Neurocysticercosis & Brain Abscess",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Spinal_Epidural_Abscess",
+        "Staph_Aureus",
+        "Back_Pain_Triad"
+      ],
+      "shortAnswer": "S. aureus; hematogenous seeding -> cord compression",
+      "stem": "A 45-year-old man who injects heroin presents with 4 days of severe midline thoracic back pain, fever (38.9°C), and new bilateral lower extremity weakness with urinary retention. MRI shows a posterior epidural fluid collection compressing the spinal cord at T6-T8. What is the #1 causative organism and primary mechanism of neurologic deficit?",
+      "clue": "Classic triad of fever + focal spinal pain + progressive neurologic deficit in IVDU.",
+      "choices": [
+        "Staphylococcus aureus; hematogenous seeding causes mechanical cord compression and epidural venous ischemia",
+        "Streptococcus pneumoniae; retrograde axonal transport along dorsal roots",
+        "Candida albicans; direct CSF seeding from arachnoid villi"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Spinal epidural abscess (classic triad: fever, focal back pain, neurologic deficit; top risk factor IVDU/bacteremia) is most commonly caused by Staphylococcus aureus, producing paralysis via mechanical compression and septic thrombophlebitis/ischemia of epidural veins.<br>Distractor exclusion: S. pneumoniae and Candida are rare causes and do not spread via retrograde axonal transport.",
+      "secondOrderClue": "Fever + midline back pain + neuro deficit (IVDU) = Spinal epidural abscess (S. aureus) -> emergent MRI + decompression + Vanc + Cefepime.",
+      "phase1Pearl": "Hematogenous seeding of epidural space or contiguous spread from vertebral osteomyelitis/discitis.",
+      "phase2Hallmark": "Contrast-enhanced spine MRI shows a rim-enhancing epidural collection compressing the thecal sac.",
+      "phase3Secret": "Emergent neurosurgical decompression (laminectomy) + IV vancomycin + ceftriaxone/cefepime (avoid LP at site of abscess!).",
+      "dossierBullets": {
+        "p1": [
+          "Classic triad: fever + focal spine pain + neurologic deficit",
+          "#1 bug = S. aureus (cover MRSA)",
+          "Avoid LP through an infected lumbar epidural space"
+        ],
+        "p2": [
+          "Rim-enhancing epidural collection on spine MRI",
+          "Elevated ESR/CRP and leukocytosis",
+          "Blood cultures often positive for S. aureus"
+        ],
+        "p3": [
+          "Emergent surgical decompression",
+          "IV vancomycin + ceftriaxone/cefepime",
+          "6 weeks targeted IV antibiotics"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "Inflammatory",
+          "name": "ESR",
+          "value": "112 mm/hr",
+          "ref": "<20 mm/hr",
+          "status": "high"
+        },
+        {
+          "category": "Microbiology",
+          "name": "Blood Cultures",
+          "value": "Gram+ Cocci in Clusters",
+          "ref": "No growth",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-07-Q5",
+      "lo": 7,
+      "loTitle": "LO 7: Neurocysticercosis & Brain Abscess",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Neurocysticercosis_Steroids",
+        "Inflammatory_Edema",
+        "Ocular_Exclusion"
+      ],
+      "shortAnswer": "Blunt inflammatory edema from dying cysts",
+      "stem": "Why must corticosteroids be started before or concurrently with albendazole in patients with multiple viable neurocysticercosis parenchymal cysts?",
+      "clue": "Live cysts actively evade host immunity; killing them suddenly exposes parasite antigens.",
+      "choices": [
+        "Corticosteroids blunt the acute perilesional inflammatory edema and seizure/herniation risk triggered by dying cysts",
+        "Corticosteroids directly kill adult Taenia solium tapeworms in the small intestine",
+        "Corticosteroids convert calcified cysts back into viable cysts"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Viable Taenia solium cysts suppress local host inflammation; antiparasitic therapy (albendazole/praziquantel) causes cyst degeneration and massive antigen release, triggering severe perilesional edema, seizures, and ↑ICP—which corticosteroids prevent.<br>Distractor exclusion: Steroids do not kill intestinal tapeworms or reverse calcification.",
+      "secondOrderClue": "Albendazole in neurocysticercosis -> ALWAYS give corticosteroids to blunt edema from dying cysts.",
+      "phase1Pearl": "Sudden cyst death exposes parasite antigens to host microglia/macrophages, causing acute cerebral edema.",
+      "phase2Hallmark": "Ring-enhancing degenerating cysts with surrounding T2/FLAIR vasogenic edema on brain MRI.",
+      "phase3Secret": "Give dexamethasone/prednisone before/with albendazole + AEDs; avoid antiparasitics in ocular cysticercosis or massive encephalitis ('cysticercal encephalitis') until edema is controlled.",
+      "dossierBullets": {
+        "p1": [
+          "Do NOT give antiparasitics for dead calcified-only cysts",
+          "Always screen eyes (fundoscopy) before albendazole -> retinal detachment risk",
+          "Praziquantel + albendazole if >2 viable cysts"
+        ],
+        "p2": [
+          "Perilesional T2/FLAIR edema around dying cysts",
+          "Visible scolex inside cyst",
+          "Normal CSF or mild eosinophilia"
+        ],
+        "p3": [
+          "Start corticosteroids + AEDs",
+          "Add albendazole (+/- praziquantel) for viable cysts",
+          "Surgery for intraventricular cysts causing hydrocephalus"
+        ]
+      }
+    },
+    {
+      "id": "NM07-07-Q6",
+      "lo": 7,
+      "loTitle": "LO 7: Neurocysticercosis & Brain Abscess",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "Brain_Abscess_Source",
+        "Otogenic_Temporal",
+        "Cyanotic_CHD"
+      ],
+      "shortAnswer": "Temporal lobe or cerebellum (otitis/mastoiditis)",
+      "stem": "A 24-year-old man with chronic untreated right-sided otitis media and mastoiditis develops fever, headache, and a left superior quadrantanopia ('pie in the sky') with receptive aphasia. Where is his brain abscess most likely located, and what organisms must be covered?",
+      "clue": "Contiguous spread from the middle ear/mastoid crosses the tegmen tympani or petrous bone into adjacent brain lobes.",
+      "choices": [
+        "Right temporal lobe (or cerebellum); cover streptococci, oral anaerobes, and S. aureus",
+        "Left frontal lobe; cover Neisseria meningitidis alone",
+        "Occipital pole; cover Cryptococcus neoformans"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Otogenic/mastoiditis brain abscesses spread contiguously into the ipsilateral temporal lobe (affecting Meyer loop -> contralateral superior quadrantanopia) or cerebellum; empiric coverage requires vancomycin + ceftriaxone + metronidazole for streptococci, anaerobes (Bacteroides/Prevotella/Fusobacterium), and S. aureus.<br>Distractor exclusion: Frontal lobe abscesses come from frontal/ethmoid sinusitis or dental infections; occipital lobe is not adjacent to the mastoid.",
+      "secondOrderClue": "Otitis/mastoiditis -> Temporal lobe or Cerebellar abscess; Sinusitis/dental -> Frontal lobe abscess.",
+      "phase1Pearl": "Retrograde thrombophlebitis of emissary veins or direct bone erosion through the tegmen tympani.",
+      "phase2Hallmark": "Ring-enhancing temporal lobe lesion with bright central DWI signal and surrounding edema.",
+      "phase3Secret": "IV vancomycin + ceftriaxone + metronidazole + neurosurgical aspiration + ENT mastoidectomy/source control.",
+      "dossierBullets": {
+        "p1": [
+          "Sinusitis/dental -> Frontal lobe",
+          "Otitis/mastoiditis -> Temporal lobe or Cerebellum",
+          "Cyanotic CHD (R-to-L shunt) -> multiple hematogenous abscesses"
+        ],
+        "p2": [
+          "Ring-enhancing lesion with restricted DWI",
+          "Adjacent mastoid air-cell opacification on CT/MRI",
+          "Polymicrobial anaerobic + streptococcal flora"
+        ],
+        "p3": [
+          "IV vanc + ceftriaxone + metronidazole",
+          "Neurosurgical aspiration",
+          "ENT mastoid source control"
+        ]
+      }
+    },
+    {
+      "id": "NM07-08-Q1",
+      "lo": 8,
+      "loTitle": "LO 8: CSF Protocol, LP & Cranial OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "LP_Contraindication",
+        "Head_CT_Before_LP",
+        "Abx_Before_CT"
+      ],
+      "shortAnswer": "Start IV antibiotics FIRST, then Head CT before LP",
+      "stem": "A 62-year-old man with fever (39.3°C), headache, and nuchal rigidity arrives in the ED with a BP of 192/106 mmHg, HR 48/min, irregular respirations, papilledema, and left hemiparesis. What is the exact sequence of immediate management?",
+      "clue": "Cushing triad + papilledema + focal deficit = dangerously elevated ICP; never delay antibiotics, and never do LP before CT.",
+      "choices": [
+        "Obtain blood cultures, administer empiric IV antibiotics (+ dexamethasone) IMMEDIATELY, then obtain non-contrast Head CT before considering LP",
+        "Perform an immediate lumbar puncture first to guide antibiotic selection",
+        "Send for Head CT first and hold all antibiotics until CSF culture results return"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Papilledema, focal neurologic deficits, and Cushing triad (hypertension, bradycardia, irregular respirations) are absolute contraindications to performing an LP before a Head CT (risk of fatal cerebral herniation); draw blood cultures and give empiric IV antibiotics + dexamethasone IMMEDIATELY before sending for Head CT.<br>Distractor exclusion: Performing LP first risks fatal herniation; delaying antibiotics for CT worsens mortality.",
+      "secondOrderClue": "Cushing triad / papilledema / focal deficit -> Blood cultures + IV Abx FIRST -> Head CT -> then LP (if safe).",
+      "phase1Pearl": "Removing lumbar CSF below an intracranial mass creates a pressure gradient driving uncal or cerebellar tonsillar herniation.",
+      "phase2Hallmark": "Cushing triad (↑BP, ↓HR, irregular breathing), papilledema, and cistern obliteration/midline shift on CT.",
+      "phase3Secret": "Blood cultures -> immediate IV vancomycin + ceftriaxone + ampicillin (>50y) + dexamethasone -> Head CT.",
+      "dossierBullets": {
+        "p1": [
+          "Indications for CT before LP: immunocompromised, CNS disease hx, new seizure, papilledema, altered mentation, focal deficit",
+          "NEVER delay antibiotics for Head CT",
+          "Blood cultures are positive in ~50-80% of bacterial meningitis"
+        ],
+        "p2": [
+          "Cushing triad: ↑BP, ↓HR, irregular respirations",
+          "Papilledema on fundoscopy",
+          "Midline shift / effaced basal cisterns on CT"
+        ],
+        "p3": [
+          "Draw blood cultures + start IV antibiotics immediately",
+          "Head CT before LP",
+          "Elevate head of bed 30° and manage ICP"
+        ]
+      }
+    },
+    {
+      "id": "NM07-08-Q2",
+      "lo": 8,
+      "loTitle": "LO 8: CSF Protocol, LP & Cranial OMT",
+      "angle": "Presentation -> Diagnosis",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "CSF_Interpretation",
+        "Viral_vs_Bacterial_TB",
+        "Aseptic_Meningitis"
+      ],
+      "shortAnswer": "Viral/aseptic meningitis (Enterovirus/HSV-2)",
+      "stem": "A 24-year-old woman presents with fever, headache, photophobia, and neck stiffness. Head CT is normal. Lumbar puncture reveals an opening pressure of 190 mmH2O, 165 WBC/mm3 (90% lymphocytes), glucose 62 mg/dL (serum 96 mg/dL), protein 68 mg/dL, and negative Gram stain. Which category of meningitis does this CSF profile represent?",
+      "clue": "Use the 3-column CSF table: PMNs vs Lymphocytes, and Normal vs Low glucose.",
+      "choices": [
+        "Viral (aseptic) meningitis",
+        "Acute bacterial meningitis",
+        "Tuberculous or fungal meningitis"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Viral (aseptic) meningitis characteristically shows normal-to-mildly elevated opening pressure, lymphocytic predominance, NORMAL CSF glucose (unlike bacteria/fungi/TB which consume glucose), mildly elevated protein, and a negative Gram stain.<br>Distractor exclusion: Acute bacterial meningitis shows PMN predominance and low glucose; TB and fungal meningitis show lymphocytic predominance with LOW glucose.",
+      "secondOrderClue": "CSF: PMNs + ↓glucose = Bacterial; Lymphs + NORMAL glucose = Viral; Lymphs + ↓glucose = Fungal/TB.",
+      "phase1Pearl": "Viruses do not metabolize CSF glucose, whereas bacteria, mycobacteria, and fungi consume glucose and impair GLUT1 transport.",
+      "phase2Hallmark": "Clear CSF, lymphocytic pleocytosis, normal glucose (>45 mg/dL or >50% serum), negative Gram stain.",
+      "phase3Secret": "Supportive care for enteroviral meningitis; IV acyclovir if HSV encephalitis (altered mentation/temporal lobe) is suspected.",
+      "dossierBullets": {
+        "p1": [
+          "Sample 1 = Serology/PCR; Sample 2 = Glucose/Protein; Sample 3 = Bacteriology (most precious)",
+          "Enteroviruses are #1 cause of viral meningitis",
+          "HSV-2 causes recurrent benign lymphocytic (Mollaret) meningitis"
+        ],
+        "p2": [
+          "Lymphocytic predominance",
+          "NORMAL CSF glucose",
+          "Negative Gram stain"
+        ],
+        "p3": [
+          "Supportive hydration and analgesia",
+          "Send CSF enterovirus/HSV PCR",
+          "Stop empiric antibiotics once bacterial cultures/PCR are negative"
+        ]
+      },
+      "hasLabs": true,
+      "labs": [
+        {
+          "category": "CSF",
+          "name": "WBC Count",
+          "value": "165 /mm3 (90% Lymphs)",
+          "ref": "0-5 /mm3",
+          "status": "high"
+        },
+        {
+          "category": "CSF",
+          "name": "Glucose",
+          "value": "62 mg/dL",
+          "ref": "45-80 mg/dL",
+          "status": "normal"
+        },
+        {
+          "category": "CSF",
+          "name": "Protein",
+          "value": "68 mg/dL",
+          "ref": "15-45 mg/dL",
+          "status": "high"
+        }
+      ]
+    },
+    {
+      "id": "NM07-08-Q3",
+      "lo": 8,
+      "loTitle": "LO 8: CSF Protocol, LP & Cranial OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "LP_Anatomy",
+        "Arachnoid_Mater",
+        "L4_L5_Level"
+      ],
+      "shortAnswer": "Arachnoid mater (last layer before lumbar cistern)",
+      "stem": "During a diagnostic lumbar puncture at the L4-L5 interspace (supracristal Tuffier line) to evaluate suspected meningitis, the spinal needle advances through the skin, subcutaneous tissue, supraspinous ligament, interspinous ligament, ligamentum flavum, epidural space, and dura mater. Which structure is the LAST layer the needle penetrates before entering the CSF-filled lumbar cistern?",
+      "clue": "Recall the meningeal layers from superficial to deep surrounding the subarachnoid space.",
+      "choices": [
+        "Arachnoid mater",
+        "Pia mater",
+        "Posterior longitudinal ligament"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: The arachnoid mater is the final layer penetrated by the LP needle before entering the subarachnoid space (lumbar cistern); the needle is kept below L1-L2 (typically L3-L4 or L4-L5) to avoid injuring the conus medullaris.<br>Distractor exclusion: Pia mater tightly invests the spinal cord/nerve roots inside the subarachnoid space; the posterior longitudinal ligament lies anterior to the spinal canal.",
+      "secondOrderClue": "LP layers (superficial->deep): Skin -> Supraspinous -> Interspinous -> Ligamentum flavum -> Epidural -> Dura -> ARACHNOID -> Subarachnoid.",
+      "phase1Pearl": "In adults, the spinal cord terminates at L1-L2 (conus medullaris), while the dural/arachnoid sac extends to S2.",
+      "phase2Hallmark": "Pop felt when piercing ligamentum flavum and dura-arachnoid; clear CSF flow.",
+      "phase3Secret": "Use L3-L4 or L4-L5 (line between iliac crests); collect 3-4 tubes in order.",
+      "dossierBullets": {
+        "p1": [
+          "Conus medullaris ends at L1-L2 in adults (~L3 in newborns)",
+          "Tuffier line (top of iliac crests) marks L4",
+          "3 CSF tubes: #1 Serology/PCR, #2 Biochem (Glucose/Protein), #3 Bacteriology (most precious)"
+        ],
+        "p2": [
+          "Arachnoid mater is the final barrier before CSF",
+          "Subarachnoid space extends down to S2",
+          "Sample #3 is most precious for Gram stain + culture"
+        ],
+        "p3": [
+          "Perform LP at L3-L4 or L4-L5",
+          "Measure opening pressure with legs extended",
+          "Send Tube #3 for Gram stain and culture"
+        ]
+      }
+    },
+    {
+      "id": "NM07-08-Q4",
+      "lo": 8,
+      "loTitle": "LO 8: CSF Protocol, LP & Cranial OMT",
+      "angle": "Mechanism -> Pathophysiology",
+      "phaseFocus": "Phase 2: Histology / Structure",
+      "errorTags": [
+        "CSF_3_Tubes",
+        "Tube_Order",
+        "Bacteriology_Tube_3"
+      ],
+      "shortAnswer": "Tube #3 = Bacteriology (most precious); Tube #2 = Biochemistry",
+      "stem": "When collecting three sequential CSF tubes during a lumbar puncture for suspected bacterial meningitis, which tube is considered the 'most precious' for microbiology (Gram stain and culture) and why?",
+      "clue": "The first few drops of CSF may contain skin flora or traumatic tap blood.",
+      "choices": [
+        "Tube #3 for bacteriology (Gram stain + culture), because earlier tubes clear any skin contaminants or traumatic tap blood",
+        "Tube #1 for bacteriology, because bacteria settle rapidly in the needle hub",
+        "Tube #2 for serology, because glucose is unstable in Tube #3"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Per the 3-tube CSF protocol, Sample 1 goes to Serology/PCR, Sample 2 goes to Biochemistry (glucose, protein), and Sample 3 goes to Bacteriology (Gram stain + culture—most precious) because initial CSF clears skin flora and traumatic blood.<br>Distractor exclusion: Tube #1 has the highest risk of skin flora contamination; Tube #2 is used for glucose/protein.",
+      "secondOrderClue": "CSF 3-Tube Rule: #1 Serology/PCR -> #2 Biochemistry (Glucose/Protein) -> #3 Bacteriology (Gram stain + culture, most precious).",
+      "phase1Pearl": "Clearing initial fluid reduces false-positive skin contaminants (e.g., S. epidermidis) and traumatic RBCs.",
+      "phase2Hallmark": "Tube #1 vs Tube #3 RBC count decline differentiates traumatic tap from subarachnoid hemorrhage.",
+      "phase3Secret": "Process CSF immediately (do not refrigerate CSF if N. meningitidis/S. pneumoniae suspected, as cold kills fastidious organisms).",
+      "dossierBullets": {
+        "p1": [
+          "Tube 1: Serology / PCR",
+          "Tube 2: Biochemistry (Glucose, Protein)",
+          "Tube 3: Bacteriology (Gram stain + Culture — Most Precious)"
+        ],
+        "p2": [
+          "RBC count drops from Tube 1 to Tube 3 in traumatic tap",
+          "Xanthochromia indicates true SAH (>6-12h)",
+          "Gram stain + culture from Tube 3"
+        ],
+        "p3": [
+          "Send Tube 3 to Microbiology",
+          "Never refrigerate CSF for bacterial culture",
+          "Compare CSF glucose with simultaneous serum glucose"
+        ]
+      }
+    },
+    {
+      "id": "NM07-08-Q5",
+      "lo": 8,
+      "loTitle": "LO 8: CSF Protocol, LP & Cranial OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 1: Pathogenesis",
+      "errorTags": [
+        "Cranial_OMT_Safety",
+        "Elevated_ICP_Contraindication",
+        "CV4_Avoid"
+      ],
+      "shortAnswer": "Avoid CV4 and HVLA in elevated ICP / acute meningitis",
+      "stem": "A hospitalized patient recovering from cryptococcal meningitis still has an opening pressure of 290 mmH2O and severe headache. Which osteopathic technique is CONTRAINDICATED in the setting of elevated intracranial pressure or acute intracranial infection?",
+      "clue": "Techniques that compress the fourth ventricle or use high-velocity thrusting can dangerously spike ICP or worsen meningeal irritation.",
+      "choices": [
+        "Compression of the Fourth Ventricle (CV4) and cervical HVLA",
+        "Gentle thoracic inlet myofascial release",
+        "Gentle suboccipital (OA) soft-tissue inhibition after ICP normalizes"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: CV4 (Compression of the Fourth Ventricle) and cervical HVLA are contraindicated in patients with elevated intracranial pressure, acute intracranial hemorrhage, skull fracture, or acute meningitis/encephalitis because they transiently elevate ICP and stress inflamed meninges.<br>Distractor exclusion: Gentle thoracic inlet release (when non-septic) helps venous/lymphatic return without compressing the fourth ventricle.",
+      "secondOrderClue": "Elevated ICP / acute meningitis / ICH -> CV4 and cervical HVLA are CONTRAINDICATED.",
+      "phase1Pearl": "CV4 increases intracranial fluid pressure wave amplitude and slows the cranial rhythmic impulse.",
+      "phase2Hallmark": "Papilledema, opening pressure >250 mmH2O, or nuchal rigidity on exam.",
+      "phase3Secret": "Manage ↑ICP medically (serial LPs for Cryptococcus, HOB 30°) and defer cranial/cervical OMT until ICP and infection stabilize.",
+      "dossierBullets": {
+        "p1": [
+          "CV4 contraindications: ↑ICP, ICH, acute stroke, skull fx, acute meningitis",
+          "Cervical HVLA contraindications: RA/Down syndrome AA instability, VBI, meningitis, osteomyelitis",
+          "Thoracic inlet release is always performed before lymphatic drainage"
+        ],
+        "p2": [
+          "Opening pressure >250 mmH2O",
+          "Papilledema on fundoscopy",
+          "Nuchal rigidity / Kernig / Brudzinski signs"
+        ],
+        "p3": [
+          "Avoid CV4 and cervical HVLA",
+          "Perform serial therapeutic LPs in cryptococcal ↑ICP",
+          "Use gentle peripheral/thoracic inlet MFR only once stable"
+        ]
+      }
+    },
+    {
+      "id": "NM07-08-Q6",
+      "lo": 8,
+      "loTitle": "LO 8: CSF Protocol, LP & Cranial OMT",
+      "angle": "Hallmarks -> Management",
+      "phaseFocus": "Phase 3: Clinical & Management",
+      "errorTags": [
+        "Vagal_OA_AA_C2",
+        "Thoracic_Inlet_Drainage",
+        "Cervical_OMT"
+      ],
+      "shortAnswer": "OA/AA/C2 (CN X vagal) + thoracic inlet MFR",
+      "stem": "A patient recovering from uncomplicated viral meningitis (normal ICP, afebrile, clearing headache) has persistent suboccipital muscle hypertonicity and autonomic nausea. Which osteopathic regions target parasympathetic vagal (CN X) balance and cranial venous/lymphatic outflow safely?",
+      "clue": "Recall the upper cervical parasympathetic/vagal somatic relationship and the central lymphatic outlet.",
+      "choices": [
+        "OA, AA, and C2 gentle myofascial release (for CN X vagal balance) plus thoracic inlet release",
+        "Aggressive cervical HVLA at C1-C2",
+        "Lumbar HVLA at L4-L5 over the prior LP site"
+      ],
+      "correctIndex": 0,
+      "explanation": "Correct: Gentle myofascial release/suboccipital inhibition at OA, AA, and C2 normalizes parasympathetic vagus nerve (CN X) tone (via the jugular foramen/upper cervical fascia), and thoracic inlet release facilitates cranial venous and lymphatic drainage.<br>Distractor exclusion: Cervical HVLA is unnecessary/risky post-meningitis, and lumbar HVLA over a fresh LP site risks dural irritation.",
+      "secondOrderClue": "Cranial/Vagal OMT: OA/AA/C2 for CN X vagal tone + Thoracic inlet first for cranial venous/lymphatic drainage.",
+      "phase1Pearl": "The vagus nerve exits the jugular foramen (between occiput and temporal bone); suboccipital tension irritates CN X and C1-C2.",
+      "phase2Hallmark": "Hypertonic suboccipital muscles, restricted OA/AA motion, and tight Sibson fascia.",
+      "phase3Secret": "Gentle suboccipital (OA) release -> thoracic inlet MFR -> gentle rib raising (T1-T4) if needed.",
+      "dossierBullets": {
+        "p1": [
+          "OA, AA, C2 = CN X (vagus) parasympathetic region",
+          "Thoracic inlet release opens venous/lymphatic return from head/neck",
+          "Jugular foramen transmits CN IX, X, XI and internal jugular vein"
+        ],
+        "p2": [
+          "Suboccipital TART findings at OA/AA/C2",
+          "Restricted thoracic inlet",
+          "Normal ICP and afebrile recovery"
+        ],
+        "p3": [
+          "Gentle OA/AA/C2 suboccipital release",
+          "Thoracic inlet MFR",
+          "Avoid HVLA over recent LP site or inflamed meninges"
+        ]
+      }
+    }
+  ]
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>
