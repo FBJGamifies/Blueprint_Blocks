@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>07. Neuro - COMLEX Set 2 — Diagnostic Runner (v4.3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/45</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: AXIAL SPINE &amp; FRYETTE</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">Loading diagnostic corridor…</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">Option A</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">Option B</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">Option C</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">—</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">COMLEX-USA · USMLE STEP 1 · NEURO PATHOLOGY SET 2 // v4.3</span>
+        <h1 class="brand-title" id="drawer-title">07. Neuro - COMLEX Set 2 — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">LO Reference</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — Neuro Pathology Set 2 (15 Entities)</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">Run Summary — 07. Neuro - COMLEX Set 2</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = (function() {
+  const CODEX = [
+  {
+    lo: 1, tag: `I`, sector: `I`,
+    entity: `Brainstem Stroke Syndromes (Wallenberg vs Weber vs AICA)`,
+    badgeMeta: `Sector I • Brainstem`,
+    etiology: `PICA/vertebral artery occlusion (Wallenberg), PCA paramedian midbrain occlusion (Weber), or AICA/labyrinthine artery occlusion (lateral pons).`,
+    pathogenesis: `PICA damages lateral medulla (nucleus ambiguus, spinothalamic, spinal V, descending sympathetics, vestibular, ICP); PCA damages cerebral peduncle + CN III; AICA damages lateral pons + inner ear.`,
+    hallmarks: `Crossed pain/temp loss (ipsilateral face, contralateral body) in lateral medulla; ipsilateral CN III palsy + contralateral hemiplegia in Weber; LMN facial paralysis + sensorineural deafness in AICA.`,
+    clinical: `Wallenberg: dysphagia, hoarseness, absent gag, vertigo, Horner syndrome. Weber: down-and-out eye, ptosis, mydriasis + contralateral weakness. AICA: LMN facial droop + ipsilateral deafness.`,
+    management: `IV thrombolysis within window or endovascular thrombectomy; antiplatelet/statin secondary prevention; swallowing screen before oral intake in Wallenberg. Guild Secret: Wallenberg affects nucleus ambiguus (dysphagia/hoarseness) — NOT tongue deviation (CN XII = ASA).`
+  },
+  {
+    lo: 2, tag: `I`, sector: `I`,
+    entity: `Cavernous Sinus Thrombosis & Cranial Nerve Compression`,
+    badgeMeta: `Sector I • Cavernous Sinus`,
+    etiology: `Valveless facial/angular/superior ophthalmic veins spread infection from the "danger area" of the face (nose/upper lip), or cavernous ICA aneurysm/pituitary mass compresses sinus contents.`,
+    pathogenesis: `Dural venous sinus thrombus or ICA dilation inside cavernous sinus; CN VI runs medially directly adjacent to ICA; CN III, IV, V1, V2 lie in the lateral dural wall.`,
+    hallmarks: `Contrast MR venography shows filling defect and engorged superior ophthalmic vein; CN VI palsy appears FIRST, followed by CN III/IV/V1/V2 deficits.`,
+    clinical: `Fever, periorbital edema, proptosis, chemosis, CN VI palsy first (impaired abduction), followed by CN III/IV/V1/V2 ophthalmoplegia and corneal anesthesia; central retinal vein thrombosis risks blindness.`,
+    management: `Urgent broad-spectrum IV antibiotics (vancomycin + ceftriaxone/cefepime + metronidazole) + anticoagulation consideration + source drainage; endovascular/surgical repair if ICA aneurysm. Guild Secret: CN V3 (mandibular) does NOT pass through cavernous sinus.`
+  },
+  {
+    lo: 3, tag: `I`, sector: `I`,
+    entity: `Isolated CN III, IV, VI & VII Palsies`,
+    badgeMeta: `Sector I • Cranial Nerves`,
+    etiology: `Microvascular diabetic/HTN vasa nervorum ischemia (central motor fibers) vs external compression by PCom aneurysm/uncal herniation (peripheral parasympathetics), trauma to dorsal CN IV, or Bell palsy (CN VII).`,
+    pathogenesis: `CN III motor = ptosis + down-and-out gaze; outer parasympathetic = blown pupil. CN IV = superior oblique loss (vertical diplopia worse looking down/in). CN VI = lateral rectus loss. CN VII LMN vs UMN forehead sparing.`,
+    hallmarks: `CTA/MRA rules out ICA–PCom junction aneurysm in pupil-involving CN III palsy; CN IV exits dorsally from caudal midbrain with longest intracranial course.`,
+    clinical: `Diabetic CN III palsy spares the pupil; PCom aneurysm causes "blown pupil" + pain. CN IV palsy tilts head away from affected eye (worse walking downstairs).`,
+    management: `Urgent CTA/MRA for pupil-involving CN III palsy; glycemic/BP control for pupil-sparing ischemic CN III; corticosteroids (+/- acyclovir) for Bell palsy. Guild Secret: CN IV palsy causes head tilt to the CONTRALATERAL (unaffected) side.`
+  },
+  {
+    lo: 4, tag: `II`, sector: `II`,
+    entity: `Myasthenia Gravis vs Lambert-Eaton Syndrome`,
+    badgeMeta: `Sector II • NMJ`,
+    etiology: `MG: autoimmune type II IgG against postsynaptic nicotinic ACh receptors (thymoma/thymic hyperplasia). LEMS: paraneoplastic IgG against presynaptic P/Q-type Ca2+ channels (SCLC).`,
+    pathogenesis: `MG: complement-mediated end-plate damage & AChR internalization -> decremental response on repetitive nerve stimulation. LEMS: reduced presynaptic Ca2+ influx -> impaired ACh vesicle release -> incremental response (>100%).`,
+    hallmarks: `MG: anti-AChR or anti-MuSK antibodies + anterior mediastinal thymoma on chest CT. LEMS: anti-VGCC antibodies + central small cell lung carcinoma.`,
+    clinical: `MG: fatigable ptosis/diplopia worsening with use/late day, preserved DTRs. LEMS: proximal leg weakness + autonomic dry mouth/impotence that IMPROVES with repetitive use, hyporeflexia.`,
+    management: `MG: pyridostigmine (quaternary AChE inhibitor), immunosuppression, thymectomy; IVIG/PLEX for crisis. LEMS: treat underlying SCLC + amifampridine (K+ channel blocker). Guild Secret: Avoid aminoglycosides/fluoroquinolones/beta-blockers in MG.`
+  },
+  {
+    lo: 5, tag: `II`, sector: `II`,
+    entity: `Guillain-Barré Syndrome (AIDP) vs CIDP`,
+    badgeMeta: `Sector II • Demyelinating PNS`,
+    etiology: `Autoimmune molecular mimicry post-Campylobacter jejuni, Zika, or viral URI (AIDP <4 wk nadir vs CIDP >8 wk chronic/relapsing course).`,
+    pathogenesis: `Macrophage/T-cell segmental demyelination of peripheral nerves and spinal roots (Schwann cells) with blood-nerve barrier protein leakage.`,
+    hallmarks: `CSF albuminocytologic dissociation (markedly elevated CSF protein with normal WBC count); slowed nerve conduction velocities and prolonged F-waves.`,
+    clinical: `Symmetric ascending flaccid weakness/paralysis starting in legs, areflexia/hyporeflexia, paresthesias, autonomic instability, and risk of diaphragmatic respiratory failure.`,
+    management: `Serial FVC/NIF respiratory monitoring (intubate if declining), IVIG or plasmapheresis (PLEX) for AIDP. Guild Secret: Do NOT give corticosteroids in acute AIDP — steroids are ONLY effective in chronic CIDP.`
+  },
+  {
+    lo: 6, tag: `II`, sector: `II`,
+    entity: `Charcot-Marie-Tooth Disease vs Diabetic Polyneuropathy`,
+    badgeMeta: `Sector II • Polyneuropathy`,
+    etiology: `CMT1A: autosomal dominant duplication of PMP22 gene on chromosome 17p11.2. Diabetic neuropathy: chronic hyperglycemia -> aldose reductase sorbitol accumulation + vasa nervorum microangiopathy.`,
+    pathogenesis: `CMT: repeated demyelination and remyelination of peripheral nerves. Diabetic: osmotic Schwann cell injury, NADPH depletion, and length-dependent dying-back axonal degeneration.`,
+    hallmarks: `CMT: sural nerve biopsy shows concentric Schwann cell "onion-bulb" formations; NCV <38 m/s. Diabetic: loss of 10-g monofilament sensation and absent Achilles reflexes.`,
+    clinical: `CMT ("Can't Move Toes"): childhood/adolescent pes cavus (high arch), hammer toes, distal leg atrophy ("inverted champagne bottle"), foot drop. DM: symmetric "stocking-glove" sensory loss.`,
+    management: `CMT: ankle-foot orthoses, physical therapy, strictly avoid vincristine. Diabetic neuropathy: strict HbA1c control, duloxetine, pregabalin/gabapentin, daily foot checks. Guild Secret: PMP22 deletion causes HNPP (pressure palsies).`
+  },
+  {
+    lo: 7, tag: `III`, sector: `III`,
+    entity: `Absence Seizures vs JME vs Status Epilepticus`,
+    badgeMeta: `Sector III • Seizures`,
+    etiology: `Absence: abnormal thalamic T-type voltage-gated Ca2+ channel oscillation. JME: polygenic generalized cortical hyperexcitability. Status epilepticus: >5 min seizure from GABA-A receptor internalization/glutamate excess.`,
+    pathogenesis: `Absence: synchronized thalamocortical burst firing. JME: generalized cortical discharges provoked by sleep deprivation/photic stimuli. Status: excitotoxic neuronal necrosis in hippocampal CA1/Purkinje cells.`,
+    hallmarks: `Absence EEG: generalized 3 Hz spike-and-wave (hyperventilation-induced). JME EEG: generalized 4–6 Hz polyspike-and-wave. Status: continuous seizure >5 min or >=2 seizures without baseline recovery.`,
+    clinical: `Absence: childhood 5–15s blank staring spells with eyelid fluttering, NO postictal confusion. JME: adolescent morning myoclonic jerks (dropping toothbrush/coffee) + GTCs. Status: continuous convulsions.`,
+    management: `Absence: ethosuximide (valproate if GTCs coexist). JME: valproate (use levetiracetam/lamotrigine in females of childbearing potential). Status: IV lorazepam -> IV fosphenytoin/levetiracetam/valproate. Guild Secret: Carbamazepine & phenytoin WORSEN absence & JME.`
+  },
+  {
+    lo: 8, tag: `III`, sector: `III`,
+    entity: `Migraine vs Cluster vs Tension Headache`,
+    badgeMeta: `Sector III • Headaches`,
+    etiology: `Migraine: cortical spreading depression activating trigeminovascular CGRP/substance P release. Cluster: posterior hypothalamic-trigeminal autonomic activation. Tension: pericranial myofascial nociceptor sensitization.`,
+    pathogenesis: `Migraine: sterile meningeal neurogenic inflammation and vasodilation. Cluster: ipsilateral CN VII/sphenopalatine parasympathetic outflow + sympathetic disruption. Tension: suboccipital/temporalis hypertonicity.`,
+    hallmarks: `Normal structural neuroimaging; migraine aura shows occipital cortical spreading depression; cluster shows ipsilateral ptosis/miosis (Horner) + tearing/rhinorrhea.`,
+    clinical: `Migraine: unilateral pulsating 4–72h pain, photophobia/phonophobia, nausea, +/- aura. Cluster: excruciating unilateral periorbital pain 15–180m in nocturnal clusters with tearing/rhinorrhea/Horner. Tension: bilateral tight-band pain.`,
+    management: `Migraine acute: triptans (contraindicated in CAD/Prinzmetal/uncontrolled HTN) or gepants; prophylaxis: propranolol, topiramate, amitriptyline, anti-CGRP mAbs. Cluster acute: 100% O2 + SC sumatriptan; prophylaxis: verapamil. Guild Secret: Tension HA responds to NSAIDs + suboccipital OMT.`
+  },
+  {
+    lo: 9, tag: `III`, sector: `III`,
+    entity: `Giant Cell Arteritis vs Idiopathic Intracranial Hypertension`,
+    badgeMeta: `Sector III • GCA & IIH`,
+    etiology: `GCA: granulomatous CD4+ T-cell vasculitis of temporal/ophthalmic/posterior ciliary arteries (age >50). IIH: impaired CSF venous outflow (obesity, vitamin A/isotretinoin, tetracyclines) without mass lesion.`,
+    pathogenesis: `GCA: elastic lamina destruction and intimal hyperplasia causing anterior ischemic optic neuropathy (AION). IIH: elevated intracranial pressure (>25 cm H2O) compressing optic nerve sheaths and CN VI.`,
+    hallmarks: `GCA: ESR >50–100 mm/hr; temporal artery biopsy shows multinucleated giant cells and fragmented internal elastic lamina (skip lesions). IIH: normal MRI/MRV + LP opening pressure >25 cm H2O.`,
+    clinical: `GCA: age >50, temporal headache, jaw claudication, scalp tenderness, polymyalgia rheumatica, monocular vision loss. IIH: obese young female, positional headache, bilateral papilledema, pulsatile tinnitus, CN VI diplopia.`,
+    management: `GCA: START high-dose corticosteroids (IV methylprednisolone if visual loss) IMMEDIATELY BEFORE biopsy; tocilizumab steroid-sparing. IIH: weight loss + acetazolamide (MRI before LP!). Guild Secret: Temporal artery biopsy remains positive for ~2 weeks on steroids.`
+  },
+  {
+    lo: 10, tag: `IV`, sector: `IV`,
+    entity: `Neurofibromatosis Type 1 vs Type 2`,
+    badgeMeta: `Sector IV • Phakomatoses`,
+    etiology: `NF1: AD mutation (100% penetrance) in NF1 gene on chromosome 17q encoding neurofibromin (negative RAS-GTPase regulator). NF2: AD mutation in NF2 gene on chromosome 22q encoding merlin (schwannomin).`,
+    pathogenesis: `NF1: constitutive RAS-MAPK signaling drives neurofibromas, optic gliomas, and neural crest tumors. NF2: loss of merlin cytoskeletal tumor suppression causes bilateral schwannomas, meningiomas, and ependymomas.`,
+    hallmarks: `NF1: >=6 café-au-lait macules, axillary/inguinal freckling, iris hamartomas (Lisch nodules), sphenoid wing dysplasia. NF2: bilateral CN VIII vestibular schwannomas (S100+, Antoni A Verocay bodies & Antoni B).`,
+    clinical: `NF1 ("von Recklinghausen" = 17 letters): cutaneous/plexiform neurofibromas, optic pathway glioma, pheochromocytoma. NF2 ("2 ears, 2 eyes"): bilateral sensorineural hearing loss, tinnitus, CN VII compression, juvenile cataracts.`,
+    management: `NF1: surveillance, selumetinib (MEK inhibitor) for inoperable plexiform neurofibromas, alpha-blockade BEFORE beta-blockade if pheochromocytoma present. NF2: serial MRI/audiology, microsurgery or radiosurgery. Guild Secret: Always exclude pheo before surgery in NF1.`
+  },
+  {
+    lo: 11, tag: `IV`, sector: `IV`,
+    entity: `Tuberous Sclerosis vs Sturge-Weber Syndrome`,
+    badgeMeta: `Sector IV • TSC & Sturge-Weber`,
+    etiology: `TSC: AD loss-of-function in TSC1 (chr 9, hamartin) or TSC2 (chr 16, tuberin). Sturge-Weber: non-inherited somatic mosaic activating mutation in GNAQ.`,
+    pathogenesis: `TSC: disinhibited mTORC1 signaling drives multisystem hamartomas. Sturge-Weber: persistent capillary-venous malformations of V1/V2 face, ipsilateral leptomeninges, and episclera/choroid.`,
+    hallmarks: `TSC: cortical tubers, subependymal giant cell astrocytomas (SEGA) at foramen of Monro, cardiac rhabdomyoma, renal angiomyolipoma, ash-leaf spots (Wood lamp). Sturge-Weber: gyriform "tram-track" cortical calcifications.`,
+    clinical: `TSC: infantile spasms (hypsarrhythmia), ash-leaf macules, facial angiofibromas, shagreen patches, ungual fibromas. Sturge-Weber: congenital V1/V2 facial port-wine stain, focal seizures, intellectual disability, ipsilateral glaucoma.`,
+    management: `TSC: vigabatrin for infantile spasms; everolimus/sirolimus (mTOR inhibitors) shrink SEGA & angiomyolipoma. Sturge-Weber: antiepileptics, pulsed-dye laser, IOP lowering for glaucoma. Guild Secret: Sturge-Weber is sporadic mosaicism (NOT inherited).`
+  },
+  {
+    lo: 12, tag: `IV`, sector: `IV`,
+    entity: `Chiari I, Chiari II & Dandy-Walker Malformations`,
+    badgeMeta: `Sector IV • Hindbrain`,
+    etiology: `Chiari I: small posterior fossa -> cerebellar tonsillar ectopia (>5 mm). Chiari II: open lumbosacral myelomeningocele CSF leak -> hindbrain herniation. Dandy-Walker: agenesis/hypoplasia of cerebellar vermis.`,
+    pathogenesis: `Chiari I: blocked foramen magnum CSF flow creates cervical central canal syrinx compressing anterior white commissure. Chiari II: vermis + tonsils herniate + aqueductal stenosis. Dandy-Walker: cystic 4th ventricle dilation enlarging posterior fossa.`,
+    hallmarks: `Chiari I: pointed tonsils >5 mm below foramen magnum + cervical syrinx. Chiari II: vermis + tonsils herniation + beaked tectum + myelomeningocele. Dandy-Walker: enlarged posterior fossa + high tentorium + absent vermis.`,
+    clinical: `Chiari I: young adult occipital cough headache + "cape-like" bilateral pain/temp loss sparing vibration + intrinsic hand atrophy. Chiari II: infant hydrocephalus + myelomeningocele + stridor/apnea. Dandy-Walker: infant hydrocephalus + ataxia.`,
+    management: `Chiari I: suboccipital decompression + duraplasty. Chiari II: myelomeningocele closure + VP shunt (prevent with preconception folate). Dandy-Walker: VP/cystoperitoneal shunt. Guild Secret: Chiari I = tonsils only (adult syrinx); Chiari II = vermis + tonsils (infant).`
+  },
+  {
+    lo: 13, tag: `V`, sector: `V`,
+    entity: `Wernicke-Korsakoff Syndrome & Osmotic Demyelination`,
+    badgeMeta: `Sector V • Encephalopathies`,
+    etiology: `Wernicke-Korsakoff: vitamin B1 (thiamine) deficiency in alcoholism/malnutrition impairing PDH, alpha-KGDH, and transketolase. ODS: overly rapid IV correction (>8–10 mEq/L/24h) of chronic hyponatremia.`,
+    pathogenesis: `Wernicke-Korsakoff: ATP depletion causes hemorrhagic necrosis of mammillary bodies and dorsomedial thalamus. ODS: rapid extracellular hypertonicity shrinks osmotically adapted pontine oligodendrocytes -> demyelination.`,
+    hallmarks: `Wernicke-Korsakoff: mammillary body/dorsomedial thalamic hemorrhage & atrophy; confirmed by increased RBC transketolase activity after B1. ODS: central pontine trident-shaped T2 hyperintensity on MRI.`,
+    clinical: `Wernicke ("CorONA"): Confusion, Ophthalmoplegia/Nystagmus, Ataxia (reversible). Korsakoff: permanent anterograde/retrograde amnesia + confabulation. ODS: delayed (2–6d) quadriplegia, dysarthria, dysphagia, locked-in syndrome.`,
+    management: `Wernicke: ALWAYS give IV thiamine BEFORE dextrose/glucose infusion! ODS: limit Na+ correction <=8 mEq/L/24h; re-lower Na+ with D5W + desmopressin (DDAVP) if overcorrected. Guild Secret: "From low to high, your pons will die; from high to low, your brains will blow."`
+  },
+  {
+    lo: 14, tag: `V`, sector: `V`,
+    entity: `Visual Pathway Lesions (Chiasm, PCA, Meyer & Baum)`,
+    badgeMeta: `Sector V • Visual Tracts`,
+    etiology: `Optic chiasm compression (pituitary adenoma/craniopharyngioma/ACom aneurysm), PCA occipital stroke, or temporal (Meyer loop) / parietal (Baum loop) optic radiation injury.`,
+    pathogenesis: `Nasal retinal fibers decussate at optic chiasm; inferior optic radiations (Meyer loop) sweep through temporal lobe; superior optic radiations (Baum loop) traverse parietal lobe to calcarine cortex.`,
+    hallmarks: `Pituitary macroadenoma elevating optic chiasm on MRI; right PCA infarct on MRI/CT with intact occipital pole perfusion via MCA collaterals.`,
+    clinical: `Chiasm = bitemporal hemianopsia. Right optic tract = left homonymous hemianopsia. Right PCA infarct = left homonymous hemianopsia WITH macular sparing. Left Meyer loop = right superior quadrantanopsia ("pie in the sky"). Baum loop = contralateral inferior quadrantanopsia.`,
+    management: `Cabergoline/bromocriptine for prolactinoma; transsphenoidal resection for non-functioning macroadenoma; acute stroke management for PCA occlusion. Guild Secret: Left PCA + splenium of corpus callosum infarct causes alexia without agraphia.`
+  },
+  {
+    lo: 15, tag: `V`, sector: `V`,
+    entity: `Cranial OMM (CV4, SBS Strains & Reciprocal Tension Membrane)`,
+    badgeMeta: `Sector V • Cranial OMM`,
+    etiology: `Sutherland's 5 PRM phenomena: inherent CNS motility, CSF fluctuation, reciprocal tension membrane (RTM) mobility, cranial suture mobility, and involuntary sacral motion between ilia.`,
+    pathogenesis: `Dural "core link" attaches firmly at foramen magnum, C2, C3, and S2 (NOT C1 or L5), synchronizing cranial flexion with sacral counternutation (base posterior). SBS axes: 2 transverse (flex/ext), 2 vertical (SBR/lateral), 1 AP (torsion).`,
+    hallmarks: `Torsion: counter-rotation around 1 AP axis, named for HIGHER greater wing of sphenoid. SBR: named for convexity/inferior side. Vertical/Lateral strain: named for sphenoid basis direction.`,
+    clinical: `CV4 (Compression of 4th Ventricle): resists occipital flexion, enhances extension/still point to boost CRI amplitude, calm sympathetics, and optimize fluid/lymphatic dynamics.`,
+    management: `Apply CV4 gently with thenar eminences medial to occipitomastoid sutures; strictly contraindicated in acute intracranial hemorrhage, skull fracture, acute stroke, or brainstem herniation risk. Guild Secret: Cranial FLEXION = Sacral EXTENSION (counternutation).`
+  }
+];
+  return {
+    config: {
+      title: "07. Neuro - COMLEX Set 2 — Diagnostic Runner (v4.3)",
+      kicker: "COMLEX-USA · USMLE STEP 1 · NEURO PATHOLOGY SET 2 // v4.3",
+      lectureTag: "Neuro_COMLEX_Set_2_45Q",
+      timerSeconds: 50,
+      metaFadeMs: 3000,
+      keyFadeMs: 5000,
+      holdToFlagMs: 2000,
+      postHoldReviewDelayMs: 500
+    },
+    codexTags: [
+      { id: "I", label: "I. Brainstem/CN" },
+      { id: "II", label: "II. NMJ/Nerves" },
+      { id: "III", label: "III. Seizures/HA" },
+      { id: "IV", label: "IV. Phakoma/Hind" },
+      { id: "V", label: "V. Enceph/OMM" }
+    ],
+    themes: {
+  1:  { tag: `BRAINSTEM-PICA-PCA`, particleColor: `#ff2d78`, gridRgb: `255, 45, 120`, railColor: `#34a88f` },
+  2:  { tag: `CAVERNOUS-SINUS`,    particleColor: `#00ffcc`, gridRgb: `0, 255, 204`, railColor: `#34a88f` },
+  3:  { tag: `OCULAR-CRANIAL-CN`,  particleColor: `#ffe04a`, gridRgb: `255, 224, 74`, railColor: `#34a88f` },
+  4:  { tag: `NMJ-ACHR-VGCC`,      particleColor: `#b388ff`, gridRgb: `179, 136, 255`, railColor: `#34a88f` },
+  5:  { tag: `DEMYL-AIDP-CIDP`,    particleColor: `#00ffcc`, gridRgb: `0, 220, 255`, railColor: `#34a88f` },
+  6:  { tag: `PERIPH-PMP22-DM`,    particleColor: `#ff2d78`, gridRgb: `255, 80, 140`, railColor: `#34a88f` },
+  7:  { tag: `CORTICAL-SPIKE-3HZ`, particleColor: `#ffe04a`, gridRgb: `255, 200, 60`, railColor: `#34a88f` },
+  8:  { tag: `TRIGEM-CGRP-O2`,     particleColor: `#ff2d78`, gridRgb: `230, 45, 140`, railColor: `#34a88f` },
+  9:  { tag: `TEMPORAL-ICP-CSF`,   particleColor: `#00ffcc`, gridRgb: `20, 240, 190`, railColor: `#34a88f` },
+  10: { tag: `PHAKOMA-NF1-NF2`,    particleColor: `#b388ff`, gridRgb: `165, 120, 255`, railColor: `#34a88f` },
+  11: { tag: `TSC-GNAQ-TRAM`,      particleColor: `#ffe04a`, gridRgb: `240, 210, 70`, railColor: `#34a88f` },
+  12: { tag: `HINDBRAIN-CHIARI`,   particleColor: `#00ffcc`, gridRgb: `0, 240, 220`, railColor: `#34a88f` },
+  13: { tag: `B1-ODS-PONS`,        particleColor: `#ff2d78`, gridRgb: `255, 60, 110`, railColor: `#34a88f` },
+  14: { tag: `OPTIC-MEYER-BAUM`,   particleColor: `#ffe04a`, gridRgb: `255, 224, 90`, railColor: `#34a88f` },
+  15: { tag: `CRANIAL-SBS-CV4`,    particleColor: `#00ffcc`, gridRgb: `0, 255, 180`, railColor: `#34a88f` }
+},
+    codex: CODEX,
+    questions: [
+  // ENTITY 1: Brainstem Stroke Syndromes
+  {
+    id: `NP01-Q1`, lo: 1, sector: `I`, loTitle: `Entity 1: Brainstem Stroke Syndromes`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Wallenberg Syndrome (Left PICA)`,
+    stem: `A 66-year-old man develops acute vertigo, dysphagia, hoarseness, and loss of pain/temperature on the left face and right body. Occlusion of which vessel caused this syndrome?`,
+    clue: `Lateral medullary (Wallenberg) syndrome spares the tongue and pyramids.`,
+    choices: [
+      `Left posterior inferior cerebellar artery (PICA)`,
+      `Left anterior spinal artery (ASA)`,
+      `Paramedian branches of the right PCA`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Thrombosis of PICA (or vertebral artery) infarcts the dorsolateral medulla, sparing medial motor pyramids and hypoglossal nuclei while damaging nucleus ambiguus, spinal V, and spinothalamic tracts. Distractor exclusion: Left ASA causes medial medullary syndrome with ipsilateral tongue deviation; paramedian PCA causes Weber midbrain syndrome.`,
+    secondOrderClue: `Dysphagia + hoarseness + Horner + crossed pain/temp loss (sparing tongue) → Left PICA (Wallenberg syndrome).`,
+    phase1Pearl: `PICA occlusion infarcts the dorsolateral medulla, damaging nucleus ambiguus (CN IX/X), spinal trigeminal nucleus, lateral spinothalamic tract, vestibular nuclei, and descending sympathetics.`,
+    phase2Hallmark: `MRI DWI shows wedge-shaped dorsolateral medullary ischemia with sparing of the ventromedial pyramids and CN XII.`,
+    phase3Secret: `Guild Secret: Tongue deviation does NOT occur in Wallenberg; hypoglossal nerve palsy occurs in medial medullary syndrome (ASA).`,
+    dossierBullets: {
+      p1: [`PICA occlusion -> dorsolateral medulla ischemia`, `Spares ventromedial corticospinal pyramids and CN XII`],
+      p2: [`Damages nucleus ambiguus, spinal V, lateral spinothalamic, and sympathetics`, `Crossed pain/temperature loss (ipsilateral face, contralateral body)`],
+      p3: [`Perform formal dysphagia swallow screen prior to oral intake`, `Distinguish from AICA (which adds LMN facial droop + deafness)`]
+    }
+  },
+  {
+    id: `NP01-Q2`, lo: 1, sector: `I`, loTitle: `Entity 1: Brainstem Stroke Syndromes`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Weber Syndrome (Left Midbrain PCA)`,
+    stem: `A 71-year-old woman presents with sudden right-sided spastic hemiparesis and an ipsilateral left eye deviated "down and out" with ptosis and a dilated pupil. Where is the lesion?`,
+    clue: `CN III exits ventrally through the midbrain cerebral peduncle.`,
+    choices: [
+      `Left paramedian midbrain (Weber syndrome)`,
+      `Left lateral pons (AICA syndrome)`,
+      `Right medial medulla (Dejerine syndrome)`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Occlusion of paramedian branches of the posterior cerebral artery (PCA) infarcts the left midbrain basis pedunculi and exiting CN III fascicles, causing ipsilateral CN III palsy and contralateral hemiplegia. Distractor exclusion: Left lateral pons (AICA) causes LMN facial droop and deafness; right medial medulla causes left hemiplegia and right tongue deviation.`,
+    secondOrderClue: `Ipsilateral CN III palsy ("down and out" + blown pupil) + contralateral hemiplegia → Left paramedian midbrain (Weber syndrome).`,
+    phase1Pearl: `Paramedian branches of the PCA supply the ventral midbrain cerebral peduncle and traversing oculomotor nerve fibers.`,
+    phase2Hallmark: `Midbrain lesion involves corticospinal/corticobulbar tracts in the basis pedunculi plus ipsilateral CN III fascicles.`,
+    phase3Secret: `Guild Secret: Alternating cranial nerve palsy (CN III) with contralateral UMN limb weakness localizes precisely to the midbrain.`,
+    dossierBullets: {
+      p1: [`PCA paramedian branch occlusion -> ventral midbrain ischemia`, `Interrupts descending corticospinal fibers before medullary decussation`],
+      p2: [`Midbrain cerebral peduncle + exiting CN III fascicles`, `Produces ipsilateral ptosis, down-and-out gaze, and mydriasis`],
+      p3: [`Acute ischemic stroke protocol + vascular imaging for basilar/PCA disease`, `Compare Millard-Gubler (ventral pons: ipsilateral CN VI/VII + contralateral hemiplegia)`]
+    }
+  },
+  {
+    id: `NP01-Q3`, lo: 1, sector: `I`, loTitle: `Entity 1: Brainstem Stroke Syndromes`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `AICA (Lateral Pontine Syndrome)`,
+    stem: `A 62-year-old hypertensive smoker develops acute vertigo, vomiting, ipsilateral loss of facial pain/temperature, ipsilateral facial droop involving the forehead, and ipsilateral sensorineural hearing loss. Which artery is occluded?`,
+    clue: `Look for the labyrinthine artery branch supplying the inner ear.`,
+    choices: [
+      `Anterior inferior cerebellar artery (AICA)`,
+      `Posterior inferior cerebellar artery (PICA)`,
+      `Superior cerebellar artery (SCA)`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Occlusion of AICA compromises both the lateral pons (CN VII, vestibular nuclei, spinal V, spinothalamic tract) and the labyrinthine artery supplying the inner ear, causing LMN facial paralysis and ipsilateral sensorineural deafness. Distractor exclusion: PICA causes dysphagia/hoarseness without facial droop or deafness; SCA spares CN VII and VIII.`,
+    secondOrderClue: `Lateral brainstem stroke + LMN facial paralysis (forehead included) + ipsilateral deafness → AICA (labyrinthine artery).`,
+    phase1Pearl: `AICA gives off the labyrinthine (internal auditory) artery supplying the cochlea and vestibular apparatus.`,
+    phase2Hallmark: `Lateral pontine infarction involving CN VII motor nucleus/fibers, cochlear/vestibular nuclei, spinal V, and lateral spinothalamic tract.`,
+    phase3Secret: `Guild Secret: Do not confuse AICA facial palsy (LMN, involves forehead) with cortical MCA facial weakness (UMN, spares forehead).`,
+    dossierBullets: {
+      p1: [`AICA + labyrinthine artery ischemia -> lateral pons & inner ear`, `Compromises CN VII and CN VIII simultaneously`],
+      p2: [`Ipsilateral LMN facial droop (forehead involved) + sensorineural deafness`, `Crossed pain/temperature loss + vertigo/ataxia`],
+      p3: [`Acute stroke care, aspiration precautions, and vascular risk modification`, `Ipsilateral facial paralysis + deafness distinguishes AICA from PICA`]
+    }
+  },
+
+  // ENTITY 2: Cavernous Sinus Thrombosis & CN Compression
+  {
+    id: `NP02-Q1`, lo: 2, sector: `I`, loTitle: `Entity 2: Cavernous Sinus Thrombosis`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Superior Ophthalmic Vein`,
+    stem: `A 19-year-old man squeezes a nasal furuncle and develops fever, bilateral periorbital edema, chemosis, and painful ophthalmoplegia. Through which valveless venous pathway did infection reach the cavernous sinus?`,
+    clue: `The "danger area" of the face drains directly via ophthalmic tributaries.`,
+    choices: [
+      `Angular vein to superior ophthalmic vein`,
+      `Middle meningeal vein to transverse sinus`,
+      `Internal jugular vein to straight sinus`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Valveless facial/nasal veins allow retrograde septic thrombophlebitis from the midface ("danger triangle") via the angular vein and superior ophthalmic vein directly into the cavernous sinus. Distractor exclusion: Middle meningeal veins drain to pterygoid plexus/transverse sinus; internal jugular vein drains inferiorly away from the cavernous sinus.`,
+    secondOrderClue: `Midface "danger triangle" furuncle + fever + chemosis + proptosis → angular vein -> superior ophthalmic vein -> cavernous sinus.`,
+    phase1Pearl: `Lack of venous valves in facial and ophthalmic veins permits bidirectional retrograde bacterial spread into dural venous sinuses.`,
+    phase2Hallmark: `Contrast MR venography shows cavernous sinus filling defect and engorged superior ophthalmic vein.`,
+    phase3Secret: `Guild Secret: Central retinal vein occlusion from cavernous sinus thrombosis causes progressive painless blindness.`,
+    dossierBullets: {
+      p1: [`Valveless retrograde septic thrombophlebitis from nose/upper lip`, `Travels via angular vein -> superior ophthalmic vein -> cavernous sinus`],
+      p2: [`MR venography shows cavernous filling defect & dilated ophthalmic vein`, `Bilateral spread occurs via intercavernous sinuses`],
+      p3: [`Emergent broad-spectrum IV antibiotics (vancomycin + ceftriaxone + metronidazole)`, `Evaluate for anticoagulation and surgical source drainage`]
+    }
+  },
+  {
+    id: `NP02-Q2`, lo: 2, sector: `I`, loTitle: `Entity 2: Cavernous Sinus Thrombosis`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Abducens Nerve (CN VI)`,
+    stem: `A 65-year-old woman develops an internal carotid artery aneurysm within the cavernous sinus. Which cranial nerve is compressed FIRST, producing an inability to abduct the ipsilateral eye?`,
+    clue: `One cranial nerve travels freely inside the sinus right next to the ICA.`,
+    choices: [
+      `Abducens nerve (CN VI)`,
+      `Trochlear nerve (CN IV)`,
+      `Mandibular nerve (CN V3)`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Dilation of the cavernous segment of the internal carotid artery immediately compresses the medially adjacent CN VI inside the lumen of the cavernous sinus, causing early loss of eye abduction. Distractor exclusion: CN IV lies protected in the lateral dural wall; CN V3 exits via foramen ovale and never enters the cavernous sinus.`,
+    secondOrderClue: `Cavernous ICA aneurysm → compresses medial lumen neighbor FIRST → CN VI palsy (impaired lateral gaze/abduction).`,
+    phase1Pearl: `CN VI and the ICA (with postganglionic sympathetic plexus) traverse the lumen of the cavernous sinus; CN III, IV, V1, V2 sit in the lateral dural wall.`,
+    phase2Hallmark: `CTA/MRA demonstrates intracavernous ICA aneurysm compressing CN VI medial to the lateral wall nerves.`,
+    phase3Secret: `Guild Secret: CN V3 (mandibular division) exits via foramen ovale and NEVER enters the cavernous sinus.`,
+    dossierBullets: {
+      p1: [`Cavernous ICA dilation compresses medial lumen structure first`, `CN VI runs directly beside the ICA inside the venous space`],
+      p2: [`Lateral dural wall houses CN III, IV, V1, and V2`, `CN V3 exits through foramen ovale outside the sinus`],
+      p3: [`CTA/MRA brain followed by endovascular flow diversion/coiling`, `Early isolated horizontal diplopia is the hallmark warning sign`]
+    }
+  },
+  {
+    id: `NP02-Q3`, lo: 2, sector: `I`, loTitle: `Entity 2: Cavernous Sinus Thrombosis`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `CN V1 and V2 Divisions`,
+    stem: `A 47-year-old woman with cavernous sinus syndrome from an invasive pituitary tumor loses her corneal blink reflex afferent limb and develops numbness of the upper cheek. Which nerves are affected?`,
+    clue: `Only the first two trigeminal divisions traverse the cavernous sinus wall.`,
+    choices: [
+      `Ophthalmic (V1) and maxillary (V2) divisions`,
+      `Mandibular (V3) and facial (VII) nerves`,
+      `Optic (II) and hypoglossal (XII) nerves`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Mass effect in the lateral wall of the cavernous sinus compresses sensory fibers of CN V1 (cornea/forehead, afferent corneal reflex) and CN V2 (maxilla/upper cheek). Distractor exclusion: CN V3 and CN VII do not traverse the cavernous sinus; CN II traverses the optic canal.`,
+    secondOrderClue: `Cavernous sinus mass + absent corneal blink afferent + upper cheek numbness → CN V1 and CN V2.`,
+    phase1Pearl: `Corneal blink reflex requires CN V1 (nasociliary branch) as afferent limb and bilateral CN VII (temporal/zygomatic branches) as efferent limb.`,
+    phase2Hallmark: `Coronal MRI shows sellar mass invading laterally into the cavernous sinus, encasing the ICA and lateral wall nerves.`,
+    phase3Secret: `Guild Secret: Motor innervation to muscles of mastication (CN V3) is completely spared in cavernous sinus syndrome.`,
+    dossierBullets: {
+      p1: [`Lateral dural wall compression impairs sensory V1 and V2`, `Spares mastication motor fibers of CN V3`],
+      p2: [`V1 mediates corneal sensation (afferent blink reflex) & forehead`, `V2 mediates maxillary/upper cheek sensation`],
+      p3: [`Neurosurgical/endocrine evaluation (prolactinoma medical vs transsphenoidal)`, `Protect cornea with lubricating drops if V1 anesthesia is present`]
+    }
+  },
+
+  // ENTITY 3: Isolated CN III, IV, VI & VII Palsies
+  {
+    id: `NP03-Q1`, lo: 3, sector: `I`, loTitle: `Entity 3: Isolated CN III, IV, VI & VII Palsies`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Central Motor Fiber Ischemia`,
+    stem: `A 68-year-old man with poorly controlled type 2 diabetes presents with acute right ptosis and a "down-and-out" eye, but his right pupil constricts briskly to light. Why is the pupil spared?`,
+    clue: `Vasa nervorum ischemia hits the core; external aneurysms hit the surface.`,
+    choices: [
+      `Central somatic motor fibers are ischemic while outer parasympathetics remain perfused`,
+      `Edinger-Westphal nucleus receives bilateral sympathetic innervation`,
+      `Ciliary ganglion fibers travel within the trochlear nerve`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Microvascular diabetic ischemia compromises deep vasa nervorum supplying central somatic motor axons of CN III, while pial vessels still perfuse superficial parasympathetic pupilloconstrictor fibers on the periphery. Distractor exclusion: Edinger-Westphal is parasympathetic; ciliary ganglion fibers travel exclusively with CN III.`,
+    secondOrderClue: `Diabetic + acute ptosis + "down-and-out" eye + briskly reactive pupil → central vasa nervorum ischemia sparing outer parasympathetics.`,
+    phase1Pearl: `Somatic motor fibers occupy the central core of CN III; parasympathetic fibers from Edinger-Westphal run superficially on the outer rim.`,
+    phase2Hallmark: `Complete ptosis (levator palpebrae) and down-and-out gaze (unopposed CN IV superior oblique + CN VI lateral rectus) with normal pupil.`,
+    phase3Secret: `Guild Secret: A "blown pupil" (fixed mydriasis) + CN III palsy is a surgical emergency indicating external compression by a PCom aneurysm or uncal herniation.`,
+    dossierBullets: {
+      p1: [`Diabetic microvascular ischemia affects central motor core of CN III`, `Superficial pial vessels maintain perfusion to outer parasympathetic fibers`],
+      p2: [`Ptosis + down-and-out eye posture with intact pupillary light reflex`, `Resolves spontaneously over 2–3 months with metabolic control`],
+      p3: [`Optimize glycemic and blood pressure control`, `Any pupillary dilation requires emergent CTA/MRA to exclude PCom aneurysm`]
+    }
+  },
+  {
+    id: `NP03-Q2`, lo: 3, sector: `I`, loTitle: `Entity 3: Isolated CN III, IV, VI & VII Palsies`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `ICA–PCom Junction Aneurysm`,
+    stem: `A 63-year-old woman presents with sudden severe headache, left ptosis, an abducted/depressed left eye, and an absent pupillary light reflex. An aneurysm at which arterial junction is compressing CN III?`,
+    clue: `CN III passes directly between PCA/SCA and alongside the PCom.`,
+    choices: [
+      `Junction of ICA and posterior communicating artery (PCom)`,
+      `Junction of ACA and anterior communicating artery (ACom)`,
+      `Bifurcation of the middle cerebral artery (MCA)`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: An expanding saccular aneurysm at the ICA–PCom junction directly compresses the peripheral parasympathetic fibers on the outer surface of CN III, causing a painful pupil-involving third nerve palsy. Distractor exclusion: ACom aneurysms compress the optic chiasm (bitemporal hemianopsia); MCA bifurcations lie laterally in the Sylvian fissure.`,
+    secondOrderClue: `Painful CN III palsy + fixed dilated ("blown") pupil → ICA–PCom junction berry aneurysm.`,
+    phase1Pearl: `External compression first damages superficial Edinger-Westphal parasympathetic fibers supplying sphincter pupillae.`,
+    phase2Hallmark: `CTA/DSA demonstrates saccular outpouching at the ICA–PCom junction compressing the cisternal oculomotor nerve.`,
+    phase3Secret: `Guild Secret: ACom aneurysms compress the optic chiasm (bitemporal hemianopsia), NOT CN III.`,
+    dossierBullets: {
+      p1: [`External compression of superficial parasympathetic fibers on CN III`, `Loss of sphincter pupillae tone yields fixed mydriasis ("blown pupil")`],
+      p2: [`Saccular berry aneurysm at ICA–PCom junction on CTA/MRA`, `Risk of imminent subarachnoid hemorrhage`],
+      p3: [`Emergent neurosurgical clipping or endovascular coiling`, `Compare uncal herniation (also compresses CN III parasympathetics)`]
+    }
+  },
+  {
+    id: `NP03-Q3`, lo: 3, sector: `I`, loTitle: `Entity 3: Isolated CN III, IV, VI & VII Palsies`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Left Trochlear Nerve (CN IV) Palsy`,
+    stem: `A 34-year-old man complains of vertical diplopia that worsens when reading a book or walking down stairs. To compensate, he habitually tilts his head to the right. Which nerve is injured?`,
+    clue: `Head tilt goes AWAY from the weak intorting eye.`,
+    choices: [
+      `Left trochlear nerve (CN IV)`,
+      `Right trochlear nerve (CN IV)`,
+      `Left abducens nerve (CN VI)`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Left CN IV palsy denervates the left superior oblique muscle (which intorts and depresses the adducted eye), causing vertical diplopia worse looking down/in (stairs/reading) and a compensatory head tilt AWAY from the lesion (to the right). Distractor exclusion: Right CN IV palsy tilts the head left; CN VI palsy causes horizontal diplopia.`,
+    secondOrderClue: `Vertical diplopia walking downstairs/reading + head tilt to the RIGHT → Left CN IV (trochlear) palsy.`,
+    phase1Pearl: `CN IV is the only cranial nerve exiting dorsally from the brainstem (caudal midbrain), decussating before exit, with the longest intracranial course.`,
+    phase2Hallmark: `Hypertropia (upward drift) of the affected left eye worsened by rightward gaze and leftward head tilt.`,
+    phase3Secret: `Guild Secret: Patients tilt their head TOWARD the healthy side (away from the lesion), unlike CN XII where the tongue deviates toward the lesion.`,
+    dossierBullets: {
+      p1: [`Superior oblique denervation impairs intorsion and depression of adducted eye`, `Dorsal midbrain exit and long course make CN IV vulnerable to head trauma`],
+      p2: [`Vertical diplopia maximal on downward/inward gaze (stairs, reading)`, `Head tilts contralateral to the weak superior oblique`],
+      p3: [`Obtain MRI if non-traumatic; treat persistent diplopia with prism glasses`, `Remember: "Can't see the floor with CN IV"`]
+    }
+  },
+
+  // ENTITY 4: Myasthenia Gravis vs Lambert-Eaton
+  {
+    id: `NP04-Q1`, lo: 4, sector: `II`, loTitle: `Entity 4: Myasthenia Gravis vs Lambert-Eaton`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Anti-AChR Antibodies (Myasthenia Gravis)`,
+    stem: `A 32-year-old woman experiences progressive ptosis and diplopia at the end of each workday. Which autoantibody mechanism accounts for her symptoms?`,
+    clue: `Autoimmune blockade at the motor end plate leads to fatigable weakness.`,
+    choices: [
+      `IgG autoantibodies against postsynaptic nicotinic ACh receptors`,
+      `IgG autoantibodies against presynaptic P/Q-type Ca2+ channels`,
+      `Inhibition of presynaptic SNARE vesicle fusion`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Myasthenia gravis is a type II hypersensitivity disorder in which IgG autoantibodies target postsynaptic nicotinic ACh receptors at the skeletal NMJ, causing receptor internalization, complement-mediated end-plate damage, and fatigable weakness. Distractor exclusion: Presynaptic Ca2+ channel IgG causes Lambert-Eaton; SNARE inhibition causes botulism.`,
+    secondOrderClue: `Young woman + evening ptosis/diplopia + preserved reflexes → Myasthenia Gravis (postsynaptic anti-AChR IgG).`,
+    phase1Pearl: `Anti-AChR IgG cross-links receptors and activates complement, flattening postsynaptic junctional folds.`,
+    phase2Hallmark: `Chest CT frequently reveals thymic hyperplasia or anterior mediastinal thymoma; decremental response on repetitive nerve stimulation.`,
+    phase3Secret: `Guild Secret: Aminoglycosides, fluoroquinolones, and beta-blockers can precipitate a life-threatening myasthenic crisis.`,
+    dossierBullets: {
+      p1: [`Postsynaptic anti-AChR (or anti-MuSK) IgG autoantibodies at NMJ`, `Complement-mediated destruction reduces available ACh receptors`],
+      p2: [`Thymic hyperplasia or thymoma on chest CT`, `Decremental CMAP amplitude on repetitive nerve stimulation`],
+      p3: [`Pyridostigmine + immunosuppression + thymectomy`, `Avoid aminoglycosides, fluoroquinolones, and beta-blockers`]
+    }
+  },
+  {
+    id: `NP04-Q2`, lo: 4, sector: `II`, loTitle: `Entity 4: Myasthenia Gravis vs Lambert-Eaton`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Lambert-Eaton (Small Cell Lung Cancer)`,
+    stem: `A 64-year-old heavy smoker presents with proximal hip weakness, dry mouth, and diminished patellar reflexes. Repetitive nerve stimulation shows an incremental compound muscle action potential. Which underlying malignancy is most likely?`,
+    clue: `Presynaptic Ca2+ channel antibodies arise as a paraneoplastic syndrome.`,
+    choices: [
+      `Small cell lung carcinoma (SCLC)`,
+      `Mediastinal thymoma`,
+      `Renal cell carcinoma`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Lambert-Eaton myasthenic syndrome (LEMS) is a paraneoplastic disorder classically associated with small cell lung carcinoma (SCLC), where IgG antibodies against presynaptic P/Q-type Ca2+ channels reduce ACh release until repetitive stimulation builds presynaptic Ca2+. Distractor exclusion: Thymoma is associated with myasthenia gravis; RCC causes polycythemia/hypercalcemia.`,
+    secondOrderClue: `Smoker + proximal leg weakness improving with use + dry mouth + hyporeflexia → LEMS → Small cell lung carcinoma.`,
+    phase1Pearl: `High-frequency repetitive nerve stimulation accumulates Ca2+ in the presynaptic terminal, overcoming VGCC blockade.`,
+    phase2Hallmark: `Incremental (>100%) CMAP amplitude on high-frequency repetitive stimulation + central lung mass on chest CT.`,
+    phase3Secret: `Guild Secret: Acetylcholinesterase inhibitors (pyridostigmine) have minimal clinical benefit in LEMS compared with MG.`,
+    dossierBullets: {
+      p1: [`Paraneoplastic IgG blocks presynaptic P/Q-type voltage-gated Ca2+ channels`, `Impairs both skeletal NMJ and autonomic cholinergic vesicle exocytosis`],
+      p2: [`Strongly linked to small cell lung cancer (SCLC)`, `Incremental response on repetitive nerve stimulation`],
+      p3: [`Treat underlying SCLC + amifampridine (blocks K+ channels to prolong depolarization)`, `Strength and DTRs transiently improve after brief exercise`]
+    }
+  },
+  {
+    id: `NP04-Q3`, lo: 4, sector: `II`, loTitle: `Entity 4: Myasthenia Gravis vs Lambert-Eaton`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Quaternary Amine (Pyridostigmine)`,
+    stem: `A patient with known myasthenia gravis presents with worsening dysphagia and dyspnea. Why does pyridostigmine provide symptomatic relief without crossing into the brain?`,
+    clue: `Remember the "Quarters only" rule for charged AChE inhibitors.`,
+    choices: [
+      `It is a permanently charged quaternary amine`,
+      `It is rapidly hydrolyzed by CNS monoamine oxidase`,
+      `It acts exclusively on presynaptic muscarinic receptors`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Pyridostigmine (like neostigmine and edrophonium) is a permanently charged quaternary ammonium compound that reversibly inhibits peripheral acetylcholinesterase at the NMJ without crossing the blood-brain barrier. Distractor exclusion: It is not degraded by MAO and acts on synaptic AChE rather than presynaptic muscarinic receptors.`,
+    secondOrderClue: `Peripheral AChE inhibitors (pyridostigmine, neostigmine, edrophonium) = quaternary amines (do NOT cross BBB).`,
+    phase1Pearl: `Reversible AChE inhibition increases synaptic ACh concentration and dwell time to outcompete anti-AChR antibodies.`,
+    phase2Hallmark: `Quaternary nitrogen carries a permanent positive charge preventing passive lipid diffusion across the BBB.`,
+    phase3Secret: `Guild Secret: Physostigmine is a TERTIARY amine that crosses the BBB (used for central anticholinergic toxicity), whereas pyridostigmine is QUATERNARY.`,
+    dossierBullets: {
+      p1: [`Reversibly inhibits acetylcholinesterase at the skeletal NMJ`, `Boosts synaptic ACh to overcome reduced postsynaptic AChR density`],
+      p2: [`Permanently charged quaternary amine cannot cross the BBB`, `Avoids central cholinergic CNS toxicity`],
+      p3: [`First-line chronic MG therapy; acute respiratory crisis needs IVIG/PLEX + intubation`, `Watch for cholinergic crisis (SLUDGE + worsening weakness)`]
+    }
+  },
+
+  // ENTITY 5: Guillain-Barré (AIDP) vs CIDP
+  {
+    id: `NP05-Q1`, lo: 5, sector: `II`, loTitle: `Entity 5: Guillain-Barré vs CIDP`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Guillain-Barré Syndrome (AIDP)`,
+    stem: `Two weeks after recovering from bloody diarrhea caused by Campylobacter jejuni, a 28-year-old man develops symmetric tingling in his feet and rapidly ascending leg weakness with absent ankle reflexes. What mechanism drives this disorder?`,
+    clue: `Peripheral myelin (Schwann cells) is attacked after GI or viral illness.`,
+    choices: [
+      `Molecular mimicry triggering autoimmune destruction of Schwann cells`,
+      `Autoantibodies targeting CNS oligodendrocyte myelin basic protein`,
+      `Anterior horn motor neuron apoptosis from viral replication`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Guillain-Barré syndrome (AIDP) arises via molecular mimicry between Campylobacter jejuni lipooligosaccharides and peripheral nerve gangliosides, triggering macrophage/T-cell demyelination of Schwann cells. Distractor exclusion: Oligodendrocytes are CNS (multiple sclerosis); anterior horn viral apoptosis is poliomyelitis.`,
+    secondOrderClue: `Post-Campylobacter jejuni + symmetric ascending flaccid paralysis + areflexia → Guillain-Barré (Schwann cell demyelination).`,
+    phase1Pearl: `Cross-reactive anti-ganglioside antibodies (e.g., GM1, GQ1b in Miller Fisher) trigger complement and macrophage stripping of PNS myelin.`,
+    phase2Hallmark: `Endoneurial perivascular lymphocytic infiltrate and segmental peripheral nerve demyelination.`,
+    phase3Secret: `Guild Secret: Unlike multiple sclerosis (CNS oligodendrocytes), AIDP targets PNS Schwann cells and cranial nerves III–XII.`,
+    dossierBullets: {
+      p1: [`Molecular mimicry post-Campylobacter jejuni, Zika, or viral URI`, `Macrophage-mediated demyelination of peripheral nerves & nerve roots`],
+      p2: [`Slowed nerve conduction velocities and prolonged F-waves`, `Symmetric ascending LMN weakness with early loss of DTRs`],
+      p3: [`Monitor serial forced vital capacity (FVC) for diaphragmatic failure`, `Treat with IVIG or plasmapheresis (never corticosteroids in AIDP)`]
+    }
+  },
+  {
+    id: `NP05-Q2`, lo: 5, sector: `II`, loTitle: `Entity 5: Guillain-Barré vs CIDP`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Albuminocytologic Dissociation`,
+    stem: `A lumbar puncture is performed on a patient with suspected acute inflammatory demyelinating polyneuropathy (AIDP). Which CSF profile confirms the diagnosis?`,
+    clue: `Nerve root inflammation leaks protein without recruiting many CSF cells.`,
+    choices: [
+      `Markedly elevated CSF protein with normal WBC count`,
+      `Markedly elevated lymphocytes with low CSF glucose`,
+      `Oligoclonal IgG bands with elevated myelin basic protein`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Inflammatory breakdown of the blood-nerve barrier at spinal nerve roots leaks plasma albumin into the subarachnoid space without pleocytosis, creating albuminocytologic dissociation (high protein, normal WBCs). Distractor exclusion: High lymphocytes with low glucose indicates fungal/TB meningitis; oligoclonal bands indicate MS.`,
+    secondOrderClue: `AIDP lumbar puncture hallmark → albuminocytologic dissociation (↑↑ CSF protein, normal WBC <5–10/mm3).`,
+    phase1Pearl: `Spinal nerve root inflammation disrupts the blood-nerve barrier, allowing high-molecular-weight albumin to transude into CSF.`,
+    phase2Hallmark: `Elevated CSF protein (>45–100+ mg/dL) with normal cell count and normal glucose; cauda equina enhancement on MRI.`,
+    phase3Secret: `Guild Secret: High WBCs (>50) in CSF argues against AIDP and points toward infectious meningoradiculitis (HIV, Lyme, CMV).`,
+    dossierBullets: {
+      p1: [`Spinal root blood-nerve barrier breakdown leaks plasma albumin into CSF`, `Typically becomes prominent after the first week of symptoms`],
+      p2: [`Elevated CSF protein with normal WBC count and normal glucose`, `NCS confirms multifocal demyelinating conduction block`],
+      p3: [`Initiate IVIG or plasmapheresis + telemetry for autonomic instability`, `Add DVT prophylaxis in immobilized patients`]
+    }
+  },
+  {
+    id: `NP05-Q3`, lo: 5, sector: `II`, loTitle: `Entity 5: Guillain-Barré vs CIDP`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `CIDP Responds to Corticosteroids`,
+    stem: `A 45-year-old woman presents with 12 weeks of progressive symmetric proximal and distal limb weakness, paresthesias, and global areflexia. CSF shows elevated protein and normal WBCs. How does management of CIDP differ from acute GBS?`,
+    clue: `Chronic (>8 weeks) demyelinating polyneuropathy responds to steroids.`,
+    choices: [
+      `Corticosteroids are effective first-line therapy in CIDP but NOT in acute GBS`,
+      `Oral acyclovir is curative in CIDP`,
+      `Thymectomy is mandatory for CIDP remission`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Chronic inflammatory demyelinating polyneuropathy (CIDP, progression >8 weeks) responds robustly to corticosteroids (as well as IVIG and plasmapheresis), whereas corticosteroids are ineffective in acute GBS (AIDP). Distractor exclusion: Acyclovir treats HSV/VZV; thymectomy treats myasthenia gravis.`,
+    secondOrderClue: `>8 weeks progressive proximal + distal weakness + areflexia + ↑ CSF protein → CIDP → corticosteroids ARE effective.`,
+    phase1Pearl: `CIDP represents a chronic/relapsing (>8 weeks) immune-mediated peripheral demyelinating polyneuropathy.`,
+    phase2Hallmark: `Multifocal segmental demyelination and Schwann cell onion-bulb remyelination on nerve biopsy/NCS.`,
+    phase3Secret: `Guild Secret: Selecting IV steroids for acute Guillain-Barré syndrome is a classic board trap — steroids only work in CIDP.`,
+    dossierBullets: {
+      p1: [`Chronic (>8 wk) immune demyelination of proximal and distal peripheral nerves`, `Distinguished from AIDP (<4 wk nadir) by clinical timeline`],
+      p2: [`Albuminocytologic dissociation in CSF + demyelinating NCS`, `Affects both proximal and distal muscles symmetrically`],
+      p3: [`First-line options: corticosteroids (prednisone), IVIG, or plasmapheresis`, `Never give steroids for acute AIDP`]
+    }
+  },
+
+  // ENTITY 6: Charcot-Marie-Tooth vs Diabetic Neuropathy
+  {
+    id: `NP06-Q1`, lo: 6, sector: `II`, loTitle: `Entity 6: CMT vs Diabetic Neuropathy`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `CMT1A (PMP22 Duplication)`,
+    stem: `A 16-year-old boy presents with progressive foot drop, bilateral high-arched feet (pes cavus), hammer toes, and calf wasting. Which genetic defect causes the most common subtype (CMT1A)?`,
+    clue: `Autosomal dominant PMP22 overexpression destabilizes peripheral myelin.`,
+    choices: [
+      `Duplication of the PMP22 gene on chromosome 17`,
+      `GAA trinucleotide repeat expansion in frataxin`,
+      `X-linked deletion of the dystrophin gene`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Charcot-Marie-Tooth disease type 1A (CMT1A) is caused by an autosomal dominant duplication of the PMP22 gene on chromosome 17p11.2, leading to peripheral myelin instability and distal wasting. Distractor exclusion: GAA repeats in frataxin cause Friedreich ataxia; dystrophin deletion causes Duchenne MD.`,
+    secondOrderClue: `Adolescent pes cavus + hammer toes + "inverted champagne bottle" calves + foot drop → CMT1A → PMP22 duplication (chr 17).`,
+    phase1Pearl: `Overexpression of peripheral myelin protein 22 (PMP22) impairs Schwann cell myelin compaction and causes recurrent demyelination.`,
+    phase2Hallmark: `Sural nerve biopsy shows concentric Schwann cell "onion-bulb" formations; NCV uniformly slowed (<38 m/s).`,
+    phase3Secret: `Guild Secret: Deletion of PMP22 causes HNPP (hereditary neuropathy with liability to pressure palsies).`,
+    dossierBullets: {
+      p1: [`Autosomal dominant PMP22 gene duplication on chromosome 17p11.2`, `Recurrent demyelination/remyelination damages peripheral axons`],
+      p2: [`Concentric Schwann cell onion bulbs on sural nerve biopsy`, `Pes cavus, hammer toes, and distal calf atrophy ("stork legs")`],
+      p3: [`Ankle-foot orthoses (AFOs), physical therapy, and genetic counseling`, `Strictly avoid neurotoxic medications (vincristine)`]
+    }
+  },
+  {
+    id: `NP06-Q2`, lo: 6, sector: `II`, loTitle: `Entity 6: CMT vs Diabetic Neuropathy`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Aldose Reductase Sorbitol Accumulation`,
+    stem: `A 59-year-old man with a 18-year history of poorly controlled diabetes mellitus develops symmetric burning pain and loss of vibration sense in both feet up to the mid-shin. Which metabolic pathway contributes to his Schwann cell and axonal injury?`,
+    clue: `Osmotic and oxidative stress inside nerves unable to export sugar alcohol.`,
+    choices: [
+      `Aldose reductase conversion of excess glucose to sorbitol`,
+      `Autoimmune destruction of presynaptic Ca2+ channels`,
+      `Accumulation of very-long-chain fatty acids from peroxisomal defect`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Chronic hyperglycemia shunts excess intracellular glucose via aldose reductase into sorbitol (which cannot cross cell membranes), causing osmotic Schwann cell injury, NADPH depletion, and endoneurial vasa nervorum ischemia. Distractor exclusion: VGCC antibodies cause LEMS; VLCFA accumulation causes X-linked adrenoleukodystrophy.`,
+    secondOrderClue: `Long-standing diabetes + stocking-glove neuropathy + absent ankle jerks → aldose reductase sorbitol + vasa nervorum ischemia.`,
+    phase1Pearl: `Schwann cells, pericytes, and lens fibers lack sorbitol dehydrogenase or export mechanisms, trapping sorbitol intracellularly.`,
+    phase2Hallmark: `Length-dependent dying-back axonal degeneration and segmental demyelination affecting longest distal sensory fibers first.`,
+    phase3Secret: `Guild Secret: Diabetic autonomic neuropathy also causes gastroparesis, orthostatic hypotension, and silent myocardial ischemia.`,
+    dossierBullets: {
+      p1: [`Aldose reductase converts excess glucose to osmotically active sorbitol`, `Depletes NADPH (oxidative stress) alongside vasa nervorum microangiopathy`],
+      p2: [`Length-dependent distal sensory axonopathy ("stocking-glove")`, `Loss of 10-g monofilament sensation and absent Achilles reflexes`],
+      p3: [`Strict HbA1c control, daily foot exams, duloxetine or pregabalin/gabapentin`, `Prevent painless plantar neuropathic ulcers and Charcot arthropathy`]
+    }
+  },
+  {
+    id: `NP06-Q3`, lo: 6, sector: `II`, loTitle: `Entity 6: CMT vs Diabetic Neuropathy`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Avoid Vincristine in CMT`,
+    stem: `A patient with Charcot-Marie-Tooth disease is diagnosed with lymphoma. Which chemotherapy agent must be avoided because it precipitates severe acute paralysis in CMT patients?`,
+    clue: `A microtubule inhibitor notorious for dose-limiting peripheral neuropathy.`,
+    choices: [
+      `Vincristine`,
+      `Cyclophosphamide`,
+      `Rituximab`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Vincristine inhibits microtubule polymerization and axonal transport, precipitating fulminant, potentially irreversible sensorimotor paralysis in patients with underlying Charcot-Marie-Tooth disease. Distractor exclusion: Cyclophosphamide causes hemorrhagic cystitis; rituximab is an anti-CD20 monoclonal antibody without peripheral neurotoxicity.`,
+    secondOrderClue: `Charcot-Marie-Tooth + lymphoma chemotherapy → strictly avoid vincristine (microtubule axonal transport toxin).`,
+    phase1Pearl: `Vincristine binds beta-tubulin dimers, halting fast anterograde and retrograde axonal transport along long peripheral nerves.`,
+    phase2Hallmark: `Rapidly superimposed acute axonal degeneration on EMG/NCS following vinca alkaloid exposure.`,
+    phase3Secret: `Guild Secret: Always screen for hereditary neuropathy family history before administering vincristine or paclitaxel.`,
+    dossierBullets: {
+      p1: [`Vincristine blocks microtubule assembly and axonal transport`, `Causes fulminant decompensation in inherited myelinopathies (CMT)`],
+      p2: [`Rapidly worsening foot drop, wrist drop, and loss of reflexes`, `Avoid neurotoxic drugs (vincristine, paclitaxel, cisplatin)`],
+      p3: [`Substitute non-neurotoxic lymphoma agents when feasible`, `For diabetic neuropathic pain, use duloxetine, pregabalin, or gabapentin`]
+    }
+  },
+
+  // ENTITY 7: Absence Seizures vs JME vs Status Epilepticus
+  {
+    id: `NP07-Q1`, lo: 7, sector: `III`, loTitle: `Entity 7: Seizures & Status Epilepticus`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Absence Seizures (T-Type Ca2+)`,
+    stem: `An 8-year-old girl has dozens of brief 10-second episodes daily where she stares blankly, flutters her eyelids, and immediately resumes speaking without confusion. What ion channel defect underlies this seizure type?`,
+    clue: `Thalamocortical loops generate rhythmic 3 Hz discharges.`,
+    choices: [
+      `Abnormal thalamic T-type voltage-gated Ca2+ channel oscillation`,
+      `Autoimmune destruction of postsynaptic GABA-A receptors`,
+      `Excessive NMDA receptor phosphorylation in the hippocampus`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Childhood absence seizures result from abnormal burst firing of low-threshold T-type voltage-gated Ca2+ channels in thalamic relay neurons, producing generalized 3 Hz spike-and-wave discharges without postictal confusion. Distractor exclusion: Anti-GABA-A causes autoimmune encephalitis; hippocampal NMDA hyperexcitability underlies temporal lobe focal seizures.`,
+    secondOrderClue: `Child + 10s blank staring spells + NO postictal confusion + 3 Hz EEG → Absence seizures → Thalamic T-type Ca2+ channels.`,
+    phase1Pearl: `Thalamic T-type Ca2+ channels pacemaker synchronized thalamocortical inhibitory oscillations.`,
+    phase2Hallmark: `Generalized symmetric 3 Hz spike-and-wave complexes on EEG reliably provoked by hyperventilation.`,
+    phase3Secret: `Guild Secret: Carbamazepine, oxcarbazepine, and phenytoin EXACERBATE absence seizures.`,
+    dossierBullets: {
+      p1: [`Aberrant thalamic T-type Ca2+ channel pacemaker oscillation`, `Synchronized bilateral cortical inhibition causes brief staring`],
+      p2: [`3 Hz spike-and-wave EEG discharges triggered by hyperventilation`, `No aura and no postictal confusion (unlike focal impaired awareness)`],
+      p3: [`Ethosuximide first-line (blocks T-type Ca2+ channels); valproate if GTCs coexist`, `Strictly avoid carbamazepine and phenytoin`]
+    }
+  },
+  {
+    id: `NP07-Q2`, lo: 7, sector: `III`, loTitle: `Entity 7: Seizures & Status Epilepticus`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Juvenile Myoclonic Epilepsy (4–6 Hz)`,
+    stem: `A 16-year-old boy reports jerking his arms every morning while brushing his teeth, especially after staying up late studying, and recently had a generalized tonic-clonic seizure. What EEG finding is expected?`,
+    clue: `Morning myoclonus triggered by sleep deprivation in a teenager.`,
+    choices: [
+      `Generalized 4–6 Hz polyspike-and-wave discharges`,
+      `Generalized 3 Hz spike-and-wave complexes`,
+      `Periodic lateralized epileptiform discharges (PLEDs)`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Juvenile myoclonic epilepsy (JME) presents in adolescence with morning myoclonic jerks (dropping objects) and generalized tonic-clonic seizures triggered by sleep deprivation, showing generalized 4–6 Hz polyspike-and-wave discharges on EEG. Distractor exclusion: 3 Hz spike-and-wave is childhood absence; PLEDs suggest HSV-1 encephalitis.`,
+    secondOrderClue: `Adolescent + morning myoclonic jerks after sleep deprivation + GTC → JME → 4–6 Hz polyspike-and-wave EEG.`,
+    phase1Pearl: `Polygenic generalized cortical hyperexcitability lowered by sleep deprivation, alcohol, and photic stimulation.`,
+    phase2Hallmark: `Bilateral symmetric 4–6 Hz polyspike-and-wave discharges on interictal EEG with normal brain MRI.`,
+    phase3Secret: `Guild Secret: Valproate is most effective overall, though levetiracetam or lamotrigine is preferred in females of childbearing potential.`,
+    dossierBullets: {
+      p1: [`Idiopathic generalized epilepsy with sleep-deprivation sensitivity`, `Morning myoclonus often precedes generalized tonic-clonic convulsions`],
+      p2: [`Generalized 4–6 Hz polyspike-and-wave EEG pattern`, `Normal structural brain MRI`],
+      p3: [`Valproate (avoid in pregnancy -> levetiracetam/lamotrigine)`, `Avoid phenytoin and carbamazepine (worsen myoclonus)`]
+    }
+  },
+  {
+    id: `NP07-Q3`, lo: 7, sector: `III`, loTitle: `Entity 7: Seizures & Status Epilepticus`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `IV Lorazepam (Status Epilepticus)`,
+    stem: `A 40-year-old man is brought to the ED having continuous generalized tonic-clonic convulsions for 8 minutes without regaining consciousness. After securing ABCs and checking fingerstick glucose, what is the immediate first-line pharmacotherapy?`,
+    clue: `Rapidly potentiate GABA-A receptor chloride influx first.`,
+    choices: [
+      `IV lorazepam`,
+      `IV phenytoin`,
+      `Oral ethosuximide`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Convulsive status epilepticus (>5 minutes continuous seizure or recurrent seizures without baseline recovery) is treated immediately first-line with IV lorazepam (or IM midazolam) to rapidly potentiate GABA-A receptors before loading a second-line antiseizure drug. Distractor exclusion: IV phenytoin is a second-line agent after benzodiazepines; oral ethosuximide treats absence seizures.`,
+    secondOrderClue: `Seizure >5 minutes (status epilepticus) → Step 1: IV lorazepam -> Step 2: IV levetiracetam/fosphenytoin/valproate.`,
+    phase1Pearl: `Prolonged seizure activity causes internalization of synaptic GABA-A receptors and upregulation of NMDA receptors, leading to excitotoxicity.`,
+    phase2Hallmark: `Hippocampal CA1 and cerebellar Purkinje cell necrosis, lactic acidosis, hyperthermia, and rhabdomyolysis if prolonged.`,
+    phase3Secret: `Guild Secret: Always check point-of-care glucose (and give IV thiamine before dextrose if alcoholic) while administering IV lorazepam.`,
+    dossierBullets: {
+      p1: [`GABA-A receptor internalization sustains self-perpetuating seizures (>5 min)`, `Causes hippocampal excitotoxic injury and systemic lactic acidosis`],
+      p2: [`Check fingerstick glucose and airway/oxygenation immediately`, `Follow with continuous EEG if patient fails to awaken`],
+      p3: [`Step 1: IV lorazepam (or IM midazolam); Step 2: IV levetiracetam/fosphenytoin/valproate`, `Step 3 (refractory): propofol, midazolam, or pentobarbital infusion`]
+    }
+  },
+
+  // ENTITY 8: Primary Headaches
+  {
+    id: `NP08-Q1`, lo: 8, sector: `III`, loTitle: `Entity 8: Migraine, Cluster & Tension Headaches`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Migraine (Trigeminovascular CGRP)`,
+    stem: `A 27-year-old woman has recurrent 12-hour unilateral throbbing headaches preceded by shimmering zigzag visual lines, accompanied by nausea and photophobia. Activation of which peptide-releasing system drives the pain phase?`,
+    clue: `Vasodilatory neuropeptides trigger sterile meningeal inflammation.`,
+    choices: [
+      `Trigeminovascular release of CGRP and substance P`,
+      `Autoimmune destruction of temporal artery elastin`,
+      `Decreased CSF production by the choroid plexus`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Migraine headaches are driven by cortical spreading depression (visual aura) followed by trigeminovascular activation releasing calcitonin gene-related peptide (CGRP) and substance P, causing meningeal vasodilation and sterile neurogenic inflammation. Distractor exclusion: Temporal artery elastin destruction is GCA; low CSF causes orthostatic post-LP headache.`,
+    secondOrderClue: `Unilateral throbbing headache + zigzag visual aura + photophobia/nausea → Migraine → Trigeminovascular CGRP/substance P.`,
+    phase1Pearl: `CGRP is a potent cranial vasodilator and nociceptive mediator targeted by gepants and anti-CGRP monoclonal antibodies.`,
+    phase2Hallmark: `Normal structural MRI; occipital cortical spreading depression wave during visual aura.`,
+    phase3Secret: `Guild Secret: Avoid triptans in patients with CAD, Prinzmetal angina, peripheral vascular disease, or uncontrolled hypertension.`,
+    dossierBullets: {
+      p1: [`Cortical spreading depression triggers trigeminal release of CGRP and substance P`, `Produces dural vasodilation and sterile neurogenic inflammation`],
+      p2: [`Scintillating scotoma (zigzag lines) precedes unilateral pulsatile pain`, `Photophobia, phonophobia, and nausea/vomiting`],
+      p3: [`Acute: triptans (5-HT1B/1D agonists) or gepants; Prophylaxis: propranolol, topiramate, anti-CGRP mAbs`, `Triptans contraindicated in CAD and Prinzmetal vasospastic angina`]
+    }
+  },
+  {
+    id: `NP08-Q2`, lo: 8, sector: `III`, loTitle: `Entity 8: Migraine, Cluster & Tension Headaches`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Cluster Headache (100% O2 + Verapamil)`,
+    stem: `A 36-year-old man wakes up every night at 2 AM for 3 weeks with excruciating stabbing pain behind his left eye, accompanied by ipsilateral tearing, nasal congestion, and ptosis/miosis lasting 45 minutes. What is the diagnosis?`,
+    clue: `Circadian hypothalamic clock + cranial autonomic symptoms + Horner signs.`,
+    choices: [
+      `Cluster headache`,
+      `Tension-type headache`,
+      `Trigeminal neuralgia`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Cluster headache features excruciating unilateral periorbital pain lasting 15–180 minutes in nocturnal clusters, accompanied by ipsilateral cranial autonomic symptoms (lacrimation, rhinorrhea, conjunctival injection) and partial Horner syndrome (ptosis/miosis). Distractor exclusion: Tension headache is bilateral and band-like; trigeminal neuralgia causes brief seconds-long electric shocks.`,
+    secondOrderClue: `Nocturnal unilateral periorbital pain (45 min) + tearing + nasal congestion + Horner syndrome → Cluster headache.`,
+    phase1Pearl: `Posterior hypothalamic activation drives trigeminal-autonomic reflex outflow (CN VII parasympathetic lacrimation/rhinorrhea) and sympathetic plexus dysfunction.`,
+    phase2Hallmark: `Normal MRI (perform MRI to exclude pituitary/cavernous mass in atypical trigeminal autonomic cephalalgias).`,
+    phase3Secret: `Guild Secret: Acute DOC for cluster headache is high-flow 100% O2 + subcutaneous sumatriptan; prophylaxis DOC is verapamil.`,
+    dossierBullets: {
+      p1: [`Hypothalamic circadian trigger + trigeminal-autonomic reflex`, `Ipsilateral CN VII parasympathetic tearing/rhinorrhea + Horner ptosis/miosis`],
+      p2: [`Excruciating unilateral orbital pain lasting 15–180 minutes`, `Patients pace restlessly (unlike migraine patients who lie still)`],
+      p3: [`Acute: high-flow 100% oxygen + subcutaneous sumatriptan`, `Prophylaxis: verapamil (calcium channel blocker)`]
+    }
+  },
+  {
+    id: `NP08-Q3`, lo: 8, sector: `III`, loTitle: `Entity 8: Migraine, Cluster & Tension Headaches`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Tension Headache (NSAIDs + OMT)`,
+    stem: `A 31-year-old medical resident develops a mild-to-moderate, bilateral "tight-band" non-pulsatile headache at the end of call shifts without nausea, aura, or photophobia. What is the best acute treatment?`,
+    clue: `Most common primary headache; lacks autonomic or migrainous features.`,
+    choices: [
+      `NSAIDs or acetaminophen`,
+      `Subcutaneous sumatriptan`,
+      `High-flow 100% oxygen`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Tension-type headache presents as a bilateral pressing/band-like mild-to-moderate headache without nausea, vomiting, aura, or autonomic features, and is treated acutely with NSAIDs or acetaminophen alongside myofascial/suboccipital OMT. Distractor exclusion: Sumatriptan is for migraine/cluster; 100% O2 is for cluster headache.`,
+    secondOrderClue: `Bilateral "tight-band" headache without nausea, aura, or tearing → Tension-type headache → NSAIDs/acetaminophen + OMT.`,
+    phase1Pearl: `Pericranial myofascial nociceptor sensitization (suboccipital, temporalis, and trapezius hypertonicity) driven by stress and posture.`,
+    phase2Hallmark: `Tender pericranial muscles and suboccipital/OA somatic dysfunction; no neuroimaging required without red flags.`,
+    phase3Secret: `Guild Secret: Frequent use of acute analgesics (>10–15 days/month) causes medication-overuse (rebound) headache; use amitriptyline for chronic prophylaxis.`,
+    dossierBullets: {
+      p1: [`Pericranial myofascial sensitization and suboccipital hypertonicity`, `Most common primary headache disorder overall`],
+      p2: [`Bilateral band-like non-pulsatile pressure, mild-to-moderate`, `Lacks vomiting, aura, or autonomic tearing`],
+      p3: [`Acute: NSAIDs or acetaminophen + suboccipital release OMT`, `Chronic prophylaxis: amitriptyline; avoid analgesic overuse`]
+    }
+  },
+
+  // ENTITY 9: Giant Cell Arteritis vs IIH
+  {
+    id: `NP09-Q1`, lo: 9, sector: `III`, loTitle: `Entity 9: Giant Cell Arteritis vs IIH`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Giant Cell (Temporal) Arteritis`,
+    stem: `A 74-year-old woman presents with new right-sided temporal headache, scalp tenderness while brushing her hair, jaw pain when chewing, and shoulder stiffness. Which histologic finding is expected on temporal artery biopsy?`,
+    clue: `Large-vessel granulomatous arteritis affecting carotid branches.`,
+    choices: [
+      `Granulomatous inflammation with multinucleated giant cells and fragmented internal elastic lamina`,
+      `Fibrinoid necrosis of small renal arterioles with p-ANCA`,
+      `Transmural necrotizing inflammation of medium muscular arteries with microaneurysms`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Giant cell (temporal) arteritis is a granulomatous vasculitis of large/medium branches of the carotid artery (age >50) showing transmural mononuclear infiltration, multinucleated giant cells, and fragmentation of the internal elastic lamina. Distractor exclusion: p-ANCA renal arteriolar fibrinoid necrosis is microscopic polyangiitis; medium muscular microaneurysms is polyarteritis nodosa.`,
+    secondOrderClue: `Age >50 + temporal headache + jaw claudication + polymyalgia rheumatica → GCA → multinucleated giant cells + fragmented elastic lamina.`,
+    phase1Pearl: `CD4+ T-cell and macrophage granulomatous inflammation targets the internal elastic lamina of cranial arteries (skip lesions).`,
+    phase2Hallmark: `Temporal artery biopsy shows intimal hyperplasia, granulomatous infiltrate, multinucleated giant cells, and fragmented internal elastic lamina.`,
+    phase3Secret: `Guild Secret: NEVER delay high-dose corticosteroids waiting for temporal artery biopsy — biopsy remains diagnostic for ~2 weeks on steroids.`,
+    dossierBullets: {
+      p1: [`CD4+ T-cell granulomatous vasculitis of carotid branches (temporal/ophthalmic)`, `Associated with polymyalgia rheumatica in ~50% of cases`],
+      p2: [`Multinucleated giant cells + fragmented internal elastic lamina (skip lesions)`, `Markedly elevated ESR (>50–100 mm/hr) and CRP`],
+      p3: [`Start high-dose corticosteroids IMMEDIATELY before biopsy`, `Tocilizumab (anti-IL-6R) serves as steroid-sparing therapy`]
+    }
+  },
+  {
+    id: `NP09-Q2`, lo: 9, sector: `III`, loTitle: `Entity 9: Giant Cell Arteritis vs IIH`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `IIH (LP Opening Pressure >25 cm H2O)`,
+    stem: `A 25-year-old woman with obesity taking oral isotretinoin for acne develops daily pulsatile headaches, transient visual obscurations, and horizontal diplopia. Fundoscopy reveals bilateral papilledema. Brain MRI is normal without mass or hydrocephalus. What is the next diagnostic step?`,
+    clue: `Rule out mass on MRI first, then document elevated CSF pressure.`,
+    choices: [
+      `Lumbar puncture measuring opening pressure`,
+      `Temporal artery biopsy`,
+      `Carotid duplex ultrasonography`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Idiopathic intracranial hypertension (pseudotumor cerebri) occurs classically in obese young women or with vitamin A/isotretinoin/tetracycline use; after brain MRI excludes a mass, lumbar puncture confirms elevated opening pressure (>25 cm H2O) with normal CSF composition. Distractor exclusion: Temporal artery biopsy is for GCA (>50 yr); carotid duplex evaluates carotid stenosis.`,
+    secondOrderClue: `Obese young woman + isotretinoin + papilledema + CN VI diplopia + normal MRI → IIH → LP opening pressure >25 cm H2O.`,
+    phase1Pearl: `Impaired CSF reabsorption across arachnoid granulations / venous sinus outflow elevates ICP without ventricular dilation.`,
+    phase2Hallmark: `Normal MRI/MRV (empty sella, flattened posterior sclera) + LP opening pressure >25 cm H2O with normal CSF protein/cells.`,
+    phase3Secret: `Guild Secret: Always obtain brain MRI BEFORE lumbar puncture in patients with papilledema to rule out a mass lesion that could herniate.`,
+    dossierBullets: {
+      p1: [`Elevated ICP without mass or ventriculomegaly (obesity, vitamin A/isotretinoin, tetracyclines)`, `Stretches CN VI causing false-localizing horizontal diplopia`],
+      p2: [`Normal brain MRI/MRV + LP opening pressure >25 cm H2O`, `Bilateral papilledema and enlarged physiologic blind spot`],
+      p3: [`Weight loss, discontinue isotretinoin/tetracyclines, and start acetazolamide`, `Optic nerve sheath fenestration or VP shunt if vision declines`]
+    }
+  },
+  {
+    id: `NP09-Q3`, lo: 9, sector: `III`, loTitle: `Entity 9: Giant Cell Arteritis vs IIH`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Immediate IV Methylprednisolone`,
+    stem: `A 72-year-old man with polymyalgia rheumatica reports sudden painless monocular vision loss in his left eye and jaw claudication. ESR is 98 mm/hr. What is the most urgent next step?`,
+    clue: `Prevent contralateral eye blindness — every hour counts.`,
+    choices: [
+      `Administer IV methylprednisolone immediately`,
+      `Schedule outpatient temporal artery biopsy next week`,
+      `Start oral aspirin and wait for biopsy pathology`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Visual symptoms in giant cell arteritis represent ischemic occlusion of the posterior ciliary arteries (anterior ischemic optic neuropathy) and require immediate high-dose IV pulse methylprednisolone to prevent permanent blindness in the contralateral eye. Distractor exclusion: Waiting for outpatient biopsy or using aspirin alone risks bilateral irreversible blindness.`,
+    secondOrderClue: `GCA + acute monocular vision loss + ESR 98 → immediate IV pulse methylprednisolone to save the fellow eye.`,
+    phase1Pearl: `Granulomatous occlusion of short posterior ciliary arteries causes anterior ischemic optic neuropathy (AION) and optic disc infarction.`,
+    phase2Hallmark: `Pale, swollen optic disc ("chalky white edema") and relative afferent pupillary defect with markedly elevated ESR/CRP.`,
+    phase3Secret: `Guild Secret: Vision loss in the affected eye is usually permanent; urgent IV steroids primarily protect the contralateral eye.`,
+    dossierBullets: {
+      p1: [`Posterior ciliary artery occlusion -> anterior ischemic optic neuropathy`, `High risk of sequential involvement of the fellow eye within days`],
+      p2: [`ESR 98 mm/hr + chalky pale optic disc edema + RAPD`, `Temporal artery biopsy remains diagnostic for up to 14 days on steroids`],
+      p3: [`Administer IV methylprednisolone immediately, then transition to oral prednisone`, `Arrange temporal artery biopsy within 1–2 weeks`]
+    }
+  },
+
+  // ENTITY 10: NF1 vs NF2
+  {
+    id: `NP10-Q1`, lo: 10, sector: `IV`, loTitle: `Entity 10: Neurofibromatosis Type 1 vs Type 2`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `NF1 (Neurofibromin / RAS Inhibition)`,
+    stem: `A 9-year-old boy has 8 café-au-lait macules, axillary freckling, and pigmented iris hamartomas (Lisch nodules). Mutation of the NF1 gene on chromosome 17 causes loss of which protein function?`,
+    clue: `Neurofibromin acts as a GTPase-activating protein (GAP) braking RAS.`,
+    choices: [
+      `Negative regulation of RAS signaling by neurofibromin`,
+      `Cytoskeletal membrane linking by merlin (schwannomin)`,
+      `Ubiquitination of HIF-1alpha by pVHL`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: NF1 (chromosome 17q) encodes neurofibromin, a GTPase-activating protein (GAP) that accelerates GTP hydrolysis to inactivate RAS; loss of neurofibromin leads to constitutive RAS-MAPK signaling. Distractor exclusion: Merlin is encoded by NF2 on chromosome 22; pVHL is encoded on chromosome 3p (von Hippel-Lindau).`,
+    secondOrderClue: `Café-au-lait spots + axillary freckling + Lisch nodules → NF1 (chr 17) → loss of neurofibromin RAS-GAP braking.`,
+    phase1Pearl: `Autosomal dominant with 100% penetrance and variable expressivity; ~50% of cases arise from spontaneous de novo mutations.`,
+    phase2Hallmark: `Pigmented iris hamartomas (Lisch nodules), cutaneous/plexiform neurofibromas, and optic pathway pilocytic astrocytomas.`,
+    phase3Secret: `Guild Secret: 17 letters in "von Recklinghausen" = chromosome 17; selumetinib (MEK inhibitor) treats inoperable plexiform neurofibromas.`,
+    dossierBullets: {
+      p1: [`Chr 17q NF1 tumor suppressor loss eliminates neurofibromin RAS-GAP`, `Leads to constitutive RAS-MAPK cellular proliferation`],
+      p2: [`>=6 café-au-lait macules, axillary/inguinal freckling, Lisch nodules`, `Sphenoid wing dysplasia and scoliosis`],
+      p3: [`Multidisciplinary surveillance + selumetinib (MEK inhibitor) for plexiform neurofibromas`, `100% penetrance with variable expressivity`]
+    }
+  },
+  {
+    id: `NP10-Q2`, lo: 10, sector: `IV`, loTitle: `Entity 10: Neurofibromatosis Type 1 vs Type 2`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `NF2 Schwannoma (Antoni A / Verocay)`,
+    stem: `A 24-year-old woman develops progressive bilateral tinnitus, sensorineural hearing loss, and facial weakness. Brain MRI reveals bilateral enhancing masses at the cerebellopontine angles extending into the internal acoustic meatus. What histology characterizes these tumors?`,
+    clue: `Bilateral vestibular schwannomas (S100-positive) define NF2.`,
+    choices: [
+      `Spindle cells with alternating cellular Antoni A (Verocay bodies) and hypocellular Antoni B areas`,
+      `Psammoma bodies within whorled syncytial meningothelial cells`,
+      `Rosenthal fibers within pilocytic astrocytes`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Bilateral vestibular schwannomas (CN VIII) at the cerebellopontine angles are pathognomonic for NF2 (chr 22q merlin mutation) and demonstrate S100-positive spindle cells with cellular Antoni A zones (Verocay bodies) and hypocellular Antoni B zones. Distractor exclusion: Psammoma bodies characterize meningioma; Rosenthal fibers characterize pilocytic astrocytoma.`,
+    secondOrderClue: `Bilateral cerebellopontine angle masses + hearing loss + CN VII palsy → NF2 → S100+ schwannoma with Verocay bodies.`,
+    phase1Pearl: `Autosomal dominant loss-of-function mutation in NF2 on chromosome 22q encoding the cytoskeletal protein merlin (schwannomin).`,
+    phase2Hallmark: `Biphasic Antoni A (palisading nuclei around fibrillary Verocay bodies) and loose Antoni B stroma; strongly S100-positive.`,
+    phase3Secret: `Guild Secret: Acoustic neuromas arise from Schwann cells of CN VIII, yet frequently compress adjacent CN VII inside the internal acoustic meatus.`,
+    dossierBullets: {
+      p1: [`Chr 22q NF2 (merlin) tumor suppressor mutation`, `Produces bilateral CN VIII schwannomas, meningiomas, and ependymomas`],
+      p2: [`S100+ spindle cells with Antoni A (Verocay bodies) and Antoni B regions`, `CPA mass compresses CN VIII (deafness/tinnitus) and CN VII (facial palsy)`],
+      p3: [`Serial MRI/audiology, microsurgery, stereotactic radiosurgery, or bevacizumab`, `Remember: "NF2 affects 2 ears, 2 eyes (juvenile cataracts) on chr 22"`]
+    }
+  },
+  {
+    id: `NP10-Q3`, lo: 10, sector: `IV`, loTitle: `Entity 10: Neurofibromatosis Type 1 vs Type 2`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Optic Glioma & Pheochromocytoma`,
+    stem: `A 12-year-old girl with NF1 presents with unilateral proptosis and decreased visual acuity, and an adult cousin with NF1 has episodic pounding headaches, diaphoresis, and hypertension. Which pair of NF1-associated tumors explains their presentations?`,
+    clue: `NF1 predisposes to both CNS gliomas and adrenal medullary tumors.`,
+    choices: [
+      `Optic pathway glioma and pheochromocytoma`,
+      `Hemangioblastoma and renal cell carcinoma`,
+      `Cardiac rhabdomyoma and subependymal giant cell astrocytoma`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: NF1 predisposes to optic pathway pilocytic astrocytomas (causing childhood proptosis and visual loss) as well as neural crest pheochromocytomas (causing episodic headache, sweating, and hypertension). Distractor exclusion: Hemangioblastoma + RCC define VHL; cardiac rhabdomyoma + SEGA define tuberous sclerosis.`,
+    secondOrderClue: `NF1 child with proptosis/vision loss + NF1 adult with paroxysmal HTN/sweating → Optic pathway glioma + pheochromocytoma.`,
+    phase1Pearl: `Loss of neurofibromin RAS braking drives both low-grade glial tumors (optic glioma) and adrenal chromaffin tumors (pheochromocytoma).`,
+    phase2Hallmark: `Fusiform enlargement of the optic nerve/chiasm on orbital MRI; elevated plasma free metanephrines in pheochromocytoma.`,
+    phase3Secret: `Guild Secret: Always give alpha-blockade (phenoxybenzamine) BEFORE beta-blockade prior to pheochromocytoma resection to avoid unopposed alpha crisis.`,
+    dossierBullets: {
+      p1: [`Uninhibited RAS signaling promotes optic pathway gliomas and pheochromocytomas`, `Also increases risk of GIST and malignant peripheral nerve sheath tumors`],
+      p2: [`Fusiform optic nerve thickening on MRI; ↑ plasma/urine metanephrines`, `Proptosis and optic disc pallor/edema in childhood`],
+      p3: [`Carboplatin/vincristine for progressive optic glioma`, `Alpha-blockade (phenoxybenzamine) BEFORE beta-blockade prior to pheo surgery`]
+    }
+  },
+
+  // ENTITY 11: Tuberous Sclerosis vs Sturge-Weber
+  {
+    id: `NP11-Q1`, lo: 11, sector: `IV`, loTitle: `Entity 11: Tuberous Sclerosis vs Sturge-Weber`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Tuberous Sclerosis (Disinhibited mTOR)`,
+    stem: `An infant presents with infantile spasms, hypopigmented ash-leaf macules, and a cardiac rhabdomyoma on echocardiogram. Mutations in TSC1 (hamartin) or TSC2 (tuberin) lead to constitutive activation of which cellular pathway?`,
+    clue: `Hamartin–tuberin complex normally inhibits Rheb/mTOR growth signaling.`,
+    choices: [
+      `mTOR signaling pathway`,
+      `Sonic hedgehog (SHH) pathway`,
+      `Wnt/beta-catenin pathway`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Autosomal dominant loss-of-function mutations in TSC1 (chr 9, hamartin) or TSC2 (chr 16, tuberin) eliminate inhibition of mTOR, leading to constitutive mTORC1 signaling and multisystem hamartomas. Distractor exclusion: SHH/PTCH1 causes Gorlin syndrome/medulloblastoma; Wnt/beta-catenin causes FAP/colorectal cancer.`,
+    secondOrderClue: `Infantile spasms + ash-leaf macules + cardiac rhabdomyoma → Tuberous Sclerosis (TSC1/TSC2) → constitutive mTOR activation.`,
+    phase1Pearl: `The hamartin–tuberin GTPase-activating complex inhibits Rheb; its loss constitutively activates mTORC1 cell growth.`,
+    phase2Hallmark: `Cortical tubers, subependymal nodules/SEGA, cardiac rhabdomyoma, renal angiomyolipoma, and Wood-lamp–visible ash-leaf macules.`,
+    phase3Secret: `Guild Secret: Cardiac rhabdomyomas in TSC often spontaneously regress in childhood, whereas renal angiomyolipomas risk retroperitoneal hemorrhage.`,
+    dossierBullets: {
+      p1: [`AD mutation in TSC1 (chr 9, hamartin) or TSC2 (chr 16, tuberin)`, `Loss of Rheb inhibition causes constitutive mTOR signaling`],
+      p2: [`Ash-leaf spots (Wood lamp), shagreen patches, facial angiofibromas, ungual fibromas`, `Cardiac rhabdomyoma + renal angiomyolipoma + cortical tubers`],
+      p3: [`Vigabatrin for infantile spasms; mTOR inhibitors (everolimus/sirolimus) for SEGA/AML`, `Screen parents and siblings given autosomal dominant inheritance`]
+    }
+  },
+  {
+    id: `NP11-Q2`, lo: 11, sector: `IV`, loTitle: `Entity 11: Tuberous Sclerosis vs Sturge-Weber`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Sturge-Weber (Somatic GNAQ Mosaicism)`,
+    stem: `A 5-year-old boy with a congenital port-wine stain over his left forehead and upper eyelid develops focal seizures and elevated intraocular pressure in the left eye. Skull radiograph/CT shows curvilinear gyriform "tram-track" calcifications. What is the genetic basis?`,
+    clue: `Encephalotrigeminal angiomatosis is sporadic, not inherited.`,
+    choices: [
+      `Non-inherited somatic mosaic activating mutation in GNAQ`,
+      `Autosomal dominant germline deletion on chromosome 3p`,
+      `X-linked recessive mutation in ABCD1`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Sturge-Weber syndrome is caused by a sporadic, non-inherited somatic mosaic activating mutation in GNAQ affecting neural crest vascular precursors, producing V1/V2 port-wine stain, ipsilateral leptomeningeal angioma with "tram-track" calcifications, and glaucoma. Distractor exclusion: Chr 3p deletion is VHL; ABCD1 is X-linked adrenoleukodystrophy.`,
+    secondOrderClue: `V1 facial port-wine stain + seizures + ipsilateral glaucoma + "tram-track" calcifications → Sturge-Weber (somatic GNAQ).`,
+    phase1Pearl: `Somatic mosaic GNAQ activation impairs embryonic vascular remodeling in the trigeminal V1/V2 skin, leptomeninges, and choroid/episclera.`,
+    phase2Hallmark: `Chronic cortical ischemia beneath the ipsilateral leptomeningeal angioma creates gyriform "tram-track" calcifications on CT/skull X-ray.`,
+    phase3Secret: `Guild Secret: Unlike NF1, NF2, TSC, and VHL, Sturge-Weber is NOT inherited (somatic mosaicism).`,
+    dossierBullets: {
+      p1: [`Non-inherited somatic mosaic activating mutation in GNAQ`, `Persistent capillary-venous malformations of V1/V2 face, pia-arachnoid, and eye`],
+      p2: [`Ipsilateral gyriform cortical "tram-track" calcifications on CT/X-ray`, `Episcleral/choroidal hemangioma impairs aqueous outflow -> glaucoma`],
+      p3: [`Antiepileptics for seizures, intraocular pressure lowering for glaucoma, pulsed-dye laser`, `Any newborn with a V1 port-wine stain needs urgent eye and brain MRI evaluation`]
+    }
+  },
+  {
+    id: `NP11-Q3`, lo: 11, sector: `IV`, loTitle: `Entity 11: Tuberous Sclerosis vs Sturge-Weber`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Everolimus (mTOR Inhibitor) for SEGA`,
+    stem: `A 10-year-old girl with tuberous sclerosis complex develops headaches, vomiting, and papilledema due to an enlarging mass near the foramen of Monro causing obstructive hydrocephalus. Which targeted drug class shrinks this tumor?`,
+    clue: `Block the hyperactive kinase downstream of hamartin/tuberin.`,
+    choices: [
+      `mTOR inhibitor (everolimus)`,
+      `BRAF inhibitor (vemurafenib)`,
+      `Tyrosine kinase inhibitor (imatinib)`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Subependymal giant cell astrocytomas (SEGA) arise near the foramen of Monro in TSC due to unrestrained mTORC1 signaling and shrink significantly with oral mTOR inhibitors (everolimus or sirolimus). Distractor exclusion: BRAF inhibitors target V600E melanoma/glioma; imatinib targets BCR-ABL/c-KIT.`,
+    secondOrderClue: `Tuberous sclerosis + foramen of Monro mass + obstructive hydrocephalus → SEGA → mTOR inhibitor (everolimus).`,
+    phase1Pearl: `Loss of TSC1/TSC2 drives hyperactive mTORC1 growth of subependymal nodules into obstructive SEGAs.`,
+    phase2Hallmark: `Well-circumscribed enhancing intraventricular mass near the foramen of Monro dilating the lateral ventricles.`,
+    phase3Secret: `Guild Secret: Vigabatrin (irreversible GABA transaminase inhibitor) is first-line for TSC infantile spasms (monitor for peripheral visual field constriction).`,
+    dossierBullets: {
+      p1: [`Unrestrained mTORC1 signaling drives SEGA proliferation at foramen of Monro`, `Obstructs CSF drainage from lateral ventricles -> acute/subacute hydrocephalus`],
+      p2: [`Enhancing subependymal mass near foramen of Monro on MRI`, `Pathognomonic CNS tumor of Tuberous Sclerosis Complex`],
+      p3: [`Everolimus (oral mTOR inhibitor) shrinks SEGA and avoids craniotomy`, `Emergent surgical resection if acute herniation threatens`]
+    }
+  },
+
+  // ENTITY 12: Chiari I, Chiari II & Dandy-Walker
+  {
+    id: `NP12-Q1`, lo: 12, sector: `IV`, loTitle: `Entity 12: Chiari I, Chiari II & Dandy-Walker`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Chiari I + Cervical Syringomyelia`,
+    stem: `A 26-year-old woman presents with occipital headaches worsened by coughing and progressive loss of pain and temperature sensation across both shoulders and hands, while touch and vibration remain intact. MRI shows cerebellar tonsils 9 mm below the foramen magnum. How did her sensory deficit develop?`,
+    clue: `Fluid expansion in the central canal destroys decussating spinothalamic fibers.`,
+    choices: [
+      `Obstructed CSF flow at foramen magnum forms a cervical syrinx compressing the anterior white commissure`,
+      `Autoimmune demyelination of the dorsal columns in the cervical cord`,
+      `Occlusion of the artery of Adamkiewicz below T8`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: In Chiari I malformation, downward herniation of the cerebellar tonsils (>5 mm) blocks CSF egress at the foramen magnum, creating a central cervical syrinx that compresses decussating spinothalamic fibers in the anterior white commissure ("cape-like" pain/temp loss). Distractor exclusion: Dorsal column demyelination impairs vibration; artery of Adamkiewicz infarcts the lower thoracic/lumbar cord.`,
+    secondOrderClue: `Young adult + cough occipital headache + cape-like pain/temp loss + tonsils >5 mm below foramen magnum → Chiari I + syrinx.`,
+    phase1Pearl: `Central canal fluid expansion first compresses crossing spinothalamic fibers in the anterior white commissure, then C8–T1 anterior horns (hand atrophy).`,
+    phase2Hallmark: `Sagittal MRI shows peg-like cerebellar tonsillar ectopia (>5 mm) and T2-hyperintense central cervical cord syrinx.`,
+    phase3Secret: `Guild Secret: Chiari I involves ONLY cerebellar tonsils and presents in young adults; Chiari II involves vermis + tonsils + myelomeningocele in neonates.`,
+    dossierBullets: {
+      p1: [`Small posterior fossa -> tonsillar ectopia >5 mm -> CSF blockage -> cervical syrinx`, `Compresses decussating spinothalamic fibers in anterior white commissure`],
+      p2: [`Dissociated sensory loss: bilateral cape-like pain/temp loss with spared vibration`, `Later damages C8–T1 anterior horns -> intrinsic hand muscle wasting`],
+      p3: [`Posterior fossa suboccipital craniectomy and duraplasty`, `Avoid cervical HVLA thrust OMT in patients with Chiari malformation`]
+    }
+  },
+  {
+    id: `NP12-Q2`, lo: 12, sector: `IV`, loTitle: `Entity 12: Chiari I, Chiari II & Dandy-Walker`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Chiari II (Arnold-Chiari) Malformation`,
+    stem: `A newborn boy with a lumbosacral myelomeningocele develops rapidly increasing head circumference, setting-sun eyes, and inspiratory stridor. Brain MRI reveals downward herniation of both the cerebellar vermis and tonsils through the foramen magnum with aqueductal stenosis. What is the diagnosis?`,
+    clue: `Nearly 100% of myelomeningocele patients exhibit this hindbrain malformation.`,
+    choices: [
+      `Chiari II (Arnold-Chiari) malformation`,
+      `Chiari I malformation`,
+      `Dandy-Walker malformation`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Chiari II (Arnold-Chiari) malformation is virtually always associated with a lumbosacral myelomeningocele and features downward herniation of both the cerebellar vermis and tonsils through the foramen magnum plus aqueductal stenosis and hydrocephalus. Distractor exclusion: Chiari I lacks vermian herniation and myelomeningocele; Dandy-Walker shows vermian agenesis and a large 4th ventricle cyst.`,
+    secondOrderClue: `Newborn + lumbosacral myelomeningocele + hydrocephalus + vermis & tonsils herniation → Chiari II malformation.`,
+    phase1Pearl: `Open neural tube defect (myelomeningocele) leaks CSF in utero, causing collapse/underdevelopment of the posterior fossa and hindbrain herniation.`,
+    phase2Hallmark: `Sagittal MRI shows herniated vermis + tonsils, beaked tectum, and aqueductal stenosis; prenatal US shows "lemon" and "banana" signs.`,
+    phase3Secret: `Guild Secret: Preconception maternal folate supplementation (400 mcg/day; 4 mg/day if prior NTD) prevents neural tube defects and Chiari II.`,
+    dossierBullets: {
+      p1: [`Failure of caudal neural tube closure -> CSF leak -> small posterior fossa`, `Downward herniation of cerebellar vermis, tonsils, and medulla`],
+      p2: [`Aqueductal stenosis causes neonatal non-communicating hydrocephalus`, `Elevated maternal serum AFP and amniotic fluid AChE`],
+      p3: [`Surgical myelomeningocele closure (<48h or prenatal) + VP shunt`, `Prevent with maternal folic acid before conception`]
+    }
+  },
+  {
+    id: `NP12-Q3`, lo: 12, sector: `IV`, loTitle: `Entity 12: Chiari I, Chiari II & Dandy-Walker`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Dandy-Walker Malformation (CSF Shunt)`,
+    stem: `A 4-month-old infant presents with macrocephaly, developmental delay, and truncal ataxia. Brain MRI demonstrates agenesis of the cerebellar vermis and a massive posterior fossa cyst continuous with a dilated fourth ventricle. What is the diagnosis and treatment?`,
+    clue: `Absent cerebellar vermis + huge 4th ventricular cyst enlarging the posterior fossa.`,
+    choices: [
+      `Dandy-Walker malformation; CSF shunting`,
+      `Chiari I malformation; suboccipital decompression`,
+      `Sturge-Weber syndrome; oral everolimus`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Dandy-Walker malformation is characterized by agenesis/hypoplasia of the cerebellar vermis and cystic dilation of the fourth ventricle filling an enlarged posterior fossa, treated with CSF shunting (VP and/or cystoperitoneal shunt). Distractor exclusion: Chiari I has a small posterior fossa with tonsillar ectopia; Sturge-Weber has V1 port-wine stain and tram-track calcifications.`,
+    secondOrderClue: `Infant macrocephaly + absent cerebellar vermis + huge 4th ventricle cyst enlarging posterior fossa → Dandy-Walker → CSF shunt.`,
+    phase1Pearl: `Congenital maldevelopment of the rhombencephalic roof leads to vermian agenesis and atresia of the foramina of Luschka/Magendie.`,
+    phase2Hallmark: `Enlarged posterior fossa, high-riding tentorium/torcula, absent vermis, and huge CSF cyst continuous with the 4th ventricle.`,
+    phase3Secret: `Guild Secret: Enlarged posterior fossa + absent vermis in Dandy-Walker contrasts sharply with Chiari's small posterior fossa.`,
+    dossierBullets: {
+      p1: [`Rhombencephalic roof maldevelopment -> cerebellar vermis agenesis`, `Cystic dilation of 4th ventricle expands the posterior fossa`],
+      p2: [`High-riding tentorium cerebelli + absent vermis + hydrocephalus`, `Infantile macrocephaly, bulging fontanelle, and truncal ataxia`],
+      p3: [`Ventriculoperitoneal (VP) and/or cystoperitoneal CSF shunting`, `Distinguish from mega cisterna magna (intact vermis, normal 4th ventricle)`]
+    }
+  },
+
+  // ENTITY 13: Wernicke-Korsakoff & Osmotic Demyelination
+  {
+    id: `NP13-Q1`, lo: 13, sector: `V`, loTitle: `Entity 13: Wernicke-Korsakoff & ODS`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Transketolase (Thiamine B1 Cofactor)`,
+    stem: `A malnourished man with alcohol use disorder arrives in the ED with confusion, lateral gaze palsy, and wide-based ataxia. Which enzyme step in the HMP shunt depends directly on thiamine pyrophosphate (B1) and is used in diagnostic confirmation?`,
+    clue: `Remember "Be APT": BCKAD, alpha-KGDH, PDH, and Transketolase.`,
+    choices: [
+      `Transketolase`,
+      `Glucose-6-phosphate dehydrogenase (G6PD)`,
+      `Pyruvate carboxylase`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Transketolase in the hexose monophosphate (pentose phosphate) shunt requires thiamine pyrophosphate (vitamin B1); diagnostic confirmation of thiamine deficiency measures an increase in RBC transketolase activity after adding B1. Distractor exclusion: G6PD requires NADP+; pyruvate carboxylase requires biotin (vitamin B7).`,
+    secondOrderClue: `Alcoholism + confusion + ophthalmoplegia + ataxia → Wernicke encephalopathy → RBC transketolase (B1 cofactor).`,
+    phase1Pearl: `Thiamine pyrophosphate is required by PDH, alpha-ketoglutarate dehydrogenase, branched-chain ketoacid dehydrogenase, and transketolase.`,
+    phase2Hallmark: `Petechial hemorrhage and necrosis in bilateral mammillary bodies and dorsomedial thalamic nuclei.`,
+    phase3Secret: `Guild Secret: ALWAYS infuse IV thiamine BEFORE dextrose/glucose in malnourished/alcoholic patients to avoid precipitating acute Wernicke encephalopathy.`,
+    dossierBullets: {
+      p1: [`Thiamine (B1) deficiency impairs PDH, alpha-KGDH, and HMP transketolase`, `ATP depletion selectively injures high-metabolism periventricular nuclei`],
+      p2: [`Hemorrhage/necrosis of mammillary bodies and dorsomedial thalamus`, `Confirmed by increased RBC transketolase activity after B1 addition`],
+      p3: [`Give IV thiamine BEFORE any dextrose/D5W infusion`, `Wernicke triad (Confusion, Ophthalmoplegia, Ataxia) is reversible if treated early`]
+    }
+  },
+  {
+    id: `NP13-Q2`, lo: 13, sector: `V`, loTitle: `Entity 13: Wernicke-Korsakoff & ODS`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Osmotic Demyelination (Central Pons)`,
+    stem: `A 55-year-old woman with chronic hyponatremia (serum Na+ 108 mEq/L) receives hypertonic saline, raising her Na+ to 128 mEq/L over 16 hours. Two days later she develops quadriplegia, dysarthria, dysphagia, and preserved vertical eye blinking. Where is the demyelinating lesion?`,
+    clue: `"From low to high, your pons will die."`,
+    choices: [
+      `Central pontine white matter (basis pontis)`,
+      `Cerebellar vermis and Purkinje layer`,
+      `Substantia nigra pars compacta`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Overly rapid correction of chronic hyponatremia (>8–10 mEq/L in 24h) causes osmotic shrinkage and apoptosis of pontine oligodendrocytes, producing central pontine myelinolysis (osmotic demyelination syndrome) and locked-in quadriplegia. Distractor exclusion: Cerebellar vermis atrophy occurs in chronic alcohol toxicity; SNpc loss occurs in Parkinson disease.`,
+    secondOrderClue: `Chronic hyponatremia corrected >8–10 mEq/L/24h + delayed quadriplegia + preserved blinking → Osmotic demyelination (pons).`,
+    phase1Pearl: `Brain cells adapt to chronic hyponatremia by extruding organic osmolytes; rapid Na+ rise draws water out of oligodendrocytes, triggering demyelination.`,
+    phase2Hallmark: `Symmetric non-inflammatory demyelination in the central basis pontis (trident-shaped T2 hyperintensity on MRI).`,
+    phase3Secret: `Guild Secret: Limit Na+ correction to <=8 mEq/L per 24h; if overcorrected, immediately re-lower Na+ using D5W and desmopressin (DDAVP).`,
+    dossierBullets: {
+      p1: [`Rapid extracellular hypertonicity shrinks osmotically adapted pontine oligodendrocytes`, `Non-inflammatory demyelination of corticospinal and corticobulbar tracts`],
+      p2: [`Central pontine trident-shaped T2 hyperintensity on MRI (delayed 1–2 wk)`, `Spares vertical eye movements and blinking (midbrain tectum/pretectum)`],
+      p3: [`Prevent by limiting Na+ rise <=8 mEq/L in 24 hours`, `Re-lower overcorrected Na+ with D5W + desmopressin (DDAVP)`]
+    }
+  },
+  {
+    id: `NP13-Q3`, lo: 13, sector: `V`, loTitle: `Entity 13: Wernicke-Korsakoff & ODS`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Korsakoff (Mammillary & Thalamus)`,
+    stem: `A chronic alcoholic hospitalized for trauma develops permanent inability to form new memories and invents elaborate stories about golfing with the surgeon earlier that morning. Which brain structures are irreversibly damaged?`,
+    clue: `Chronic untreated Wernicke progresses to permanent amnestic confabulation.`,
+    choices: [
+      `Mammillary bodies and dorsomedial thalamic nuclei`,
+      `Amygdala and bilateral temporal poles`,
+      `Caudate nucleus and putamen`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Korsakoff syndrome represents irreversible thiamine-deficiency damage to the mammillary bodies and dorsomedial nuclei of the thalamus (Papez circuit), manifesting with severe anterograde/retrograde amnesia and confabulation. Distractor exclusion: Bilateral amygdala lesions cause Klüver-Bucy syndrome; caudate/putamen atrophy occurs in Huntington disease.`,
+    secondOrderClue: `Alcoholism + permanent anterograde amnesia + confabulation → Korsakoff syndrome → Mammillary bodies & dorsomedial thalamus.`,
+    phase1Pearl: `Chronic unreversed thiamine deficiency causes permanent neuronal loss and gliosis in the mammillothalamic Papez memory circuit.`,
+    phase2Hallmark: `Atrophy and hemosiderin-stained necrosis of bilateral mammillary bodies and dorsomedial thalamic nuclei on MRI/autopsy.`,
+    phase3Secret: `Guild Secret: Bilateral amygdala lesions cause Klüver-Bucy syndrome (hyperorality, hypersexuality, placidity — e.g., HSV-1), NOT Korsakoff.`,
+    dossierBullets: {
+      p1: [`Irreversible gliosis of Papez memory circuit from untreated thiamine deficiency`, `Preserves immediate working memory and procedural skills while destroying episodic recall`],
+      p2: [`Atrophy and hemosiderin deposition in bilateral mammillary bodies & dorsomedial thalamus`, `Confabulation reflects unconscious fabrication to fill memory gaps`],
+      p3: [`Thiamine supplementation halts progression, though memory loss is largely permanent`, `Structured neurorehabilitation and alcohol cessation support`]
+    }
+  },
+
+  // ENTITY 14: Visual Pathway Lesions
+  {
+    id: `NP14-Q1`, lo: 14, sector: `V`, loTitle: `Entity 14: Visual Pathway Lesions`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 1: Pathogenesis`,
+    shortAnswer: `Optic Chiasm (Bitemporal Hemianopsia)`,
+    stem: `A 38-year-old woman with galactorrhea and amenorrhea bumps into doorframes on both sides. Visual field perimetry demonstrates loss of the temporal half of vision in both eyes. Which structure is compressed?`,
+    clue: `Crossing nasal retinal fibers subserve the temporal visual fields.`,
+    choices: [
+      `Optic chiasm`,
+      `Left optic tract`,
+      `Right optic nerve`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Superior expansion of a pituitary prolactinoma compresses decussating nasal retinal fibers at the optic chiasm, eliminating temporal visual fields bilaterally (bitemporal hemianopsia). Distractor exclusion: Left optic tract causes right homonymous hemianopsia; right optic nerve causes right monocular blindness.`,
+    secondOrderClue: `Galactorrhea + amenorrhea + bitemporal hemianopsia → Prolactinoma compressing optic chiasm.`,
+    phase1Pearl: `Nasal retinal fibers (which receive light from the temporal visual fields) cross at the optic chiasm; temporal retinal fibers stay ipsilateral.`,
+    phase2Hallmark: `Brain MRI reveals a sellar/suprasellar pituitary macroadenoma elevating the optic chiasm.`,
+    phase3Secret: `Guild Secret: Dopamine agonists (cabergoline or bromocriptine) are first-line therapy for prolactinomas — even macroadenomas with chiasmal compression.`,
+    dossierBullets: {
+      p1: [`Suprasellar pituitary adenoma compresses crossing nasal retinal fibers`, `Pituitary adenoma compresses chiasm from below (superior fields lost first)`],
+      p2: [`Bitemporal hemianopsia ("tunnel vision") on formal perimetry`, `Sellar mass on MRI + markedly elevated serum prolactin`],
+      p3: [`First-line for prolactinoma: cabergoline or bromocriptine (dopamine agonists)`, `Transsphenoidal resection for non-functioning macroadenomas`]
+    }
+  },
+  {
+    id: `NP14-Q2`, lo: 14, sector: `V`, loTitle: `Entity 14: Visual Pathway Lesions`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Right PCA Infarct (Macular Sparing)`,
+    stem: `A 70-year-old man with atrial fibrillation develops sudden left homonymous hemianopsia, yet his central foveal visual acuity remains completely intact on both sides. Which vessel occluded and why is the macula spared?`,
+    clue: `Visual cortex lesions produce contralateral deficits; the pole has backup blood.`,
+    choices: [
+      `Right PCA occlusion; dual collateral supply from the MCA to the occipital pole`,
+      `Right MCA occlusion; dual supply from the ACom`,
+      `Left PCA occlusion; crossing fibers in the corpus callosum`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Cardioembolic occlusion of the right posterior cerebral artery infarcts the right primary visual (calcarine) cortex (causing contralateral left homonymous hemianopsia), while the macular occipital pole survives via MCA collateral blood supply. Distractor exclusion: Left PCA infarct causes right visual field loss; MCA does not supply the medial calcarine cortex.`,
+    secondOrderClue: `Atrial fibrillation + left homonymous hemianopsia WITH macular sparing → Right PCA stroke (MCA pole collaterals).`,
+    phase1Pearl: `The fovea/macula maps to a disproportionately large area at the posterior occipital pole receiving dual PCA and MCA watershed perfusion.`,
+    phase2Hallmark: `Right medial occipital lobe ischemia on CT/MRI with preserved occipital tip perfusion.`,
+    phase3Secret: `Guild Secret: Left PCA infarct extending to the splenium of the corpus callosum causes alexia without agraphia (can write, cannot read).`,
+    dossierBullets: {
+      p1: [`Right PCA occlusion infarcts right calcarine cortex -> left visual field loss`, `Occipital pole (macular representation) receives dual MCA collateral supply`],
+      p2: [`Contralateral homonymous hemianopsia WITH macular sparing`, `Optic tract/LGN lesions lack macular sparing`],
+      p3: [`Acute stroke evaluation + anticoagulation for atrial fibrillation`, `Remember: Left PCA + splenium = alexia without agraphia`]
+    }
+  },
+  {
+    id: `NP14-Q3`, lo: 14, sector: `V`, loTitle: `Entity 14: Visual Pathway Lesions`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `Left Meyer Loop ("Pie in the Sky")`,
+    stem: `Following a left temporal lobectomy for refractory epilepsy, a 29-year-old man develops a visual field defect in the upper right quadrant of both eyes. Which optic radiation tract was injured?`,
+    clue: `Temporal Meyer loop carries inferior retinal fibers -> superior field ("pie in the sky").`,
+    choices: [
+      `Left Meyer loop (inferior optic radiation)`,
+      `Left Baum loop (superior optic radiation)`,
+      `Right Meyer loop`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: Meyer loop (the inferior optic radiation) sweeps anteriorly around the temporal horn of the lateral ventricle in the temporal lobe and carries inferior retinal fibers representing the contralateral superior visual quadrant ("pie in the sky"). Distractor exclusion: Left Baum loop (parietal lobe) causes right inferior quadrantanopsia; right Meyer loop causes left superior quadrantanopsia.`,
+    secondOrderClue: `Left temporal lobe injury + right upper quadrantanopsia ("pie in the sky") → Left Meyer loop.`,
+    phase1Pearl: `Inferior retinal quadrants (superior visual field) project through temporal Meyer loop; superior retinal quadrants (inferior field) project through parietal Baum loop.`,
+    phase2Hallmark: `Left temporal lobe resection/MCA infarct damaging geniculocalcarine fibers looping around the temporal horn.`,
+    phase3Secret: `Guild Secret: Remember "Meyer = My sky" (temporal -> superior quadrant); "Baum = on the ground" (parietal -> inferior quadrant).`,
+    dossierBullets: {
+      p1: [`Meyer loop sweeps anteriorly through the temporal lobe`, `Carries inferior retinal fibers -> contralateral superior visual field`],
+      p2: [`Contralateral superior homonymous quadrantanopsia ("pie in the sky")`, `Parietal Baum loop injury causes contralateral inferior quadrantanopsia`],
+      p3: [`Visual field rehabilitation and driving safety assessment`, `Left temporal MCA stroke can pair Wernicke aphasia with right superior quadrantanopsia`]
+    }
+  },
+
+  // ENTITY 15: Cranial OMM
+  {
+    id: `NP15-Q1`, lo: 15, sector: `V`, loTitle: `Entity 15: Cranial OMM & SBS Strains`,
+    angle: `Presentation -> Diagnosis`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Dural Core Link (FM, C2, C3, S2)`,
+    stem: `During an osteopathic structural examination of the cranial primary respiratory mechanism, a student traces the dural "core link" connecting cranial motion to sacral counternutation. At which exact osseous levels does the spinal dura mater attach firmly?`,
+    clue: `Remember the classic COMLEX dural attachment landmarks linking skull to sacrum.`,
+    choices: [
+      `Foramen magnum, C2, C3, and S2`,
+      `Foramen magnum, C1, T12, and L5`,
+      `Occipital protuberance, C4, L2, and S4`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: The inelastic spinal dura mater ("core link") attaches firmly at the foramen magnum, posterior bodies of C2 and C3, and S2 within the sacral canal, synchronizing cranial flexion with sacral counternutation. Distractor exclusion: The dura does NOT have firm core-link attachments at C1, T12, L5, or S4.`,
+    secondOrderClue: `Dural "core link" osseous attachments → Foramen magnum, C2, C3, and S2 (NOT C1 or L5).`,
+    phase1Pearl: `Reciprocal tension membranes (falx cerebri, tentorium cerebelli, spinal dura) mechanically couple cranial base motion to the sacrum.`,
+    phase2Hallmark: `Firm dural attachments at foramen magnum, C2, C3, and S2; cranial flexion pulls S2 superiorly -> sacral counternutation (base posterior).`,
+    phase3Secret: `Guild Secret: In cranial flexion, SBS rises superiorly, paired bones externally rotate, and sacrum moves into COUNTERNUTATION (extension).`,
+    dossierBullets: {
+      p1: [`Inelastic dural core link transmits primary respiratory mechanism to sacrum`, `Cranial flexion pulls S2 upward -> sacral base moves posterior (counternutation)`],
+      p2: [`Exact firm dural attachments: Foramen Magnum, C2, C3, and S2`, `No firm core-link attachment at C1 (atlas) or L5`],
+      p3: [`Treat OA, C2/C3, and sacral dysfunctions to restore cranial rhythmic impulse`, `Normal CRI rate is 10–14 cycles/minute`]
+    }
+  },
+  {
+    id: `NP15-Q2`, lo: 15, sector: `V`, loTitle: `Entity 15: Cranial OMM & SBS Strains`,
+    angle: `Mechanism -> Pathophysiology`, phaseFocus: `Phase 2: Histology / Structure`,
+    shortAnswer: `Right SBS Torsion`,
+    stem: `On cranial vault hold palpation, the examiner feels the right greater wing of the sphenoid higher than the left, while the right occiput is lower. How is this sphenobasilar synchondrosis (SBS) dysfunction named?`,
+    clue: `Sphenoid and occiput rotate in opposite directions around an anteroposterior axis.`,
+    choices: [
+      `Right torsion`,
+      `Left lateral strain`,
+      `Superior vertical strain`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: SBS torsion occurs around a single anteroposterior (AP) axis with sphenoid and occiput rotating in opposite directions, and is named for the side of the HIGHER greater wing of the sphenoid (right greater wing superior = right torsion). Distractor exclusion: Lateral and vertical strains are non-physiologic shear dysfunctions named for the sphenoid basis direction.`,
+    secondOrderClue: `Sphenoid greater wing higher on RIGHT + occiput lower on RIGHT (opposite rotation around AP axis) → Right SBS torsion.`,
+    phase1Pearl: `Physiologic SBS patterns (Torsion and Sidebending-Rotation) rotate sphenoid and occiput smoothly; non-physiologic strains (Vertical, Lateral, Compression) often follow trauma.`,
+    phase2Hallmark: `Torsion: 1 AP axis (named for higher greater wing). SBR: 2 vertical + 1 AP axis (named for side of convexity/inferiority).`,
+    phase3Secret: `Guild Secret: Vertical and lateral strains are named for the position of the SPHENOID BASIS (e.g., superior vertical strain = sphenoid basis shifted superiorly).`,
+    dossierBullets: {
+      p1: [`Counter-rotation of sphenoid and occiput around 1 AP axis (nasion to opisthion)`, `Physiologic cranial strain pattern`],
+      p2: [`Named for the side of the HIGHER greater wing of the sphenoid`, `Vertical/lateral strains are named for the sphenoid basis position`],
+      p3: [`Treat with balanced membranous tension (BMT) / indirect unwinding to still point`, `Reassess CRI symmetry after cranial release`]
+    }
+  },
+  {
+    id: `NP15-Q3`, lo: 15, sector: `V`, loTitle: `Entity 15: Cranial OMM & SBS Strains`,
+    angle: `Hallmarks -> Management`, phaseFocus: `Phase 3: Clinical & Management`,
+    shortAnswer: `CV4 Technique & Contraindications`,
+    stem: `A patient with chronic tension headaches and sympathetic hypertonicity undergoes Compression of the Fourth Ventricle (CV4). What is the immediate biomechanical goal of CV4, and in which patient is it strictly contraindicated?`,
+    clue: `CV4 resists flexion, encourages extension/still point, and modulates CSF/autonomics — avoid if ICP is acutely unstable.`,
+    choices: [
+      `Enhance cranial extension to a still point; contraindicated in acute intracranial hemorrhage or skull fracture`,
+      `Force maximum SBS flexion; contraindicated in chronic sinusitis`,
+      `Rotate the temporal bones anteriorly; contraindicated in tension headaches`
+    ],
+    correctIndex: 0,
+    explanation: `Correct: CV4 gently cradles the occipital squama medial to the occipitomastoid sutures to resist flexion and encourage cranial extension until a therapeutic still point occurs, augmenting CRI and calming sympathetics; it is strictly contraindicated in acute intracranial bleed, skull fracture, or stroke. Distractor exclusion: CV4 does not force flexion or anteriorly rotate temporals.`,
+    secondOrderClue: `CV4 goal & contraindication → resists flexion / encourages extension to still point; avoid in acute ICH, stroke, or skull fracture.`,
+    phase1Pearl: `Resisting occipital flexion induces a therapeutic still point that resets autonomic tone, enhances CSF fluctuation, and improves lymphatic drainage.`,
+    phase2Hallmark: `Examiner's thenar eminences contact the occipital squama MEDIAL to the occipitomastoid sutures (never compressing the sutures themselves).`,
+    phase3Secret: `Guild Secret: CV4 also augments uterine contractions in post-dates labor and reduces systemic sympathetic tone.`,
+    dossierBullets: {
+      p1: [`Resists flexion and encourages cranial extension to reach a still point`, `Augments CRI amplitude, calms sympathetics, and promotes fluid drainage`],
+      p2: [`Place thenar eminences medial to occipitomastoid sutures`, `Avoid jamming the occipitomastoid sutures`],
+      p3: [`Strictly contraindicated in acute ICH, skull fracture, acute stroke, or herniation risk`, `Use V-spread across restricted sutures when sutural release is indicated`]
+    }
+  }
+]
+  };
+})();
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

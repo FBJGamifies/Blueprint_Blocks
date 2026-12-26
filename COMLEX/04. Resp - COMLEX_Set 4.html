@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>Respiratory COMLEX-USA (Set 4) — Diagnostic Runner (v4.3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/45</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 3: AIRWAY/PLEURAL MANAGEMENT &amp; OMT</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: SECTOR I • SUPRAGLOTTIC</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">Loading diagnostic corridor…</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 CENTERED CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">Option A</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">Option B</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">Option C</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">—</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">COMLEX-USA CP-9 • DOMAIN 1 OMT • RESPIRATORY SYSTEM // Interactive XR Raid</span>
+        <h1 class="brand-title" id="drawer-title">Respiratory COMLEX-USA (Set 4) — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 50s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">LO &amp; Phase Reference</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — Respiratory System</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">Run Summary — Respiratory System</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const GAME_CONFIG = {
+  title: 'Respiratory COMLEX-USA (Set 4) — Diagnostic Runner (v4.3)',
+  kicker: 'COMLEX-USA CP-9 • DOMAIN 1 OMT • RESPIRATORY SYSTEM // Interactive XR Raid',
+  lectureTag: 'COMLEX_CP9_Resp_Set4',
+  timerSeconds: 50,
+  metaFadeMs: 3000,
+  keyFadeMs: 5000,
+  holdToFlagMs: 2000,
+  postHoldReviewDelayMs: 500
+};
+
+const LO_VISUAL_THEMES = {
+  1:  { tag: 'SECTOR I • SUPRAGLOTTIC' },
+  2:  { tag: 'SECTOR I • SUBGLOTTIC' },
+  3:  { tag: 'SECTOR I • DEEP NECK SPACE' },
+  4:  { tag: 'SECTOR II • EMPHYSEMA ZONE' },
+  5:  { tag: 'SECTOR II • BRONCHOSPASM LAB' },
+  6:  { tag: 'SECTOR II • ALVEOLAR INTERSTITIUM' },
+  7:  { tag: 'SECTOR III • LOBAR ALVEOLI' },
+  8:  { tag: 'SECTOR III • GRANULOMA VAULT' },
+  9:  { tag: 'SECTOR III • VIRAL BRONCHIOLE' },
+  10: { tag: 'SECTOR IV • PLEURAL BAROTRAUMA' },
+  11: { tag: 'SECTOR IV • EFFUSION CHAMBER' },
+  12: { tag: 'SECTOR IV • VASCULAR & ONCO' },
+  13: { tag: 'SECTOR V • FREMITUS BAY' },
+  14: { tag: 'SECTOR V • SPIROMETRY MATRIX' },
+  15: { tag: 'SECTOR V • OMT AUTONOMIC GRID' }
+};
+
+const CODEX_DATA = [
+  { lo: 1, entity: 'Acute Epiglottitis', etiology: 'Hib (unvaccinated), S. pyogenes, S. pneumoniae.', pathogenesis: 'Supraglottic edema risks sudden airway occlusion.', hallmarks: 'Thumbprint sign on lateral neck XR; tripod, drooling.', clinical: 'High fever, muffled voice, stridor.', management: 'OR intubation first; IV ceftriaxone + vancomycin.' },
+  { lo: 2, entity: 'Croup (Laryngotracheobronchitis)', etiology: 'Parainfluenza virus (types 1–3).', pathogenesis: 'Subglottic edema narrows pediatric airway.', hallmarks: 'Steeple sign on AP neck XR; barking cough.', clinical: 'Nocturnal stridor, hoarseness, non-toxic.', management: 'Single-dose oral dexamethasone; racemic epinephrine if at rest.' },
+  { lo: 3, entity: 'Airway Foreign Body & Deep Neck Space', etiology: 'Aspirated food; polymicrobial oral flora.', pathogenesis: 'Ball-valve trapping or deep fascial spread.', hallmarks: 'Expiratory hyperinflation; widened prevertebral space.', clinical: 'Choking, trismus, neck stiffness.', management: 'Rigid bronchoscopy; IV ampicillin-sulbactam + drainage.' },
+  { lo: 4, entity: 'COPD & Alpha-1 Antitrypsin', etiology: 'Tobacco smoke; PiZZ AAT deficiency.', pathogenesis: 'Neutrophil elastase destroys alveoli; mucus stasis.', hallmarks: 'FEV1/FVC <0.70, ↓ DLCO, PAS+ liver globules.', clinical: 'Dyspnea, barrel chest, cor pulmonale.', management: 'Smoking cessation + home O2; LAMA/LABA; target SpO2 88–92%.' },
+  { lo: 5, entity: 'Asthma, Bronchiectasis & CF', etiology: 'IgE/Th2 atopy; AR CFTR F508del.', pathogenesis: 'Reversible bronchospasm vs CFTR Cl- defect.', hallmarks: 'Sweat Cl- >=60 mEq/L; Charcot-Leyden crystals.', clinical: 'Wheeze, clubbing, steatorrhea.', management: 'ICS-formoterol; CFTR modulators + airway clearance.' },
+  { lo: 6, entity: 'ILD & Sarcoidosis', etiology: 'IPF (TGF-beta), dusts, sarcoidosis.', pathogenesis: 'Interstitial fibrosis; Th1 granulomas.', hallmarks: 'Honeycombing, eggshell nodes, ↑ ACE/Ca2+.', clinical: 'Dry cough, Velcro crackles, uveitis.', management: 'Pirfenidone/nintedanib; steroids for sarcoidosis.' },
+  { lo: 7, entity: 'Bacterial & Atypical Pneumonia', etiology: 'S. pneumoniae, Klebsiella, Legionella, Mycoplasma.', pathogenesis: 'Alveolar exudate vs atypical ciliary injury.', hallmarks: 'Currant-jelly sputum; urine Ag; cold agglutinins.', clinical: 'Fever, pleuritic pain, or walking pneumonia.', management: 'Beta-lactam + macrolide or respiratory FQ.' },
+  { lo: 8, entity: 'TB & Endemic Mycoses', etiology: 'M. tuberculosis, Histoplasma, Blastomyces, Coccidioides.', pathogenesis: 'Phagolysosome arrest; granulomatous inflammation.', hallmarks: 'AFB, cord factor, intracellular/broad-based yeasts.', clinical: 'Hemoptysis, night sweats, erythema nodosum.', management: 'RIPE therapy (+ B6); itraconazole or amphotericin B.' },
+  { lo: 9, entity: 'Viral Influenza, RSV & PCP', etiology: 'RSV, Influenza A/B, P. jirovecii.', pathogenesis: 'Syncytial necrosis; antigenic shift; alveolar foam.', hallmarks: 'GMS cysts, ↑ LDH, ground-glass CXR.', clinical: 'Infant bronchiolitis; HIV hypoxia.', management: 'Supportive/nirsevimab; oseltamivir; TMP-SMX + steroids.' },
+  { lo: 10, entity: 'Pneumothorax', etiology: 'Primary blebs, trauma, barotrauma.', pathogenesis: 'Intrapleural air collapses lung; tension kinks IVC.', hallmarks: 'Absent breath sounds, hyperresonance, JVD.', clinical: 'Sudden pleuritic pain; obstructive shock.', management: 'Immediate needle decompression -> chest tube.' },
+  { lo: 11, entity: 'Pleural Effusions & Light Criteria', etiology: 'CHF, cirrhosis, pneumonia, malignancy.', pathogenesis: 'Hydrostatic/oncotic vs capillary permeability.', hallmarks: 'Light exudate ratios; pH <7.2 = empyema.', clinical: 'Dullness, decreased fremitus.', management: 'Thoracentesis; diuretics or chest tube.' },
+  { lo: 12, entity: 'PE & Lung Neoplasms', etiology: 'DVT/Virchow triad; smoking/NSCLC/SCLC.', pathogenesis: 'Dead space + RV strain; paraneoplastic hormones.', hallmarks: 'CTPA defect, S1Q3T3, PTHrP, SIADH.', clinical: 'Acute dyspnea, Horner/SVC syndromes.', management: 'Anticoagulation/tPA; chemo/radiation/targeted TKI.' },
+  { lo: 13, entity: 'Respiratory Physical Exam', etiology: 'Consolidation, effusion, atelectasis, PTX.', pathogenesis: 'Acoustic transmission through solid vs fluid/air.', hallmarks: '↑ fremitus + egophony vs ↓ fremitus.', clinical: 'Correlate percussion, fremitus, trachea.', management: 'Targeted imaging & pulmonary toilet.' },
+  { lo: 14, entity: 'PFTs, Loops & Blood Gases', etiology: 'Obstructive, restrictive, neuromuscular, shunt.', pathogenesis: 'A-a gradient & flow-volume loop geometry.', hallmarks: 'Scooped vs witch-hat loops; PAO2 formula.', clinical: 'Acute vs chronic respiratory acidosis.', management: 'Measure DLCO & A-a gradient before therapy.' },
+  { lo: 15, entity: 'OMT Respiratory Integration', etiology: 'T1–T6 sympathetics; OA/AA vagus; ribs.', pathogenesis: 'Facilitated segments & lymphatic stasis.', hallmarks: 'BITE rib rule; 3rd/4th ICS Chapman points.', clinical: 'Inhalation vs exhalation rib dysfunction.', management: 'Thoracic inlet first -> diaphragm -> rib raising/pump.' }
+];
+
+const ALL_QUESTIONS = [
+  {
+    id: 'RS01-Q1', lo: 1, loTitle: 'LO 1: Acute Epiglottitis', angle: 'PRESENTATION -> DIAGNOSIS',
+    phaseFocus: 'PHASE 3: AIRWAY/PLEURAL MANAGEMENT & OMT', shortAnswer: 'OR Endotracheal Intubation',
+    stem: 'A 4-year-old unvaccinated boy is brought to the ED sitting upright, leaning forward on his hands with his chin thrust out, drooling continuously. Temperature is 39.6°C, voice is muffled, and inspiratory stridor is audible. What is the most appropriate immediate next step?',
+    clue: 'Toxic drooling child in tripod stance means supraglottic swelling—never provoke gagging before airway control.',
+    choices: ['Prepare for controlled intubation in the operating room', 'Examine the posterior oropharynx with a tongue depressor', 'Administer nebulized racemic epinephrine and discharge'],
+    correctIndex: 0,
+    explanation: 'Correct: Controlled OR intubation secures the airway safely before spasm occurs. Distractor exclusion: Tongue depressors can trigger fatal obstruction; racemic epinephrine does not treat bacterial epiglottitis.',
+    secondOrderClue: 'Unvaccinated + tripod + drooling -> Epiglottitis -> Secure airway BEFORE throat exam.',
+    phase1Pearl: 'Hib capsule (PRP) drives rapid supraglottic edema.',
+    phase2Hallmark: 'Lateral neck XR shows thumbprint sign if stable.',
+    phase3Secret: 'IV ceftriaxone + vancomycin after airway control; rifampin for household contacts.',
+    dossierBullets: { p1: ['Hib PRP capsule resists phagocytosis'], p2: ['Tripod posture, drooling, thumbprint sign'], p3: ['OR intubation + IV ceftriaxone/vancomycin'] }
+  },
+  {
+    id: 'RS02-Q1', lo: 2, loTitle: 'LO 2: Croup', angle: 'PRESENTATION -> DIAGNOSIS',
+    phaseFocus: 'PHASE 2: EXAM, PFTS, ABGS & IMAGING', shortAnswer: 'Subglottic Steeple Sign',
+    stem: 'An 18-month-old girl presents at 2:00 AM with a seal-like barking cough, hoarseness, and mild inspiratory stridor only when crying after 2 days of rhinorrhea. Which finding matches her diagnosis?',
+    clue: 'Subglottic narrowing on AP neck radiograph.',
+    choices: ['Subglottic tracheal narrowing producing an AP steeple sign', 'Supraglottic thumbprint sign on lateral neck XR', 'Widened prevertebral soft tissue on lateral neck XR'],
+    correctIndex: 0,
+    explanation: 'Correct: Croup (parainfluenza) narrows the subglottic trachea (steeple sign). Distractor exclusion: Thumbprint is epiglottitis; prevertebral widening is retropharyngeal abscess.',
+    secondOrderClue: 'Barking cough + non-toxic -> Croup -> Dexamethasone.',
+    phase1Pearl: 'Parainfluenza causes subglottic edema.',
+    phase2Hallmark: 'AP neck XR steeple sign.',
+    phase3Secret: 'Single-dose oral dexamethasone for all severities.',
+    dossierBullets: { p1: ['Parainfluenza types 1–3'], p2: ['AP steeple sign'], p3: ['Dexamethasone; racemic epi if stridor at rest'] }
+  },
+  {
+    id: 'RS04-Q2', lo: 4, loTitle: 'LO 4: COPD & Alpha-1 Antitrypsin', angle: 'MECHANISM -> PATHOPHYSIOLOGY',
+    phaseFocus: 'PHASE 1: RESP PHYSIOLOGY, MICRO & PHARM', shortAnswer: 'Haldane Effect & V/Q Worsening',
+    stem: 'A 68-year-old man with chronic hypercapnic COPD is placed on 100% O2 and becomes somnolent with PaCO2 rising from 58 to 78 mmHg. What primarily drives this rise?',
+    clue: 'Hyperoxia alters hypoxic vasoconstriction and CO2 unloading.',
+    choices: ['Worsened V/Q mismatch plus Haldane effect', 'Complete medullary chemoreceptor paralysis', 'Acute pulmonary artery thrombosis'],
+    correctIndex: 0,
+    explanation: 'Correct: Releasing hypoxic vasoconstriction worsens V/Q mismatch and the Haldane effect unloads CO2. Distractor exclusion: Not thrombosis or total apnea.',
+    secondOrderClue: 'COPD O2 target = SpO2 88–92%.',
+    phase1Pearl: 'Oxyhemoglobin unloads CO2 more readily (Haldane effect).',
+    phase2Hallmark: 'Acute-on-chronic respiratory acidosis on ABG.',
+    phase3Secret: 'Titrate O2 to 88–92%; use BiPAP for acidemia.',
+    dossierBullets: { p1: ['Haldane effect + V/Q mismatch'], p2: ['PaCO2 spike + pH drop'], p3: ['SpO2 88–92% + BiPAP'] }
+  },
+  {
+    id: 'RS15-Q1', lo: 15, loTitle: 'LO 15: OMT Respiratory Integration', angle: 'PRESENTATION -> DIAGNOSIS',
+    phaseFocus: 'PHASE 3: AIRWAY/PLEURAL MANAGEMENT & OMT', shortAnswer: 'T1–T6 Sympathetics & 3rd–4th ICS Chapman',
+    stem: 'A 42-year-old man with right lower-lobe pneumonia undergoes osteopathic exam. Which viscerosomatic and Chapman findings correlate with his lower lung parenchyma?',
+    clue: 'Lower lung Chapman point is at the 4th ICS anteriorly.',
+    choices: ['T2–T6/T7 paraspinal changes; anterior 3rd & 4th ICS Chapman points', 'T10–T12 paraspinal changes; periumbilical Chapman points', 'T1–T4 paraspinal changes; 1st rib costochondral junction'],
+    correctIndex: 0,
+    explanation: 'Correct: Respiratory sympathetics map to T1–T6/T7; lung Chapman points sit anteriorly at the 3rd (upper) and 4th (lower) ICS. Distractor exclusion: T10–L2 is renal/GI.',
+    secondOrderClue: 'Open thoracic inlet first before lymphatic pump.',
+    phase1Pearl: 'Sympathetic tone dilates bronchi; vagus constricts.',
+    phase2Hallmark: 'Boggy paraspinal TART at T1–T6.',
+    phase3Secret: 'Rib raising + OA/AA release + thoracic/pedal pump.',
+    dossierBullets: { p1: ['T1–T6 sympathetic facilitation'], p2: ['3rd/4th ICS anterior Chapman points'], p3: ['Thoracic inlet first, then pump'] }
+  }
+];
+
+window.LECTURE_DATA = {
+  config: GAME_CONFIG,
+  themes: LO_VISUAL_THEMES,
+  codex: CODEX_DATA,
+  questions: ALL_QUESTIONS
+};
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

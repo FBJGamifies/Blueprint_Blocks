@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>GI COMLEX-USA (Set 3) — Diagnostic Runner (v4.3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/45</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION → DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 2: HISTOLOGY &amp; HALLMARKS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: ESOPHAGEAL METAPLASIA BAY</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">Loading diagnostic corridor…</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">Option A</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">Option B</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">Option C</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">Hint clue.</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">NBOME COMLEX-USA • CP-7 + DOMAIN 1 OMT // v4.3 BLUEPRINT</span>
+        <h1 class="brand-title" id="drawer-title">GI COMLEX-USA (Set 3) — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">LO • Phase</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Board Equation &amp; Second-Order Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. OMT Viscerosomatic Link &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology / Labs</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / OMT</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — 15 GI &amp; OMT Entities</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-filter-bar" id="codex-filter-bar"></div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>Entity &amp; Sector</th><th>Presentation Triggers</th><th>Pathogenesis / Mechanism</th><th>Histology &amp; Diagnostics</th><th>First-Line Management</th><th>OMT &amp; Chapman Reflexes</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">Run Summary — GI COMLEX-USA (Set 3)</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   LECTURE DATA PAYLOAD — GI COMLEX-USA (SET 3)
+   15 Codex Entities • 45 Verbatim Questions (q_gerd_1 through q_omt_3)
+   ========================================================================= */
+window.LECTURE_DATA = {
+  config: {
+    title: "GI COMLEX-USA (Set 3) — Diagnostic Runner (v4.3)",
+    kicker: "NBOME COMLEX-USA • CP-7 + DOMAIN 1 OMT // v4.3 BLUEPRINT",
+    lectureTag: "COMLEX_CP7_GI_Set3",
+    timerSeconds: 85,
+    metaFadeMs: 3000,
+    keyFadeMs: 5000,
+    holdToFlagMs: 2000,
+    postHoldReviewDelayMs: 500
+  },
+  codexTags: [
+    { id: "sector_1", label: "Upper GI" },
+    { id: "sector_2", label: "Hepatobiliary" },
+    { id: "sector_3", label: "Lower GI" },
+    { id: "sector_4", label: "Infections/Malabs" },
+    { id: "sector_5", label: "Exam/OMT" }
+  ],
+  themes: {
+    1:  { tag: `ESOPHAGEAL METAPLASIA BAY`,   particleColor: `#ff2d78`, gridRgb: `92, 42, 138`,  railColor: `#34a88f` },
+    2:  { tag: `GE JUNCTION HEMORRHAGE`,      particleColor: `#00ffcc`, gridRgb: `64, 58, 152`,  railColor: `#34a88f` },
+    3:  { tag: `GASTRODUODENAL ULCER VAULT`,  particleColor: `#ffe04a`, gridRgb: `104, 48, 128`, railColor: `#34a88f` },
+    4:  { tag: `BILIARY TREE NEXUS`,          particleColor: `#ffe04a`, gridRgb: `112, 46, 134`, railColor: `#34a88f` },
+    5:  { tag: `PANCREATIC ENZYME CORE`,      particleColor: `#b388ff`, gridRgb: `84, 42, 142`,  railColor: `#34a88f` },
+    6:  { tag: `PORTAL SINUSOID CHAMBER`,     particleColor: `#00ffcc`, gridRgb: `58, 72, 146`,  railColor: `#34a88f` },
+    7:  { tag: `MUCOSAL VS TRANSMURAL`,       particleColor: `#ff2d78`, gridRgb: `74, 48, 148`,  railColor: `#34a88f` },
+    8:  { tag: `SIGMOID & WATERSHED ZONE`,    particleColor: `#00ffcc`, gridRgb: `62, 60, 158`,  railColor: `#34a88f` },
+    9:  { tag: `INGUINAL & ANORECTAL GATE`,   particleColor: `#ffe04a`, gridRgb: `98, 50, 138`,  railColor: `#34a88f` },
+    10: { tag: `VILLOUS ARCHITECTURE BAY`,    particleColor: `#ff2d78`, gridRgb: `76, 54, 150`,  railColor: `#34a88f` },
+    11: { tag: `PSEUDOMEMBRANE SECTOR`,       particleColor: `#00ffcc`, gridRgb: `66, 70, 148`,  railColor: `#34a88f` },
+    12: { tag: `ENTERIC PATHOGEN VAULT`,      particleColor: `#ffe04a`, gridRgb: `108, 44, 136`, railColor: `#34a88f` },
+    13: { tag: `BEDSIDE SEMIOLOGY SUITE`,     particleColor: `#b388ff`, gridRgb: `82, 48, 146`,  railColor: `#34a88f` },
+    14: { tag: `BIOMARKER & IMAGING ARRAY`,   particleColor: `#00ffcc`, gridRgb: `60, 68, 154`,  railColor: `#34a88f` },
+    15: { tag: `DOMAIN 1 REFLEX MATRIX`,      particleColor: `#ff2d78`, gridRgb: `94, 52, 144`,  railColor: `#34a88f` }
+  },
+  codex: [
+    {
+      lo: 1,
+      id: `gerd_barrett`,
+      sector: `sector_1`,
+      tag: `sector_1`,
+      sectorLabel: `Sector I • Upper GI`,
+      entity: `GERD & Barrett Esophagus`,
+      presentation: `Postprandial retrosternal burning worse supine, water brash, nocturnal cough or adult-onset asthma, dental enamel erosion.`,
+      mechanism: `Transient lower esophageal sphincter (LES) relaxations expose squamous mucosa to gastric acid, driving stem-cell intestinal metaplasia.`,
+      diagnostics: `Endoscopy with biopsy showing nonciliated columnar epithelium with goblet cells replacing stratified squamous mucosa.`,
+      management: `Lifestyle elevation/weight loss + PPI therapy; endoscopic surveillance with ablation if high-grade dysplasia develops.`,
+      omt: `Foregut sympathetic viscerosomatic: T5–T9 (left > right for stomach/LES), celiac ganglion; suboccipital & rib raising to balance vagal/sympathetic tone.`
+    },
+    {
+      lo: 2,
+      id: `mallory_varices`,
+      sector: `sector_1`,
+      tag: `sector_1`,
+      sectorLabel: `Sector I • Upper GI`,
+      entity: `Mallory-Weiss Tear & Esophageal Varices`,
+      presentation: `Mallory-Weiss: painful hematemesis after violent retching (alcohol/bulimia). Varices: painless massive hematemesis in cirrhosis.`,
+      mechanism: `Mallory-Weiss: longitudinal mucosal-submucosal tear at GE junction. Varices: portal hypertension dilates submucosal veins via left gastric–azygos shunting.`,
+      diagnostics: `Upper endoscopy (EGD) localizes linear mucosal laceration vs. tortuous dilated distal esophageal veins (red wale signs).`,
+      management: `Varices: airway protection, octreotide, ceftriaxone prophylaxis, endoscopic band ligation, TIPS if refractory. Tears: supportive +/- endoscopic clips.`,
+      omt: `Foregut/Portal T5–T9; thoracoabdominal diaphragm doming improves venous/lymphatic return across caval & esophageal hiatuses (avoid direct visceral shear in active bleed).`
+    },
+    {
+      lo: 3,
+      id: `pud_gastritis`,
+      sector: `sector_1`,
+      tag: `sector_1`,
+      sectorLabel: `Sector I • Upper GI`,
+      entity: `Peptic Ulcer Disease & Gastritis`,
+      presentation: `Duodenal ulcer: epigastric pain relieved by food (worse 2–3h post-meal). Gastric ulcer: pain worsened by food; weight loss.`,
+      mechanism: `Mucosal barrier disruption (H. pylori urease/ammonia or NSAID COX-1 inhibition reducing PGE2 mucus/bicarbonate). Posterior duodenal ulcer erodes gastroduodenal artery.`,
+      diagnostics: `Urea breath or stool antigen test for H. pylori; upright CXR shows subdiaphragmatic free air (shoulder pain via C3–C5 phrenic nerve) if perforated.`,
+      management: `Discontinue NSAIDs, PPI + bismuth quadruple or clarithromycin triple therapy for H. pylori; emergent surgery for perforation.`,
+      omt: `Stomach T5–T9 left viscerosomatic; duodenum T6–T8 right; anterior Chapman point at 5th–6th intercostal space (left for stomach acid, right for duodenum/pylorus).`
+    },
+    {
+      lo: 4,
+      id: `cholecystitis_cholangitis`,
+      sector: `sector_2`,
+      tag: `sector_2`,
+      sectorLabel: `Sector II • Hepatobiliary`,
+      entity: `Cholelithiasis, Cholecystitis & Ascending Cholangitis`,
+      presentation: `Colic: post-fatty meal RUQ pain. Cholecystitis: persistent RUQ pain, fever, Murphy sign. Cholangitis: Charcot triad (+ AMS/hypotension = Reynolds pentad).`,
+      mechanism: `CCK contracts gallbladder against cystic duct stone (cholecystitis) or CBD obstruction precipitates stasis + enteric gram-negative/enterococcal infection.`,
+      diagnostics: `RUQ ultrasound (gallbladder wall thickening, pericholecystic fluid, sonographic Murphy); HIDA non-visualization; elevated ALP/GGT/direct bilirubin in CBD stone.`,
+      management: `Cholecystitis: NPO, IV fluids, antibiotics, early laparoscopic cholecystectomy. Ascending cholangitis: broad-spectrum IV antibiotics + urgent ERCP biliary decompression.`,
+      omt: `Gallbladder T6–T9 right viscerosomatic; right shoulder pain via phrenic nerve (C3–C5); anterior Chapman point at right 6th intercostal space; posterior T6 right.`
+    },
+    {
+      lo: 5,
+      id: `pancreatitis`,
+      sector: `sector_2`,
+      tag: `sector_2`,
+      sectorLabel: `Sector II • Pancreatic`,
+      entity: `Acute & Chronic Pancreatitis`,
+      presentation: `Acute: boring epigastric pain radiating to back, relieved leaning forward, Cullen/Grey Turner hemorrhagic signs. Chronic: steatorrhea, diabetes, weight loss.`,
+      mechanism: `Premature intrapancreatic trypsinogen activation triggers autodigestion, fat saponification (hypocalcemia), and retroperitoneal hemorrhage (gallstones & ethanol MCC).`,
+      diagnostics: `Acute: 2 of 3 criteria (characteristic pain, lipase > 3× ULN [more specific than amylase], CT edema/necrosis). Chronic: chain-of-lakes ducts, calcifications, low fecal elastase.`,
+      management: `Aggressive isotonic hydration (Lactated Ringer), analgesia, early enteral feeding; pancreatic enzyme replacement + fat-soluble vitamins (A,D,E,K) in chronic.`,
+      omt: `Pancreas T5–T9 bilateral (often T6–T8 left); anterior Chapman point at right 7th intercostal space near costochondral junction; posterior T7 right.`
+    },
+    {
+      lo: 6,
+      id: `cirrhosis_portal`,
+      sector: `sector_2`,
+      tag: `sector_2`,
+      sectorLabel: `Sector II • Hepatobiliary`,
+      entity: `Cirrhosis & Portal Hypertension Sequelae`,
+      presentation: `Ascites, splenomegaly, caput medusae, spider angiomas, palmar erythema, asterixis (hepatic encephalopathy), fever/abdominal pain in SBP.`,
+      mechanism: `Stellate cell activation deposits bridging collagen in space of Disse, raising portal sinusoidal resistance and reducing albumin/clotting factor synthesis.`,
+      diagnostics: `AST/ALT elevation, low albumin, prolonged PT/INR, thrombocytopenia; paracentesis SAAG >= 1.1 g/dL (portal HTN) and ascitic ANC > 250/mm³ diagnoses SBP.`,
+      management: `Na+ restriction + spironolactone/furosemide; lactulose + rifaximin for encephalopathy; IV ceftriaxone + albumin for SBP (E. coli/Klebsiella).`,
+      omt: `Liver T6–T9 right viscerosomatic; anterior Chapman at right 5th–6th ICS; thoracic inlet myofascial release + gentle pedal/splenic pump (contraindicated if severe coagulopathy/splenomegaly rupture risk).`
+    },
+    {
+      lo: 7,
+      id: `ibd_crohn_uc`,
+      sector: `sector_3`,
+      tag: `sector_3`,
+      sectorLabel: `Sector III • Lower GI`,
+      entity: `Crohn Disease vs. Ulcerative Colitis`,
+      presentation: `Crohn: RLQ pain, non-bloody or watery diarrhea, perianal fistulas, aphthous ulcers. UC: bloody diarrhea, tenesmus, urgency, PSC association.`,
+      mechanism: `Crohn: Th1/Th17 transmural inflammation anywhere mouth-to-anus with skip lesions. UC: Th2/mucosal-submucosal continuous inflammation starting at rectum.`,
+      diagnostics: `Crohn: noncaseating granulomas, cobblestone mucosa, string sign, ASCA+. UC: crypt abscesses, lead-pipe colon, pseudopolyps, p-ANCA+. Monitor with fecal calprotectin.`,
+      management: `UC: 5-ASA (mesalamine), steroids for flares, biologics, curative colectomy. Crohn: steroids, thiopurines, anti-TNF (infliximab); surgery only for strictures/fistulas.`,
+      omt: `Small intestine/right colon T10–T11 SMA ganglion; distal transverse/descending/rectum T12–L2 IMA ganglion + S2–S4 pelvic splanchnics; Chapman points at periumbilical/IT band.`
+    },
+    {
+      lo: 8,
+      id: `diverticular_ischemic`,
+      sector: `sector_3`,
+      tag: `sector_3`,
+      sectorLabel: `Sector III • Lower GI`,
+      entity: `Diverticular Disease & Ischemic Bowel`,
+      presentation: `Diverticulosis: painless hematochezia. Diverticulitis: LLQ pain, fever, leukocytosis, colovesical fistula (pneumaturia). Mesenteric ischemia: pain out of proportion.`,
+      mechanism: `High intraluminal pressure herniates mucosa/submucosa at vasa recta penetration (false diverticula). Acute mesenteric ischemia: AFib embolus to SMA. Colonic ischemia: watershed zones.`,
+      diagnostics: `CT abdomen/pelvis shows pericolic fat stranding/wall thickening in diverticulitis (avoid acute colonoscopy); thumbprint sign in colonic ischemia; CT angiography in SMA embolus.`,
+      management: `Uncomplicated diverticulitis: supportive/selective antibiotics; abscess: percutaneous drainage. Acute mesenteric ischemia: emergent revascularization/embolectomy.`,
+      omt: `Sigmoid/descending colon: Hindgut T12–L2 (IMA ganglion) + S2–S4 pelvic splanchnics; left OA/sacral parasympathetic balancing; avoid HVLA over acute inflamed abdomen.`
+    },
+    {
+      lo: 9,
+      id: `obstruction_volvulus_anorectal`,
+      sector: `sector_3`,
+      tag: `sector_3`,
+      sectorLabel: `Sector III • Bowel & Anorectal`,
+      entity: `Bowel Obstruction, Volvulus & Anorectal Disorders`,
+      presentation: `SBO: bilious vomiting, colicky pain, air-fluid levels. Sigmoid volvulus: elderly constipation, coffee-bean sign. Hemorrhoids: internal painless bleed vs. external painful thrombosis.`,
+      mechanism: `SBO MCC is adhesions (prior surgery) > hernias > tumors. Indirect inguinal hernia exits lateral to inferior epigastric vessels via deep ring; direct exits medial (Hesselbach).`,
+      diagnostics: `Upright abdominal X-ray (step-ladder air-fluid levels; coffee-bean pointing to RUQ in sigmoid volvulus). Posterior midline anal fissure due to poor perfusion.`,
+      management: `SBO: NPO, NG decompression, IV fluids; surgery if strangulation. Sigmoid volvulus: rigid/flexible sigmoidoscopic detorsion. Anal fissure: stool softeners, topical nitroglycerin/diltiazem.`,
+      omt: `Midgut SBO T10–T11; Hindgut/pelvic floor T12–L2 & S2–S4; pudendal nerve (S2–S4) somatic pain below pectinate line; sacral rocking/pelvic diaphragm release for constipation.`
+    },
+    {
+      lo: 10,
+      id: `celiac_malabsorption`,
+      sector: `sector_4`,
+      tag: `sector_4`,
+      sectorLabel: `Sector IV • Malabsorption`,
+      entity: `Celiac, Tropical Sprue, Whipple & Lactose Intolerance`,
+      presentation: `Celiac: steatorrhea, bloating, dermatitis herpetiformis, iron-deficiency anemia. Whipple: arthralgias, cardiac/neurologic symptoms, diarrhea in older men. Lactose: post-dairy osmotic diarrhea.`,
+      mechanism: `Celiac: HLA-DQ2/DQ8 autoimmune T-cell response to deamidated gliadin destroys proximal small bowel villi. Whipple: Tropheryma whipplei blocks lamina propria lymphatics.`,
+      diagnostics: `Celiac: IgA anti-tTG, anti-endomysial, villous atrophy + crypt hyperplasia + intraepithelial lymphocytosis; abnormal D-xylose. Whipple: PAS+ foamy macrophages. Lactose: H2 breath test >20 ppm.`,
+      management: `Celiac: strict lifelong gluten-free diet. Whipple: IV ceftriaxone followed by TMP-SMX. Tropical sprue: tetracycline/doxycycline + folate/B12. Lactose: lactase enzyme/avoidance.`,
+      omt: `Proximal small bowel (duodenum/jejunum): T5–T9 to T10–T11 transition; Chapman points along anterior intercostal 8th–10th spaces and IT band (mid-thigh).`
+    },
+    {
+      lo: 11,
+      id: `hpylori_cdiff`,
+      sector: `sector_4`,
+      tag: `sector_4`,
+      sectorLabel: `Sector IV • GI Infections`,
+      entity: `H. pylori & Clostridioides difficile Colitis`,
+      presentation: `H. pylori: chronic dyspepsia, duodenal ulcer, gastric MALToma/adenocarcinoma. C. diff: profuse watery diarrhea, fever, leukocytosis after clindamycin/cephalosporin/fluoroquinolone/PPI.`,
+      mechanism: `H. pylori urease alkalizes gastric niche. C. diff Toxin A damages brush border (watery diarrhea); Toxin B depolymerizes actin (pseudomembranes).`,
+      diagnostics: `H. pylori: urea breath test, stool antigen, biopsy (curved oxidase+ urease+ gram-negative). C. diff: stool PCR or GDH/toxin A/B EIA; yellow-white plaques on sigmoidoscopy.`,
+      management: `H. pylori: quadruple therapy (PPI, bismuth, tetracycline, metronidazole) or clarithromycin triple if low resistance. C. diff: oral vancomycin or fidaxomicin; FMT for recurrent.`,
+      omt: `H. pylori stomach/duodenum T5–T9; C. diff colon T10–L2 + S2–S4; rib raising & mesenteric lift (post-infection) to restore lymphatic drainage and mucosal motility.`
+    },
+    {
+      lo: 12,
+      id: `enteritides_giardia`,
+      sector: `sector_4`,
+      tag: `sector_4`,
+      sectorLabel: `Sector IV • GI Infections`,
+      entity: `Invasive vs. Secretory Enteritides & Giardia`,
+      presentation: `ETEC/Vibrio: painless watery/rice-water diarrhea. Salmonella/Campylobacter/Shigella/EHEC: bloody diarrhea (Campylobacter → Guillain-Barré; EHEC → HUS). Giardia: foul steatorrhea after camping.`,
+      mechanism: `Vibrio cholerae permanently activates Gs → ↑cAMP. EHEC Shiga-like toxin cleaves 60S rRNA (no fever, antibiotics increase HUS). Giardia trophozoites coat villi without invasion.`,
+      diagnostics: `Campylobacter: curved 42°C thermophile. Salmonella: H2S+ black colonies, motile. EHEC: O157:H7 sorbitol-MacConkey. Giardia: pear-shaped flagellated trophozoites / ELISA stool antigen.`,
+      management: `Vibrio/ETEC: oral rehydration solution. EHEC: supportive hydration ONLY (avoid antibiotics/antimotility). Giardia: metronidazole. Invasive Shigella/severe Campylobacter: azithromycin/fluoroquinolone.`,
+      omt: `Small intestinal secretory enteritis: T10–T11 SMA viscerosomatic; colonic dysentery: T12–L2 IMA + S2–S4; osteopathic hydration & thoracic pump once afebrile/non-bacteremic.`
+    },
+    {
+      lo: 13,
+      id: `pe_signs_ascites`,
+      sector: `sector_5`,
+      tag: `sector_5`,
+      sectorLabel: `Sector V • Physical Exam`,
+      entity: `GI Physical Exam Signs & Ascites Maneuvers`,
+      presentation: `Murphy sign (cholecystitis), Cullen/Grey Turner (retroperitoneal pancreatic hemorrhage), Rovsing/Psoas/Obturator (appendicitis), shifting dullness & fluid wave (ascites), asterixis.`,
+      mechanism: `Cullen/Grey Turner reflect blood dissecting along falciform ligament or flank fascial planes. Shifting dullness detects >= 500 mL free peritoneal fluid; puddle sign detects smaller volumes.`,
+      diagnostics: `Bedside maneuver selection matches suspected volume & organ; paracentesis with SAAG & cell count confirms portal HTN vs. exudate; RUQ US confirms Murphy sign.`,
+      management: `Positive peritoneal rebound/guarding warrants surgical evaluation & resuscitation before imaging delays; unstable hemorrhagic pancreatitis requires ICU fluid/blood support.`,
+      omt: `Somatic viscerosomatic exam reveals boggy paraspinal tissue texture changes at corresponding spinal levels BEFORE overt peritoneal rigidity develops.`
+    },
+    {
+      lo: 14,
+      id: `diagnostics_biomarkers`,
+      sector: `sector_5`,
+      tag: `sector_5`,
+      sectorLabel: `Sector V • GI Diagnostics`,
+      entity: `High-Yield GI Biomarkers & Imaging`,
+      presentation: `Evaluating malabsorption, autoimmune cholestasis, pancreatic exocrine failure, or acute GI bleeding.`,
+      mechanism: `IgA tTG + total serum IgA rules out selective IgA deficiency (false negative). AMA targets pyruvate dehydrogenase in PBC (middle-aged women). p-ANCA tracks PSC (UC males).`,
+      diagnostics: `Low fecal elastase + normal D-xylose = pancreatic insufficiency. Abnormal D-xylose = mucosal malabsorption (celiac). MRCP shows onion-skin beading in PSC; CA 19-9 tracks pancreatic adenocarcinoma.`,
+      management: `PBC: ursodeoxycholic acid. PSC: endoscopic dilation of dominant strictures + cholangiocarcinoma surveillance. Confirm selective IgA deficiency with IgG-based deamidated gliadin/tTG.`,
+      omt: `Biliary/Pancreatic diagnostics correlate with T6–T9 right (gallbladder/liver) and T6–T8 left (pancreas) paraspinal hypertonicity.`
+    },
+    {
+      lo: 15,
+      id: `omt_viscerosomatic_chapman`,
+      sector: `sector_5`,
+      tag: `sector_5`,
+      sectorLabel: `Sector V • Domain 1 OMT`,
+      entity: `GI Viscerosomatic, Ganglia & Chapman Reflexes`,
+      presentation: `Segmental paraspinal tissue texture changes (acute: warm, boggy, erythematous; chronic: cool, ropy, fibrotic) & tender gangliform Chapman nodules.`,
+      mechanism: `Visceral afferents travel with sympathetics to lateral horn T5–L2, creating viscerosomatic reflexes; prevertebral ganglia (celiac, SMA, IMA) modulate GI motility and secretion.`,
+      diagnostics: `Foregut = T5–T9 + Celiac ganglion + Vagus; Midgut = T10–T11 + SMA ganglion + Vagus; Hindgut = T12–L2 + IMA ganglion + Pelvic splanchnics (S2–S4). Colon Chapman points run along bilateral IT bands.`,
+      management: `Sympathetic normalization via rib raising, paraspinal inhibition, and collateral ganglion release; parasympathetic balancing via OA/suboccipital release (vagus) or sacral rocking (S2–S4).`,
+      omt: `Anterior Chapman landmarks: Stomach acid (L 5th ICS), Stomach peristalsis (L 6th ICS), Liver/GB (R 5th–6th ICS), Pancreas (R 7th ICS), Appendix (tip of R 12th rib), Colon (bilateral IT bands).`
+    }
+  ],
+  questions: [
+    // SECTOR I: UPPER GI, ESOPHAGEAL & GASTRIC
+    {
+      id: `q_gerd_1`, lo: 1, sector: `sector_1`, sectorName: `Sector I • Upper GI`, entity: `GERD & Barrett Esophagus`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Esophageal Metaplasia Bay`,
+      stem: `A 58-year-old man with chronic nocturnal heartburn and adult-onset wheezing undergoes upper endoscopy. Biopsies from salmon-colored tongues of mucosa extending 4 cm above the gastroesophageal junction show nonciliated columnar cells interspersed with mucin-laden goblet cells without dysplasia. Which pathophysiologic diagnosis explains his histology?`,
+      options: [
+        `Intestinal metaplasia secondary to chronic acid exposure`,
+        `Eosinophilic infiltration driven by food-allergen hypersensitivity`,
+        `Congenital heterotopic gastric mucosa in the proximal esophagus`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Barrett esophagus (intestinal metaplasia)`,
+      hint: `Look for salmon-colored distal esophageal mucosa with goblet cells replacing stratified squamous epithelium.`,
+      rationale: [
+        `Chronic reflux of gastric acid and bile triggers lower esophageal stem cells to reprogram into acid-resistant intestinal-type columnar epithelium with goblet cells (Barrett esophagus).`,
+        `This adaptive metaplasia carries a markedly increased risk of progression to dysplasia and esophageal adenocarcinoma.`
+      ],
+      distractors: [
+        `Eosinophilic esophagitis shows >15 eosinophils/HPF and esophageal trachealization/rings, not intestinal goblet cell metaplasia.`,
+        `Inlet patch (heterotopic gastric mucosa) occurs in the proximal cervical esophagus, not extending upward from the GE junction.`
+      ],
+      equation: `Transient LES relaxation → Chronic distal acid reflux → Stem cell reprogramming → Columnar + goblet cell metaplasia`,
+      pearl: `Phase 2 Hallmark: Goblet cells (intestinal metaplasia) define Barrett esophagus, which predisposes to distal esophageal adenocarcinoma.`,
+      omtPearl: `Foregut sympathetic viscerosomatic reflexes localize to T5–T9 (left greater than right for stomach/LES) with vagal modulation at OA/C0–C2.`,
+      sourceRef: `Pathoma Ch. 10 (Barrett Esophagus); First Aid GI Pathology; COMLEX CP-7.4.`
+    },
+    {
+      id: `q_gerd_2`, lo: 1, sector: `sector_1`, sectorName: `Sector I • Upper GI`, entity: `GERD & Barrett Esophagus`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Esophageal Metaplasia Bay`,
+      stem: `A 49-year-old woman with obesity and a sliding hiatal hernia reports sour regurgitation immediately after eating high-fat meals and taking evening caffeine. Which primary mechanical failure initiates the majority of her reflux episodes?`,
+      options: [
+        `Transient spontaneous relaxation of the lower esophageal sphincter`,
+        `Autoimmune destruction of myenteric plexus inhibitory VIP/NO neurons`,
+        `Hypersecretion of gastrin from antral G-cells due to vagal hypertonia`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Transient LES relaxation`,
+      hint: `Fatty meals, caffeine, alcohol, and hiatal hernia impair basal tone and trigger inappropriate sphincter opening.`,
+      rationale: [
+        `GERD is primarily driven by transient, inappropriate relaxations of the lower esophageal sphincter (LES) unrelated to swallowing, compounded by reduced resting LES tone from fat, caffeine, and hiatal hernia.`,
+        `Upward displacement of the GE junction in a sliding hiatal hernia ("hourglass stomach") disrupts the crural diaphragm pinchcock mechanism.`
+      ],
+      distractors: [
+        `Destruction of myenteric inhibitory (VIP/NO) neurons causes achalasia, resulting in high LES pressure and failure to relax—the opposite of GERD.`,
+        `Antral gastrin hypersecretion (e.g., Zollinger-Ellison) drives duodenal/jejunal ulcers rather than isolated mechanical reflux.`
+      ],
+      equation: `Fat/caffeine + sliding hiatal hernia → ↓ crural support & transient LES relaxation → Acid exposure → Esophagitis`,
+      pearl: `Phase 1 Mechanism: GERD = inappropriate LES relaxation (too loose); Achalasia = myenteric ganglion loss (too tight, bird-beak).`,
+      omtPearl: `Thoracoabdominal diaphragm doming and rib raising at T5–T9 reduce diaphragmatic crural tension and sympathetic hypertonicity.`,
+      sourceRef: `First Aid GI Pathology (GERD & Sliding Hiatal Hernia); Pathoma Ch. 10.`
+    },
+    {
+      id: `q_gerd_3`, lo: 1, sector: `sector_1`, sectorName: `Sector I • Upper GI`, entity: `GERD & Barrett Esophagus`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Esophageal Metaplasia Bay`,
+      stem: `A 63-year-old man with long-standing GERD undergoes surveillance endoscopy for 5 cm of Barrett mucosa. Biopsy confirms focal high-grade dysplasia without invasive carcinoma or submucosal invasion. What is the most appropriate next step in management?`,
+      options: [
+        `Endoscopic mucosal resection and radiofrequency ablation`,
+        `Switch from proton pump inhibitor to oral sucralfate monotherapy`,
+        `Repeat upper endoscopy in 3 to 5 years with high-dose H2 blocker`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Endoscopic ablation / mucosal resection`,
+      hint: `High-grade dysplasia carries substantial risk of invasive adenocarcinoma and requires active endoscopic eradication.`,
+      rationale: [
+        `High-grade dysplasia in Barrett esophagus requires endoscopic eradication therapy (endoscopic mucosal resection of nodular areas plus radiofrequency ablation) alongside ongoing PPI acid suppression.`,
+        `Waiting 3–5 years applies only to non-dysplastic Barrett esophagus.`
+      ],
+      distractors: [
+        `Sucralfate coats ulcers transiently but fails to control reflux or eradicate dysplastic epithelium.`,
+        `H2-receptor antagonists develop tachyphylaxis and are inferior to PPIs; 3–5 year intervals are unsafe for high-grade dysplasia.`
+      ],
+      equation: `Non-dysplastic Barrett (surveillance 3–5 yr) → High-grade dysplasia → Endoscopic resection + ablation + PPI`,
+      pearl: `Phase 3 Management: Non-dysplastic Barrett = PPI + surveillance; High-grade dysplasia = endoscopic ablation/resection.`,
+      omtPearl: `Avoid aggressive thoracic HVLA in patients with active severe esophagitis; favor gentle myofascial release at T5–T9 and suboccipital release.`,
+      sourceRef: `COMLEX CP-7.4; First Aid GI Pathology (Barrett Esophagus).`
+    },
+
+    {
+      id: `q_mv_1`, lo: 2, sector: `sector_1`, sectorName: `Sector I • Upper GI`, entity: `Mallory-Weiss & Esophageal Varices`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `GE Junction Hemorrhage`,
+      stem: `A 34-year-old man presents after a night of binge drinking with three episodes of non-bloody emesis followed by sudden bright-red hematemesis and epigastric pain. Vital signs are BP 118/74 mmHg, HR 96/min, and he has no stigmata of chronic liver disease. Endoscopy reveals a shallow longitudinal mucosal tear at the cardia. Which layer boundary defines this lesion?`,
+      options: [
+        `Confined to mucosa and submucosa without transmural perforation`,
+        `Transmural full-thickness rupture leaking air into the mediastinum`,
+        `Dilated submucosal venous plexus secondary to sinusoidal fibrosis`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Mucosa and submucosa tear (Mallory-Weiss)`,
+      hint: `Contrast partial-thickness retching tears against transmural Boerhaave rupture and variceal hemorrhage.`,
+      rationale: [
+        `Mallory-Weiss syndrome produces partial-thickness longitudinal lacerations at the gastroesophageal junction confined to the mucosa and submucosa, typically after severe vomiting.`,
+        `Absence of subcutaneous emphysema or pneumomediastinum distinguishes it from full-thickness Boerhaave perforation.`
+      ],
+      distractors: [
+        `Transmural rupture describes Boerhaave syndrome, presenting with severe chest pain, Hamman crunch, and pneumomediastinum.`,
+        `Submucosal varices cause painless massive hematemesis in cirrhotic portal hypertension.`
+      ],
+      equation: `Violent retching (alcohol/bulimia) → ↑ intragastric pressure → Mucosa/submucosa tear at GE junction → Post-emesis hematemesis`,
+      pearl: `Phase 2 Hallmark: Mallory-Weiss = mucosa/submucosa only; Boerhaave = transmural perforation with mediastinitis.`,
+      omtPearl: `Upper GI hemorrhage above the ligament of Treitz maps sympathetically to T5–T9; active acute bleeding is a contraindication to abdominal visceral OMT.`,
+      sourceRef: `First Aid GI Pathology (Mallory-Weiss Syndrome); COMLEX CP-7.9.`
+    },
+    {
+      id: `q_mv_2`, lo: 2, sector: `sector_1`, sectorName: `Sector I • Upper GI`, entity: `Mallory-Weiss & Esophageal Varices`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `GE Junction Hemorrhage`,
+      stem: `A 61-year-old man with alcohol-associated cirrhosis arrives with painless, voluminous hematemesis and BP 84/52 mmHg. Elevated portal venous pressure forces retrograde blood flow across a specific portosystemic anastomosis into the lower third of the esophagus. Which vessels form this collateral pathway?`,
+      options: [
+        `Left gastric vein anastomosing with the esophageal veins of the azygos system`,
+        `Superior rectal vein anastomosing with the inferior mesenteric vein`,
+        `Paraumbilical veins anastomosing with the superficial epigastric veins`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Left gastric vein → azygos esophageal veins`,
+      hint: `Identify the foregut portosystemic shunt located in the lower third of the esophagus.`,
+      rationale: [
+        `Portal hypertension reverses flow from the portal-drained left gastric (coronary) vein into systemic esophageal tributaries of the azygos vein, creating tortuous submucosal esophageal varices.`,
+        `Because these dilated veins sit just beneath squamous mucosa without muscular support, rupture causes catastrophic painless hematemesis.`
+      ],
+      distractors: [
+        `Superior rectal (portal) to middle/inferior rectal veins (systemic) forms anorectal varices/hemorrhoids, not esophageal varices.`,
+        `Paraumbilical (portal) to epigastric veins (systemic) forms periumbilical caput medusae.`
+      ],
+      equation: `Cirrhosis → ↑ portal pressure → Left gastric vein (portal) → Esophageal veins → Azygos vein (systemic) → Esophageal varices`,
+      pearl: `Phase 1 Shunts: Esophageal = Left gastric/azygos; Umbilical = Paraumbilical/epigastric; Rectal = Superior/middle-inferior rectal.`,
+      omtPearl: `After acute hemorrhage stabilization, gentle thoracoabdominal diaphragm doming facilitates portal-caval pressure equilibration.`,
+      sourceRef: `First Aid GI Anatomy & Pathology (Esophageal Varices); Pathoma Ch. 10.`
+    },
+    {
+      id: `q_mv_3`, lo: 2, sector: `sector_1`, sectorName: `Sector I • Upper GI`, entity: `Mallory-Weiss & Esophageal Varices`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `GE Junction Hemorrhage`,
+      stem: `A 57-year-old woman with decompensated cirrhosis is admitted with active variceal bleeding and BP 88/54 mmHg. After airway protection and cautious packed RBC resuscitation, she receives an IV somatostatin analog and urgent endoscopic band ligation. Which additional medication is mandatory to prevent spontaneous bacterial peritonitis and rebleeding?`,
+      options: [
+        `Intravenous ceftriaxone for 5 to 7 days`,
+        `High-dose oral propranolol bolus during active hypotension`,
+        `Oral lactulose enema prior to endotracheal intubation`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Prophylactic IV ceftriaxone`,
+      hint: `Cirrhotic patients with upper GI hemorrhage have high rates of gut bacterial translocation and SBP.`,
+      rationale: [
+        `Empiric antibiotic prophylaxis with IV ceftriaxone reduces bacterial infections (especially SBP), lowers early rebleeding, and improves survival in cirrhotic variceal hemorrhage.`,
+        `It is paired with octreotide (splanchnic vasoconstrictor) and emergent endoscopic variceal band ligation.`
+      ],
+      distractors: [
+        `Nonselective beta-blockers (propranolol, nadolol, carvedilol) are used for primary/secondary prophylaxis once stable—never during acute hemorrhagic shock.`,
+        `Lactulose treats hepatic encephalopathy, not acute variceal hemostasis or bacterial prophylaxis.`
+      ],
+      equation: `Acute variceal bleed → Airway + cautious transfusion + Octreotide + IV Ceftriaxone + Endoscopic band ligation`,
+      pearl: `Phase 3 Protocol: Acute variceal bleed = Octreotide + Ceftriaxone + Banding; Stable prophylaxis = Nonselective beta-blocker.`,
+      omtPearl: `Thoracic T5–T9 rib raising is deferred until hemodynamic stability is achieved; monitor for signs of encephalopathy.`,
+      sourceRef: `First Aid GI Pathology (SBP & Varices); COMLEX CP-7.9.`
+    },
+
+    {
+      id: `q_pud_1`, lo: 3, sector: `sector_1`, sectorName: `Sector I • Upper GI`, entity: `Peptic Ulcer Disease & Gastritis`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Gastroduodenal Ulcer Vault`,
+      stem: `A 55-year-old woman taking daily ibuprofen for knee osteoarthritis develops sudden, severe generalized abdominal pain. Exam reveals board-like abdominal rigidity, absent bowel sounds, and pain referred to her right shoulder tip. Upright chest radiography demonstrates crescentic air beneath the right hemidiaphragm. Which anatomic ulcer site most likely perforated?`,
+      options: [
+        `Anterior wall of the duodenal bulb`,
+        `Posterior wall of the gastric cardia`,
+        `Distal sigmoid colonic diverticulum`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Anterior duodenal wall perforation`,
+      hint: `Anterior duodenal ulcers spill into the free peritoneal cavity; posterior duodenal ulcers erode a major artery.`,
+      rationale: [
+        `Anterior duodenal ulcers perforate freely into the peritoneal cavity, producing pneumoperitoneum (free air under the diaphragm) and shoulder pain via C3–C5 phrenic nerve irritation.`,
+        `Chronic NSAID use inhibits COX-1 prostaglandin E2 synthesis, stripping gastroduodenal mucus and bicarbonate protection.`
+      ],
+      distractors: [
+        `Posterior gastric wall ulcers spill into the omental bursa (lesser sac) rather than causing immediate free anterior pneumoperitoneum.`,
+        `Diverticular perforation typically presents with preceding LLQ pain/fever, whereas NSAID-induced phrenic irritation classically points to anterior PUD.`
+      ],
+      equation: `NSAID COX-1 blockade → ↓ PGE2 → Anterior duodenal ulcer perforation → Pneumoperitoneum → Phrenic C3–C5 shoulder pain`,
+      pearl: `Phase 2 Rule: Anterior duodenal ulcer = Perforation (free air); Posterior duodenal ulcer = Bleed (gastroduodenal artery).`,
+      omtPearl: `Referred right shoulder pain follows C3–C5 (phrenic nerve), while visceral duodenal afferents synapse at T6–T8 right.`,
+      sourceRef: `First Aid GI Pathology (PUD Perforation); Gray's Anatomy Review Q186, Q189.`
+    },
+    {
+      id: `q_pud_2`, lo: 3, sector: `sector_1`, sectorName: `Sector I • Upper GI`, entity: `Peptic Ulcer Disease & Gastritis`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Gastroduodenal Ulcer Vault`,
+      stem: `A 44-year-old man with a posterior duodenal bulb ulcer presents with coffee-ground emesis, melena, and tachycardia. Endoscopy confirms a deep ulcer crater eroding backward through the duodenal wall. Rupture of which vessel accounts for his life-threatening hemorrhage?`,
+      options: [
+        `Gastroduodenal artery`,
+        `Left gastric artery`,
+        `Inferior mesenteric artery`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Gastroduodenal artery erosion`,
+      hint: `Distinguish lesser-curvature gastric ulcer bleeding from posterior duodenal ulcer bleeding.`,
+      rationale: [
+        `The gastroduodenal artery runs directly posterior to the first part of the duodenum; posterior duodenal ulcers erode this artery, causing severe upper GI bleeding.`,
+        `By contrast, gastric ulcers on the lesser curvature erode the left gastric artery.`
+      ],
+      distractors: [
+        `Left gastric artery hemorrhage occurs with ruptured gastric ulcers on the lesser curvature of the stomach.`,
+        `The inferior mesenteric artery supplies the hindgut and has no anatomic contact with the duodenal bulb.`
+      ],
+      equation: `Posterior wall of first duodenum → Direct proximity to Gastroduodenal artery → Massive hematemesis/melena`,
+      pearl: `Phase 1 Anatomy: Posterior duodenal ulcer = Gastroduodenal artery; Lesser-curvature gastric ulcer = Left gastric artery.`,
+      omtPearl: `Duodenal somatic/visceral overlap projects to T6–T8 right paraspinal musculature and right 6th ICS Chapman reflex.`,
+      sourceRef: `Gray's Anatomy Review Q186; First Aid GI Pathology (Ulcer Bleeding).`
+    },
+    {
+      id: `q_pud_3`, lo: 3, sector: `sector_1`, sectorName: `Sector I • Upper GI`, entity: `Peptic Ulcer Disease & Gastritis`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Gastroduodenal Ulcer Vault`,
+      stem: `A 39-year-old man with burning epigastric pain relieved by eating meals has a positive H. pylori stool antigen test. He has no penicillin allergy, lives in a region with >15% clarithromycin resistance, and has previously taken azithromycin for sinusitis. Which initial regimen is most appropriate?`,
+      options: [
+        `Bismuth subsalicylate, tetracycline, metronidazole, and omeprazole for 14 days`,
+        `Pantoprazole monotherapy with repeat stool antigen testing in 4 weeks`,
+        `Oral vancomycin plus intravenous metronidazole for 10 days`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Bismuth quadruple therapy (14 days)`,
+      hint: `Prior macrolide exposure or high regional clarithromycin resistance favors quadruple therapy over clarithromycin triple therapy.`,
+      rationale: [
+        `Bismuth quadruple therapy (PPI + bismuth + tetracycline + metronidazole) is preferred first-line when clarithromycin resistance is high or the patient has prior macrolide exposure.`,
+        `Test of cure (urea breath or stool antigen) should be performed >= 4 weeks after completing therapy and >= 2 weeks off PPIs.`
+      ],
+      distractors: [
+        `PPI monotherapy heals acid injury temporarily but fails to eradicate H. pylori, risking ulcer recurrence and gastric MALT lymphoma.`,
+        `Oral vancomycin targets Clostridioides difficile in the colon and has no efficacy against H. pylori.`
+      ],
+      equation: `H. pylori duodenal ulcer + prior macrolide exposure → Bismuth quadruple therapy (PPI + Bismuth + Tetracycline + Metronidazole)`,
+      pearl: `Phase 3 Management: Confirm H. pylori eradication via urea breath or stool antigen (never serology, which stays positive).`,
+      omtPearl: `Post-eradication, left T5–T9 paraspinal inhibition and anterior left 5th–6th ICS Chapman release normalize gastric acid/motility.`,
+      sourceRef: `Sketchy Micro (H. pylori); COMLEX CP-7.10; First Aid GI.`
+    },
+
+    // SECTOR II: HEPATOBILIARY & PANCREATIC
+    {
+      id: `q_chol_1`, lo: 4, sector: `sector_2`, sectorName: `Sector II • Hepatobiliary`, entity: `Cholecystitis & Cholangitis`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Biliary Tree Nexus`,
+      stem: `A 72-year-old man with severe atherosclerosis and recent ICU admission for sepsis develops acute RUQ tenderness, fever, and leukocytosis while receiving total parenteral nutrition. RUQ ultrasound shows a distended gallbladder with a 5 mm thickened wall and pericholecystic fluid, but zero gallstones. What is the underlying mechanism?`,
+      options: [
+        `Gallbladder stasis and ischemia causing acalculous cholecystitis`,
+        `Cholesterol supersaturation forming pigmented calcium bilirubinate stones`,
+        `Autoimmune lymphocytic destruction of intrahepatic lobular bile ducts`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Acalculous cholecystitis (stasis/ischemia)`,
+      hint: `Think critically ill, TPN-dependent, or ischemic patients with gallbladder wall thickening but no stones.`,
+      rationale: [
+        `Acalculous cholecystitis arises in critically ill, fasting, or TPN-treated patients due to absence of CCK-mediated gallbladder emptying, biliary stasis, and mucosal hypoperfusion.`,
+        `It carries a higher risk of gangrene and perforation than calculous cholecystitis.`
+      ],
+      distractors: [
+        `Calcium bilirubinate stones form from chronic hemolysis or biliary infection, whereas this patient has no stones on ultrasound.`,
+        `Autoimmune destruction of lobular bile ducts describes primary biliary cholangitis (PBC) in middle-aged women with AMA+.`
+      ],
+      equation: `Critical illness + TPN/fasting → ↓ CCK + gallbladder stasis + hypoperfusion → Acalculous cholecystitis`,
+      pearl: `Phase 2 Distinction: Calculous = cystic duct stone; Acalculous = ICU/TPN/trauma/burns/CMV stasis + ischemia.`,
+      omtPearl: `Gallbladder viscerosomatic reflex maps to T6–T9 right; right shoulder pain reflects C3–C5 phrenic irritation.`,
+      sourceRef: `First Aid GI Pathology (Cholecystitis); COMLEX CP-7.7.`
+    },
+    {
+      id: `q_chol_2`, lo: 4, sector: `sector_2`, sectorName: `Sector II • Hepatobiliary`, entity: `Cholecystitis & Cholangitis`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Biliary Tree Nexus`,
+      stem: `A 46-year-old woman with obesity presents with dull RUQ pain radiating to the right scapular tip 45 minutes after eating fried chicken. Her temperature is 37.0°C, WBC is 7,400/mm³, and bilirubin/ALP are normal. Which neurohormonal reflex directly precipitated her pain?`,
+      options: [
+        `Duodenal I-cell cholecystokinin release contracting the gallbladder against a transient cystic duct stone`,
+        `Vagal suppression of secretin causing pancreatic bicarbonate retention in the ampulla`,
+        `Histamine-mediated relaxation of the sphincter of Oddi allowing colonic reflux`
+      ],
+      correctIndex: 0,
+      shortAnswer: `CCK-triggered gallbladder contraction (biliary colic)`,
+      hint: `Fatty meal triggers CCK; normal labs and normal temperature distinguish colic from cholecystitis or choledocholithiasis.`,
+      rationale: [
+        `Dietary fat stimulates duodenal/jejunal I-cells to secrete cholecystokinin (CCK), contracting the gallbladder and forcing a stone against the gallbladder neck/cystic duct (biliary colic).`,
+        `Pain resolves once the stone falls back; normal WBC, temperature, and LFTs exclude acute cholecystitis and CBD obstruction.`
+      ],
+      distractors: [
+        `Secretin stimulates pancreatic bicarbonate secretion; it does not contract the gallbladder.`,
+        `CCK relaxes (rather than contracts) the sphincter of Oddi; histamine does not drive biliary colic.`
+      ],
+      equation: `Fatty meal → Duodenal I-cells release CCK → Gallbladder contraction against stone → Biliary colic (normal labs)`,
+      pearl: `Phase 1 Physiology: Colic = intermittent pain + normal labs; Cholecystitis = fever + leukocytosis + Murphy sign; Choledocholithiasis = ↑ALP/direct bilirubin.`,
+      omtPearl: `Right 6th intercostal space Chapman reflex and T6–T9 right paraspinal hypertonicity reflect biliary colic.`,
+      sourceRef: `First Aid GI Pathology (Cholelithiasis); Gray's Anatomy Review Q196.`
+    },
+    {
+      id: `q_chol_3`, lo: 4, sector: `sector_2`, sectorName: `Sector II • Hepatobiliary`, entity: `Cholecystitis & Cholangitis`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Biliary Tree Nexus`,
+      stem: `A 68-year-old man presents with fever (39.6°C), jaundice, RUQ pain, confusion, and BP 82/48 mmHg (Reynolds pentad). Labs show direct bilirubin 6.8 mg/dL, ALP 540 U/L, and WBC 19,500/mm³. After aggressive IV fluid resuscitation and broad-spectrum antibiotics, what is the definitive urgent intervention?`,
+      options: [
+        `Emergent ERCP for common bile duct stone extraction and biliary decompression`,
+        `Outpatient ursodeoxycholic acid dissolution therapy with repeat LFTs in 4 weeks`,
+        `Immediate barium swallow followed by elective Nissen fundoplication`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Urgent ERCP biliary decompression`,
+      hint: `Ascending cholangitis with Reynolds pentad is a surgical/endoscopic emergency requiring source control of the obstructed CBD.`,
+      rationale: [
+        `Ascending (acute) cholangitis occurs when biliary obstruction causes stasis and bacterial overgrowth; Reynolds pentad (Charcot triad + hypotension + AMS) signals septic shock.`,
+        `Definitive therapy pairs broad-spectrum IV antibiotics with urgent endoscopic biliary drainage (ERCP).`
+      ],
+      distractors: [
+        `Ursodiol dissolves radiolucent cholesterol stones slowly over months and treats PBC, never septic cholangitis.`,
+        `Nissen fundoplication treats refractory GERD, unrelated to biliary sepsis.`
+      ],
+      equation: `CBD obstruction + infection → Reynolds pentad (Fever, Jaundice, RUQ pain + Shock + AMS) → IV Antibiotics + Urgent ERCP`,
+      pearl: `Phase 3 Emergency: Charcot triad = cholangitis; Reynolds pentad = septic cholangitis requiring urgent ERCP decompression.`,
+      omtPearl: `Sepsis and hemodynamic instability preclude manipulative OMT; reassess T6–T9 somatic dysfunctions post-decompression.`,
+      sourceRef: `First Aid GI Pathology (Acute Cholangitis); COMLEX CP-7.7.`
+    },
+
+    {
+      id: `q_panc_1`, lo: 5, sector: `sector_2`, sectorName: `Sector II • Pancreatic`, entity: `Acute & Chronic Pancreatitis`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Pancreatic Enzyme Core`,
+      stem: `Four weeks after recovering from severe gallstone-induced acute pancreatitis, a 52-year-old man develops early satiety, a smooth palpable epigastric mass, and persistently elevated serum amylase (410 U/L) without fever. CT reveals a well-circumscribed fluid collection behind the stomach. What structure lines the wall of this complication?`,
+      options: [
+        `Fibrous granulation tissue lacking a true epithelial lining`,
+        `Stratified squamous epithelium with keratin pearls`,
+        `Ciliated respiratory-type columnar epithelium with goblet cells`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Granulation/fibrous tissue (pancreatic pseudocyst)`,
+      hint: `Why is it termed a "pseudo"-cyst rather than a true cyst?`,
+      rationale: [
+        `A pancreatic pseudocyst forms when liquefied necrotic pancreas and pancreatic enzymes are walled off by fibrous granulation tissue—not a true epithelial lining.`,
+        `Persistently elevated serum amylase with a painless/early-satiety epigastric mass weeks after acute pancreatitis is classic; fever suggests pancreatic abscess (often E. coli).`
+      ],
+      distractors: [
+        `True cysts possess an epithelial lining; squamous pearls suggest squamous cell carcinoma.`,
+        `Respiratory epithelium does not line pancreatic fluid collections.`
+      ],
+      equation: `Acute pancreatitis → Liquefactive necrosis walled off by granulation tissue (no epithelium) → Pseudocyst + persistent ↑ amylase`,
+      pearl: `Phase 2 Histology: Pancreatic pseudocyst = granulation tissue wall (no epithelium); rupture risks hemorrhage and peritonitis.`,
+      omtPearl: `Pancreas maps sympathetically to T5–T9 bilateral (often T6–T8 left); avoid deep epigastric visceral compression over a large pseudocyst.`,
+      sourceRef: `Pathoma Ch. 11 (Acute Pancreatitis Complications); First Aid GI.`
+    },
+    {
+      id: `q_panc_2`, lo: 5, sector: `sector_2`, sectorName: `Sector II • Pancreatic`, entity: `Acute & Chronic Pancreatitis`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Pancreatic Enzyme Core`,
+      stem: `A 41-year-old man with hypertriglyceridemia (TG 1,650 mg/dL) develops acute epigastric pain radiating to the back, serum lipase 980 U/L, and periumbilical ecchymosis. Serum calcium drops to 6.9 mg/dL with QT prolongation on ECG. Which biochemical process directly drives his hypocalcemia?`,
+      options: [
+        `Free fatty acids liberated by pancreatic lipase bind calcium to form insoluble peripancreatic soaps`,
+        `Acute parathyroid gland necrosis suppresses PTH release in response to hypertriglyceridemia`,
+        `Excess serum amylase chelates ionized calcium inside renal proximal convoluted tubules`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Fat necrosis saponification consumes Ca2+`,
+      hint: `Lipase digests peripancreatic triglycerides into free fatty acids that precipitate with calcium.`,
+      rationale: [
+        `Autodigestion of peripancreatic adipose tissue by pancreatic lipase releases free fatty acids, which combine with serum calcium to form chalky-white calcium soaps (saponification), causing hypocalcemia.`,
+        `Retroperitoneal tracking produces periumbilical (Cullen) and flank (Grey Turner) hemorrhage.`
+      ],
+      distractors: [
+        `Hypertriglyceridemia (>1,000 mg/dL) causes pancreatitis via chylomicron ischemia/toxic fatty acids, not parathyroid necrosis.`,
+        `Amylase does not chelate calcium in the renal tubules.`
+      ],
+      equation: `Trypsinogen activation → Lipase autodigestion → Free fatty acids + Ca2+ → Saponification (fat necrosis) → Hypocalcemia`,
+      pearl: `Phase 1 Mechanism: Fat necrosis (saponification) explains hypocalcemia in acute pancreatitis (calcium < 8 mg/dL = severe prognosis).`,
+      omtPearl: `Anterior Chapman reflex for the pancreas is at the right 7th intercostal space near the costochondral junction.`,
+      sourceRef: `Pathoma Ch. 11 (Acute Pancreatitis); First Aid GI.`
+    },
+    {
+      id: `q_panc_3`, lo: 5, sector: `sector_2`, sectorName: `Sector II • Pancreatic`, entity: `Acute & Chronic Pancreatitis`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Pancreatic Enzyme Core`,
+      stem: `A 59-year-old man with a 25-year history of heavy alcohol use presents with greasy, foul-smelling stools that float, 12-kg weight loss, and new-onset hyperglycemia. Serum lipase is normal (32 U/L), while CT abdomen shows diffuse pancreatic calcifications and a "chain-of-lakes" ductal pattern. What is the cornerstone of management?`,
+      options: [
+        `Alcohol cessation, oral pancreatic enzyme replacement, and fat-soluble vitamin supplementation`,
+        `High-dose IV octreotide and emergent cholecystectomy for biliary colic`,
+        `Strict gluten-free diet and tissue transglutaminase antibody monitoring`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Pancreatic enzymes + fat-soluble vitamins`,
+      hint: `Less than 10% exocrine function causes steatorrhea and vitamin A, D, E, K deficiency with normal amylase/lipase.`,
+      rationale: [
+        `Chronic pancreatitis destroys >90% of acinar and islet cells, causing steatorrhea, deficiencies of vitamins A, D, E, K (and B12), and secondary diabetes mellitus.`,
+        `Management centers on alcohol/smoking cessation, exogenous pancreatic enzymes (lipase/protease/amylase) with meals, and fat-soluble vitamins.`
+      ],
+      distractors: [
+        `Cholecystectomy treats gallstones; octreotide does not restore lost exocrine enzyme digestion.`,
+        `Gluten-free diet treats celiac disease (which shows abnormal D-xylose, unlike chronic pancreatitis).`
+      ],
+      equation: `Chronic pancreatitis (<10% function) → Steatorrhea + normal lipase + calcifications → Oral pancreatic enzymes + Vitamins A,D,E,K`,
+      pearl: `Phase 3 Pearl: Amylase/lipase are often NORMAL in chronic pancreatitis; fecal elastase is low and D-xylose is normal.`,
+      omtPearl: `Chronic pancreatitis produces cool, ropy, fibrotic paraspinal changes at T5–T9 (especially T6–T8 left) rather than acute boggy edema.`,
+      sourceRef: `Pathoma Ch. 11 (Chronic Pancreatitis); First Aid GI.`
+    },
+
+    {
+      id: `q_cirr_1`, lo: 6, sector: `sector_2`, sectorName: `Sector II • Hepatobiliary`, entity: `Cirrhosis & Portal Hypertension`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Portal Sinusoid Chamber`,
+      stem: `A 56-year-old man with hepatitis C cirrhosis presents with mild confusion, low-grade fever (38.1°C), and diffuse abdominal tenderness. Diagnostic paracentesis yields slightly cloudy fluid with albumin 0.9 g/dL (serum albumin 2.6 g/dL), total WBC 620/mm³, and 65% neutrophils. Which diagnostic threshold confirms his acute complication?`,
+      options: [
+        `Ascitic fluid absolute neutrophil count > 250 cells/mm³ (Spontaneous Bacterial Peritonitis)`,
+        `Serum-ascites albumin gradient < 1.1 g/dL (Peritoneal carcinomatosis)`,
+        `Ascitic fluid amylase > 1,000 U/L (Pancreatic ascites)`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Ascitic ANC > 250/mm³ (SBP)`,
+      hint: `Calculate the absolute neutrophil count (620 × 0.65 = 403 cells/mm³) and SAAG (2.6 - 0.9 = 1.7 g/dL).`,
+      rationale: [
+        `Ascitic ANC = 620 × 0.65 = 403 cells/mm³, exceeding the >250 cells/mm³ cutoff diagnostic of spontaneous bacterial peritonitis (SBP), even before culture results return.`,
+        `SAAG >= 1.1 g/dL (2.6 − 0.9 = 1.7) confirms underlying portal hypertension.`
+      ],
+      distractors: [
+        `SAAG < 1.1 g/dL indicates non-portal hypertension causes (e.g., peritoneal carcinomatosis, TB, pancreatitis), whereas this SAAG is 1.7.`,
+        `No amylase elevation or pancreatic etiology is present here.`
+      ],
+      equation: `Cirrhosis + ascites + fever/encephalopathy → Paracentesis ANC > 250/mm³ → Spontaneous bacterial peritonitis`,
+      pearl: `Phase 2 Criteria: SBP diagnosis = Ascitic PMN/ANC > 250 cells/mm³; SAAG >= 1.1 g/dL = Portal hypertension.`,
+      omtPearl: `Avoid aggressive abdominal lymphatic pumps during acute intra-abdominal infection (SBP) to prevent bacterial dissemination.`,
+      sourceRef: `First Aid GI Pathology (SBP & Functional Liver Markers); COMLEX CP-7.2.`
+    },
+    {
+      id: `q_cirr_2`, lo: 6, sector: `sector_2`, sectorName: `Sector II • Hepatobiliary`, entity: `Cirrhosis & Portal Hypertension`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Portal Sinusoid Chamber`,
+      stem: `A 53-year-old man with chronic alcohol-induced steatohepatitis develops progressive ascites, spider angiomas, and an elevated INR of 1.8. Which hepatic cell type transdifferentiates into myofibroblasts to deposit bridging collagen within the space of Disse?`,
+      options: [
+        `Ito (hepatic stellate) cells activated by TGF-β from Kupffer cells`,
+        `Cholangiocytes lining the canal of Hering in zone 1`,
+        `Centrilobular hepatocytes undergoing Mallory-Denk hyaline apoptosis`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Ito (stellate) cell collagen deposition`,
+      hint: `Normally store vitamin A in the space of Disse; when injured, they secrete extracellular matrix.`,
+      rationale: [
+        `Quiescent Ito (stellate) cells store vitamin A in the perisinusoidal space of Disse; chronic liver injury prompts Kupffer-cell TGF-β release, transforming Ito cells into collagen-secreting myofibroblasts.`,
+        `Sinusoidal capillarization raises intrahepatic resistance (portal hypertension) and impairs hepatocyte synthetic output (↓ albumin, ↑ PT/INR).`
+      ],
+      distractors: [
+        `Cholangiocytes line bile ductules and drive ductular proliferation, not primary sinusoidal collagen bridging.`,
+        `Hepatocytes form Mallory-Denk bodies (damaged keratin filaments) in alcoholic hepatitis, but stellate cells lay down the scar matrix.`
+      ],
+      equation: `Hepatocyte injury → Kupffer TGF-β → Ito (stellate) cell activation → Space of Disse fibrosis → Portal HTN + ↑ PT/INR`,
+      pearl: `Phase 1 Mechanism: Ito cells store vitamin A at rest and mediate hepatic fibrosis when activated; PT/INR + albumin measure liver synthetic function.`,
+      omtPearl: `Liver sympathetic afferents project to T6–T9 right; anterior Chapman point sits at the right 5th–6th intercostal spaces.`,
+      sourceRef: `First Aid GI Pathology (Cirrhosis & Liver Markers); COMLEX CP-7.1.`
+    },
+    {
+      id: `q_cirr_3`, lo: 6, sector: `sector_2`, sectorName: `Sector II • Hepatobiliary`, entity: `Cirrhosis & Portal Hypertension`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Portal Sinusoid Chamber`,
+      stem: `A 60-year-old woman with cirrhosis is brought in for sleep-wake reversal, slurred speech, and flapping tremor (asterixis) on wrist extension after starting a loop diuretic for ascites. Serum ammonia is elevated and paracentesis rules out SBP. What is the first-line pharmacologic therapy?`,
+      options: [
+        `Oral lactulose titrated to 2–3 soft bowel movements daily (plus rifaximin if refractory)`,
+        `Oral neomycin monotherapy combined with high-protein dietary loading`,
+        `Intravenous flumazenil infusion followed by large-volume paracentesis`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Lactulose (+ rifaximin) for encephalopathy`,
+      hint: `Colonic bacteria acidify lactulose to trap NH3 as non-absorbable NH4+ in stool.`,
+      rationale: [
+        `Diuretic-induced hypokalemia/alkalosis increases renal ammoniagenesis, precipitating hepatic encephalopathy.`,
+        `Lactulose is metabolized by gut flora into lactic/acetic acid, converting absorbable ammonia (NH3) into non-absorbable ammonium (NH4+) excreted in stool; rifaximin reduces ammonia-producing gut bacteria.`
+      ],
+      distractors: [
+        `Neomycin carries nephrotoxicity/ototoxicity risk and is second-line; acute severe protein restriction is avoided, though lactulose is primary.`,
+        `Flumazenil reverses benzodiazepines, not cirrhotic hyperammonemic encephalopathy.`
+      ],
+      equation: `Diuretic hypokalemia → ↑ NH3 → Asterixis (encephalopathy) → Lactulose traps NH3 as NH4+ in colon`,
+      pearl: `Phase 3 Pearl: Lactulose = first-line for hepatic encephalopathy (acidifies colon → NH4+ excretion); Rifaximin adds non-absorbable gut flora suppression.`,
+      omtPearl: `In stable cirrhosis without acute infection, gentle thoracic inlet myofascial release and rib raising aid thoracic duct drainage.`,
+      sourceRef: `First Aid GI Pathology (Cirrhosis/Encephalopathy); COMLEX CP-7.1, 7.2.`
+    },
+
+    // SECTOR III: LOWER GI, BOWEL, HERNIAS & ANORECTAL
+    {
+      id: `q_ibd_1`, lo: 7, sector: `sector_3`, sectorName: `Sector III • Lower GI`, entity: `Crohn Disease vs. Ulcerative Colitis`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Mucosal vs. Transmural Conduit`,
+      stem: `A 26-year-old man with recurrent oral aphthous ulcers, chronic watery diarrhea, and right lower quadrant cramping presents with pneumaturia and recurrent E. coli urinary tract infections. Colonoscopy shows patchy linear ulcers with intervening normal mucosa ("cobblestone" appearance) and rectal sparing. Biopsy will most likely show which finding?`,
+      options: [
+        `Noncaseating granulomas and transmural lymphoid aggregates`,
+        `Crypt abscesses limited strictly to the mucosa and submucosa`,
+        `PAS-positive foamy macrophages distending the duodenal lamina propria`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Noncaseating granulomas (Crohn enterovesical fistula)`,
+      hint: `Skip lesions, rectal sparing, oral ulcers, and fistulas (pneumaturia) point to transmural disease.`,
+      rationale: [
+        `Crohn disease causes transmural inflammation with skip lesions, cobblestone mucosa, and rectal sparing, predisposing to sinus tracts and enterovesical fistulas (causing pneumaturia and recurrent UTIs).`,
+        `Microscopy demonstrates noncaseating granulomas and transmural lymphoid aggregates.`
+      ],
+      distractors: [
+        `Crypt abscesses restricted to mucosa/submucosa with continuous rectal involvement define ulcerative colitis.`,
+        `PAS+ foamy macrophages characterize Whipple disease (Tropheryma whipplei).`
+      ],
+      equation: `Skip lesions + rectal sparing + pneumaturia (enterovesical fistula) → Transmural Crohn → Noncaseating granulomas`,
+      pearl: `Phase 2 Comparison: Crohn = transmural, skip lesions, granulomas, fistulas, ASCA+; UC = mucosal, continuous from rectum, crypt abscesses, p-ANCA+.`,
+      omtPearl: `Terminal ileum/right colon maps to T10–T11 (SMA ganglion); bilateral IT band Chapman points reflect colonic inflammation.`,
+      sourceRef: `First Aid GI Pathology (Inflammatory Bowel Diseases); COMLEX CP-7.5.`
+    },
+    {
+      id: `q_ibd_2`, lo: 7, sector: `sector_3`, sectorName: `Sector III • Lower GI`, entity: `Crohn Disease vs. Ulcerative Colitis`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Mucosal vs. Transmural Conduit`,
+      stem: `A 31-year-old woman with long-standing Crohn ileitis develops painful left flank radiation and hematuria. Urinalysis shows envelope-shaped crystals. Which metabolic mechanism explains her nephrolithiasis?`,
+      options: [
+        `Fat malabsorption binds intraluminal calcium, leaving excess free oxalate to be hyperabsorbed`,
+        `Excess bile salt reabsorption alkalinizes the urine, precipitating calcium phosphate stones`,
+        `Chronic watery diarrhea induces hypercitraturia and uric acid crystallization`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Fat binds Ca2+ → ↑ free oxalate absorption`,
+      hint: `Terminal ileal inflammation causes fat malabsorption (saponification) in the colon.`,
+      rationale: [
+        `Ileal inflammation/resection causes bile acid and fat malabsorption; unabsorbed luminal fatty acids saponify dietary calcium, preventing calcium from binding oxalate in the gut.`,
+        `Free soluble oxalate is hyperabsorbed in the colon and precipitates with calcium in the kidneys as calcium oxalate stones (envelope-shaped crystals).`
+      ],
+      distractors: [
+        `Crohn causes bile salt malabsorption (leading to cholesterol gallstones), not excess bile salt reabsorption.`,
+        `Chronic diarrhea depletes bicarbonate and causes hypocitraturia (not hypercitraturia).`
+      ],
+      equation: `Crohn ileitis → Fat malabsorption → Unabsorbed fat binds gut Ca2+ → ↑ Free oxalate absorption → Calcium oxalate kidney stones`,
+      pearl: `Phase 1 Mechanism: Crohn predisposes to BOTH calcium oxalate kidney stones (↑ oxalate absorption) and cholesterol gallstones (↓ bile salt pool).`,
+      omtPearl: `Upper GI/renal crossover: Kidneys map to T10–T11, overlapping midgut ileal afferents; check T10–T11 paraspinal somatic dysfunction.`,
+      sourceRef: `First Aid GI Pathology (Crohn Extraintestinal Manifestations).`
+    },
+    {
+      id: `q_ibd_3`, lo: 7, sector: `sector_3`, sectorName: `Sector III • Lower GI`, entity: `Crohn Disease vs. Ulcerative Colitis`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Mucosal vs. Transmural Conduit`,
+      stem: `A 34-year-old man with ulcerative colitis develops progressive jaundice, pruritus, and elevated alkaline phosphatase (480 U/L) with positive p-ANCA. MRCP shows multifocal alternating strictures and dilations ("beading") of the intra- and extrahepatic bile ducts. Beyond endoscopic management of dominant strictures, what cancer surveillance is critical?`,
+      options: [
+        `Periodic surveillance for cholangiocarcinoma, gallbladder cancer, and colorectal carcinoma`,
+        `Annual screening for gastric MALT lymphoma and duodenal gastrinoma`,
+        `Prophylactic appendectomy to prevent pseudomyxoma peritonei`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Cholangiocarcinoma + CRC surveillance (PSC)`,
+      hint: `UC + p-ANCA + beaded bile ducts = Primary Sclerosing Cholangitis (PSC).`,
+      rationale: [
+        `Primary sclerosing cholangitis (PSC) shows concentric "onion-skin" bile duct fibrosis and beaded MRCP ducts, classically in men with ulcerative colitis and p-ANCA.`,
+        `PSC markedly elevates the risk of cholangiocarcinoma and gallbladder cancer, and coexisting UC pancolitis requires frequent colonoscopic surveillance for colorectal cancer.`
+      ],
+      distractors: [
+        `Gastric MALT lymphoma is linked to H. pylori, and gastrinoma to MEN1/ZES—not PSC.`,
+        `Appendectomy does not prevent PSC-associated hepatobiliary or colorectal malignancies.`
+      ],
+      equation: `UC + p-ANCA + MRCP beaded ducts ("onion-skin" fibrosis) → PSC → ↑ Cholangiocarcinoma + Gallbladder CA + CRC risk`,
+      pearl: `Phase 3 Pearl: PSC = middle-aged male + UC + p-ANCA + beaded ducts; PBC = middle-aged female + AMA+ + ursodiol.`,
+      omtPearl: `PSC + UC combines right T6–T9 (biliary) and T12–L2/S2–S4 (colon) viscerosomatic findings.`,
+      sourceRef: `First Aid GI Pathology (Biliary Tract Disease & IBD); COMLEX CP-7.5, 7.7.`
+    },
+
+    {
+      id: `q_div_1`, lo: 8, sector: `sector_3`, sectorName: `Sector III • Lower GI`, entity: `Diverticular & Ischemic Bowel`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Sigmoid & Watershed Zone`,
+      stem: `A 78-year-old woman with atrial fibrillation and peripheral arterial disease develops sudden, excruciating periumbilical abdominal pain out of proportion to a soft, minimally tender abdomen. Two hours later she passes maroon "currant jelly" stool and her serum lactate is 6.4 mmol/L. Occlusion of which vessel most likely caused this presentation?`,
+      options: [
+        `Superior mesenteric artery via cardioembolic occlusion`,
+        `Inferior mesenteric artery via chronic atheromatous stenosis at the splenic flexure`,
+        `Celiac trunk via median arcuate ligament compression`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Embolic SMA occlusion (acute mesenteric ischemia)`,
+      hint: `Pain out of proportion + AFib + elevated lactate points to acute small bowel ischemia.`,
+      rationale: [
+        `Acute mesenteric ischemia most commonly stems from an atrial fibrillation embolus lodging in the superior mesenteric artery (SMA), causing small bowel necrosis.`,
+        `Pain out of proportion to physical exam, metabolic lactic acidosis, and late currant-jelly sloughed mucosa are classic.`
+      ],
+      distractors: [
+        `Chronic atherosclerosis causes postprandial "intestinal angina" and food aversion, while colonic ischemia at the splenic flexure produces crampy LLQ pain and thumbprint sign—not acute AFib SMA catastrophe.`,
+        `Median arcuate ligament syndrome causes chronic postprandial epigastric pain, not acute embolic lactate crisis.`
+      ],
+      equation: `Atrial fibrillation → Embolus to SMA → Small bowel ischemia → Pain out of proportion + ↑ lactate`,
+      pearl: `Phase 2 Hallmark: Acute mesenteric ischemia = AFib + pain out of proportion + ↑ lactate; Colonic ischemia = splenic flexure/rectosigmoid + thumbprint sign.`,
+      omtPearl: `SMA territory (midgut) projects sympathetically to T10–T11; acute ischemic abdomen is an immediate surgical emergency.`,
+      sourceRef: `First Aid GI Pathology (Other Intestinal Disorders); COMLEX CP-7.8.`
+    },
+    {
+      id: `q_div_2`, lo: 8, sector: `sector_3`, sectorName: `Sector III • Lower GI`, entity: `Diverticular & Ischemic Bowel`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Sigmoid & Watershed Zone`,
+      stem: `A 67-year-old man with a lifelong low-fiber diet develops painless, large-volume bright-red hematochezia. Colonoscopy after resuscitation shows multiple blind pouches in the sigmoid colon with an exposed vessel at the dome of one outpouching. Which structural feature explains why colonic diverticula are classified as "false" diverticula?`,
+      options: [
+        `Only mucosa and submucosa herniate where vasa recta penetrate the muscularis externa`,
+        `All three gut wall layers outpouch due to persistent vitelline duct remnant`,
+        `Submucosal venous plexuses dilate above the pectinate line without muscular defect`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Mucosa + submucosa herniate at vasa recta`,
+      hint: `Compare acquired sigmoid false diverticula against true congenital Meckel diverticulum.`,
+      rationale: [
+        `Elevated intraluminal pressure (low-fiber diet) forces colonic mucosa and submucosa to herniate through focal weaknesses where vasa recta pierce the muscularis externa (false/pseudodiverticula).`,
+        `Proximity to the vasa recta explains why diverticular bleeding produces brisk painless hematochezia.`
+      ],
+      distractors: [
+        `Outpouching of all wall layers describes a true diverticulum (e.g., Meckel diverticulum in the distal ileum).`,
+        `Dilated venous plexuses above the pectinate line describe internal hemorrhoids, not diverticulosis.`
+      ],
+      equation: `Low-fiber diet → ↑ intraluminal pressure → Mucosa/submucosa outpouch at vasa recta entry → False diverticula → Painless bleed`,
+      pearl: `Phase 1 Rule: False diverticula (Zenker, sigmoid colon) = mucosa + submucosa only; True diverticulum (Meckel) = all gut layers.`,
+      omtPearl: `Sigmoid colon (hindgut) receives sympathetic fibers from T12–L2 (IMA) and parasympathetic fibers from S2–S4 pelvic splanchnics.`,
+      sourceRef: `First Aid GI Pathology (Diverticula of GI Tract); Gray's Anatomy Review Q148.`
+    },
+    {
+      id: `q_div_3`, lo: 8, sector: `sector_3`, sectorName: `Sector III • Lower GI`, entity: `Diverticular & Ischemic Bowel`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Sigmoid & Watershed Zone`,
+      stem: `A 64-year-old man presents with 2 days of LLQ pain, fever (38.7°C), and WBC 15,800/mm³. CT abdomen reveals sigmoid wall thickening, pericolic fat stranding, and a 5.5-cm pericolic abscess without free intraperitoneal air. Which management sequence is indicated?`,
+      options: [
+        `Broad-spectrum IV antibiotics plus CT-guided percutaneous abscess drainage`,
+        `Immediate diagnostic colonoscopy to biopsy the inflamed diverticular wall`,
+        `High-dose oral fiber supplementation and same-day discharge without antibiotics`
+      ],
+      correctIndex: 0,
+      shortAnswer: `IV antibiotics + percutaneous abscess drainage`,
+      hint: `Abscesses >= 4 cm generally require drainage alongside antibiotics; acute colonoscopy risks perforation.`,
+      rationale: [
+        `Complicated diverticulitis with a pericolic abscess >= 4 cm is treated with broad-spectrum IV antibiotics (covering gram-negatives and anaerobes) plus image-guided percutaneous drainage.`,
+        `Colonoscopy is deferred 6–8 weeks until inflammation resolves to avoid iatrogenic perforation while ruling out underlying malignancy.`
+      ],
+      distractors: [
+        `Insufflating an acutely inflamed diverticulum during colonoscopy risks free perforation and fecal peritonitis.`,
+        `High-fiber diets prevent diverticulitis long term, but acute abscess requires drainage and IV antimicrobials.`
+      ],
+      equation: `LLQ pain + fever + CT abscess (>=4 cm) → Complicated diverticulitis → IV antibiotics + percutaneous drainage (delay colonoscopy)`,
+      pearl: `Phase 3 Pearl: Never perform acute colonoscopy in active diverticulitis; wait 6–8 weeks post-resolution to exclude colon cancer.`,
+      omtPearl: `In acute diverticulitis, avoid direct abdominal myofascial release or HVLA over LLQ; gentle rib raising/sacral inhibition may wait until resolving.`,
+      sourceRef: `First Aid GI Pathology (Diverticulitis); COMLEX CP-7.6.`
+    },
+
+    {
+      id: `q_obs_1`, lo: 9, sector: `sector_3`, sectorName: `Sector III • Bowel & Anorectal`, entity: `Obstruction, Volvulus & Anorectal`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Inguinal & Anorectal Gate`,
+      stem: `A 79-year-old nursing home resident with chronic constipation and Parkinson disease presents with massive abdominal distension, obstipation, and colicky pain. Abdominal radiography shows a markedly dilated air-filled colonic loop shaped like a "coffee bean" arising from the LLQ and pointing toward the RUQ. What is the diagnosis and initial treatment?`,
+      options: [
+        `Sigmoid volvulus; flexible endoscopic detorsion and rectal tube placement`,
+        `Cecal volvulus; oral polyethylene glycol bowel preparation`,
+        `Paralytic ileus; immediate total proctocolectomy`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Sigmoid volvulus; endoscopic detorsion`,
+      hint: `Coffee-bean sign pointing from LLQ to RUQ in an elderly constipated patient.`,
+      rationale: [
+        `Redundant sigmoid colon twists around its mesentery, producing a closed-loop large bowel obstruction with a "coffee-bean" sign pointing toward the RUQ.`,
+        `Without signs of perforation or necrosis, initial management is flexible sigmoidoscopic detorsion with decompression tube placement (followed by elective sigmoidectomy to prevent recurrence).`
+      ],
+      distractors: [
+        `Cecal volvulus usually points from RLQ toward LUQ and requires surgery; oral laxatives are contraindicated in mechanical obstruction.`,
+        `Paralytic ileus shows diffuse gas in both small and large bowel without a transition point or twisted closed loop.`
+      ],
+      equation: `Elderly + constipation → Mesenteric twist → Coffee-bean sign (LLQ→RUQ) → Sigmoid volvulus → Endoscopic detorsion`,
+      pearl: `Phase 2 Radiograph: Sigmoid volvulus = coffee-bean sign; SBO = step-ladder air-fluid levels + transition zone; Ileus = diffuse gas, no transition zone.`,
+      omtPearl: `Sacral rocking (S2–S4 pelvic splanchnics) and OA release can support motility in chronic constipation/ileus AFTER mechanical obstruction/volvulus is excluded.`,
+      sourceRef: `COMLEX CP-7.5, 7.6; First Aid GI Pathology (Ileus & SBO).`
+    },
+    {
+      id: `q_obs_2`, lo: 9, sector: `sector_3`, sectorName: `Sector III • Bowel & Anorectal`, entity: `Obstruction, Volvulus & Anorectal`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Inguinal & Anorectal Gate`,
+      stem: `A 45-year-old man undergoes surgical repair for a groin bulge superior to the inguinal ligament that descends into the scrotum. Intraoperatively, the surgeon finds the hernia sac entering the internal (deep) inguinal ring lateral to the inferior epigastric vessels and enveloped by all three layers of spermatic fascia. What embryologic failure caused this hernia?`,
+      options: [
+        `Failure of the processus vaginalis to obliterate`,
+        `Acquired weakness of the transversalis fascia within Hesselbach triangle`,
+        `Persistent remnant of the proximal omphaloenteric (vitelline) duct`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Patent processus vaginalis (indirect inguinal hernia)`,
+      hint: `Remember "MDs don't lie": Medial = Direct, Lateral = Indirect (relative to inferior epigastric vessels).`,
+      rationale: [
+        `An indirect inguinal hernia traverses both the deep and superficial inguinal rings lateral to the inferior epigastric vessels, covered by all 3 spermatic fascial layers, due to a patent processus vaginalis.`,
+        `Direct inguinal hernias bulge medially through Hesselbach triangle due to acquired transversalis fascia weakness.`
+      ],
+      distractors: [
+        `Acquired weakness of transversalis fascia medial to inferior epigastric vessels causes a direct inguinal hernia (covered only by external spermatic fascia).`,
+        `Persistent proximal omphaloenteric duct forms a Meckel diverticulum in the distal ileum.`
+      ],
+      equation: `Patent processus vaginalis → Lateral to inferior epigastric vessels → Deep + superficial ring → Indirect inguinal hernia`,
+      pearl: `Phase 1 Anatomy: Indirect = lateral + patent processus vaginalis; Direct = medial (Hesselbach) + transversalis weakness; Femoral = below inguinal ligament (highest strangulation risk).`,
+      omtPearl: `Inguinal canal sensory innervation includes the ilioinguinal nerve (L1); lumbar somatic dysfunction at L1–L2 can mimic or exacerbate groin pain.`,
+      sourceRef: `First Aid GI Anatomy (Hernias); Gray's Anatomy Review Q187.`
+    },
+    {
+      id: `q_obs_3`, lo: 9, sector: `sector_3`, sectorName: `Sector III • Bowel & Anorectal`, entity: `Obstruction, Volvulus & Anorectal`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Inguinal & Anorectal Gate`,
+      stem: `A 32-year-old woman with chronic constipation reports excruciating, tearing pain during every bowel movement and bright-red blood streaks on toilet paper. Gentle inspection reveals a linear tear at the posterior midline distal to the pectinate line with a sentinel skin tag. Why is this location vulnerable, and what is first-line medical therapy?`,
+      options: [
+        `Poor perfusion of the posterior midline anoderm; treat with high-fiber stool softeners and topical nitrates or diltiazem`,
+        `Visceral sympathetic hypertonia above the pectinate line; treat with emergent rubber band ligation`,
+        `Thrombosis of superior rectal veins; treat with immediate lateral internal sphincterotomy`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Poor posterior midline perfusion; fiber + topical vasodilator`,
+      hint: `Below the pectinate line = somatic pain (inferior rectal branch of pudendal nerve); first-line is conservative relaxation of internal anal sphincter.`,
+      rationale: [
+        `Anal fissures occur in the posterior midline in ~90% of cases because this anoderm region is relatively hypoperfused; somatic pudendal innervation (S2–S4) makes defecation intensely painful.`,
+        `First-line management pairs bulk-forming fiber, sitz baths, and topical nitroglycerin or calcium channel blockers (diltiazem) to relax internal sphincter spasm.`
+      ],
+      distractors: [
+        `Rubber band ligation treats painless internal hemorrhoids above the pectinate line; banding a somatic fissure causes severe pain.`,
+        `Lateral internal sphincterotomy is reserved for chronic refractory fissures after medical therapy fails.`
+      ],
+      equation: `Hard stool + poor posterior midline perfusion → Painful tear below pectinate line (pudendal S2–S4) → Fiber + sitz + topical NTG/CCB`,
+      pearl: `Phase 3 Anorectal Rule: Above pectinate = visceral (painless internal hemorrhoids); Below pectinate = somatic pudendal (painful external hemorrhoids & fissures).`,
+      omtPearl: `Pelvic diaphragm release and sacral balancing (S2–S4) reduce pelvic floor hypertonicity and pudendal nerve irritation.`,
+      sourceRef: `First Aid GI Anatomy (Anorectal); COMLEX CP-7.15.`
+    },
+
+    // SECTOR IV: GI INFECTIONS, MALABSORPTION & NUTRITION
+    {
+      id: `q_cel_1`, lo: 10, sector: `sector_4`, sectorName: `Sector IV • Malabsorption`, entity: `Celiac & Malabsorption Syndromes`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Villous Architecture Bay`,
+      stem: `A 29-year-old woman of Northern European descent presents with chronic greasy diarrhea, weight loss, iron-deficiency anemia, and intensely pruritic grouped vesicles on her extensor elbows and knees. Her D-xylose test shows markedly reduced urinary excretion. Which duodenal biopsy finding confirms the diagnosis?`,
+      options: [
+        `Blunted/absent villi, crypt hyperplasia, and intraepithelial lymphocytosis`,
+        `PAS-positive foamy macrophages distending the lamina propria`,
+        `Transmural noncaseating granulomas with deep fissuring ulcers`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Villous atrophy + crypt hyperplasia (Celiac disease)`,
+      hint: `Extensor grouped vesicles = dermatitis herpetiformis; abnormal D-xylose = proximal mucosal damage.`,
+      rationale: [
+        `Celiac disease presents with proximal small-bowel mucosal injury (low D-xylose, iron/folate malabsorption) and IgA-mediated dermatitis herpetiformis on extensor surfaces.`,
+        `Distal duodenal/proximal jejunal histology classically shows villous atrophy, crypt hyperplasia, and intraepithelial lymphocytosis.`
+      ],
+      distractors: [
+        `PAS-positive foamy macrophages occur in Whipple disease (older men with arthralgias, cardiac, and neurologic symptoms).`,
+        `Noncaseating granulomas characterize Crohn disease, not gluten-sensitive enteropathy.`
+      ],
+      equation: `HLA-DQ2/8 + gliadin → Dermatitis herpetiformis + abnormal D-xylose → Villous atrophy + crypt hyperplasia + IELs`,
+      pearl: `Phase 2 Hallmark: Always check total IgA alongside IgA anti-tTG because selective IgA deficiency causes false-negative IgA tTG.`,
+      omtPearl: `Duodenum/jejunum sympathetics span T6–T11; anterior Chapman points appear along the 8th–10th intercostal spaces.`,
+      sourceRef: `First Aid GI Pathology (Malabsorption); COMLEX CP-7.11.`
+    },
+    {
+      id: `q_cel_2`, lo: 10, sector: `sector_4`, sectorName: `Sector IV • Malabsorption`, entity: `Celiac & Malabsorption Syndromes`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Villous Architecture Bay`,
+      stem: `A 62-year-old man presents with migratory symmetric polyarthralgia, progressive dementia, oculomasticatory myorhythmia, weight loss, and steatorrhea. Duodenal biopsy reveals distended villi packed with diastase-resistant PAS-positive macrophages. By what mechanism does the causative organism induce steatorrhea?`,
+      options: [
+        `Intracellular gram-positive bacilli pack lamina propria macrophages, obstructing intestinal lymphatic chylomicron transport`,
+        `Brush-border lactase deficiency leaves unabsorbed disaccharides that osmotically draw water into the lumen`,
+        `Autoantibodies against intrinsic factor destroy gastric parietal cells in the fundus`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Tropheryma whipplei blocks lamina propria lymphatics`,
+      hint: `Remember "PASs the foamy Whipped cream in a CAN" (Cardiac, Arthralgias, Neurologic).`,
+      rationale: [
+        `Whipple disease is caused by Tropheryma whipplei, an intracellular gram-positive bacillus engulfed by lamina propria macrophages (PAS+).`,
+        `Accumulation of foamy macrophages compresses and obstructs mucosal lacteals/lymphatics, impairing chylomicron and fat-soluble nutrient absorption while causing multisystem (CAN) disease.`
+      ],
+      distractors: [
+        `Lactase deficiency yields normal-appearing villi and acidic watery osmotic diarrhea (positive hydrogen breath test), not PAS+ macrophages.`,
+        `Autoimmune parietal cell destruction causes pernicious anemia (B12 deficiency), not arthralgias and steatorrhea.`
+      ],
+      equation: `Tropheryma whipplei → PAS+ foamy macrophages → Lymphatic obstruction → Steatorrhea + Cardiac/Arthralgia/Neurologic triad`,
+      pearl: `Phase 1 Mechanism: Whipple disease = older man + CAN (Cardiac, Arthralgias, Neuro) + PAS+ foamy macrophages; treat with IV ceftriaxone then TMP-SMX.`,
+      omtPearl: `Mesenteric lymphatic stasis maps to T10–T11; osteopathic mesenteric lift is reserved for non-infectious recovery after antibiotic clearance.`,
+      sourceRef: `First Aid GI Pathology (Whipple Disease); COMLEX CP-7.11.`
+    },
+    {
+      id: `q_cel_3`, lo: 10, sector: `sector_4`, sectorName: `Sector IV • Malabsorption`, entity: `Celiac & Malabsorption Syndromes`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Villous Architecture Bay`,
+      stem: `A 24-year-old graduate student develops bloating, flatulence, and watery diarrhea 60 minutes after eating ice cream, 2 weeks after recovering from viral gastroenteritis. Stool pH is 5.2 and lactose hydrogen breath test rises 34 ppm above baseline. What explains her biopsy appearance and optimal management?`,
+      options: [
+        `Transient injury to villous tips; manage with temporary lactose avoidance or oral lactase enzyme`,
+        `Total crypt-to-villus mucosal necrosis; treat with lifelong strict gluten-free diet`,
+        `Invasive colonic trophozoites; treat with oral metronidazole followed by paromomycin`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Secondary lactase deficiency; temporary lactose avoidance`,
+      hint: `Viral enteritis temporarily strips brush-border lactase at the tips of intestinal villi.`,
+      rationale: [
+        `Secondary lactose intolerance frequently follows viral gastroenteritis due to transient loss of brush-border lactase at the villous tips.`,
+        `Unabsorbed lactose is fermented by colonic bacteria into H2 gas (>20 ppm breath test) and organic acids (low stool pH); temporary lactose avoidance or lactase enzyme suffices until villi regenerate.`
+      ],
+      distractors: [
+        `Gluten-free diet treats celiac disease; primary lactose intolerance shows completely normal villi and requires no gluten restriction.`,
+        `Metronidazole + paromomycin treats Entamoeba histolytica (flask-shaped colonic ulcers with RBC-ingesting trophozoites).`
+      ],
+      equation: `Viral enteritis → Villous tip lactase loss → Unabsorbed lactose fermented → ↓ stool pH + ↑ H2 breath (>20 ppm) → Lactase/avoidance`,
+      pearl: `Phase 3 Pearl: Osmotic diarrhea (lactose intolerance) improves with fasting, lowers stool pH, and elevates breath H2 > 20 ppm.`,
+      omtPearl: `Midgut small bowel viscerosomatic tone at T10–T11 normalizes rapidly once mucosal triggers resolve.`,
+      sourceRef: `First Aid GI Pathology (Lactose Intolerance); COMLEX CP-7.11.`
+    },
+
+    {
+      id: `q_cdiff_1`, lo: 11, sector: `sector_4`, sectorName: `Sector IV • GI Infections`, entity: `H. pylori & C. difficile`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Pseudomembrane Sector`,
+      stem: `A 71-year-old woman hospitalized for cellulitis receives clindamycin and a proton pump inhibitor. Five days later she develops profuse watery diarrhea, fever, abdominal cramping, and WBC 24,500/mm³. Flexible sigmoidoscopy reveals raised yellow-white mucosal plaques. Which virulence mechanism directly produces those plaques?`,
+      options: [
+        `Exotoxin B depolymerizing enterocyte actin cytoskeleton, causing necrosis and pseudomembrane formation`,
+        `Heat-labile enterotoxin activating Gs and elevating enterocyte cAMP`,
+        `Urease cleaving urea into ammonia to neutralize gastric hydrochloric acid`
+      ],
+      correctIndex: 0,
+      shortAnswer: `C. difficile Toxin B actin depolymerization`,
+      hint: `Toxin A = brush border fluid loss; Toxin B = actin cytoskeleton disruption → pseudomembranes.`,
+      rationale: [
+        `Clostridioides difficile produces Toxin A (damages brush border, causing watery diarrhea) and Toxin B (cytotoxin that depolymerizes actin filaments, killing enterocytes and forming yellow-white pseudomembranes).`,
+        `Clindamycin, cephalosporins, fluoroquinolones, ampicillin, and PPIs are classic precipitants.`
+      ],
+      distractors: [
+        `Heat-labile toxin activating Gs → ↑ cAMP describes ETEC (traveler's watery diarrhea), which does not form pseudomembranes.`,
+        `Urease alkalization is the hallmark of H. pylori in the stomach.`
+      ],
+      equation: `Clindamycin + PPI → C. difficile overgrowth → Toxin B actin depolymerization → Enterocyte necrosis → Pseudomembranous colitis`,
+      pearl: `Phase 2 Mechanism: C. diff Toxin A = brush border watery diarrhea; Toxin B = actin depolymerization → pseudomembranes.`,
+      omtPearl: `Colonic pseudomembranous inflammation drives T12–L2 and S2–S4 viscerosomatic hypertonicity; avoid forceful abdominal OMT during severe colitis.`,
+      sourceRef: `Sketchy Micro (C. difficile); First Aid Microbiology (Clostridioides difficile).`
+    },
+    {
+      id: `q_cdiff_2`, lo: 11, sector: `sector_4`, sectorName: `Sector IV • GI Infections`, entity: `H. pylori & C. difficile`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Pseudomembrane Sector`,
+      stem: `A 52-year-old man with chronic antral gastritis undergoes gastric biopsy showing curved gram-negative rods in the mucus layer and dense lymphoid aggregates. Months later, gastric biopsy reveals a monoclonal B-cell proliferation infiltrating glands (lymphoepithelial lesions). Which outcome may regress solely with antimicrobial eradication?`,
+      options: [
+        `Extranodal marginal zone lymphoma of mucosa-associated lymphoid tissue (MALToma)`,
+        `Diffuse signet-ring cell gastric adenocarcinoma (linitis plastica)`,
+        `Gastrointestinal stromal tumor harboring a KIT tyrosine kinase mutation`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Gastric MALT lymphoma (regressible with eradication)`,
+      hint: `Chronic H. pylori antigenic stimulation drives B-cell proliferation in stomach MALT.`,
+      rationale: [
+        `Chronic H. pylori infection induces organized lymphoid tissue in the stomach; persistent antigenic T-cell help can transform B cells into low-grade gastric MALT lymphoma.`,
+        `Early-stage H. pylori-positive MALToma frequently regresses completely following H. pylori antibiotic eradication alone.`
+      ],
+      distractors: [
+        `Diffuse gastric adenocarcinoma (signet-ring cells, E-cadherin loss) is NOT associated with H. pylori and does not regress with antibiotics.`,
+        `GIST arises from interstitial cells of Cajal (KIT/PDGFRA mutation), unrelated to H. pylori antigen stimulation.`
+      ],
+      equation: `Chronic H. pylori gastritis → Persistent B-cell stimulation → Gastric MALToma → Antibiotic eradication → Tumor regression`,
+      pearl: `Phase 1 Oncology Link: H. pylori increases risk of intestinal-type gastric adenocarcinoma AND gastric MALT lymphoma (which regresses after eradication).`,
+      omtPearl: `Antral gastritis and MALToma map to left T5–T9 paraspinal segments and left 5th–6th ICS anterior Chapman points.`,
+      sourceRef: `Sketchy Micro (H. pylori); First Aid GI Pathology (Gastric Cancer).`
+    },
+    {
+      id: `q_cdiff_3`, lo: 11, sector: `sector_4`, sectorName: `Sector IV • GI Infections`, entity: `H. pylori & C. difficile`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Pseudomembrane Sector`,
+      stem: `A 66-year-old man develops his third recurrence of PCR-confirmed Clostridioides difficile colitis despite prior courses of oral vancomycin and fidaxomicin. He is afebrile without toxic megacolon. Which therapy is recommended to restore colonization resistance?`,
+      options: [
+        `Fecal microbiota transplantation (FMT) after completing an oral antibiotic lead-in`,
+        `Intravenous vancomycin monotherapy for 14 days`,
+        `Loperamide plus high-dose oral ciprofloxacin for 7 days`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Fecal microbiota transplantation (FMT)`,
+      hint: `IV vancomycin does not cross adequately into the colonic lumen.`,
+      rationale: [
+        `For multiple recurrent C. difficile infections after vancomycin/fidaxomicin regimens, fecal microbiota transplantation (FMT) restores diverse commensal colonic flora and prevents relapse.`,
+        `Note that oral vancomycin stays in the gut lumen, whereas IV vancomycin does NOT treat C. diff colitis.`
+      ],
+      distractors: [
+        `IV vancomycin fails to reach therapeutic colonic luminal concentrations (only IV metronidazole is added alongside oral vancomycin in fulminant ileus/toxic megacolon).`,
+        `Fluoroquinolones worsen C. diff dysbiosis, and antimotility agents (loperamide) risk precipitating toxic megacolon.`
+      ],
+      equation: `Recurrent C. diff (post-vancomycin & fidaxomicin) → Loss of microbiome diversity → Fecal microbiota transplantation (FMT)`,
+      pearl: `Phase 3 Trap: Oral vancomycin (not IV!) or fidaxomicin = first-line C. diff; Recurrent = FMT; Fulminant = Oral vanc + IV metronidazole.`,
+      omtPearl: `Post-recovery gentle sacral rocking and rib raising help normalize autonomic gut tone without triggering peristaltic stress.`,
+      sourceRef: `First Aid Microbiology (Clostridioides difficile); Sketchy Micro.`
+    },
+
+    {
+      id: `q_ent_1`, lo: 12, sector: `sector_4`, sectorName: `Sector IV • GI Infections`, entity: `Enteritides & Giardia`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Enteric Pathogen Vault`,
+      stem: `A 25-year-old backpacker returns from a mountain hike with 10 days of foul-smelling, greasy, floating stools, severe flatulence, and abdominal bloating without fever or blood. Stool antigen ELISA is positive, and microscopy identifies pear-shaped, flagellated, binucleated trophozoites ("falling-leaf" motility). Where does this organism exert its pathologic effect?`,
+      options: [
+        `Attaches to the proximal small bowel brush border via a ventral sucking disk without mucosal invasion`,
+        `Invades colonic M-cells and spreads cell-to-cell via actin comet tails`,
+        `Encysts in liver parenchyma to produce "anchovy-paste" hepatic abscesses`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Giardia attachment without mucosal invasion`,
+      hint: `Think "beaver fever" from unfiltered stream water; impairs fat and A, D, E, K absorption.`,
+      rationale: [
+        `Giardia duodenalis (lamblia) cysts survive mountain stream water; trophozoites attach to duodenal/jejunal microvilli without invading the intestinal wall, causing malabsorptive steatorrhea and fat-soluble vitamin deficiencies.`,
+        `Treat with metronidazole.`
+      ],
+      distractors: [
+        `Cell-to-cell actin-rocket spread without H2S production describes Shigella (bloody dysentery).`,
+        `Anchovy-paste liver abscess with RBC-phagocytosing trophozoites describes Entamoeba histolytica.`
+      ],
+      equation: `Unfiltered stream cysts → Giardia trophozoites attach (no invasion) → Fat malabsorption → Foul steatorrhea → Metronidazole`,
+      pearl: `Phase 2 Pearl: Giardia = non-invasive brush border coating (steatorrhea); Entamoeba = invasive flask ulcers + RBC ingestion + anchovy-paste liver abscess.`,
+      omtPearl: `Duodenal/jejunal irritation maps to T6–T10; IgA deficiency predisposes to severe chronic giardiasis.`,
+      sourceRef: `Sketchy Micro (Giardia lamblia); COMLEX CP-7.3.`
+    },
+    {
+      id: `q_ent_2`, lo: 12, sector: `sector_4`, sectorName: `Sector IV • GI Infections`, entity: `Enteritides & Giardia`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Enteric Pathogen Vault`,
+      stem: `A 38-year-old aid worker in a region lacking clean sanitation develops sudden, painless, voluminous "rice-water" diarrhea (12 L/day) leading to severe hypovolemic shock. Stool culture on alkaline thiosulfate-citrate-bile salts agar grows oxidase-positive, comma-shaped gram-negative rods. How does its toxin trigger fluid loss?`,
+      options: [
+        `ADP-ribosylates Gs alpha subunit, permanently activating adenylyl cyclase and raising intracellular cAMP`,
+        `Cleaves 28S rRNA of the 60S ribosomal subunit, halting host protein synthesis and lysing enterocytes`,
+        `Activates guanylate cyclase to elevate cGMP and block NaCl reabsorption`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Vibrio cholerae Gs → ↑ adenylyl cyclase → ↑ cAMP`,
+      hint: `Acid-labile comma-shaped rod requiring a high infectious dose unless gastric acid is reduced.`,
+      rationale: [
+        `Vibrio cholerae enterotoxin permanently activates Gs, driving continuous adenylyl cyclase activity and high cAMP, which opens CFTR Cl− channels and drives massive secretory water efflux.`,
+        `It is acid-labile and grows on alkaline media; oral rehydration solution (glucose + Na+) exploits intact SGLT1 cotransport.`
+      ],
+      distractors: [
+        `Cleavage of 28S rRNA (60S ribosome) is the mechanism of Shiga toxin (Shigella) and Shiga-like toxin (EHEC).`,
+        `Guanylate cyclase / ↑ cGMP is the mechanism of ETEC heat-stable (ST) toxin (and Yersinia enterocolitica).`
+      ],
+      equation: `Vibrio cholerae (acid-labile) → Cholera toxin activates Gs → ↑ cAMP → CFTR Cl−/H2O efflux → Rice-water diarrhea`,
+      pearl: `Phase 1 Distinction: V. cholerae = Gs/↑cAMP (rice-water); V. vulnificus = seafood/seawater cellulitis → necrotizing fasciitis in cirrhosis/hemochromatosis.`,
+      omtPearl: `Secretory small bowel diarrhea projects sympathetically to T10–T11; immediate oral/IV rehydration supersedes all other interventions.`,
+      sourceRef: `First Aid Microbiology (Vibrio cholerae); Sketchy Micro.`
+    },
+    {
+      id: `q_ent_3`, lo: 12, sector: `sector_4`, sectorName: `Sector IV • GI Infections`, entity: `Enteritides & Giardia`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Enteric Pathogen Vault`,
+      stem: `A 6-year-old boy develops bloody diarrhea and abdominal cramps 3 days after eating an undercooked fast-food hamburger. He is afebrile. Stool culture grows sorbitol-nonfermenting gram-negative rods. Five days later his platelets drop to 48,000/mm³, creatinine rises to 2.4 mg/dL, and peripheral smear shows schistocytes. What must be strictly avoided in his initial bloody diarrhea phase?`,
+      options: [
+        `Empiric antibiotics and antimotility agents, which increase Shiga-like toxin release and HUS risk`,
+        `Isotonic intravenous normal saline volume expansion during oliguria`,
+        `Avoidance of raw dairy and undercooked ground beef in household contacts`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Avoid antibiotics/antimotility in EHEC (O157:H7)`,
+      hint: `Afebrile bloody diarrhea + hamburger + HUS triad (MAHA schistocytes, thrombocytopenia, AKI).`,
+      rationale: [
+        `Enterohemorrhagic E. coli (EHEC O157:H7) produces Shiga-like toxin without invading or causing fever; killing bacteria with antibiotics lyses cells and releases a surge of toxin that precipitates hemolytic-uremic syndrome (HUS).`,
+        `Management is strictly supportive IV hydration and close renal/hematologic monitoring.`
+      ],
+      distractors: [
+        `Supportive isotonic IV fluids protect renal perfusion and reduce HUS morbidity.`,
+        `Counseling household contacts on meat cooking and hand hygiene prevents secondary spread.`
+      ],
+      equation: `Undercooked beef → EHEC O157:H7 (sorbitol−) → Antibiotics ↑ Shiga-like toxin → HUS (schistocytes + ↓ platelets + AKI)`,
+      pearl: `Phase 3 Contraindication: NEVER give antibiotics or loperamide for suspected EHEC (afebrile bloody diarrhea); contrasts with Shigella/Campylobacter.`,
+      omtPearl: `After acute HUS/renal stabilization, renal (T10–T11) and colonic (T12–L2) viscerosomatic findings can be evaluated gently.`,
+      sourceRef: `Sketchy Micro (EHEC); First Aid Microbiology.`
+    },
+
+    // SECTOR V: PHYSICAL EXAM, DIAGNOSTICS & OMT
+    {
+      id: `q_pe_1`, lo: 13, sector: `sector_5`, sectorName: `Sector V • Physical Exam`, entity: `GI Physical Exam Signs`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Bedside Semiology Suite`,
+      stem: `A 21-year-old man presents with 18 hours of anorexia and pain that began dull around the umbilicus before migrating to the RLQ. On exam, palpation of the left lower quadrant elicits sharp pain in the right lower quadrant, and passive internal rotation of his flexed right hip reproduces RLQ pain. What anatomic relationship explains the hip-rotation sign?`,
+      options: [
+        `An inflamed pelvic appendix irritating the adjacent obturator internus muscle`,
+        `A retrocecal appendix irritating the iliopsoas fascia during hip extension`,
+        `A perforated anterior duodenal ulcer tracking down the right paracolic gutter`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Obturator sign (pelvic appendix on obturator internus)`,
+      hint: `Rovsing = LLQ press → RLQ pain; Psoas = hip extension pain; Obturator = flexed hip internal rotation pain.`,
+      rationale: [
+        `Passive internal rotation of a flexed right hip stretches the obturator internus muscle; pain indicates a pelvic-positioned appendix irritating the obturator internus (positive Obturator sign).`,
+        `Early periumbilical pain (T10 midgut visceral afferent) shifts to localized RLQ somatic pain once parietal peritoneum is inflamed.`
+      ],
+      distractors: [
+        `A retrocecal appendix irritates the psoas major, producing pain on passive right hip EXTENSION (Psoas sign).`,
+        `Duodenal perforation tracking down the paracolic gutter (Valentino sign) causes acute diffuse peritonitis rather than isolated obturator sign.`
+      ],
+      equation: `Midgut appendix (T10 periumbilical) → Parietal peritoneum (RLQ) → Pelvic tip contacts obturator internus → +Obturator sign`,
+      pearl: `Phase 2 Exam Signs: Rovsing (LLQ→RLQ), Psoas (hip extension, retrocecal), Obturator (flexed hip internal rotation, pelvic appendix).`,
+      omtPearl: `Appendiceal viscerosomatic reflex localizes to T10–T11 (often T12 right); its anterior Chapman point sits at the tip of the right 12th rib.`,
+      sourceRef: `Gray's Anatomy Review Q221; First Aid GI Pathology (Appendicitis); COMLEX CP-7.16.`
+    },
+    {
+      id: `q_pe_2`, lo: 13, sector: `sector_5`, sectorName: `Sector V • Physical Exam`, entity: `GI Physical Exam Signs`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Bedside Semiology Suite`,
+      stem: `A 54-year-old man with chronic alcohol use is examined for progressive abdominal distension. Percussion of his supine abdomen reveals tympany over the umbilicus and dullness in both flanks; rolling him onto his left side shifts the right flank from dull to tympanitic. Which physiologic principle and minimum fluid volume underlie this maneuver?`,
+      options: [
+        `Air-filled bowel loops float atop free peritoneal fluid (~500 mL minimum for shifting dullness)`,
+        `Mesenteric adhesions tether the cecum while >= 2,500 mL of loculated exudate settles posteriorly`,
+        `Fluid wave transmission across the linea alba detects small volumes (< 150 mL) of ascitic fluid`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Gas-filled bowel floats on ~500 mL ascites`,
+      hint: `Compare sensitivity thresholds: puddle sign (~120 mL), shifting dullness (~500 mL), fluid wave (>1,500–2,000 mL).`,
+      rationale: [
+        `In free peritoneal ascites, gas-filled loops of small intestine float to the highest point (umbilicus when supine) while dense fluid sinks to dependent flanks.`,
+        `Shifting dullness detects as little as ~500 mL of free fluid and is more sensitive than the fluid wave test (which requires >1,500 mL).`
+      ],
+      distractors: [
+        `Loculated exudate does not shift freely with gravity, and 2,500 mL far exceeds the threshold for shifting dullness.`,
+        `The puddle maneuver (auscultatory percussion on hands and knees)—not the fluid wave—detects small volumes (~120 mL).`
+      ],
+      equation: `Free ascites (>=500 mL) → Gas-filled bowel floats upward → Dependent flank dullness → Shifts on lateral decubitus`,
+      pearl: `Phase 1 Thresholds: Puddle sign (~120 mL) > Shifting dullness (~500 mL) > Fluid wave (>1,500 mL); Ultrasound detects <100 mL.`,
+      omtPearl: `Bilateral flank/T6–T9 right hepatic congestion accompanies cirrhotic ascites; verify absence of SBP before any gentle lymphatic techniques.`,
+      sourceRef: `COMLEX-USA Blueprint CP-7.16 (Shifting Dullness, Fluid Wave, Puddle Maneuver).`
+    },
+    {
+      id: `q_pe_3`, lo: 13, sector: `sector_5`, sectorName: `Sector V • Physical Exam`, entity: `GI Physical Exam Signs`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Bedside Semiology Suite`,
+      stem: `A 47-year-old woman presents with acute fever, RUQ pain, and inspiratory arrest during deep palpation beneath the right costal margin (Murphy sign). She asks why her pain stops her breath mid-inspiration. Which anatomic structure mediates this reflex, and what is the preferred initial imaging test?`,
+      options: [
+        `Descending diaphragm pushes the inflamed gallbladder against the examiner's fingers; order RUQ ultrasound`,
+        `Descending liver edge compresses the right renal pelvis; order non-contrast CT KUB`,
+        `Inspiratory vagal surge contracts the sphincter of Oddi; order immediate barium enema`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Diaphragm descends GB onto fingers; RUQ ultrasound`,
+      hint: `First-line imaging for suspected acute cholecystitis is rapid, radiation-free, and detects stones + wall thickening.`,
+      rationale: [
+        `On deep inspiration, diaphragm descent pushes the inflamed gallbladder fundus down onto the examiner's subcostal hand, provoking sudden pain and inspiratory arrest (positive Murphy sign).`,
+        `RUQ ultrasonography is the diagnostic test of choice (gallstones, wall thickening >3 mm, pericholecystic fluid, sonographic Murphy sign); HIDA scan is reserved for equivocal cases.`
+      ],
+      distractors: [
+        `CT KUB evaluates nephrolithiasis, not biliary tract inflammation.`,
+        `Barium enema evaluates colonic obstruction/diverticula and has no role in acute cholecystitis.`
+      ],
+      equation: `Deep inspiration → Diaphragm lowers inflamed GB onto palpating hand → Inspiratory arrest (Murphy+) → RUQ Ultrasound`,
+      pearl: `Phase 3 Sequence: Suspected acute cholecystitis = RUQ Ultrasound first; equivocal US = HIDA scan (non-visualization = cystic duct obstruction).`,
+      omtPearl: `Right hemidiaphragm restriction often coexists with acute gallbladder T6–T9 right dysfunction; release diaphragm after acute cholecystectomy recovery.`,
+      sourceRef: `First Aid GI Pathology (Cholecystitis); COMLEX CP-7.16, 7.17.`
+    },
+
+    {
+      id: `q_dx_1`, lo: 14, sector: `sector_5`, sectorName: `Sector V • GI Diagnostics`, entity: `GI Biomarkers & Imaging`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Biomarker & Imaging Array`,
+      stem: `A 51-year-old woman with Hashimoto thyroiditis presents with 8 months of generalized pruritus, fatigue, xanthelasma around her eyelids, and hepatomegaly. Labs show ALP 620 U/L, GGT 410 U/L, elevated IgM, and positive antimitochondrial antibodies (AMA). Which hepatic histologic finding confirms her diagnosis?`,
+      options: [
+        `Lymphocytic infiltrate and granulomatous destruction of intralobular bile ducts (florid duct lesions)`,
+        `Concentric "onion-skin" periductal fibrosis of large extrahepatic bile ducts`,
+        `Diffuse microvesicular steatosis with centrilobular Mallory-Denk bodies`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Granulomatous lobular bile duct destruction (PBC)`,
+      hint: `Middle-aged woman + autoimmune thyroiditis + pruritus + ↑ ALP/IgM + AMA+ = Primary Biliary Cholangitis.`,
+      rationale: [
+        `Primary biliary cholangitis (PBC) is an autoimmune T-cell destruction of small intrahepatic/lobular bile ducts showing lymphocytic infiltrates and noncaseating granulomas.`,
+        `Antimitochondrial antibodies (AMA) against pyruvate dehydrogenase complex are >95% sensitive/specific.`
+      ],
+      distractors: [
+        `Concentric onion-skin fibrosis of intra- and extrahepatic ducts with p-ANCA+ describes PSC (typically men with UC).`,
+        `Mallory-Denk bodies and steatosis reflect alcoholic or metabolic steatohepatitis.`
+      ],
+      equation: `Middle-aged female + Hashimoto + Pruritus + ↑ALP/IgM + AMA+ → Primary Biliary Cholangitis → Ursodiol`,
+      pearl: `Phase 2 Contrast: PBC = Female + AMA+ + lobular granulomas + Hashimoto/CREST; PSC = Male + p-ANCA+ + UC + ERCP beading.`,
+      omtPearl: `Intrahepatic biliary cholestasis maps sympathetically to T6–T9 right and right 5th–6th ICS Chapman points.`,
+      sourceRef: `First Aid GI Pathology (Biliary Tract Disease); COMLEX CP-7.7, 7.17.`
+    },
+    {
+      id: `q_dx_2`, lo: 14, sector: `sector_5`, sectorName: `Sector V • GI Diagnostics`, entity: `GI Biomarkers & Imaging`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Biomarker & Imaging Array`,
+      stem: `A 35-year-old woman with chronic diarrhea and weight loss undergoes workup for suspected celiac disease. Her serum IgA anti-tissue transglutaminase (tTG) returns undetectable (<2 U/mL), yet duodenal biopsy shows classic villous atrophy and crypt hyperplasia. Which laboratory step resolves this discrepancy?`,
+      options: [
+        `Measure total serum IgA to detect selective IgA deficiency, then order IgG-based tTG and deamidated gliadin antibodies`,
+        `Obtain serum anti-Saccharomyces cerevisiae antibodies (ASCA) to confirm Whipple disease`,
+        `Measure urinary 5-HIAA to rule out a serotonin-secreting midgut carcinoid`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Check total IgA + order IgG tTG/DGP`,
+      hint: `Selective IgA deficiency occurs 10–15× more frequently in celiac disease and causes false-negative IgA serology.`,
+      rationale: [
+        `Selective IgA deficiency is strongly associated with celiac disease; if total serum IgA is very low, IgA-based anti-tTG and anti-endomysial tests yield false negatives.`,
+        `Ordering total serum IgA alongside IgA tTG—and switching to IgG anti-tTG or IgG anti-deamidated gliadin peptide (DGP) when IgA is deficient—captures the diagnosis.`
+      ],
+      distractors: [
+        `ASCA is associated with Crohn disease, not Whipple disease or celiac disease.`,
+        `5-HIAA diagnoses carcinoid syndrome (flushing, wheezing, right heart valve fibrosis), not villous atrophy.`
+      ],
+      equation: `Suspected celiac + undetectable IgA tTG → Check total serum IgA → Selective IgA deficiency → Order IgG tTG / IgG DGP`,
+      pearl: `Phase 1 Lab Trap: Always order Total Serum IgA + IgA tTG together; if IgA-deficient, rely on IgG-based celiac serologies.`,
+      omtPearl: `Selective IgA deficiency also increases risk for chronic Giardia duodenalis colonization—keep both on the differential for T6–T11 malabsorption.`,
+      sourceRef: `First Aid GI Pathology (Celiac Disease); COMLEX CP-7.17.`
+    },
+    {
+      id: `q_dx_3`, lo: 14, sector: `sector_5`, sectorName: `Sector V • GI Diagnostics`, entity: `GI Biomarkers & Imaging`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Biomarker & Imaging Array`,
+      stem: `A 71-year-old smoker presents with painless progressive jaundice, dark urine, acholic stools, 10-kg weight loss, and a palpable, nontender right upper quadrant mass (Courvoisier sign). He also recently developed migratory superficial thrombophlebitis on his calves (Trousseau syndrome). Which serum tumor marker and surgical resection apply if imaging shows a localized pancreatic head mass?`,
+      options: [
+        `CA 19-9; pancreaticoduodenectomy (Whipple procedure)`,
+        `Alpha-fetoprotein (AFP); transarterial chemoembolization`,
+        `Carcinoembryonic antigen (CEA); Hartmann rectosigmoid resection`
+      ],
+      correctIndex: 0,
+      shortAnswer: `CA 19-9 + Whipple procedure`,
+      hint: `Painless jaundice + palpable nontender gallbladder = Courvoisier sign (head of pancreas ductal adenocarcinoma).`,
+      rationale: [
+        `Ductal adenocarcinoma of the pancreatic head compresses the common bile duct, producing painless obstructive jaundice with a distended, nontender gallbladder (Courvoisier sign) and hypercoagulable Trousseau syndrome.`,
+        `CA 19-9 is the classic serum marker, and resectable head tumors undergo en bloc Whipple pancreaticoduodenectomy (pancreatic head/neck, proximal duodenum, gallbladder, distal stomach/CBD).`
+      ],
+      distractors: [
+        `AFP tracks hepatocellular carcinoma and yolk sac tumors, not pancreatic ductal adenocarcinoma.`,
+        `CEA tracks colorectal cancer; Hartmann resection removes the rectosigmoid colon.`
+      ],
+      equation: `Smoker + painless jaundice + Courvoisier sign + Trousseau syndrome → Pancreatic head CA (CA 19-9) → Whipple resection`,
+      pearl: `Phase 3 Pearl: Courvoisier sign (nontender palpable GB + jaundice) favors malignant CBD obstruction over gallstones (fibrotic contracted GB).`,
+      omtPearl: `Pancreatic head malignancy often generates deep boring back pain radiating to T6–T9; osteopathic palliative care prioritizes gentle myofascial comfort.`,
+      sourceRef: `Pathoma Ch. 11 (Pancreatic Carcinoma); First Aid GI.`
+    },
+
+    {
+      id: `q_omt_1`, lo: 15, sector: `sector_5`, sectorName: `Sector V • Domain 1 OMT`, entity: `OMT Viscerosomatic & Chapman`,
+      angle: `Presentation → Diagnosis`, phase: 2, corridor: `Domain 1 Reflex Matrix`,
+      stem: `A 42-year-old man presents with acute crampy periumbilical pain and nausea. Osteopathic structural exam reveals warm, boggy, erythematous paraspinal tissue texture changes at T10–T11 bilaterally and a tender, pea-sized myofascial nodule at the tip of his right 12th rib. Which embryonic gut region and prevertebral ganglion correspond to these somatic findings?`,
+      options: [
+        `Midgut (distal duodenum to proximal 2/3 transverse colon) via the superior mesenteric ganglion`,
+        `Foregut (esophagus to proximal duodenum) via the celiac ganglion`,
+        `Hindgut (distal 1/3 transverse colon to upper anal canal) via the inferior mesenteric ganglion`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Midgut • T10–T11 • Superior mesenteric ganglion`,
+      hint: `T5–T9 = Foregut/Celiac; T10–T11 = Midgut/SMA; T12–L2 = Hindgut/IMA; Tip of right 12th rib = Appendix Chapman point.`,
+      rationale: [
+        `Midgut structures (distal duodenum through proximal two-thirds of transverse colon, including the appendix) send visceral sympathetic afferents to T10–T11 via the lesser splanchnic nerve and superior mesenteric ganglion.`,
+        `Acute somatic findings appear warm and boggy, and the appendix Chapman point is located at the tip of the right 12th rib.`
+      ],
+      distractors: [
+        `Foregut maps to T5–T9 and the celiac ganglion (greater splanchnic nerve).`,
+        `Hindgut maps to T12–L2 and the inferior mesenteric ganglion (least/lumbar splanchnic nerves).`
+      ],
+      equation: `T10–T11 boggy paraspinal + R 12th rib tip Chapman → Midgut (Appendix) → Superior mesenteric ganglion`,
+      pearl: `Phase 2 OMT Map: Foregut = T5–T9 (Celiac); Midgut = T10–T11 (SMA); Hindgut = T12–L2 (IMA); Appendix Chapman = tip of R 12th rib.`,
+      omtPearl: `Acute visceral inflammation shows warm, boggy, edematous paraspinal tissue texture changes; chronic dysfunction turns cool, ropy, and fibrotic.`,
+      sourceRef: `COMLEX-USA Blueprint Domain 1 (1.3 Viscerosomatic); First Aid GI Innervation.`
+    },
+    {
+      id: `q_omt_2`, lo: 15, sector: `sector_5`, sectorName: `Sector V • Domain 1 OMT`, entity: `OMT Viscerosomatic & Chapman`,
+      angle: `Mechanism → Pathophysiology`, phase: 1, corridor: `Domain 1 Reflex Matrix`,
+      stem: `During a surgical procedure, a hematoma develops near the pelvic brim below L4, compressing parasympathetic preganglionic fibers exiting the sacral spinal cord. Which gastrointestinal segment will lose its parasympathetic secretomotor and peristaltic drive?`,
+      options: [
+        `Descending and sigmoid colon (distal to the splenic flexure)`,
+        `Ascending colon and cecum (proximal to the hepatic flexure)`,
+        `Second part of the duodenum and head of the pancreas`
+      ],
+      correctIndex: 0,
+      shortAnswer: `Descending/sigmoid colon (S2–S4 pelvic splanchnics)`,
+      hint: `Identify the parasympathetic crossover point at the splenic flexure (vagus vs. pelvic splanchnics).`,
+      rationale: [
+        `The vagus nerve (CN X) supplies parasympathetic innervation to the foregut and midgut only up to the distal two-thirds of the transverse colon (splenic flexure).`,
+        `Distal to the splenic flexure (descending colon, sigmoid colon, rectum), parasympathetic innervation arises from S2–S4 via the pelvic splanchnic nerves.`
+      ],
+      distractors: [
+        `The ascending colon and cecum are midgut structures innervated by the vagus nerve.`,
+        `The duodenum and pancreas receive parasympathetic fibers from the vagus nerve.`
+      ],
+      equation: `Splenic flexure crossover → Proximal = Vagus (CN X) | Distal (descending/sigmoid/rectum) = Pelvic splanchnics (S2–S4)`,
+      pearl: `Phase 1 Neuroanatomy: Vagus ends at the splenic flexure (2/3 across transverse colon); S2–S4 pelvic splanchnics power the hindgut.`,
+      omtPearl: `To balance parasympathetic tone to the hindgut, apply sacral rocking/decompression (S2–S4); for foregut/midgut vagal tone, treat OA (C0–C2).`,
+      sourceRef: `Gray's Anatomy Review Q69, Q172; Wilkinson Neuroanatomy; First Aid GI.`
+    },
+    {
+      id: `q_omt_3`, lo: 15, sector: `sector_5`, sectorName: `Sector V • Domain 1 OMT`, entity: `OMT Viscerosomatic & Chapman`,
+      angle: `Hallmarks → Management`, phase: 3, corridor: `Domain 1 Reflex Matrix`,
+      stem: `A 38-year-old man with chronic functional constipation has cool, ropy paraspinal tissue at T12–L2, tender nodules along the bilateral iliotibial (IT) bands, and a backward-tilted sacrum. After ruling out mechanical obstruction, which OMT sequence best restores autonomic balance and colonic motility?`,
+      options: [
+        `Suboccipital (OA) release, T12–L2 paraspinal inhibition/rib raising, collateral IMA ganglion release, and sacral rocking`,
+        `High-velocity low-amplitude (HVLA) thrusting of the lumbar spine combined with vigorous deep visceral shear during acute bowel distension`,
+        `Isolated cervical muscle energy of C6–C7 to stimulate the left brachial plexus`
+      ],
+      correctIndex: 0,
+      shortAnswer: `T12–L2 sympathetic inhibition + Sacral/OA parasympathetic balance`,
+      hint: `Constipation = excess sympathetic tone (slows peristalsis/tightens sphincters) + blunted parasympathetic tone.`,
+      rationale: [
+        `Sympathetic tone (T12–L2 → IMA ganglion) inhibits hindgut peristalsis and contracts internal sphincters, while parasympathetics (vagus at OA + pelvic splanchnics at S2–S4) promote peristalsis.`,
+        `Inhibiting T12–L2 / IMA ganglion and mobilizing the sacrum (S2–S4) + OA balances autonomic tone; bilateral IT bands represent colon Chapman reflex points.`
+      ],
+      distractors: [
+        `Vigorous deep visceral thrusting is unsafe during bowel distension and lacks targeted autonomic rationale.`,
+        `C6–C7 / brachial plexus has no parasympathetic or sympathetic input to the hindgut.`
+      ],
+      equation: `Chronic constipation (IT band Chapman + T12–L2 ropy) → Inhibit T12–L2/IMA + Sacral rocking (S2–S4) + OA release → ↑ Peristalsis`,
+      pearl: `Phase 3 OMT Sequence: Sympathetics inhibit gut motility (treat T5–L2 + celiac/SMA/IMA); Parasympathetics stimulate motility (treat OA/sacrum).`,
+      omtPearl: `Colon Chapman points run sequentially along the bilateral iliotibial bands (right IT band = ascending/cecum; left IT band = descending/sigmoid).`,
+      sourceRef: `COMLEX-USA Blueprint Domain 1 (1.3 OMT Integration); First Aid GI Innervation.`
+    }
+  ]
+};
+
+/* Normalize metadata and 3-phase dossier bullets across all 45 questions */
+const PHASE_LABELS = {
+  1: `Phase 1: Pathogenesis`,
+  2: `Phase 2: Histology & Hallmarks`,
+  3: `Phase 3: Clinical & Management`
+};
+
+window.LECTURE_DATA.questions.forEach((q) => {
+  const codex = window.LECTURE_DATA.codex.find((c) => c.lo === q.lo) || window.LECTURE_DATA.codex[0];
+  q.loTitle = `LO ${q.lo}: ${q.entity}`;
+  q.phaseFocus = PHASE_LABELS[q.phase] || `Phase ${q.phase}`;
+  q.choices = q.options.slice();
+  q.clue = q.hint;
+  q.explanation = (q.rationale || []).concat(q.distractors || []);
+  q.secondOrderClue = [q.equation, `Quick Hint: ${q.hint}`];
+  q.phase1Pearl = codex.mechanism;
+  q.phase2Hallmark = [codex.diagnostics, q.pearl];
+  q.phase3Secret = [codex.management, q.omtPearl, `Source: ${q.sourceRef}`];
+  q.dossierBullets = {
+    p1: [codex.mechanism, q.equation],
+    p2: [codex.diagnostics, q.pearl],
+    p3: [codex.management, q.omtPearl]
+  };
+});
+
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>

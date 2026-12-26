@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="neon_noir">
+<title>11. Musculoskeletal &amp; OMM — Diagnostic Runner (v4.3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../xr-runner-v4_3.css">
+</head>
+<body>
+<div id="xr-app" class="hints-hidden">
+
+  <!-- BAND 1: ULTRA-SLIM TOP BAR (LOCKED SCALE) -->
+  <div class="top-mini-bar">
+    <button type="button" class="menu-mini-btn" id="menu-toggle-btn" onclick="XRRunner.toggleMenuDrawer()" aria-expanded="false">☰ MENU</button>
+    <div class="mini-telemetry">
+      <span class="tele-chip is-hp" id="hp-chip" role="button" tabindex="0" onclick="XRRunner.toggleLightMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();XRRunner.toggleLightMode();}" title="Tap to toggle Light/Dark Mode">
+        <span class="hp-bar-track"><span class="hp-bar-fill" id="hp-bar-fill" style="width: 100%;"></span></span>
+      </span>
+      <span class="tele-chip is-xp">XP <span id="xp-text">0</span></span>
+      <span class="tele-chip is-streak">⚡<span id="streak-text">0</span></span>
+      <span class="tele-chip"><span id="progress-text">1/6</span></span>
+      <span class="tele-chip is-timer is-off" id="timer-chip" role="button" tabindex="0" onclick="XRRunner.toggleTimerActive()" title="Tap to start/pause timer">⏱ OFF</span>
+    </div>
+  </div>
+
+  <!-- BAND 2: TOP QUESTION STAGE -->
+  <div class="question-stage">
+    <div class="question-container">
+      <div class="question-meta-row" id="question-meta-row">
+        <span class="meta-badge" id="lo-badge">LO 1</span>
+        <span class="meta-badge is-angle" id="angle-badge">PRESENTATION -&gt; DIAGNOSIS</span>
+        <span class="meta-badge is-phase" id="phase-badge">PHASE 1: PATHOGENESIS</span>
+        <span class="meta-badge is-corridor" id="corridor-badge">CORRIDOR: AXIAL SPINE &amp; FRYETTE</span>
+      </div>
+      <div class="question-stem-box">
+        <p class="question-stem" id="q-stem-text">Loading diagnostic corridor…</p>
+      </div>
+      <div class="lab-trigger-row" id="lab-trigger-row">
+        <button type="button" class="lab-view-btn" onclick="XRRunner.openLabModal()">🧪 VIEW LAB VALUES [L]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAND 3: CENTER 3D XR VIEWPORT + 3 COLOR-CODED ANSWER CARDS -->
+  <div class="viewport-shell" id="viewport-shell">
+    <canvas id="xr-canvas" aria-label="3D Perspective Diagnostic Corridor"></canvas>
+    <div class="lane-overlay-container" id="lane-overlay-container">
+      <div id="lane-0-card" class="lane-dom-card lane-0" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(0)">
+        <div class="lane-choice-body"><span id="lane-0-text">Option A</span></div>
+        <span class="lane-key-label">1 / A / ←</span>
+      </div>
+      <div id="lane-1-card" class="lane-dom-card lane-1 is-targeted" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(1)">
+        <div class="lane-choice-body"><span id="lane-1-text">Option B</span></div>
+        <span class="lane-key-label">2 / W / ↑</span>
+      </div>
+      <div id="lane-2-card" class="lane-dom-card lane-2" role="button" tabindex="0" onmouseenter="XRRunner.previewLaneTarget(2)">
+        <div class="lane-choice-body"><span id="lane-2-text">Option C</span></div>
+        <span class="lane-key-label">3 / D / →</span>
+      </div>
+    </div>
+    <div class="vignette-overlay" id="vignette-overlay"></div>
+  </div>
+
+  <!-- BAND 4: BOTTOM HINTS BAR [H] -->
+  <div id="hints-bar" aria-live="polite">
+    <span class="hints-tag">💡 HINT [H]</span>
+    <p class="hints-text" id="q-clue-text">—</p>
+  </div>
+</div>
+
+<!-- MENU DRAWER -->
+<div class="menu-backdrop" id="menu-backdrop" onclick="if(event.target===this)XRRunner.toggleMenuDrawer()">
+  <div id="top-menu-drawer" role="dialog" aria-modal="true">
+    <div class="menu-top-header">
+      <div>
+        <span class="brand-kicker" id="drawer-kicker">COMLEX-USA CP-5 // Interactive XR Raid</span>
+        <h1 class="brand-title" id="drawer-title">11. Musculoskeletal &amp; OMM — Diagnostic Runner (v4.3)</h1>
+      </div>
+      <button type="button" class="btn-neon" onclick="XRRunner.toggleMenuDrawer()">✕ Close</button>
+    </div>
+
+    <div class="telemetry-banner">
+      <span class="telemetry-banner-text" id="telemetry-weakest-text"><strong>Error Telemetry:</strong> Clean run so far.</span>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+    </div>
+
+    <div class="menu-actions-grid">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.shuffleRemaining()">🔀 Shuffle Remaining</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.toggleLightMode()">🌓 Light / Dark Mode [↓]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-anim-btn" onclick="XRRunner.toggleAnimations()">✨ Animations: ON [A]</button>
+      <button type="button" class="btn-neon is-yellow" id="menu-hints-btn" onclick="XRRunner.toggleHintsBar()">💡 Hints: OFF [H]</button>
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.openCodexFromMenu()">📖 Loot Codex [C]</button>
+      <button type="button" class="btn-neon is-yellow" onclick="XRRunner.skipFromMenu()">⏭ Skip Gate [S]</button>
+      <button type="button" class="btn-neon is-cyan" id="menu-timer-btn" onclick="XRRunner.toggleTimerActive()">⏱ 85s Timer: OFF [T]</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.openSummaryModal()">📊 Summary Modal</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+
+    <div class="inline-toast" id="menu-status-msg"></div>
+  </div>
+</div>
+
+<!-- TRI-COLOR LAB VALUES MODAL [L] -->
+<div class="modal-backdrop" id="lab-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeLabModal()">
+  <div id="lab-values-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="lab-modal-title">🧪 Diagnostic Lab Profile</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeLabModal()">✕ Close [Esc / L]</button>
+    </div>
+    <div class="lab-panels-wrap" id="lab-panels-wrap"></div>
+  </div>
+</div>
+
+<!-- 7-PART OUTCOME DOSSIER MODAL (90vw x 90vh) -->
+<div class="modal-backdrop" id="outcome-backdrop" role="dialog" aria-modal="true">
+  <div id="outcome-popup-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict" id="outcome-verdict">✔ CORRECT</h2>
+      <span class="meta-badge" id="outcome-xp-delta">+100 XP</span>
+      <span class="meta-badge is-phase" id="outcome-hp-delta">+5 HP</span>
+    </div>
+    <div class="popup-question-pin">
+      <span class="popup-question-pin-label" id="outcome-lo-ref">LO Reference</span>
+      <p class="popup-question-pin-text" id="outcome-question-text"></p>
+    </div>
+    <div class="popup-scroll-body" id="outcome-scroll-body">
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">1. Your Choice vs. Correct Answer</h3>
+        <div class="choice-compare-grid">
+          <div class="choice-box" id="your-choice-box"><span class="choice-box-tag">Your Selected Lane</span><p id="your-choice-text"></p></div>
+          <div class="choice-box is-right"><span class="choice-box-tag">Correct Answer</span><p id="correct-choice-text"></p></div>
+        </div>
+      </div>
+      <div class="dossier-block"><h3 class="dossier-block-title">2. Concise Explanation &amp; Distractor Exclusion</h3><div id="dossier-explanation"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">3. Second-Order Vignette Clue</h3><div id="dossier-board-clue"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">4. Core Mechanism &amp; Pathogenesis (Phase 1)</h3><div id="dossier-pathogenesis"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">5. High-Yield Morphology &amp; Structure (Phase 2)</h3><div id="dossier-morphology"></div></div>
+      <div class="dossier-block"><h3 class="dossier-block-title">6. High-Yield Pearl &amp; Management (Phase 3)</h3><div id="dossier-epi-tx"></div></div>
+      <div class="dossier-block is-highlight">
+        <h3 class="dossier-block-title">7. Complete 3-Phase Topic Dossier</h3>
+        <div class="angle-dossier-grid">
+          <div class="angle-mini-card"><strong>Phase 1: Pathogenesis</strong><div id="dossier-angle-1"></div></div>
+          <div class="angle-mini-card"><strong>Phase 2: Histology</strong><div id="dossier-angle-2"></div></div>
+          <div class="angle-mini-card"><strong>Phase 3: Clinical / Tx</strong><div id="dossier-angle-3"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="requeue-checkbox-container" class="requeue-checkbox-bar">
+      <label class="requeue-checkbox-label" for="requeue-question-checkbox">
+        <input type="checkbox" id="requeue-question-checkbox">
+        <span>Re-queue this question with incorrect questions</span>
+      </label>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-yellow" id="prev-gate-review-btn" disabled onclick="XRRunner.reviewPreviousGate()">◀ Prev [B]</button>
+      <button type="button" class="btn-neon" id="continue-runner-btn" onclick="XRRunner.continueToNextGate()">▶ Continue Runner [Space / Enter]</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODEX MODAL [C] -->
+<div class="modal-backdrop" id="codex-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeCodex()">
+  <div id="codex-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan">Master Loot Codex — 11. Musculoskeletal &amp; OMM</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeCodex()">✕ Close [Esc]</button>
+    </div>
+    <div class="codex-table-wrap">
+      <table class="codex-table">
+        <thead>
+          <tr><th>LO &amp; Entity</th><th>Etiology</th><th>Pathogenesis</th><th>Hallmarks</th><th>Clinical</th><th>Management</th></tr>
+        </thead>
+        <tbody id="codex-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div class="modal-backdrop" id="summary-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this)XRRunner.closeSummaryModal()">
+  <div id="summary-modal">
+    <div class="popup-header">
+      <h2 class="popup-verdict is-cyan" id="summary-title">Run Summary — 11. Musculoskeletal &amp; OMM</h2>
+      <button type="button" class="btn-neon" onclick="XRRunner.closeSummaryModal()">✕ Close</button>
+    </div>
+    <div class="popup-scroll-body">
+      <div class="summary-metrics">
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-hp">100</span><span class="summary-tile-label">Final HP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-xp">0</span><span class="summary-tile-label">Total XP</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-answered">0</span><span class="summary-tile-label">Answered</span></div>
+        <div class="summary-tile"><span class="summary-tile-val" id="sum-flagged">0</span><span class="summary-tile-label">Re-Queued</span></div>
+      </div>
+    </div>
+    <div class="popup-footer">
+      <button type="button" class="btn-neon is-cyan" onclick="XRRunner.exportMissedToAnkiCSV()">📥 Export Missed to Anki CSV</button>
+      <button type="button" class="btn-neon" onclick="XRRunner.restartOrdered()">↺ Restart Run</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.LECTURE_DATA = {
+  "config": {
+    "title": "11. Musculoskeletal & OMM — Diagnostic Runner (v4.3)",
+    "kicker": "COMLEX-USA CP-5 // Interactive XR Raid",
+    "lectureTag": "Block_11_MSK_50Q",
+    "timerSeconds": 85,
+    "metaFadeMs": 3000,
+    "keyFadeMs": 5000,
+    "holdToFlagMs": 2000,
+    "postHoldReviewDelayMs": 500
+  },
+  "codexTags": [
+    { "id": "cat_1", "label": "Axial Spine, Pelvis & OMT" },
+    { "id": "cat_2", "label": "Extremity Ortho & Plexus" },
+    { "id": "cat_3", "label": "Arthritis, Bone & Neoplasms" }
+  ],
+  "themes": {
+    "1": { "tag": "AXIAL SPINE & FRYETTE", "particleColor": "#f5dc62", "gridRgb": "135, 120, 60", "railColor": "#34a88f" },
+    "2": { "tag": "PELVIS, RIBS & OMT", "particleColor": "#00d2d3", "gridRgb": "45, 130, 145", "railColor": "#34a88f" },
+    "3": { "tag": "UPPER EXTREMITY & PLEXUS", "particleColor": "#54a0ff", "gridRgb": "55, 100, 165", "railColor": "#34a88f" },
+    "4": { "tag": "LOWER EXTREMITY & KNEE", "particleColor": "#1dd1a1", "gridRgb": "50, 135, 105", "railColor": "#34a88f" },
+    "5": { "tag": "CRYSTAL & SEPTIC JOINTS", "particleColor": "#ff4757", "gridRgb": "160, 55, 70", "railColor": "#34a88f" },
+    "6": { "tag": "SPONDYLOARTHROPATHY & MYOPATHY", "particleColor": "#ffa502", "gridRgb": "160, 105, 45", "railColor": "#34a88f" },
+    "7": { "tag": "METABOLIC BONE DISEASE", "particleColor": "#a29bfe", "gridRgb": "100, 90, 165", "railColor": "#34a88f" },
+    "8": { "tag": "BONE & SOFT TISSUE TUMORS", "particleColor": "#ff6b9d", "gridRgb": "140, 80, 120", "railColor": "#34a88f" }
+  },
+  "codex": [
+    {
+      "lo": 1, "tag": "cat_1", "entity": "Axial Spine, Fryette Mechanics & Sacral Torsions", "badgeMeta": "CP 5.1 • Axial / Fryette",
+      "etiology": "Postural strain, disk herniation, spondylolisthesis, or asymmetric piriformis/psoas tension.",
+      "pathogenesis": "Fryette Type I (neutral, ≥3 segments, S & R opposite); Type II (flexed/extended, 1 segment, S & R same); Type III (motion in 1 plane reduces other two). C2-C7 always S & R same.",
+      "hallmarks": "L5-S1 disc compresses S1 (↓Achilles reflex, lateral foot numbness). L4-L5 compresses L5 (weak great toe dorsiflexion). Forward sacral torsion: (+) seated flexion on oblique axis side, deep sulcus opposite.",
+      "clinical": "Cauda equina: saddle anesthesia, bowel/bladder retention, ↓rectal tone. Spinal stenosis: neurogenic claudication relieved by leaning forward (shopping cart sign).",
+      "management": "Cauda equina: emergent MRI + surgical decompression. Backward sacral torsion (L on R): Muscle Energy with patient Sims position. Guild Master's Secret: Seated flexion (+) side = side of sacral dysfunction, OPPOSITE the oblique axis in forward torsion."
+    },
+    {
+      "lo": 2, "tag": "cat_1", "entity": "Innominates, Rib Dysfunctions & OMT Principles", "badgeMeta": "CP 5.2 • Pelvis / Ribs / OMT",
+      "etiology": "Fall on ischial tuberosity (innominate upslip), leg length discrepancy, COPD/asthma (exhalation rib restriction), or acute muscle spasm.",
+      "pathogenesis": "Biceps femoris pulls posterior innominate; rectus femoris/iliacus pulls anterior innominate. Pump-handle ribs (1-5) ↑AP diameter; bucket-handle (6-10) ↑transverse diameter.",
+      "hallmarks": "Innominate upslip: (+) standing flexion, high ASIS + high PSIS + high medial malleolus on same side. Inhalation rib: bottom rib of group is key rib (won't go down).",
+      "clinical": "Rib 1 inhalation dysfunction compresses subclavian/brachial plexus (TOS). Counterstrain: passive position of comfort held 90 sec.",
+      "management": "Anterior innominate: ME with hip flexion against resistance (hamstrings pull posterior). Rib inhalation: treat bottom rib (BITE: Bottom Inhaled, Top Exhaled). Guild Master's Secret: High ASIS + Low PSIS = Posterior innominate; Low ASIS + High PSIS = Anterior innominate."
+    },
+    {
+      "lo": 3, "tag": "cat_2", "entity": "Upper Extremity Trauma, Plexus & Entrapment Neuropathies", "badgeMeta": "CP 5.4 • Upper Extremity",
+      "etiology": "FOOSH (scaphoid, distal radius, supracondylar), Erb-Duchenne (C5-C6 traction), Klumpke (C8-T1 traction), or repetitive wrist flexion (carpal tunnel).",
+      "pathogenesis": "Supraspinatus tears impair first 15° abduction. Radial nerve injury at spiral groove paralyzes wrist extensors (wrist drop). Ulnar injury at Guyon canal spares dorsal cutaneous branch.",
+      "hallmarks": "Scaphoid fracture: anatomic snuffbox tenderness (avascular necrosis risk due to retrograde blood supply). Carpal tunnel: (+) Phalen/Tinel, thenar atrophy.",
+      "clinical": "Erb palsy: waiter's tip (adducted, internally rotated, pronated). Klumpke: claw hand + Horner syndrome. Nursemaid elbow: annular ligament subluxation.",
+      "management": "Nursemaid elbow: hyperpronation or supination-flexion. Scaphoid: thumb spica cast even if initial X-ray normal. Guild Master's Secret: Midshaft humeral fracture = radial nerve (wrist drop); surgical neck = axillary nerve (deltoid)."
+    },
+    {
+      "lo": 4, "tag": "cat_2", "entity": "Lower Extremity Orthopedics, Hip & Knee Trauma", "badgeMeta": "CP 5.9 • Lower Extremity",
+      "etiology": "Pediatric hip (DDH, Legg-Calvé-Perthes, SCFE), adolescent tibial tubercle traction (Osgood-Schlatter), or sports pivoting (ACL/meniscus).",
+      "pathogenesis": "SCFE: obese adolescent, Salter-Harris type I slip of femoral epiphysis posteriorly/inferiorly. Compartment syndrome: ↑pressure >30 mmHg impairs capillary perfusion.",
+      "hallmarks": "ACL tear: (+) Lachman & anterior drawer, rapid hemarthrosis. Meniscus: (+) McMurray/Thessaly, joint-line tenderness, locking. DDH: (+) Barlow/Ortolani.",
+      "clinical": "SCFE: hip pain + obligatory external rotation during passive hip flexion. Unhappy triad: ACL + MCL + medial meniscus.",
+      "management": "SCFE: immediate NWB + surgical pinning. Compartment syndrome: emergent fasciotomy. Guild Master's Secret: Rapid knee swelling (<2h) + pop = ACL; delayed swelling (24h) + locking = Meniscus."
+    },
+    {
+      "lo": 5, "tag": "cat_3", "entity": "Crystal, Degenerative & Infectious Arthropathies", "badgeMeta": "CP 5.5 • Crystal / Septic",
+      "etiology": "Gout: monosodium urate (underexcretion 90% or Lesch-Nyhan). CPPD: calcium pyrophosphate. Septic arthritis: S. aureus (adults), N. gonorrhoeae (young sexually active).",
+      "pathogenesis": "MSU crystals activate NLRP3 inflammasome -> IL-1β neutrophil recruitment. Septic arthritis destroys articular cartilage via bacterial & neutrophil proteases within hours.",
+      "hallmarks": "Gout: needle-shaped, negatively birefringent (yellow when parallel). CPPD: rhomboid, positively birefringent (blue when parallel), chondrocalcinosis. Septic: synovial WBC >50,000 (>75% PMNs).",
+      "clinical": "Podagra (1st MTP) after alcohol/red meat/thiazides. Osteoarthritis: Heberden (DIP) & Bouchard (PIP) nodes, worse with use, morning stiffness <30 min.",
+      "management": "Acute gout: NSAIDs, colchicine, or steroids (never start allopurinol acutely). Septic joint: emergent arthrocentesis + IV vancomycin/ceftriaxone + drainage. Guild Master's Secret: Yellow parallel = Gout (MSU); Blue parallel = Pseudogout (CPPD)."
+    },
+    {
+      "lo": 6, "tag": "cat_3", "entity": "Seronegative Spondyloarthropathies & Inflammatory Myopathies", "badgeMeta": "CP 5.5 • SpA / Myopathy",
+      "etiology": "HLA-B27 (PAIR: Psoriatic, Ankylosing spondylitis, IBD-arthritis, Reactive). Polymyositis/Dermatomyositis (autoimmune). PMR (elderly, linked to GCA).",
+      "pathogenesis": "Ankylosing spondylitis: enthesitis + sacroiliac ossification. Dermatomyositis: perimysial CD4+ T cells + perifascicular atrophy + complement-mediated capillary damage.",
+      "hallmarks": "AS: bamboo spine, ↓Schober test, uveitis. Psoriatic: pencil-in-cup DIP, dactylitis. PM/DM: ↑CK, ↑aldolase, anti-Jo-1 / anti-Mi-2. PMR: ↑↑ESR/CRP with NORMAL CK.",
+      "clinical": "AS: young man with morning back stiffness >1h that IMPROVES with exercise. DM: Gottron papules + heliotrope rash + proximal weakness (screen for occult malignancy).",
+      "management": "AS: NSAIDs + TNF-α inhibitors (etanercept/adalimumab). PMR: low-dose prednisone (15-20 mg). DM/PM: high-dose steroids. Guild Master's Secret: Proximal weakness + ↑CK = Myositis; Proximal pain/stiffness + ↑ESR + NORMAL CK = PMR."
+    },
+    {
+      "lo": 7, "tag": "cat_3", "entity": "Metabolic Bone Diseases (Osteoporosis, Osteomalacia, Paget, OI)", "badgeMeta": "CP 5.6 • Metabolic Bone",
+      "etiology": "Osteoporosis: ↓estrogen, steroids, age. Osteomalacia/Rickets: Vit D deficiency. Paget: ↑osteoclast then ↑osteoblast activity (SQSTM1). OI: COL1A1/COL1A2.",
+      "pathogenesis": "Osteoporosis: ↑RANKL / ↓OPG -> trabecular thinning with normal mineralization. Paget: lytic -> mixed -> sclerotic mosaic bone with hypervascularity.",
+      "hallmarks": "Osteoporosis: DEXA T-score ≤ -2.5, normal Ca/PO4/PTH/ALP. Osteomalacia: ↓Ca, ↓PO4, ↑PTH, ↑ALP, Looser zones. Paget: isolated ↑↑ALP, normal Ca/PO4, mosaic lamellar bone.",
+      "clinical": "Paget: ↑hat size, CN VIII deafness, high-output heart failure, osteosarcoma risk. OI: blue sclerae, multiple fractures, dentinogenesis imperfecta.",
+      "management": "Osteoporosis: bisphosphonates (alendronate; inhibit osteoclast farnesyl pyrophosphate synthase). Paget: zoledronic acid. Guild Master's Secret: Normal Ca/PO4/ALP = Osteoporosis; ↓Ca/↓PO4/↑ALP = Osteomalacia; Normal Ca/PO4 + ↑↑ALP = Paget."
+    },
+    {
+      "lo": 8, "tag": "cat_3", "entity": "Bone & Soft Tissue Neoplasms", "badgeMeta": "CP 5.12 • Bone Tumors",
+      "etiology": "Osteosarcoma: bimodal (adolescent Rb/p53 mutation; elderly Paget). Ewing: t(11;22) EWS-FLI1. GCT: epiphyseal osteoclast-like giant cells.",
+      "pathogenesis": "Ewing sarcoma: t(11;22) fusion transcription factor drives small round blue neuroectodermal cells in diaphysis.",
+      "hallmarks": "Osteosarcoma: metaphysis of distal femur/proximal tibia, Codman triangle, sunburst pattern. Ewing: diaphysis, onion-skinning periosteal reaction. GCT: epiphysis, soap-bubble appearance.",
+      "clinical": "Osteoid osteoma: <2 cm cortical bone pain worse at night, relieved by NSAIDs/aspirin. Osteochondroma: cartilage-capped bony exostosis pointing away from joint.",
+      "management": "Osteosarcoma/Ewing: neoadjuvant chemo + limb-sparing surgery. GCT: curettage/denosumab. Guild Master's Secret: Metaphysis + Sunburst = Osteosarcoma; Diaphysis + Onion-skin + t(11;22) = Ewing; Epiphysis + Soap-bubble = Giant Cell Tumor."
+    }
+  ],
+  "questions": [
+    {
+      "id": "MS01-Q1", "lo": 1, "loTitle": "LO 1: Axial Spine & Fryette Mechanics", "angle": "Presentation -> Diagnosis", "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "L5 radiculopathy (L4-L5 disc)",
+      "stem": "A 42-year-old mover develops acute low back pain radiating down the posterolateral thigh and lateral leg into the dorsum of the foot after lifting a refrigerator. Physical exam reveals weakness with great toe dorsiflexion and normal patellar and Achilles reflexes. Which nerve root is compressed?",
+      "clue": "Great toe dorsiflexion (extensor hallucis longus) + dorsum of foot sensation = L5.",
+      "hasLabs": false, "labs": [],
+      "choices": ["L5 nerve root (L4-L5 disc herniation)", "L4 nerve root (L3-L4 disc herniation)", "S1 nerve root (L5-S1 disc herniation)"],
+      "correctIndex": 0,
+      "explanation": "Correct: L4-L5 posterolateral disc herniation compresses the traversing L5 root, causing weak great toe dorsiflexion and dorsal foot numbness with preserved reflexes. Distractor exclusion: L4 causes weak quadriceps and ↓patellar reflex; S1 causes weak plantarflexion and ↓Achilles reflex.",
+      "secondOrderClue": "L4 = knee extension/patellar; L5 = great toe dorsiflexion; S1 = plantarflexion/Achilles.",
+      "phase1Pearl": "Posterolateral herniation compresses the traversing nerve root below the disc level.",
+      "phase2Hallmark": "Straight-leg raise reproduces radicular pain between 30° and 70°.",
+      "phase3Secret": "Conservative NSAIDs + PT first; emergent MRI only if red flags (cauda equina).",
+      "dossierBullets": {
+        "p1": ["Nucleus pulposus herniates through posterolateral annulus fibrosus", "L4-L5 disc affects traversing L5 root"],
+        "p2": ["Weakness of extensor hallucis longus (great toe)", "Preserved patellar (L4) and Achilles (S1) reflexes"],
+        "p3": ["First-line: NSAIDs and physical therapy", "Red flags (saddle anesthesia, retention) require emergent decompression"]
+      }
+    },
+    {
+      "id": "MS01-Q2", "lo": 1, "loTitle": "LO 1: Axial Spine & Fryette Mechanics", "angle": "Mechanism -> Pathophysiology", "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Type II somatic dysfunction",
+      "stem": "A 29-year-old runner presents with localized acute mid-back pain at T6 after twisting while reaching down to tie his shoe. Segmental palpation reveals T6 is extended, rotated right, and sidebent right (ERSR), and improves with flexion. Which Fryette principle governs this dysfunction?",
+      "clue": "Single segment + non-neutral (flexed/extended) + rotation & sidebending to SAME side.",
+      "hasLabs": false, "labs": [],
+      "choices": ["Fryette Type II (single segment, non-neutral, S & R same)", "Fryette Type I (group curve, neutral, S & R opposite)", "Fryette Type III (motion in one plane reduces other planes)"],
+      "correctIndex": 0,
+      "explanation": "Correct: Fryette Type II applies to a single vertebral segment in flexion or extension where rotation and sidebending occur to the same side (ERSR). Distractor exclusion: Type I involves ≥3 segments in neutral with opposite S and R; Type III states introducing motion in one plane reduces motion in the other two.",
+      "secondOrderClue": "Type II = 1 segment, F or E, S & R SAME side.",
+      "phase1Pearl": "Facet engagement in flexion or extension couples rotation and sidebending ipsilaterally.",
+      "phase2Hallmark": "Posteriorly rotated transverse process is prominent on the right in extension.",
+      "phase3Secret": "Treat with Muscle Energy or HVLA into flexion, left rotation, and left sidebending.",
+      "dossierBullets": {
+        "p1": ["Type I: neutral, ≥3 segments, S & R opposite", "Type II: non-neutral (F/E), 1 segment, S & R same"],
+        "p2": ["T6 ERSR becomes more symmetric in flexion", "Right transverse process is posterior in neutral/extension"],
+        "p3": ["Muscle Energy engages barrier in F, SL, RL", "Corrects single-segment non-neutral facet lock"]
+      }
+    },
+    {
+      "id": "MS01-Q3", "lo": 1, "loTitle": "LO 1: Axial Spine & Fryette Mechanics", "angle": "Hallmarks -> Management", "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Left-on-Right (L on R) backward torsion",
+      "stem": "A 34-year-old pregnant woman has low back pain. Structural exam shows a positive seated flexion test on the left, a deep left sacral sulcus, a posterior/inferior left ILA, and a positive sphinx test (asymmetry worsens in extension). What is her sacral diagnosis?",
+      "clue": "Seated flexion (+) on left + sphinx (+) (backward torsion) -> L on R.",
+      "hasLabs": false, "labs": [],
+      "choices": ["Left-on-Right (L on R) backward sacral torsion", "Left-on-Left (L on L) forward sacral torsion", "Right unilateral sacral flexion"],
+      "correctIndex": 0,
+      "explanation": "Correct: Positive seated flexion on the left places the dysfunction on the left; a positive sphinx test indicates a backward torsion (deep sulcus and posterior ILA on the same side—left), so the oblique axis is opposite (Right): L on R. Distractor exclusion: L on L has a negative sphinx test and deep sulcus opposite the seated flexion; unilateral flexion has deep sulcus and inferior ILA on the same side with negative sphinx.",
+      "secondOrderClue": "Backward torsion = Sphinx (+), deep sulcus & posterior ILA on SAME side, axis OPPOSITE seated flexion.",
+      "phase1Pearl": "Backward sacral torsions occur around an oblique axis opposite the side of dysfunction.",
+      "phase2Hallmark": "Deep left sacral sulcus + posterior/inferior left ILA + (+) left seated flexion + (+) sphinx.",
+      "phase3Secret": "Treat L on R in right Sims position (axis side down) with patient looking up/right.",
+      "dossierBullets": {
+        "p1": ["Seated flexion (+) identifies side of sacral dysfunction", "Backward torsion = oblique axis opposite dysfunction side"],
+        "p2": ["Sphinx test worsens sacral asymmetry in extension", "Deep sulcus and posterior ILA are ipsilateral in backward torsions"],
+        "p3": ["Position patient in Sims on the axis side (right side down)", "Engage left hip flexion/abduction barrier for Muscle Energy"]
+      }
+    },
+    {
+      "id": "MS01-Q4", "lo": 1, "loTitle": "LO 1: Axial Spine & Fryette Mechanics", "angle": "Presentation -> Diagnosis", "phaseFocus": "Phase 3: Clinical & Management",
+      "shortAnswer": "Cauda equina syndrome; emergent MRI",
+      "stem": "A 54-year-old man with chronic low back pain presents to the ED with acute urinary overflow incontinence, bilateral sciatica, and numbness over his perineum and buttocks. Rectal exam shows diminished anal sphincter tone. What is the immediate next step?",
+      "clue": "Saddle anesthesia + urinary retention + ↓rectal tone = surgical emergency.",
+      "hasLabs": false, "labs": [],
+      "choices": ["Emergent lumbosacral MRI and neurosurgical decompression", "Oral prednisone taper and outpatient physical therapy", "Lumbar HVLA and muscle relaxants"],
+      "correctIndex": 0,
+      "explanation": "Correct: Saddle anesthesia, bowel/bladder dysfunction, and decreased rectal tone indicate cauda equina syndrome, requiring emergent MRI and surgical decompression to prevent permanent paralysis/incontinence. Distractor exclusion: Outpatient steroids or HVLA delay care and risk irreversible neurologic injury.",
+      "secondOrderClue": "Saddle anesthesia + urinary retention + ↓anal tone = Cauda Equina -> Emergent MRI + Surgery.",
+      "phase1Pearl": "Massive central disc herniation (L4-L5 or L5-S1) compresses lumbosacral nerve roots below conus medullaris.",
+      "phase2Hallmark": "Post-void residual >100-200 mL and absent bulbocavernosus reflex.",
+      "phase3Secret": "HVLA is strictly contraindicated in cauda equina syndrome.",
+      "dossierBullets": {
+        "p1": ["Central disc herniation compresses cauda equina roots (L2-S5)", "Bilateral lower motor neuron deficits"],
+        "p2": ["Saddle (S2-S5) sensory loss + ↓anal sphincter tone", "Elevated post-void residual volume"],
+        "p3": ["Emergent MRI within 1 hour + surgical laminectomy/discectomy", "Contraindication to OMM HVLA"]
+      }
+    },
+    {
+      "id": "MS01-Q5", "lo": 1, "loTitle": "LO 1: Axial Spine & Fryette Mechanics", "angle": "Mechanism -> Pathophysiology", "phaseFocus": "Phase 1: Pathogenesis",
+      "shortAnswer": "Atlantoaxial (AA) joint — 50% rotation",
+      "stem": "A 26-year-old woman wakes up with severe neck stiffness after sleeping awkwardly and cannot turn her head to the left. OMT testing reveals restricted left rotation when the cervical spine is maximally flexed to lock out C2-C7. Which joint is responsible for this motion?",
+      "clue": "Maximal cervical flexion locks C2-C7 and isolates C1-C2.",
+      "hasLabs": false, "labs": [],
+      "choices": ["Atlantoaxial (AA / C1-C2) joint", "Atlanto-occipital (OA / C0-C1) joint", "C4-C5 facet joint"],
+      "correctIndex": 0,
+      "explanation": "Correct: The AA (C1-C2) joint's primary motion is rotation (accounting for ~50% of all cervical rotation), tested with the neck fully flexed to lock C2-C7. Distractor exclusion: OA primarily performs flexion/extension ('nodding'); C2-C7 performs coupled ipsilateral sidebending and rotation.",
+      "secondOrderClue": "OA = Nodding (50% F/E); AA = Shaking 'No' (50% Rotation); C2-C7 = S & R SAME.",
+      "phase1Pearl": "Dens of C2 pivots within the anterior arch of C1 and transverse ligament.",
+      "phase2Hallmark": "Tested in full cervical flexion to isolate C1-C2 rotation.",
+      "phase3Secret": "Avoid AA HVLA in Down syndrome or RA due to transverse ligament laxity.",
+      "dossierBullets": {
+        "p1": ["AA accounts for 50% of cervical rotation", "OA accounts for 50% of cervical flexion/extension"],
+        "p2": ["Full cervical flexion locks C2-C7 facets", "Restricted rotation to one side indicates AA dysfunction"],
+        "p3": ["Screen for atlantoaxial instability in RA and Trisomy 21", "Treat with Muscle Energy or gentle myofascial release"]
+      }
+    },
+    {
+      "id": "MS01-Q6", "lo": 1, "loTitle": "LO 1: Axial Spine & Fryette Mechanics", "angle": "Hallmarks -> Management", "phaseFocus": "Phase 2: Histology / Structure",
+      "shortAnswer": "Lumbar spinal stenosis",
+      "stem": "A 71-year-old man reports bilateral calf and buttock cramping when walking two blocks through the grocery store. His pain completely resolves when he leans forward over his shopping cart or sits down. Pedal pulses are 2+ bilaterally. What is the most likely diagnosis?",
+      "clue": "Pseudoclaudication relieved by lumbar flexion (shopping cart sign) + intact pulses.",
+      "hasLabs": false, "labs": [],
+      "choices": ["Lumbar spinal stenosis", "Peripheral arterial disease (vascular claudication)", "Leriche syndrome"],
+      "correctIndex": 0,
+      "explanation": "Correct: Lumbar spinal stenosis narrows the central canal during extension (walking upright) and widens it during flexion (leaning on a shopping cart), distinguishing neurogenic claudication from vascular claudication alongside intact pedal pulses. Distractor exclusion: PAD/Leriche improves simply by standing still and presents with diminished pulses.",
+      "secondOrderClue": "Shopping cart sign (flexion relieves, extension worsens) + 2+ pulses = Spinal stenosis.",
+      "phase1Pearl": "Facet hypertrophy and ligamentum flavum thickening narrow the central spinal canal.",
+      "phase2Hallmark": "MRI shows central canal narrowing (<10 mm AP diameter) and redundant nerve roots.",
+      "phase3Secret": "Treat with physical therapy (flexion-based), epidural steroids, or laminectomy.",
+      "dossierBullets": {
+        "p1": ["Degenerative facet osteophytes + thickened ligamentum flavum", "Lumbar extension further buckles ligamentum flavum inward"],
+        "p2": ["Intact pedal pulses rules out PAD", "MRI lumbar spine confirms central canal stenosis"],
+        "p3": ["Flexion-biased physical therapy (Williams flexion)", "Decompressive laminectomy for refractory neurogenic claudication"]
+      }
+    }
+  ]
+};
+</script>
+<script src="../xr-runner-engine-v4_3.js"></script>
+</body>
+</html>
