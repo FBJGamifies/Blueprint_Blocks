@@ -1,5 +1,5 @@
 /* =========================================================================
-   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.6 / Socratic + Classic Parity)
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.8 / Socratic + Classic Parity)
    ========================================================================= */
 (function () {
   const DATA = window.LECTURE_DATA || {};
@@ -410,6 +410,93 @@
     syncBackwardButtonsUI();
   }
 
+  function injectHelpAndNavUI() {
+    const menuHeader = document.querySelector('.menu-top-header');
+    if (menuHeader) {
+      menuHeader.style.display = 'grid';
+      menuHeader.style.gridTemplateColumns = 'auto 1fr auto';
+      menuHeader.style.alignItems = 'center';
+      menuHeader.style.gap = '0.75rem';
+      const titleBlock = document.getElementById('drawer-title')?.parentElement || document.getElementById('drawer-kicker')?.parentElement;
+      if (titleBlock && titleBlock !== menuHeader) {
+        titleBlock.style.textAlign = 'center';
+      }
+      if (!document.getElementById('menu-top-main-menu-btn')) {
+        const topHomeBtn = document.createElement('button');
+        topHomeBtn.id = 'menu-top-main-menu-btn';
+        topHomeBtn.type = 'button';
+        topHomeBtn.className = 'btn-neon is-yellow';
+        topHomeBtn.textContent = '🏠 Main Menu';
+        topHomeBtn.addEventListener('click', () => PublicAPI.returnToMainMenu());
+        menuHeader.prepend(topHomeBtn);
+      }
+    }
+
+    if (!document.getElementById('help-backdrop')) {
+      const backdrop = document.createElement('div');
+      backdrop.id = 'help-backdrop';
+      backdrop.className = 'modal-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+      backdrop.setAttribute('aria-labelledby', 'help-modal-title');
+      backdrop.innerHTML = `
+        <div id="help-modal" style="width:min(92vw,760px);max-height:88dvh;background:var(--surface-modal);border:var(--neon-border-cyan);box-shadow:var(--glow-secondary);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;text-align:center;color:var(--text-primary);">
+          <div class="popup-header">
+            <h2 id="help-modal-title" class="popup-verdict is-cyan">❓ HOW TO USE DIAGNOSTIC RUNNER</h2>
+          </div>
+          <div class="popup-scroll-body">
+            <div class="dossier-block is-highlight">
+              <h3 class="dossier-block-title">Answering &amp; Flagging</h3>
+              <p class="dossier-line">• <strong>Tap / Click</strong> any lane card—or press <strong>1 / 2 / 3</strong> (or <strong>← / ↑ / →</strong>)—to lock in your answer.</p>
+              <p class="dossier-line">• <strong>Hold a lane card for 2 seconds</strong> to answer AND force-flag that gate into your <strong>Missed &amp; Re-Queued</strong> deck.</p>
+              <p class="dossier-line">• Press <strong>Space</strong> or <strong>Enter</strong> on the Review Dossier to advance to the next gate.</p>
+            </div>
+            <div class="dossier-block">
+              <h3 class="dossier-block-title">Essential Keyboard Shortcuts</h3>
+              <p class="dossier-line">• <strong>[M]</strong> Menu Drawer • <strong>[X]</strong> Shuffle Remaining Gates • <strong>[H]</strong> Toggle Hints / Next Hint Tier</p>
+              <p class="dossier-line">• <strong>[L]</strong> Open Lab Values • <strong>[C]</strong> Master Loot Codex • <strong>[B]</strong> Review Last Gate</p>
+              <p class="dossier-line">• <strong>[T]</strong> Toggle 85s Timer • <strong>[S]</strong> Skip Gate • <strong>[↓]</strong> Light / Dark Mode • <strong>[?]</strong> This Help Guide</p>
+            </div>
+            <div class="dossier-block">
+              <h3 class="dossier-block-title">Finishing a Set &amp; Re-Queuing</h3>
+              <p class="dossier-line">• Missed or flagged questions are automatically collected for a targeted <strong>Retry Missed &amp; Re-Queued</strong> run or <strong>Anki CSV Export</strong>.</p>
+              <p class="dossier-line">• When you finish a set (or click <strong>Summary Modal</strong>), use <strong>Return to Main Menu</strong> to jump back to the block hub.</p>
+            </div>
+          </div>
+          <div class="popup-footer">
+            <button type="button" class="btn-neon is-cyan" onclick="XRRunner.closeHelpModal()">✔ Got It</button>
+          </div>
+        </div>
+      `;
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) PublicAPI.closeHelpModal();
+      });
+      document.body.appendChild(backdrop);
+    }
+
+    const actionsGrid = document.querySelector('.menu-actions-grid');
+    if (actionsGrid && !document.getElementById('menu-help-btn')) {
+      const helpBtn = document.createElement('button');
+      helpBtn.id = 'menu-help-btn';
+      helpBtn.type = 'button';
+      helpBtn.className = 'btn-neon is-cyan';
+      helpBtn.textContent = '❓ Help Me [?]';
+      helpBtn.addEventListener('click', () => PublicAPI.openHelpFromMenu());
+      actionsGrid.appendChild(helpBtn);
+    }
+
+    const summaryFooter = document.querySelector('#summary-modal .popup-footer');
+    if (summaryFooter && !document.getElementById('summary-main-menu-btn')) {
+      const menuBtn = document.createElement('button');
+      menuBtn.id = 'summary-main-menu-btn';
+      menuBtn.type = 'button';
+      menuBtn.className = 'btn-neon is-yellow';
+      menuBtn.textContent = '🏠 Return to Main Menu';
+      menuBtn.addEventListener('click', () => PublicAPI.returnToMainMenu());
+      summaryFooter.appendChild(menuBtn);
+    }
+  }
+
   function initDynamicSelectors() {
     document.title = CFG.title;
     setText('drawer-title', CFG.title);
@@ -679,6 +766,7 @@
   }
 
   function openSummaryModal(opts = {}) {
+    injectHelpAndNavUI();
     isRunFinished = true; isHoldSequenceActive = false; clearInterval(timerIntervalId);
     const endedEarly = Boolean(opts && opts.endedEarly);
     const acc = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
@@ -913,7 +1001,7 @@
       isMenuOpen = !isMenuOpen;
       document.getElementById('menu-backdrop')?.classList.toggle('is-open', isMenuOpen);
       document.getElementById('menu-toggle-btn')?.setAttribute('aria-expanded', String(isMenuOpen));
-      if (isMenuOpen) { syncMissedOptionLabel(); buildSkillTree(); }
+      if (isMenuOpen) { injectHelpAndNavUI(); syncMissedOptionLabel(); buildSkillTree(); }
     },
     toggleLightMode() { document.documentElement.classList.toggle('is-inverted'); playSfx('steer'); },
     toggleHintsBar() {
@@ -929,6 +1017,26 @@
       if (isHintsVisible && q) setHtml('q-clue-text', getQuestionHint(q, socraticState.hintTier));
       syncHintsUI();
       playSfx('steer');
+    },
+    openHelpModal() {
+      injectHelpAndNavUI();
+      isModalOpen = true;
+      document.getElementById('help-backdrop')?.classList.add('is-open');
+    },
+    closeHelpModal() {
+      document.getElementById('help-backdrop')?.classList.remove('is-open');
+      isModalOpen = false;
+    },
+    openHelpFromMenu() {
+      if (isMenuOpen) this.toggleMenuDrawer();
+      this.openHelpModal();
+    },
+    returnToMainMenu() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        window.location.href = `${window.location.origin}/`;
+      } else {
+        window.location.href = '../index.html';
+      }
     },
     openLabModal() {
       const q = getCurrentQuestion();
@@ -1034,7 +1142,7 @@
     if (flaggedForRequeue.size) {
       ALL_QUESTIONS.forEach((q) => { if (flaggedForRequeue.has(String(q.id)) && !missedQuestions.some((m) => m.id === q.id)) missedQuestions.push(q); });
     }
-    initDynamicSelectors(); bindHolds(); syncHintsUI(); syncMissedOptionLabel(); buildDeck(false); updateTelemetryUI(); prepareNextGate();
+    initDynamicSelectors(); injectHelpAndNavUI(); bindHolds(); syncHintsUI(); syncMissedOptionLabel(); buildDeck(false); updateTelemetryUI(); prepareNextGate();
     const canvas = document.getElementById('xr-canvas');
     if (canvas) {
       canvas.addEventListener('click', (evt) => {
@@ -1048,7 +1156,7 @@
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       const outcomeOpen = document.getElementById('outcome-backdrop')?.classList.contains('is-open');
-      if (e.key === 'Escape') { PublicAPI.closeLabModal(); PublicAPI.closeCodex(); PublicAPI.closeSummaryModal(); if (isMenuOpen) PublicAPI.toggleMenuDrawer(); return; }
+      if (e.key === 'Escape') { PublicAPI.closeLabModal(); PublicAPI.closeCodex(); PublicAPI.closeSummaryModal(); PublicAPI.closeHelpModal(); if (isMenuOpen) PublicAPI.toggleMenuDrawer(); return; }
       if (outcomeOpen) {
         if (k === 'b') PublicAPI.reviewPreviousGate();
         else if (k === ' ' || k === 'enter') { e.preventDefault(); PublicAPI.continueToNextGate(); }
@@ -1062,6 +1170,7 @@
       else if (k === 's') PublicAPI.skipCurrentQuestion();
       else if (k === 't') PublicAPI.toggleTimerActive();
       else if (k === 'x') PublicAPI.shuffleRemaining();
+      else if (e.key === '?') PublicAPI.openHelpModal();
       else if (e.key === 'ArrowDown') { e.preventDefault(); PublicAPI.toggleLightMode(); }
       else if (k === '1' || e.key === 'ArrowLeft') PublicAPI.selectLaneAndResolve(0);
       else if (k === '2' || e.key === 'w' || e.key === 'ArrowUp') PublicAPI.selectLaneAndResolve(1);
