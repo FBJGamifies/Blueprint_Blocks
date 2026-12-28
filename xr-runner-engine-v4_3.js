@@ -993,6 +993,15 @@
     closeSummaryModal() { document.getElementById('summary-backdrop')?.classList.remove('is-open'); isModalOpen = false; },
     restartOrdered() { document.getElementById('summary-backdrop')?.classList.remove('is-open'); if (isMenuOpen) this.toggleMenuDrawer(); buildDeck(false); resetRunState(); },
     restartRandomized() { document.getElementById('summary-backdrop')?.classList.remove('is-open'); if (isMenuOpen) this.toggleMenuDrawer(); buildDeck(true); resetRunState(); },
+    shuffleRemaining() {
+      if (!activeDeck.length) return;
+      const done = activeDeck.slice(0, currentIndex);
+      const remaining = fisherYatesShuffle(activeDeck.slice(currentIndex)).map(shuffleQuestionOptions);
+      activeDeck = done.concat(remaining);
+      if (isMenuOpen) this.toggleMenuDrawer();
+      prepareNextGate();
+    },
+    shuffleRemainingQuestions() { this.shuffleRemaining(); },
     retryMissedOnly() {
       if (!missedQuestions.length) return this.restartOrdered();
       const copy = missedQuestions.slice();
@@ -1052,6 +1061,7 @@
       else if (k === 'c') PublicAPI.openCodex();
       else if (k === 's') PublicAPI.skipCurrentQuestion();
       else if (k === 't') PublicAPI.toggleTimerActive();
+      else if (k === 'x') PublicAPI.shuffleRemaining();
       else if (e.key === 'ArrowDown') { e.preventDefault(); PublicAPI.toggleLightMode(); }
       else if (k === '1' || e.key === 'ArrowLeft') PublicAPI.selectLaneAndResolve(0);
       else if (k === '2' || e.key === 'w' || e.key === 'ArrowUp') PublicAPI.selectLaneAndResolve(1);
