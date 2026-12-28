@@ -135,7 +135,7 @@
     const rung = getActiveSocraticRung(q);
     if (rung && Array.isArray(rung.choices) && rung.choices.length) {
       return {
-        stem: rung.prompt || rung.stem || q.stem,
+        stem: q.stem && (rung.prompt || rung.stem) ? `${q.stem}<br><br><strong>${rung.prompt || rung.stem}</strong>` : (rung.prompt || rung.stem || q.stem),
         choices: rung.choices,
         correctIndex: typeof rung.correctIndex === 'number' ? rung.correctIndex : 0,
         rungLabel: rung.label || `Rung ${socraticState.currentRung + 1}/${q.rungs.length}`
