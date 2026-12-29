@@ -1,5 +1,5 @@
 /* =========================================================================
-   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.9 / Clean + Google Images)
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.10 / Clean + Google Images + Review Pin)
    ========================================================================= */
 (function () {
   const DATA = window.LECTURE_DATA || {};
@@ -495,6 +495,45 @@
       menuBtn.textContent = '🏠 Return to Main Menu';
       menuBtn.addEventListener('click', () => PublicAPI.returnToMainMenu());
       summaryFooter.appendChild(menuBtn);
+    }
+
+    const qPin = document.querySelector('#outcome-popup-modal .popup-question-pin');
+    const scrollBody = document.getElementById('outcome-scroll-body') || document.querySelector('#outcome-popup-modal .popup-scroll-body');
+    if (qPin && scrollBody && !document.getElementById('question-pin-toggle-btn')) {
+      const pinBtn = document.createElement('button');
+      pinBtn.id = 'question-pin-toggle-btn';
+      pinBtn.type = 'button';
+      pinBtn.className = 'question-pin-toggle-btn';
+      pinBtn.textContent = '📌 Pinned';
+      pinBtn.setAttribute('aria-pressed', 'true');
+
+      const labelEl = qPin.querySelector('.popup-question-pin-label');
+      if (labelEl) {
+        const headerRow = document.createElement('div');
+        headerRow.className = 'question-pin-header';
+        labelEl.parentNode.insertBefore(headerRow, labelEl);
+        headerRow.appendChild(labelEl);
+        headerRow.appendChild(pinBtn);
+      } else {
+        qPin.prepend(pinBtn);
+      }
+
+      let isPinned = true;
+      pinBtn.addEventListener('click', () => {
+        isPinned = !isPinned;
+        pinBtn.setAttribute('aria-pressed', String(isPinned));
+        if (isPinned) {
+          qPin.classList.remove('is-unpinned');
+          scrollBody.parentNode.insertBefore(qPin, scrollBody);
+          pinBtn.textContent = '📌 Pinned';
+        } else {
+          qPin.classList.add('is-unpinned');
+          scrollBody.prepend(qPin);
+          scrollBody.scrollTop = 0;
+          pinBtn.textContent = '🔓 Scrolling';
+        }
+        playSfx('steer');
+      });
     }
   }
 
