@@ -1,5 +1,5 @@
 /* =========================================================================
-   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.10 / Clean + Google Images + Review Pin)
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.11 / Clean + Google Images + Review Pin + Footer Reque)
    ========================================================================= */
 (function () {
   const DATA = window.LECTURE_DATA || {};
@@ -534,6 +534,21 @@
         }
         playSfx('steer');
       });
+    }
+
+    const outcomeFooter = document.querySelector('#outcome-popup-modal .popup-footer');
+    const requeueBar = document.getElementById('requeue-checkbox-container');
+    const requeueLabel = requeueBar?.querySelector('.requeue-checkbox-label') || document.querySelector('#outcome-popup-modal .requeue-checkbox-label');
+    if (outcomeFooter && requeueLabel && !outcomeFooter.dataset.requeueMerged) {
+      outcomeFooter.dataset.requeueMerged = 'true';
+      const labelSpan = requeueLabel.querySelector('span');
+      if (labelSpan) labelSpan.textContent = 'Reque';
+      const centerWrap = document.createElement('div');
+      centerWrap.className = 'outcome-footer-center';
+      Array.from(outcomeFooter.children).forEach((child) => centerWrap.appendChild(child));
+      outcomeFooter.appendChild(requeueLabel);
+      outcomeFooter.appendChild(centerWrap);
+      if (requeueBar) requeueBar.remove();
     }
   }
 
