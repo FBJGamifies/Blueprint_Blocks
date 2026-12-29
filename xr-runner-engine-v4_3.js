@@ -1,5 +1,5 @@
 /* =========================================================================
-   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.8 / Socratic + Classic Parity)
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.9 / Socratic + Classic + MedImg)
    ========================================================================= */
 (function () {
   const DATA = window.LECTURE_DATA || {};
@@ -59,6 +59,7 @@
   let isHoldSequenceActive = false;
   let activeModalQuestion = null;
   let isHintsVisible = false;
+  let isMedImgLiveEnabled = false;
   let isSoundEnabled = true;
   let isSfxEnabled = true;
   let isTimerEnabled = false;
@@ -91,6 +92,301 @@
     rungAttempts: {},
     missedAnyRung: false
   };
+
+  /* =======================================================================
+     AMBOSS-STYLE MEDICAL IMAGE HOVER-CARD (Wikipedia / Wikimedia Pre-Fetch)
+     ======================================================================= */
+  const medImgCache = new Map();
+  let medImgHideTimer = null;
+  let activeMedImgTerm = null;
+
+  // High-yield medical histology, pathology, rash, ECG & microbiology terms
+  const MED_IMG_TERMS = [
+    'Aschoff body', 'Aschoff bodies', 'Auer rod', 'Auer rods', 'Babesia', 'Barrett esophagus',
+    'Birbeck granule', 'Call-Exner bodies', 'Caseating granuloma', 'Charcot-Leyden crystals',
+    'Councilman body', 'Cowdry A', 'Crohn disease', 'Curschmann spirals', 'Erythema migrans',
+    'Erythema nodosum', 'Ferruginous bodies', 'Ghon complex', 'Gout', 'Heinz bodies',
+    'Howell-Jolly bodies', 'Kimmelstiel-Wilson', 'Koplik spots', 'Lewy body', 'Lewy bodies',
+    'Mallory bodies', 'Negri bodies', 'Nutmeg liver', 'Osler nodes', 'Owl-eye', 'Pannus',
+    'Pautrier microabscess', 'Pseudogout', 'Psammoma bodies', 'Reed-Sternberg cell',
+    'Reinke crystals', 'Rosenthal fibers', 'Rouleaux', 'Russell bodies', 'Sarcoidosis',
+    'Schistocyte', 'Schistocytes', 'Signet ring cell', 'Smudge cells', 'Spherocyte',
+    'Target cells', 'Torsades de pointes', 'Ulcerative colitis', 'Verocay bodies',
+    'Virchow node', 'Wickham striae', 'Wire-loop', 'Zebra bodies',
+    'Staphylococcus aureus', 'Streptococcus pyogenes', 'Streptococcus pneumoniae',
+    'Enterococcus', 'Clostridioides difficile', 'Clostridium difficile', 'Clostridium botulinum',
+    'Clostridium tetani', 'Clostridium perfringens', 'Bacillus anthracis', 'Corynebacterium diphtheriae',
+    'Listeria monocytogenes', 'Nocardia', 'Actinomyces', 'Mycobacterium tuberculosis',
+    'Mycobacterium leprae', 'Neisseria gonorrhoeae', 'Neisseria meningitidis', 'Escherichia coli',
+    'Klebsiella pneumoniae', 'Salmonella', 'Shigella', 'Vibrio cholerae', 'Campylobacter jejuni',
+    'Helicobacter pylori', 'H. pylori', 'Pseudomonas aeruginosa', 'Haemophilus influenzae',
+    'Bordetella pertussis', 'Legionella pneumophila', 'Treponema pallidum', 'Borrelia burgdorferi',
+    'Leptospira', 'Chlamydia trachomatis', 'Mycoplasma pneumoniae', 'Rickettsia rickettsii',
+    'Histoplasma capsulatum', 'Blastomyces dermatitidis', 'Coccidioides immitis',
+    'Candida albicans', 'Aspergillus fumigatus', 'Cryptococcus neoformans', 'Mucor',
+    'Pneumocystis jirovecii', 'Sporothrix schenckii', 'Giardia lamblia', 'Giardia duodenalis',
+    'Entamoeba histolytica', 'Cryptosporidium', 'Toxoplasma gondii', 'Plasmodium falciparum',
+    'Trypanosoma cruzi', 'Trypanosoma brucei', 'Leishmania', 'Trichomonas vaginalis',
+    'Enterobius vermicularis', 'Ascaris lumbricoides', 'Strongyloides stercoralis',
+    'Ancylostoma', 'Necator americanus', 'Trichinella spiralis', 'Taenia solium',
+    'Diphyllobothrium latum', 'Echinococcus granulosus', 'Schistosoma', 'Clonorchis sinensis',
+    'Herpes simplex virus', 'Varicella zoster virus', 'Epstein-Barr virus', 'Cytomegalovirus',
+    'Human papillomavirus', 'Parvovirus B19', 'Hepatitis B virus', 'Hepatitis C virus',
+    'Coxsackievirus', 'Poliovirus', 'Rabies virus', 'Measles', 'Mumps', 'Rubella',
+    'Aortic stenosis', 'Mitral stenosis', 'Cardiac tamponade', 'Infective endocarditis',
+    'Hypertrophic cardiomyopathy', 'Dilated cardiomyopathy', 'Tetralogy of Fallot',
+    'Atrial fibrillation', 'Atrial flutter', 'Ventricular fibrillation', 'Ventricular tachycardia',
+    'Wolff-Parkinson-White', 'Brugada syndrome', 'Giant cell arteritis', 'Polyarteritis nodosa',
+    'Kawasaki disease', 'Takayasu arteritis', 'Granulomatosis with polyangiitis',
+    'Henoch-Schonlein purpura', 'Raynaud phenomenon', 'Atherosclerosis', 'Aortic dissection'
+  ].sort((a, b) => b.length - a.length);
+
+  const MED_TERM_ALIASES = {
+    'h. pylori': 'Helicobacter pylori',
+    'c. diff': 'Clostridioides difficile',
+    'c. difficile': 'Clostridioides difficile',
+    's. aureus': 'Staphylococcus aureus',
+    's. pyogenes': 'Streptococcus pyogenes',
+    's. pneumoniae': 'Streptococcus pneumoniae',
+    'e. coli': 'Escherichia coli',
+    'owl-eye': 'Cytomegalovirus',
+    'wire-loop': 'Lupus nephritis',
+    'aschoff bodies': 'Aschoff body',
+    'auer rods': 'Auer rod',
+    'lewy bodies': 'Lewy body',
+    'schistocytes': 'Schistocyte'
+  };
+
+  const MED_IMG_REGEX = new RegExp(
+    `\\b(${MED_IMG_TERMS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`,
+    'gi'
+  );
+
+  function injectMedImgUI() {
+    if (!document.getElementById('med-img-style')) {
+      const style = document.createElement('style');
+      style.id = 'med-img-style';
+      style.textContent = `
+        .med-img-term {
+          border-bottom: 1.5px dotted var(--secondary, #00ffcc);
+          cursor: help;
+          transition: background 0.15s ease, color 0.15s ease;
+          border-radius: 3px;
+          padding: 0 2px;
+        }
+        .med-img-term:hover {
+          background: rgba(0, 255, 204, 0.18);
+          color: var(--secondary, #00ffcc);
+        }
+        #med-img-popover {
+          position: fixed;
+          z-index: 250;
+          width: min(340px, calc(100vw - 24px));
+          background: rgba(12, 14, 26, 0.98);
+          border: 1.5px solid var(--secondary, #00ffcc);
+          border-radius: 12px;
+          padding: 0.75rem;
+          box-shadow: 0 12px 34px rgba(0, 0, 0, 0.75), 0 0 20px rgba(0, 255, 204, 0.25);
+          backdrop-filter: blur(10px);
+          color: #f1f5f9;
+          text-align: left;
+          opacity: 0;
+          pointer-events: none;
+          transform: translateY(6px);
+          transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+        #med-img-popover.is-visible {
+          opacity: 1;
+          pointer-events: auto;
+          transform: translateY(0);
+        }
+        .med-img-pop-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+          margin-bottom: 0.45rem;
+        }
+        .med-img-pop-title {
+          font-family: var(--font-headline, sans-serif);
+          font-size: 0.88rem;
+          font-weight: 700;
+          color: var(--secondary, #00ffcc);
+        }
+        .med-img-pop-badge {
+          font-family: var(--font-label, monospace);
+          font-size: 0.62rem;
+          text-transform: uppercase;
+          color: var(--tertiary, #ffe04a);
+          border: 1px solid rgba(255, 224, 74, 0.4);
+          padding: 1px 6px;
+          border-radius: 999px;
+        }
+        .med-img-pop-pic {
+          width: 100%;
+          max-height: 200px;
+          object-fit: contain;
+          background: #070912;
+          border-radius: 8px;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          margin-bottom: 0.5rem;
+          display: block;
+        }
+        .med-img-pop-desc {
+          font-size: 0.78rem;
+          line-height: 1.4;
+          color: #cbd5e1;
+          margin-bottom: 0.45rem;
+          display: -webkit-box;
+          -webkit-line-clamp: 3;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .med-img-pop-link {
+          display: inline-block;
+          font-family: var(--font-label, monospace);
+          font-size: 0.7rem;
+          color: var(--secondary, #00ffcc);
+          text-decoration: none;
+        }
+        .med-img-pop-link:hover { text-decoration: underline; }
+      `;
+      document.head.appendChild(style);
+    }
+
+    if (!document.getElementById('med-img-popover')) {
+      const pop = document.createElement('div');
+      pop.id = 'med-img-popover';
+      pop.setAttribute('role', 'tooltip');
+      pop.addEventListener('mouseenter', () => clearTimeout(medImgHideTimer));
+      pop.addEventListener('mouseleave', scheduleHideMedImg);
+      document.body.appendChild(pop);
+    }
+  }
+
+  function resolveWikiTerm(term) {
+    const lower = term.trim().toLowerCase();
+    return MED_TERM_ALIASES[lower] || term.trim();
+  }
+
+  async function fetchMedImgData(rawTerm) {
+    const query = resolveWikiTerm(rawTerm);
+    const key = query.toLowerCase();
+    if (medImgCache.has(key)) return medImgCache.get(key);
+
+    const promise = (async () => {
+      try {
+        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query.replace(/\s+/g, '_'))}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const img = (data.thumbnail && data.thumbnail.source) || (data.originalimage && data.originalimage.source) || null;
+        const url = (data.content_urls && data.content_urls.desktop && data.content_urls.desktop.page) || `https://en.wikipedia.org/wiki/${encodeURIComponent(query)}`;
+        if (!img && !data.extract) return null;
+        return { title: data.title || query, img, desc: data.extract || '', url };
+      } catch (e) {
+        return null;
+      }
+    })();
+
+    medImgCache.set(key, promise);
+    return promise;
+  }
+
+  function positionMedImgPopover(targetEl) {
+    const pop = document.getElementById('med-img-popover');
+    if (!pop || !targetEl) return;
+    const rect = targetEl.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const margin = 10;
+    let left = rect.left + (rect.width - popRect.width) / 2;
+    left = Math.max(margin, Math.min(left, window.innerWidth - popRect.width - margin));
+    let top = rect.bottom + 8;
+    if (top + popRect.height > window.innerHeight - margin) {
+      top = rect.top - popRect.height - 8;
+    }
+    top = Math.max(margin, Math.min(top, window.innerHeight - popRect.height - margin));
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+
+  async function showMedImgPopover(term, targetEl) {
+    clearTimeout(medImgHideTimer);
+    injectMedImgUI();
+    const pop = document.getElementById('med-img-popover');
+    if (!pop) return;
+    activeMedImgTerm = term;
+
+    const info = await fetchMedImgData(term);
+    if (activeMedImgTerm !== term || !info) return;
+
+    pop.innerHTML = `
+      <div class="med-img-pop-head">
+        <span class="med-img-pop-title">${info.title}</span>
+        <span class="med-img-pop-badge">WIKI VISUAL</span>
+      </div>
+      ${info.img ? `<img class="med-img-pop-pic" src="${info.img}" alt="${info.title}">` : ''}
+      ${info.desc ? `<div class="med-img-pop-desc">${info.desc}</div>` : ''}
+      <a class="med-img-pop-link" href="${info.url}" target="_blank" rel="noopener noreferrer">Open full article &rarr;</a>
+    `;
+    pop.classList.add('is-visible');
+    positionMedImgPopover(targetEl);
+  }
+
+  function hideMedImgPopover() {
+    clearTimeout(medImgHideTimer);
+    activeMedImgTerm = null;
+    document.getElementById('med-img-popover')?.classList.remove('is-visible');
+  }
+
+  function scheduleHideMedImg() {
+    clearTimeout(medImgHideTimer);
+    medImgHideTimer = setTimeout(hideMedImgPopover, 200);
+  }
+
+  function enhanceElementWithMedImgs(rootEl) {
+    if (!rootEl) return;
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      if (n.parentElement && !n.parentElement.closest('.med-img-term, a, button, script, style')) {
+        if (MED_IMG_REGEX.test(n.nodeValue)) {
+          MED_IMG_REGEX.lastIndex = 0;
+          nodes.push(n);
+        }
+      }
+    }
+
+    const termsToPrefetch = new Set();
+    nodes.forEach((textNode) => {
+      const frag = document.createDocumentFragment();
+      const text = textNode.nodeValue;
+      let lastIdx = 0;
+      MED_IMG_REGEX.lastIndex = 0;
+      let m;
+      while ((m = MED_IMG_REGEX.exec(text)) !== null) {
+        if (m.index > lastIdx) frag.appendChild(document.createTextNode(text.slice(lastIdx, m.index)));
+        const span = document.createElement('span');
+        span.className = 'med-img-term';
+        span.textContent = m[0];
+        span.dataset.medTerm = m[0];
+        termsToPrefetch.add(m[0]);
+        span.addEventListener('mouseenter', () => showMedImgPopover(m[0], span));
+        span.addEventListener('mouseleave', scheduleHideMedImg);
+        frag.appendChild(span);
+        lastIdx = m.index + m[0].length;
+      }
+      if (lastIdx < text.length) frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+      textNode.parentNode.replaceChild(frag, textNode);
+    });
+
+    // Pre-fetch in background so hovering is instant
+    termsToPrefetch.forEach((t) => fetchMedImgData(t));
+  }
+
+  function syncMedImgControlsUI() {
+    setText('menu-medimg-btn', isMedImgLiveEnabled ? '🖼 Live Images: ON [I]' : '🖼 Live Images: OFF [I]');
+  }
 
   function isSocraticMode() {
     return (CFG.mode === 'socratic') || (DATA.config && DATA.config.mode === 'socratic');
@@ -412,6 +708,7 @@
   }
 
   function injectHelpAndNavUI() {
+    injectMedImgUI();
     const menuHeader = document.querySelector('.menu-top-header');
     if (menuHeader) {
       menuHeader.style.display = 'grid';
@@ -454,14 +751,14 @@
             </div>
             <div class="dossier-block">
               <h3 class="dossier-block-title">Essential Keyboard Shortcuts</h3>
-              <p class="dossier-line">• <strong>[M]</strong> Menu Drawer • <strong>[X]</strong> Shuffle Remaining Gates • <strong>[H]</strong> Toggle Hints / Next Hint Tier</p>
+              <p class="dossier-line">• <strong>[M]</strong> Menu Drawer • <strong>[X]</strong> Shuffle Remaining Gates • <strong>[H]</strong> Toggle Hints • <strong>[I]</strong> Toggle Live Hover Images</p>
               <p class="dossier-line">• <strong>[L]</strong> Open Lab Values • <strong>[C]</strong> Master Loot Codex • <strong>[B]</strong> Review Last Gate</p>
               <p class="dossier-line">• <strong>[T]</strong> Toggle 85s Timer • <strong>[S]</strong> Skip Gate • <strong>[↓]</strong> Light / Dark Mode • <strong>[?]</strong> This Help Guide</p>
             </div>
             <div class="dossier-block">
-              <h3 class="dossier-block-title">Finishing a Set &amp; Re-Queuing</h3>
-              <p class="dossier-line">• Missed or flagged questions are automatically collected for a targeted <strong>Retry Missed &amp; Re-Queued</strong> run or <strong>Anki CSV Export</strong>.</p>
-              <p class="dossier-line">• When you finish a set (or click <strong>Summary Modal</strong>), use <strong>Return to Main Menu</strong> to jump back to the block hub.</p>
+              <h3 class="dossier-block-title">Visual Hover Cards &amp; Re-Queuing</h3>
+              <p class="dossier-line">• Hover over <strong>dotted teal medical terms</strong> in the Review Dossier (or live stage when <strong>[I]</strong> is ON) for instant histology, organism, and pathology visuals.</p>
+              <p class="dossier-line">• Missed or flagged questions are collected for a targeted <strong>Retry Missed &amp; Re-Queued</strong> run or <strong>Anki CSV Export</strong>.</p>
             </div>
           </div>
           <div class="popup-footer">
@@ -476,6 +773,15 @@
     }
 
     const actionsGrid = document.querySelector('.menu-actions-grid');
+    if (actionsGrid && !document.getElementById('menu-medimg-btn')) {
+      const imgBtn = document.createElement('button');
+      imgBtn.id = 'menu-medimg-btn';
+      imgBtn.type = 'button';
+      imgBtn.className = 'btn-neon is-cyan';
+      imgBtn.textContent = '🖼 Live Images: OFF [I]';
+      imgBtn.addEventListener('click', () => PublicAPI.toggleMedImgLive());
+      actionsGrid.appendChild(imgBtn);
+    }
     if (actionsGrid && !document.getElementById('menu-help-btn')) {
       const helpBtn = document.createElement('button');
       helpBtn.id = 'menu-help-btn';
@@ -496,6 +802,7 @@
       menuBtn.addEventListener('click', () => PublicAPI.returnToMainMenu());
       summaryFooter.appendChild(menuBtn);
     }
+    syncMedImgControlsUI();
   }
 
   function initDynamicSelectors() {
@@ -576,6 +883,7 @@
   }
 
   function updateQuestionStageUI() {
+    hideMedImgPopover();
     const q = getCurrentQuestion();
     if (!q) return;
     const theme = getThemeForLo(q.lo);
@@ -596,6 +904,18 @@
       const card = document.getElementById(`lane-${i}-card`);
       if (card) { card.classList.remove('is-holding', 'is-flagged-fade', 'is-fused', 'is-selected'); card.style.pointerEvents = ''; }
     }
+
+    if (isMedImgLiveEnabled) {
+      enhanceElementWithMedImgs(document.getElementById('q-stem-text'));
+      for (let i = 0; i < 3; i++) enhanceElementWithMedImgs(document.getElementById(`lane-${i}-text`));
+    } else {
+      // Silently pre-fetch terms in the background so Review Dossier hovers are instant
+      const rawPool = `${active.stem || ''} ${(active.choices || []).join(' ')} ${q.explanation || ''}`;
+      MED_IMG_REGEX.lastIndex = 0;
+      let m;
+      while ((m = MED_IMG_REGEX.exec(rawPool)) !== null) fetchMedImgData(m[0]);
+    }
+
     updateLaneHighlight();
     scheduleMetadataAutoHide();
     scheduleKeyLabelsAutoHide();
@@ -659,9 +979,11 @@
     syncTimerControlsUI();
     syncSoundControlsUI();
     syncBackwardButtonsUI();
+    syncMedImgControlsUI();
   }
 
   function populateOutcomeModal(q, chosenLane, isCorrect, xpDelta, hpDeltaLabel, isTimesUp, isHistoryReview) {
+    hideMedImgPopover();
     activeModalQuestion = q;
     const label = (q.shortAnswer && q.shortAnswer.trim()) || (q.choices && q.choices[q.correctIndex]) || 'Correct Answer';
     const prefix = isHistoryReview ? `[REVIEW ${reviewingHistoryIdx + 1}/${completedHistory.length}] ` : '';
@@ -688,6 +1010,10 @@
     renderDossierBullets(document.getElementById('dossier-angle-1'), q.dossierBullets?.p1 || [q.phase1Pearl]);
     renderDossierBullets(document.getElementById('dossier-angle-2'), q.dossierBullets?.p2 || [q.phase2Hallmark]);
     renderDossierBullets(document.getElementById('dossier-angle-3'), q.dossierBullets?.p3 || [q.phase3Secret]);
+
+    // Always enable instant hover visuals inside the Review Dossier
+    enhanceElementWithMedImgs(document.getElementById('outcome-popup-modal'));
+
     const cb = document.getElementById('requeue-question-checkbox');
     if (cb) cb.checked = !isCorrect || flaggedForRequeue.has(String(q.id)) || missedQuestions.some((m) => m.id === q.id);
     const prevBtn = document.getElementById('prev-gate-review-btn');
@@ -780,6 +1106,7 @@
   }
 
   function openSummaryModal(opts = {}) {
+    hideMedImgPopover();
     injectHelpAndNavUI();
     isRunFinished = true; isHoldSequenceActive = false; clearInterval(timerIntervalId);
     const endedEarly = Boolean(opts && opts.endedEarly);
@@ -874,7 +1201,6 @@
       trackScrollOffset = (trackScrollOffset + dt * 0.45) % 1;
     }
     craftVisualLane += (currentLane - craftVisualLane) * Math.min(1, dt * 14);
-    const q = getCurrentQuestion();
     const isLight = document.documentElement.classList.contains('is-inverted');
     const isVertical = w <= 600 || h > w;
     const horizonY = h * (isVertical ? 0.50 : 0.57);
@@ -1010,7 +1336,14 @@
     isSocraticMode,
     getQuestionHint,
     formatBioHtml,
+    toggleMedImgLive() {
+      isMedImgLiveEnabled = !isMedImgLiveEnabled;
+      syncMedImgControlsUI();
+      updateQuestionStageUI();
+      playSfx('steer');
+    },
     toggleMenuDrawer() {
+      hideMedImgPopover();
       isMenuOpen = !isMenuOpen;
       document.getElementById('menu-backdrop')?.classList.toggle('is-open', isMenuOpen);
       document.getElementById('menu-toggle-btn')?.setAttribute('aria-expanded', String(isMenuOpen));
@@ -1064,10 +1397,13 @@
     closeLabModal() { document.getElementById('lab-backdrop')?.classList.remove('is-open'); isModalOpen = false; },
     openCodex() {
       const tbody = document.getElementById('codex-tbody');
-      if (tbody) tbody.innerHTML = CODEX_DATA.map((r) => `<tr><td><strong>LO ${r.lo}: ${formatBioHtml(r.entity)}</strong></td><td>${formatBioHtml(r.etiology)}</td><td>${formatBioHtml(r.pathogenesis)}</td><td>${formatBioHtml(r.hallmarks)}</td><td>${formatBioHtml(r.clinical)}</td><td>${formatBioHtml(r.management)}</td></tr>`).join('');
+      if (tbody) {
+        tbody.innerHTML = CODEX_DATA.map((r) => `<tr><td><strong>LO ${r.lo}: ${formatBioHtml(r.entity)}</strong></td><td>${formatBioHtml(r.etiology)}</td><td>${formatBioHtml(r.pathogenesis)}</td><td>${formatBioHtml(r.hallmarks)}</td><td>${formatBioHtml(r.clinical)}</td><td>${formatBioHtml(r.management)}</td></tr>`).join('');
+        enhanceElementWithMedImgs(tbody);
+      }
       isModalOpen = true; document.getElementById('codex-backdrop')?.classList.add('is-open');
     },
-    closeCodex() { document.getElementById('codex-backdrop')?.classList.remove('is-open'); isModalOpen = false; },
+    closeCodex() { hideMedImgPopover(); document.getElementById('codex-backdrop')?.classList.remove('is-open'); isModalOpen = false; },
     openCodexFromMenu() { if (isMenuOpen) this.toggleMenuDrawer(); this.openCodex(); },
     setCodexTag(tag) { codexTag = tag; },
     renderCodexTable() { this.openCodex(); },
@@ -1133,6 +1469,7 @@
     selectLaneAndResolve(i) { if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive) { currentLane = i; hasChosenLane = true; resolveGateChoice(i); } },
     scrollOutcomeBody(dy) { const b = document.getElementById('outcome-scroll-body'); if (b) b.scrollTop += dy; },
     continueToNextGate() {
+      hideMedImgPopover();
       document.getElementById('outcome-backdrop')?.classList.remove('is-open');
       isModalOpen = false; isHoldSequenceActive = false; reviewingHistoryIdx = -1; activeModalQuestion = null;
       if (playerHp <= 0 || currentIndex + 1 >= activeDeck.length) openSummaryModal();
@@ -1174,7 +1511,7 @@
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       const outcomeOpen = document.getElementById('outcome-backdrop')?.classList.contains('is-open');
-      if (e.key === 'Escape') { PublicAPI.closeLabModal(); PublicAPI.closeCodex(); PublicAPI.closeSummaryModal(); PublicAPI.closeHelpModal(); if (isMenuOpen) PublicAPI.toggleMenuDrawer(); return; }
+      if (e.key === 'Escape') { hideMedImgPopover(); PublicAPI.closeLabModal(); PublicAPI.closeCodex(); PublicAPI.closeSummaryModal(); PublicAPI.closeHelpModal(); if (isMenuOpen) PublicAPI.toggleMenuDrawer(); return; }
       if (outcomeOpen) {
         if (k === 'b') PublicAPI.reviewPreviousGate();
         else if (k === ' ' || k === 'enter') { e.preventDefault(); PublicAPI.continueToNextGate(); }
@@ -1184,6 +1521,7 @@
       else if (k === 'b') PublicAPI.reviewPreviousGate();
       else if (k === 'l') PublicAPI.openLabModal();
       else if (k === 'h') PublicAPI.toggleHintsBar();
+      else if (k === 'i') PublicAPI.toggleMedImgLive();
       else if (k === 'c') PublicAPI.openCodex();
       else if (k === 's') PublicAPI.skipCurrentQuestion();
       else if (k === 't') PublicAPI.toggleTimerActive();
