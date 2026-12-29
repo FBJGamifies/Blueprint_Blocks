@@ -2199,8 +2199,8 @@
         }
       };
 
-      // 1. Match { lo: 1, entity: "..." } or { lo: 1, loTitle: "..." } from LECTURE_DATA
-      const pairRegex = /\blo\s*:\s*["'`]?(\d+)["'`]?\s*,[\s\S]{0,160}?\b(?:loTitle|entity|objective|topic)\s*:\s*(["'`])((?:\\.|(?!\2)[^\\])*)\2/gi;
+      // 1. Match quoted or unquoted { "lo": 1, ... "loTitle"/"entity": "..." }
+      const pairRegex = /["']?\blo["']?\s*:\s*["'`]?(\d+)["'`]?\s*,[\s\S]{0,400}?["']?\b(?:loTitle|entity|objective|topic)["']?\s*:\s*(["'`])((?:\\.|(?!\2)[^\\])*)\2/gi;
       let m;
       while ((m = pairRegex.exec(htmlText)) !== null) {
         const num = m[1];
@@ -2209,11 +2209,21 @@
         addItem(num, label);
       }
 
-      // 2. Fallback: standalone loTitle / objective / topic strings
+      // 2. Fallback: standalone quoted or unquoted loTitle / entity / objective / topic
       if (results.length === 0) {
-        const keyRegex = /\b(?:loTitle|learningObjective|learning_objective|objective|topic)\s*:\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/gi;
+        const keyRegex = /["']?\b(?:loTitle|entity|learningObjective|learning_objective|objective|topic)["']?\s*:\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/gi;
         while ((m = keyRegex.exec(htmlText)) !== null) {
-          addItem(m[2], m[2]);
+          const text = cleanExtractedText(m[2]);
+          const numMatch = text.match(/^LO\s*#?(\d+)/i);
+          addItem(numMatch ? numMatch[1] : text, text);
+        }
+      }
+
+      // 3. Fallback: older inline HTML <option value="1">LO 1: ...</option>
+      if (results.length === 0) {
+        const optRegex = /<option[^>]*value=["'](\d+)["'][^>]*>\s*(LO\s*[^<]+)<\/option>/gi;
+        while ((m = optRegex.exec(htmlText)) !== null) {
+          addItem(m[1], m[2]);
         }
       }
 
