@@ -68,6 +68,7 @@
   let metaFadeTimeoutId = null;
   let keyFadeTimeoutId = null;
   let phaseFilter = 'all';
+  let urlLoFilter = new Set();
   let codexTag = 'all';
   let lastFrameTime = 0;
   let animFrameId = null;
@@ -521,12 +522,25 @@
     buildSkillTree();
   }
 
+  function matchesUrlLoFilter(q) {
+    if (!urlLoFilter.size) return true;
+    const loStr = String(q.lo ?? '').trim().toLowerCase();
+    const titleStr = String(q.loTitle ?? '').trim().toLowerCase();
+    return urlLoFilter.has(loStr) || urlLoFilter.has(titleStr);
+  }
+
   function buildDeck(randomize, customSource) {
     const secVal = document.getElementById('sector-filter')?.value || 'all';
     const angVal = document.getElementById('angle-filter')?.value || 'all';
     let pool = Array.isArray(customSource) && customSource.length
       ? customSource.slice()
-      : (secVal === 'missed' ? missedQuestions.slice() : ALL_QUESTIONS.filter((q) => (secVal === 'all' || String(q.lo) === String(secVal)) && (angVal === 'all' || q.angle === angVal) && (phaseFilter === 'all' || q.phaseFocus === phaseFilter)));
+      : (secVal === 'missed'
+          ? missedQuestions.slice()
+          : ALL_QUESTIONS.filter((q) =>
+              (secVal === 'all' ? matchesUrlLoFilter(q) : String(q.lo) === String(secVal)) &&
+              (angVal === 'all' || q.angle === angVal) &&
+              (phaseFilter === 'all' || q.phaseFocus === phaseFilter)
+            ));
     if (!pool.length) pool = ALL_QUESTIONS.slice();
     activeDeck = (randomize ? fisherYatesShuffle(pool) : pool.slice()).map(shuffleQuestionOptions);
   }
@@ -862,8 +876,8 @@
     craftVisualLane += (currentLane - craftVisualLane) * Math.min(1, dt * 14);
     const q = getCurrentQuestion();
     const isLight = document.documentElement.classList.contains('is-inverted');
-    const isPhone = w <= 600;
-    const horizonY = h * (isPhone ? 0.50 : 0.57);
+    const isVertical = w <= 600 || h > w;
+    const horizonY = h * (isVertical ? 0.50 : 0.57);
     const vpX = w * 0.5, floorH = h - horizonY;
 
     ctx.save(); ctx.scale(dpr, dpr);
@@ -945,21 +959,20 @@
     }
     ctx.globalAlpha = 1;
 
-    // 3 Teal Perspective Rails
-    const bx = isPhone ? [vpX - w * 0.44, vpX, vpX + w * 0.44] : [vpX - w * 0.27, vpX, vpX + w * 0.27];
-    for (let l = 0; l < 3; l++) {
-      const lit = l === currentLane;
-      ctx.fillStyle = isLight ? (lit ? '#0d9488' : 'rgba(13,148,136,0.35)') : (lit ? '#00ffcc' : 'rgba(52,168,143,0.65)');
-      ctx.beginPath();
-      ctx.moveTo(vpX + (l - 1) * 28 - (lit ? 1.5 : 0.9), horizonY);
-      ctx.lineTo(vpX + (l - 1) * 28 + (lit ? 1.5 : 0.9), horizonY);
-      ctx.lineTo(bx[l] + (lit ? 5 : 3.4), h);
-      ctx.lineTo(bx[l] - (lit ? 5 : 3.4), h);
-      ctx.closePath(); ctx.fill();
-    }
+    // 3 Teal Perspective Rails & Swept-Wing Tron Light-Jet (Hidden in Vertical/Portrait Mode)
+    if (!isVertical) {
+      const bx = [vpX - w * 0.27, vpX, vpX + w * 0.27];
+      for (let l = 0; l < 3; l++) {
+        const lit = l === currentLane;
+        ctx.fillStyle = isLight ? (lit ? '#0d9488' : 'rgba(13,148,136,0.35)') : (lit ? '#00ffcc' : 'rgba(52,168,143,0.65)');
+        ctx.beginPath();
+        ctx.moveTo(vpX + (l - 1) * 28 - (lit ? 1.5 : 0.9), horizonY);
+        ctx.lineTo(vpX + (l - 1) * 28 + (lit ? 1.5 : 0.9), horizonY);
+        ctx.lineTo(bx[l] + (lit ? 5 : 3.4), h);
+        ctx.lineTo(bx[l] - (lit ? 5 : 3.4), h);
+        ctx.closePath(); ctx.fill();
+      }
 
-    // Swept-Wing Tron Light-Jet (Hidden on Mobile Phones cssW <= 600)
-    if (!isPhone) {
       const cy = h * 0.92, t = Math.max(0, Math.min(1, (cy - horizonY) / Math.max(1, floorH)));
       const cx = (vpX + (craftVisualLane - 1) * 28) + ((vpX + (craftVisualLane - 1) * w * 0.27) - (vpX + (craftVisualLane - 1) * 28)) * t;
       ctx.save();
@@ -1093,7 +1106,7 @@
       if (audio) { audio.src = customBgmUrl; audio.volume = bgmVolume; audio.play().catch(() => {}); }
       syncSoundControlsUI();
     },
-    applyFilters() { buildDeck(false); resetRunState(); buildSkillTree(); },
+    applyFilters() { urlLoFilter.clear(); buildDeck(false); resetRunState(); buildSkillTree(); },
     setPhaseFilter(v) { phaseFilter = v; this.applyFilters(); },
     selectSectorFromTree(lo) { const s = document.getElementById('sector-filter'); if (s) s.value = String(lo); this.applyFilters(); if (isMenuOpen) this.toggleMenuDrawer(); },
     endRunNow() { if (isMenuOpen) this.toggleMenuDrawer(); openSummaryModal({ endedEarly: true }); },
@@ -1138,6 +1151,11 @@
   window.XRRunner = PublicAPI;
 
   function init() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const rawLos = urlParams.getAll('lo');
+    if (urlParams.get('los')) rawLos.push(...urlParams.get('los').split(','));
+    rawLos.map((s) => s.trim().toLowerCase()).filter(Boolean).forEach((s) => urlLoFilter.add(s));
+
     loadTelemetry(); loadFlags();
     if (flaggedForRequeue.size) {
       ALL_QUESTIONS.forEach((q) => { if (flaggedForRequeue.has(String(q.id)) && !missedQuestions.some((m) => m.id === q.id)) missedQuestions.push(q); });

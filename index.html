@@ -804,24 +804,82 @@
       color: var(--text);
     }
 
-    .lo-list li {
-      position: relative;
-      padding-left: 0.95rem;
-    }
-
-    .lo-list li::before {
-      content: "▸";
-      position: absolute;
-      left: 0;
-      color: var(--secondary);
-      font-weight: 700;
-    }
-
     .lo-status {
       font-family: var(--font-label);
       font-size: 0.78rem;
       color: var(--muted);
       line-height: 1.45;
+    }
+
+    .lo-check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      cursor: pointer;
+      padding: 0.25rem 0.35rem;
+      border-radius: 6px;
+      transition: background 0.15s ease;
+    }
+
+    .lo-check-item:hover {
+      background: rgba(0, 255, 204, 0.08);
+    }
+
+    .lo-check-item input {
+      margin-top: 0.2rem;
+      accent-color: var(--secondary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .lo-popover-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-top: 0.65rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid rgba(0, 255, 204, 0.2);
+    }
+
+    .lo-mini-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text);
+      font-family: var(--font-label);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.35rem 0.55rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .lo-mini-btn:hover {
+      border-color: var(--secondary);
+      color: var(--secondary);
+    }
+
+    .lo-launch-btn {
+      background: rgba(0, 255, 204, 0.16);
+      border: 1px solid var(--secondary);
+      color: var(--secondary);
+      font-family: var(--font-label);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.42rem 0.8rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .lo-launch-btn:hover:not(:disabled) {
+      background: rgba(0, 255, 204, 0.28);
+      box-shadow: var(--glow-secondary);
+    }
+
+    .lo-launch-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
   </style>
 </head>
@@ -879,7 +937,7 @@
         <ul>
           <li>• Use the <strong>category tabs</strong> to filter by COMLEX Blocks, Pathology, Pharmacology, Microbio, Viruses, Cancer, DBV, or <strong>Completed</strong>.</li>
           <li>• Check <strong>Done</strong> on any card to track your progress locally in your browser.</li>
-          <li>• <strong>Hover over any module card for 2 seconds</strong> to preview the <strong>Learning Objectives</strong> covered inside.</li>
+          <li>• <strong>Hover over any module card for 2 seconds</strong> to preview, select specific <strong>Learning Objectives</strong>, and launch a targeted run.</li>
           <li>• Use the <strong>search bar</strong> to search by organ system or high-yield topic (e.g., <strong>Gout</strong>, <strong>Renal</strong>, <strong>Cardio</strong>, <strong>Stroke</strong>).</li>
         </ul>
       </div>
@@ -2130,36 +2188,32 @@
       const results = [];
       const seen = new Set();
 
-      const addItem = (val) => {
-        const cleaned = cleanExtractedText(val);
-        if (!cleaned || cleaned.length < 4 || cleaned.length > 260) return;
-        const key = cleaned.toLowerCase();
+      const addItem = (id, label) => {
+        const cleanLabel = cleanExtractedText(label);
+        const cleanId = cleanExtractedText(String(id || cleanLabel));
+        if (!cleanLabel || cleanLabel.length < 3 || cleanLabel.length > 260) return;
+        const key = cleanId.toLowerCase();
         if (!seen.has(key)) {
           seen.add(key);
-          results.push(cleaned);
+          results.push({ id: cleanId, label: cleanLabel });
         }
       };
 
-      // 1. Match explicit LO / objective / topic / concept JS properties
-      const keyRegex = /\b(?:lo|learningObjective|learning_objective|objective|loTitle|loText|concept|subtopic|topic)\s*:\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/gi;
+      // 1. Match { lo: 1, entity: "..." } or { lo: 1, loTitle: "..." } from LECTURE_DATA
+      const pairRegex = /\blo\s*:\s*["'`]?(\d+)["'`]?\s*,[\s\S]{0,160}?\b(?:loTitle|entity|objective|topic)\s*:\s*(["'`])((?:\\.|(?!\2)[^\\])*)\2/gi;
       let m;
-      while ((m = keyRegex.exec(htmlText)) !== null) {
-        addItem(m[2]);
+      while ((m = pairRegex.exec(htmlText)) !== null) {
+        const num = m[1];
+        const text = cleanExtractedText(m[3]);
+        const label = /^lo\s*\d+/i.test(text) ? text : `LO ${num}: ${text}`;
+        addItem(num, label);
       }
 
-      // 2. Match explicit "LO 1: ..." or "Learning Objective 1: ..." strings
+      // 2. Fallback: standalone loTitle / objective / topic strings
       if (results.length === 0) {
-        const loLabelRegex = /(?:Learning Objective|LO)\s*#?\d+\s*[:\-–]\s*([^"'<\n\r]{6,220})/gi;
-        while ((m = loLabelRegex.exec(htmlText)) !== null) {
-          addItem(m[0]);
-        }
-      }
-
-      // 3. Fallback: match question tags or category labels if no explicit LO keys exist
-      if (results.length === 0) {
-        const tagRegex = /\b(?:tag|category|domain|blueprint)\s*:\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/gi;
-        while ((m = tagRegex.exec(htmlText)) !== null) {
-          addItem(m[2]);
+        const keyRegex = /\b(?:loTitle|learningObjective|learning_objective|objective|topic)\s*:\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/gi;
+        while ((m = keyRegex.exec(htmlText)) !== null) {
+          addItem(m[2], m[2]);
         }
       }
 
@@ -2168,7 +2222,10 @@
 
     async function fetchLearningObjectives(mod) {
       if (Array.isArray(mod.los) && mod.los.length > 0) {
-        return { items: mod.los, error: null };
+        const normalized = mod.los.map((item) =>
+          typeof item === "string" ? { id: item, label: item } : item
+        );
+        return { items: normalized, error: null };
       }
       if (loCache.has(mod.file)) {
         return loCache.get(mod.file);
@@ -2226,7 +2283,48 @@
       } else if (!items.length) {
         loPopoverBody.innerHTML = `<div class="lo-status">No Learning Objectives tagged inside this module yet.</div>`;
       } else {
-        loPopoverBody.innerHTML = `<ul class="lo-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+        loPopoverBody.innerHTML = `
+          <div class="lo-list">
+            ${items.map((item) => `
+              <label class="lo-check-item">
+                <input type="checkbox" class="lo-select-cb" value="${escapeHtml(item.id)}" checked>
+                <span>${escapeHtml(item.label)}</span>
+              </label>
+            `).join("")}
+          </div>
+          <div class="lo-popover-footer">
+            <div style="display:flex;gap:0.35rem;">
+              <button type="button" class="lo-mini-btn" id="lo-select-all">All</button>
+              <button type="button" class="lo-mini-btn" id="lo-select-none">None</button>
+            </div>
+            <button type="button" class="lo-launch-btn" id="lo-launch-selected">Launch Selected (${items.length}) &rarr;</button>
+          </div>
+        `;
+
+        const cbs = [...loPopoverBody.querySelectorAll(".lo-select-cb")];
+        const launchBtn = loPopoverBody.querySelector("#lo-launch-selected");
+        const syncCount = () => {
+          const count = cbs.filter((cb) => cb.checked).length;
+          launchBtn.textContent = `Launch Selected (${count}) →`;
+          launchBtn.disabled = count === 0;
+        };
+
+        cbs.forEach((cb) => cb.addEventListener("change", syncCount));
+        loPopoverBody.querySelector("#lo-select-all").addEventListener("click", () => {
+          cbs.forEach((cb) => (cb.checked = true));
+          syncCount();
+        });
+        loPopoverBody.querySelector("#lo-select-none").addEventListener("click", () => {
+          cbs.forEach((cb) => (cb.checked = false));
+          syncCount();
+        });
+        launchBtn.addEventListener("click", () => {
+          const selected = cbs.filter((cb) => cb.checked).map((cb) => cb.value);
+          if (!selected.length) return;
+          const params = new URLSearchParams();
+          selected.forEach((id) => params.append("lo", id));
+          window.location.href = `${encodeURI(mod.file)}?${params.toString()}`;
+        });
       }
       positionPopover(cardEl);
     }
