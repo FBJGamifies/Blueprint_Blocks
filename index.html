@@ -705,6 +705,124 @@
       accent-color: var(--emerald);
       cursor: pointer;
     }
+
+    /* 2-Second Hover Learning Objectives Popover */
+    .lo-popover {
+      position: fixed;
+      z-index: 45;
+      width: min(440px, calc(100vw - 24px));
+      background: rgba(12, 12, 24, 0.97);
+      border: 1px solid var(--border-cyan);
+      border-radius: 14px;
+      padding: 0.95rem 1.05rem;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.65), 0 0 22px rgba(0, 255, 204, 0.22);
+      backdrop-filter: blur(8px);
+      text-align: left;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .lo-popover.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .lo-popover-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.6rem;
+      margin-bottom: 0.55rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid rgba(0, 255, 204, 0.2);
+    }
+
+    .lo-popover-kicker {
+      font-family: var(--font-label);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tertiary);
+      display: block;
+      margin-bottom: 0.15rem;
+    }
+
+    .lo-popover-title {
+      font-family: var(--font-headline);
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--secondary);
+      line-height: 1.3;
+    }
+
+    .lo-popover-close {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text);
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lo-popover-close:hover {
+      border-color: var(--primary);
+      color: #ff85b3;
+    }
+
+    .lo-popover-body {
+      max-height: 260px;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+
+    .lo-popover-body::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .lo-popover-body::-webkit-scrollbar-thumb {
+      background: rgba(0, 255, 204, 0.3);
+      border-radius: 999px;
+    }
+
+    .lo-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      font-size: 0.82rem;
+      line-height: 1.42;
+      color: var(--text);
+    }
+
+    .lo-list li {
+      position: relative;
+      padding-left: 0.95rem;
+    }
+
+    .lo-list li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--secondary);
+      font-weight: 700;
+    }
+
+    .lo-status {
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
   </style>
 </head>
 <body>
@@ -761,6 +879,7 @@
         <ul>
           <li>• Use the <strong>category tabs</strong> to filter by COMLEX Blocks, Pathology, Pharmacology, Microbio, Viruses, Cancer, DBV, or <strong>Completed</strong>.</li>
           <li>• Check <strong>Done</strong> on any card to track your progress locally in your browser.</li>
+          <li>• <strong>Hover over any module card for 2 seconds</strong> to preview the <strong>Learning Objectives</strong> covered inside.</li>
           <li>• Use the <strong>search bar</strong> to search by organ system or high-yield topic (e.g., <strong>Gout</strong>, <strong>Renal</strong>, <strong>Cardio</strong>, <strong>Stroke</strong>).</li>
         </ul>
       </div>
@@ -845,6 +964,17 @@
         <div id="suggestion-status" class="suggestion-status" role="status" aria-live="polite"></div>
       </form>
     </div>
+  </div>
+
+  <div id="lo-popover" class="lo-popover" role="tooltip" aria-hidden="true">
+    <div class="lo-popover-header">
+      <div>
+        <span class="lo-popover-kicker">Learning Objectives</span>
+        <div id="lo-popover-title" class="lo-popover-title"></div>
+      </div>
+      <button id="lo-popover-close" class="lo-popover-close" type="button" aria-label="Close Learning Objectives">&times;</button>
+    </div>
+    <div id="lo-popover-body" class="lo-popover-body"></div>
   </div>
 
   <header>
@@ -1952,6 +2082,17 @@
     const progressBadge = document.getElementById("progress-badge");
     const allTabBtn = document.getElementById("all-tab-btn");
 
+    const loPopover = document.getElementById("lo-popover");
+    const loPopoverTitle = document.getElementById("lo-popover-title");
+    const loPopoverBody = document.getElementById("lo-popover-body");
+    const loPopoverClose = document.getElementById("lo-popover-close");
+
+    const HOVER_DELAY_MS = 2000;
+    const loCache = new Map();
+    let hoverTimer = null;
+    let hideTimer = null;
+    let activePopoverFile = null;
+
     let activeCategory = "All";
     let searchQuery = "";
 
@@ -1966,6 +2107,150 @@
       depression: "psych", bipolar: "psych", schizophrenia: "psych",
       anemia: "immuno", leukemia: "immuno", lymphoma: "immuno", blood: "immuno"
     };
+
+    function cleanExtractedText(raw) {
+      return raw
+        .replace(/\\n/g, " ")
+        .replace(/\\"/g, '"')
+        .replace(/\\'/g, "'")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function extractLearningObjectives(htmlText) {
+      const results = [];
+      const seen = new Set();
+
+      const addItem = (val) => {
+        const cleaned = cleanExtractedText(val);
+        if (!cleaned || cleaned.length < 4 || cleaned.length > 260) return;
+        const key = cleaned.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          results.push(cleaned);
+        }
+      };
+
+      // 1. Match explicit LO / objective / topic / concept JS properties
+      const keyRegex = /\b(?:lo|learningObjective|learning_objective|objective|loTitle|loText|concept|subtopic|topic)\s*:\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/gi;
+      let m;
+      while ((m = keyRegex.exec(htmlText)) !== null) {
+        addItem(m[2]);
+      }
+
+      // 2. Match explicit "LO 1: ..." or "Learning Objective 1: ..." strings
+      if (results.length === 0) {
+        const loLabelRegex = /(?:Learning Objective|LO)\s*#?\d+\s*[:\-–]\s*([^"'<\n\r]{6,220})/gi;
+        while ((m = loLabelRegex.exec(htmlText)) !== null) {
+          addItem(m[0]);
+        }
+      }
+
+      // 3. Fallback: match question tags or category labels if no explicit LO keys exist
+      if (results.length === 0) {
+        const tagRegex = /\b(?:tag|category|domain|blueprint)\s*:\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/gi;
+        while ((m = tagRegex.exec(htmlText)) !== null) {
+          addItem(m[2]);
+        }
+      }
+
+      return results;
+    }
+
+    async function fetchLearningObjectives(mod) {
+      if (Array.isArray(mod.los) && mod.los.length > 0) {
+        return { items: mod.los, error: null };
+      }
+      if (loCache.has(mod.file)) {
+        return loCache.get(mod.file);
+      }
+
+      try {
+        const resp = await fetch(encodeURI(mod.file));
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const htmlText = await resp.text();
+        const items = extractLearningObjectives(htmlText);
+        const payload = { items, error: null };
+        loCache.set(mod.file, payload);
+        return payload;
+      } catch (err) {
+        const isFileProtocol = window.location.protocol === "file:";
+        const msg = isFileProtocol
+          ? "Preview requires a web server (e.g., GitHub Pages / Live Server) to read module files."
+          : "Could not load Learning Objectives for this module.";
+        return { items: [], error: msg };
+      }
+    }
+
+    function positionPopover(cardEl) {
+      const rect = cardEl.getBoundingClientRect();
+      const popRect = loPopover.getBoundingClientRect();
+      const margin = 12;
+
+      let left = rect.left + (rect.width - popRect.width) / 2;
+      left = Math.max(margin, Math.min(left, window.innerWidth - popRect.width - margin));
+
+      let top = rect.bottom + 8;
+      if (top + popRect.height > window.innerHeight - margin) {
+        top = rect.top - popRect.height - 8;
+      }
+      top = Math.max(margin, Math.min(top, window.innerHeight - popRect.height - margin));
+
+      loPopover.style.left = `${Math.round(left)}px`;
+      loPopover.style.top = `${Math.round(top)}px`;
+    }
+
+    async function showLoPopover(mod, cardEl) {
+      clearTimeout(hideTimer);
+      activePopoverFile = mod.file;
+      loPopoverTitle.textContent = `${mod.block} — ${mod.title}`;
+      loPopoverBody.innerHTML = `<div class="lo-status">Loading Learning Objectives...</div>`;
+      loPopover.classList.add("visible");
+      loPopover.setAttribute("aria-hidden", "false");
+      positionPopover(cardEl);
+
+      const { items, error } = await fetchLearningObjectives(mod);
+      if (activePopoverFile !== mod.file) return;
+
+      if (error) {
+        loPopoverBody.innerHTML = `<div class="lo-status">${escapeHtml(error)}</div>`;
+      } else if (!items.length) {
+        loPopoverBody.innerHTML = `<div class="lo-status">No Learning Objectives tagged inside this module yet.</div>`;
+      } else {
+        loPopoverBody.innerHTML = `<ul class="lo-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+      }
+      positionPopover(cardEl);
+    }
+
+    function hideLoPopover() {
+      clearTimeout(hoverTimer);
+      clearTimeout(hideTimer);
+      activePopoverFile = null;
+      loPopover.classList.remove("visible");
+      loPopover.setAttribute("aria-hidden", "true");
+    }
+
+    function scheduleHidePopover() {
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(hideLoPopover, 220);
+    }
+
+    loPopover.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+    loPopover.addEventListener("mouseleave", scheduleHidePopover);
+    loPopoverClose.addEventListener("click", hideLoPopover);
+    window.addEventListener("scroll", hideLoPopover, { passive: true });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") hideLoPopover();
+    });
 
     function saveDoneProgress() {
       localStorage.setItem(DONE_STORAGE_KEY, JSON.stringify([...doneSet]));
@@ -1982,6 +2267,7 @@
     }
 
     function renderModules() {
+      hideLoPopover();
       list.innerHTML = "";
       const mappedQuery = TOPIC_ALIASES[searchQuery] || searchQuery;
       const filtered = STUDY_MODULES.filter((mod) => {
@@ -2026,6 +2312,19 @@
             </label>
           </div>
         `;
+
+        card.addEventListener("mouseenter", () => {
+          clearTimeout(hoverTimer);
+          clearTimeout(hideTimer);
+          hoverTimer = setTimeout(() => showLoPopover(mod, card), HOVER_DELAY_MS);
+        });
+
+        card.addEventListener("mouseleave", () => {
+          clearTimeout(hoverTimer);
+          if (loPopover.classList.contains("visible")) {
+            scheduleHidePopover();
+          }
+        });
 
         const checkbox = card.querySelector("input[type='checkbox']");
         checkbox.addEventListener("change", () => {
