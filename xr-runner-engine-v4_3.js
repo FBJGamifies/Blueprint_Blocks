@@ -1,5 +1,5 @@
 /* =========================================================================
-   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.14 / Bounce-Detonate + Action Toggle)
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.15 / Top-Layer FX Canvas + Bounce-Detonate)
    ========================================================================= */
 (function () {
   const DATA = window.LECTURE_DATA || {};
@@ -587,6 +587,20 @@
     }
   }
 
+  function ensureFxCanvas(baseCanvas) {
+    let fx = document.getElementById('xr-fx-canvas');
+    if (!fx) {
+      const host = document.getElementById('viewport-shell') || document.querySelector('.viewport-shell, .stage-wrapper') || baseCanvas?.parentElement;
+      if (!host) return null;
+      fx = document.createElement('canvas');
+      fx.id = 'xr-fx-canvas';
+      fx.setAttribute('aria-hidden', 'true');
+      fx.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:25;display:block;';
+      host.appendChild(fx);
+    }
+    return fx;
+  }
+
   function initDynamicSelectors() {
     document.title = CFG.title;
     setText('drawer-title', CFG.title);
@@ -997,11 +1011,22 @@
     const canvas = document.getElementById('xr-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    const fxCanvas = ensureFxCanvas(canvas);
+    const fxCtx = fxCanvas ? fxCanvas.getContext('2d') : ctx;
     const dpr = Math.min(window.devicePixelRatio || 1, 2.25);
     const w = canvas.clientWidth || 390, h = canvas.clientHeight || 360;
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const rw = Math.round(w * dpr), rh = Math.round(h * dpr);
+    if (canvas.width !== rw || canvas.height !== rh) {
+      canvas.width = rw; canvas.height = rh;
     }
+    if (fxCanvas && (fxCanvas.width !== rw || fxCanvas.height !== rh)) {
+      fxCanvas.width = rw; fxCanvas.height = rh;
+    }
+    if (fxCanvas && fxCtx !== ctx) {
+      fxCtx.setTransform(1, 0, 0, 1, 0, 0);
+      fxCtx.clearRect(0, 0, rw, rh);
+    }
+
     const dt = lastFrameTime ? Math.min(0.05, (ts - lastFrameTime) / 1000) : 0.016;
     lastFrameTime = ts; particleTime += dt;
     if (warpSurgeTimer > 0) warpSurgeTimer = Math.max(0, warpSurgeTimer - dt);
@@ -1114,7 +1139,7 @@
       portalHitboxes.push(box);
     }
 
-    // 3 Teal Perspective Rails & Swept-Wing Tron Light-Jet
+    // 3 Teal Perspective Rails
     let drawGlider = !isVertical || Boolean(impactState);
     let gliderX = 0, gliderY = h * 0.92, gliderScale = 1, gliderAlpha = 1, gliderRot = (currentLane - craftVisualLane) * 0.14;
     const baseT = Math.max(0, Math.min(1, (gliderY - horizonY) / Math.max(1, floorH)));
@@ -1134,12 +1159,18 @@
       }
     }
 
-    // Glider Launch, Bounce-Detonate (Wrong), & Shatter-Through (Correct) — ~1.0s total
+    // Draw FX & active glider on top-layer #xr-fx-canvas (z-index: 25) so cards never cover shatter/detonation
+    const targetCtx = impactState ? fxCtx : ctx;
+    if (impactState && fxCtx !== ctx) {
+      fxCtx.save();
+      fxCtx.scale(dpr, dpr);
+    }
+
     if (impactState) {
       const targetBox = portalHitboxes[impactState.lane] || { x: vpX - 100, y: h * 0.45, w: 200, h: 120 };
       const tx = targetBox.x + targetBox.w * 0.5;
       const tyCorrect = targetBox.y + targetBox.h * 0.5;
-      const tyWrong = targetBox.y + targetBox.h + 18; // Hit bottom edge visibly outside card
+      const tyWrong = targetBox.y + targetBox.h + 18;
       impactState.elapsed += dt;
 
       if (impactState.phase === 'launch') {
@@ -1152,18 +1183,17 @@
         gliderY = startY + (destY - startY) * ease;
         gliderScale = 1 - ease * 0.16;
 
-        // Neon thruster trail
-        ctx.save();
-        const trailGrad = ctx.createLinearGradient(gliderX, gliderY, startX, startY);
+        targetCtx.save();
+        const trailGrad = targetCtx.createLinearGradient(gliderX, gliderY, startX, startY);
         trailGrad.addColorStop(0, LANE_COLORS[impactState.lane] || '#00ffcc');
         trailGrad.addColorStop(1, 'rgba(0, 255, 204, 0)');
-        ctx.strokeStyle = trailGrad;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(gliderX, gliderY + 14);
-        ctx.lineTo(startX, startY);
-        ctx.stroke();
-        ctx.restore();
+        targetCtx.strokeStyle = trailGrad;
+        targetCtx.lineWidth = 5;
+        targetCtx.beginPath();
+        targetCtx.moveTo(gliderX, gliderY + 14);
+        targetCtx.lineTo(startX, startY);
+        targetCtx.stroke();
+        targetCtx.restore();
 
         if (u >= 1) {
           impactState.elapsed = 0;
@@ -1175,7 +1205,7 @@
             if (cardEl) cardEl.classList.add('is-shattered');
             playSfx('correct');
             const laneCol = LANE_COLORS[impactState.lane] || '#00ffcc';
-            for (let k = 0; k < 42; k++) {
+            for (let k = 0; k < 48; k++) {
               const ang = Math.random() * Math.PI * 2;
               const spd = 110 + Math.random() * 340;
               impactState.shards.push({
@@ -1190,7 +1220,6 @@
               });
             }
           } else {
-            // Bounce off bottom edge first, then detonate in open space
             impactState.phase = 'bounce';
             if (cardEl) cardEl.classList.add('is-impact-shake');
             playSfx('bounce');
@@ -1205,15 +1234,14 @@
         gliderScale = 0.84 + easeOut * 0.14;
         gliderRot = impactState.bounceDir * b * Math.PI * 1.45;
 
-        // Impact sparks at the bounce point
-        ctx.save();
-        ctx.strokeStyle = '#ff2d2d';
-        ctx.lineWidth = Math.max(1, (1 - b) * 4);
-        ctx.globalAlpha = Math.max(0, 1 - b);
-        ctx.beginPath();
-        ctx.arc(impactState.impactX, impactState.impactY - 8, 12 + b * 48, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        targetCtx.save();
+        targetCtx.strokeStyle = '#ff2d2d';
+        targetCtx.lineWidth = Math.max(1, (1 - b) * 4);
+        targetCtx.globalAlpha = Math.max(0, 1 - b);
+        targetCtx.beginPath();
+        targetCtx.arc(impactState.impactX, impactState.impactY - 8, 12 + b * 48, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
 
         if (b >= 1) {
           impactState.phase = 'detonate';
@@ -1222,7 +1250,7 @@
           impactState.detonateY = gliderY;
           playSfx('wrong');
           const boomColors = ['#ff2d2d', '#ff8c00', '#ffe04a', '#00ffcc', '#ffffff'];
-          for (let k = 0; k < 46; k++) {
+          for (let k = 0; k < 50; k++) {
             const ang = Math.random() * Math.PI * 2;
             const spd = 90 + Math.random() * 340;
             impactState.shards.push({
@@ -1243,76 +1271,71 @@
         const cy = impactState.phase === 'shatter' ? impactState.impactY : impactState.detonateY;
 
         if (impactState.phase === 'shatter') {
-          // Glider continues straight through the shattered box
           gliderX = impactState.impactX;
           gliderY = impactState.impactY - p * (h * 0.42);
           gliderScale = Math.max(0.28, 0.84 - p * 0.52);
           gliderAlpha = Math.max(0, 1 - p * 0.9);
           gliderRot = 0;
 
-          // Bright speed trail behind glider flying through
-          ctx.save();
-          const flyGrad = ctx.createLinearGradient(gliderX, gliderY, impactState.impactX, impactState.impactY + 40);
+          targetCtx.save();
+          const flyGrad = targetCtx.createLinearGradient(gliderX, gliderY, impactState.impactX, impactState.impactY + 40);
           flyGrad.addColorStop(0, LANE_COLORS[impactState.lane] || '#00ffcc');
           flyGrad.addColorStop(1, 'rgba(0, 255, 204, 0)');
-          ctx.strokeStyle = flyGrad;
-          ctx.lineWidth = 4;
-          ctx.globalAlpha = Math.max(0, 1 - p);
-          ctx.beginPath();
-          ctx.moveTo(gliderX, gliderY + 12);
-          ctx.lineTo(impactState.impactX, impactState.impactY + 40);
-          ctx.stroke();
-          ctx.restore();
+          targetCtx.strokeStyle = flyGrad;
+          targetCtx.lineWidth = 4;
+          targetCtx.globalAlpha = Math.max(0, 1 - p);
+          targetCtx.beginPath();
+          targetCtx.moveTo(gliderX, gliderY + 12);
+          targetCtx.lineTo(impactState.impactX, impactState.impactY + 40);
+          targetCtx.stroke();
+          targetCtx.restore();
         } else {
-          // Glider detonated in open space
           drawGlider = false;
-          if (p < 0.35) {
-            ctx.save();
-            const flashAlpha = (1 - p / 0.35) * 0.85;
-            const flashGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 78 * (0.4 + p * 2));
+          if (p < 0.38) {
+            targetCtx.save();
+            const flashAlpha = (1 - p / 0.38) * 0.9;
+            const flashGrad = targetCtx.createRadialGradient(cx, cy, 2, cx, cy, 85 * (0.4 + p * 2));
             flashGrad.addColorStop(0, `rgba(255, 255, 255, ${flashAlpha})`);
-            flashGrad.addColorStop(0.45, `rgba(255, 140, 0, ${flashAlpha * 0.8})`);
+            flashGrad.addColorStop(0.45, `rgba(255, 140, 0, ${flashAlpha * 0.85})`);
             flashGrad.addColorStop(1, 'rgba(255, 45, 45, 0)');
-            ctx.fillStyle = flashGrad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, 90, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
+            targetCtx.fillStyle = flashGrad;
+            targetCtx.beginPath();
+            targetCtx.arc(cx, cy, 95, 0, Math.PI * 2);
+            targetCtx.fill();
+            targetCtx.restore();
           }
         }
 
-        // Expanding shockwave ring
-        ctx.save();
-        ctx.strokeStyle = impactState.phase === 'shatter' ? (LANE_COLORS[impactState.lane] || '#00ffcc') : '#ff2d2d';
-        ctx.lineWidth = Math.max(1.2, (1 - p) * 5.5);
-        ctx.globalAlpha = Math.max(0, 1 - p);
-        ctx.beginPath();
-        ctx.arc(cx, cy, 18 + p * 165, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        targetCtx.save();
+        targetCtx.strokeStyle = impactState.phase === 'shatter' ? (LANE_COLORS[impactState.lane] || '#00ffcc') : '#ff2d2d';
+        targetCtx.lineWidth = Math.max(1.2, (1 - p) * 5.5);
+        targetCtx.globalAlpha = Math.max(0, 1 - p);
+        targetCtx.beginPath();
+        targetCtx.arc(cx, cy, 18 + p * 165, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
 
-        // Shatter shards / Explosion debris
-        ctx.save();
+        targetCtx.save();
         for (let k = 0; k < impactState.shards.length; k++) {
           const s = impactState.shards[k];
           s.x += s.vx * dt;
           s.y += s.vy * dt;
           s.vy += 240 * dt;
           s.rot += s.vrot * dt;
-          ctx.save();
-          ctx.translate(s.x, s.y);
-          ctx.rotate(s.rot);
-          ctx.globalAlpha = Math.max(0, 1 - p * 1.02);
-          ctx.fillStyle = s.color;
-          ctx.beginPath();
-          ctx.moveTo(-s.size * 0.5, -s.size * 0.35);
-          ctx.lineTo(s.size * 0.6, 0);
-          ctx.lineTo(-s.size * 0.25, s.size * 0.5);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
+          targetCtx.save();
+          targetCtx.translate(s.x, s.y);
+          targetCtx.rotate(s.rot);
+          targetCtx.globalAlpha = Math.max(0, 1 - p * 1.02);
+          targetCtx.fillStyle = s.color;
+          targetCtx.beginPath();
+          targetCtx.moveTo(-s.size * 0.5, -s.size * 0.35);
+          targetCtx.lineTo(s.size * 0.6, 0);
+          targetCtx.lineTo(-s.size * 0.25, s.size * 0.5);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.restore();
         }
-        ctx.restore();
+        targetCtx.restore();
 
         if (p >= 1) {
           const finalLane = impactState.lane;
@@ -1325,23 +1348,26 @@
     }
 
     if (drawGlider) {
-      ctx.save();
-      ctx.globalAlpha = gliderAlpha;
+      targetCtx.save();
+      targetCtx.globalAlpha = gliderAlpha;
       const bob = impactState ? 0 : Math.sin(particleTime * 4.5) * 2;
-      ctx.translate(gliderX, gliderY + bob);
-      ctx.scale(gliderScale, gliderScale);
-      ctx.rotate(gliderRot);
-      ctx.fillStyle = isLight ? '#1e293b' : '#0b1526';
-      ctx.strokeStyle = isLight ? '#0d9488' : '#00ffcc';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -44); ctx.lineTo(44, 16); ctx.lineTo(14, 18); ctx.lineTo(0, 12); ctx.lineTo(-14, 18); ctx.lineTo(-44, 16);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = isLight ? '#0d9488' : '#00ffcc';
-      ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(6, -2); ctx.lineTo(0, 10); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill();
-      ctx.restore();
+      targetCtx.translate(gliderX, gliderY + bob);
+      targetCtx.scale(gliderScale, gliderScale);
+      targetCtx.rotate(gliderRot);
+      targetCtx.fillStyle = isLight ? '#1e293b' : '#0b1526';
+      targetCtx.strokeStyle = isLight ? '#0d9488' : '#00ffcc';
+      targetCtx.lineWidth = 2.4;
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, -44); targetCtx.lineTo(44, 16); targetCtx.lineTo(14, 18); targetCtx.lineTo(0, 12); targetCtx.lineTo(-14, 18); targetCtx.lineTo(-44, 16);
+      targetCtx.closePath(); targetCtx.fill(); targetCtx.stroke();
+      targetCtx.fillStyle = isLight ? '#0d9488' : '#00ffcc';
+      targetCtx.beginPath(); targetCtx.moveTo(0, -20); targetCtx.lineTo(6, -2); targetCtx.lineTo(0, 10); targetCtx.lineTo(-6, -2); targetCtx.closePath(); targetCtx.fill();
+      targetCtx.restore();
     }
 
+    if (targetCtx === fxCtx && fxCtx !== ctx) {
+      fxCtx.restore();
+    }
     ctx.restore();
     animFrameId = requestAnimationFrame(renderRunnerFrame);
   }
@@ -1553,6 +1579,7 @@
     initDynamicSelectors(); injectHelpAndNavUI(); bindHolds(); syncHintsUI(); syncMissedOptionLabel(); buildDeck(false); updateTelemetryUI(); prepareNextGate();
     const canvas = document.getElementById('xr-canvas');
     if (canvas) {
+      ensureFxCanvas(canvas);
       canvas.addEventListener('click', (evt) => {
         if (isModalOpen || isMenuOpen || isRunFinished || isHoldSequenceActive || isImpactAnimating) return;
         const r = canvas.getBoundingClientRect();
