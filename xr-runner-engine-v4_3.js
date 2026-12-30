@@ -1,5 +1,5 @@
 /* =========================================================================
-   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.11 / Clean + Google Images + Review Pin + Footer Reque)
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.12 / Pure Black + Clean Cards)
    ========================================================================= */
 (function () {
   const DATA = window.LECTURE_DATA || {};
@@ -934,11 +934,16 @@
     const vpX = w * 0.5, floorH = h - horizonY;
 
     ctx.save(); ctx.scale(dpr, dpr);
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, isLight ? '#e2e8f0' : '#070710');
-    bg.addColorStop(0.55, isLight ? '#f1f5f9' : '#090915');
-    bg.addColorStop(1, isLight ? '#e2e8f0' : '#0d0d1c');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    if (isLight) {
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#e2e8f0');
+      bg.addColorStop(0.55, '#f1f5f9');
+      bg.addColorStop(1, '#e2e8f0');
+      ctx.fillStyle = bg;
+    } else {
+      ctx.fillStyle = '#000000';
+    }
+    ctx.fillRect(0, 0, w, h);
 
     const rgb = isLight ? '100,116,139' : '112,96,168';
     ctx.save(); ctx.beginPath(); ctx.rect(0, horizonY, w, floorH); ctx.clip();
@@ -1052,8 +1057,6 @@
         box = { lane: l, x: r.left - rect.left, y: r.top - rect.top, w: r.width, h: r.height };
       }
       portalHitboxes.push(box);
-      ctx.strokeStyle = LANE_COLORS[l]; ctx.lineWidth = l === currentLane ? 4 : 2.5;
-      ctx.strokeRect(box.x, box.y, box.w, box.h);
     }
     ctx.restore();
     animFrameId = requestAnimationFrame(renderRunnerFrame);
