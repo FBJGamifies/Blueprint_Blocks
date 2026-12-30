@@ -1,5 +1,5 @@
 /* =========================================================================
-   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.13 / Pure Black + Glider Impact)
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.14 / Bounce-Detonate + Action Toggle)
    ========================================================================= */
 (function () {
   const DATA = window.LECTURE_DATA || {};
@@ -26,6 +26,7 @@
   const LANE_COLORS = ['#ff2d78', '#00ffcc', '#ffe04a'];
   const REQUEUE_STORAGE_KEY = `fbj_xr_requeue_${CFG.lectureTag}`;
   const TELEMETRY_STORAGE_KEY = `fbj_xr_telemetry_${CFG.lectureTag}`;
+  const ACTION_STORAGE_KEY = 'fbj_xr_answer_action';
   const CODEX_DATA = Array.isArray(DATA.codex) ? DATA.codex : [];
   const CODEX_TAGS = Array.isArray(DATA.codexTags) ? DATA.codexTags : [];
   const ALL_QUESTIONS = Array.isArray(DATA.questions) ? DATA.questions : [];
@@ -59,6 +60,7 @@
   let isHoldSequenceActive = false;
   let isImpactAnimating = false;
   let impactState = null;
+  let isAnswerActionEnabled = true;
   let activeModalQuestion = null;
   let isHintsVisible = false;
   let isSoundEnabled = true;
@@ -154,7 +156,7 @@
 
   const bgmNodes = { masterGain: null, droneOsc1: null, droneOsc2: null, noteIntervalId: null };
 
-  // Background & Tron Cycles (matching 02. Cardio Viruses - Set 1.html)
+  // Background & Tron Cycles
   const ROYGBIV = ['#ff2d2d', '#ff8c00', '#ffe04a', '#00e676', '#2979ff', '#4b0082', '#b388ff'];
   const TRON_COLORS = ['#00ffcc', '#ff2d78', '#ffe04a', '#2979ff'];
   const DIRS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy: -1 }];
@@ -231,6 +233,16 @@
   function saveFlags() { try { localStorage.setItem(REQUEUE_STORAGE_KEY, JSON.stringify(Array.from(flaggedForRequeue))); } catch (e) {} }
   function loadTelemetry() { try { const raw = localStorage.getItem(TELEMETRY_STORAGE_KEY); if (raw) telemetryRecords = JSON.parse(raw) || {}; } catch (e) {} }
   function saveTelemetry() { try { localStorage.setItem(TELEMETRY_STORAGE_KEY, JSON.stringify(telemetryRecords)); } catch (e) {} }
+  function loadAnswerActionPref() {
+    try {
+      const saved = localStorage.getItem(ACTION_STORAGE_KEY);
+      if (saved === 'false') isAnswerActionEnabled = false;
+      else if (saved === 'true') isAnswerActionEnabled = true;
+    } catch (e) {}
+  }
+  function saveAnswerActionPref() {
+    try { localStorage.setItem(ACTION_STORAGE_KEY, String(isAnswerActionEnabled)); } catch (e) {}
+  }
 
   function logTelemetryAttempt(q, isCorrect) {
     const elapsedMs = Math.max(250, Math.round(performance.now() - gateStartTimeMs));
@@ -318,7 +330,14 @@
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain); gain.connect(ctx.destination);
-      const map = { steer: [340, 520, 0.08, 'triangle'], correct: [523.25, 783.99, 0.25, 'sine'], heal: [440, 880, 0.25, 'sine'], wrong: [175, 75, 0.26, 'sawtooth'], warp: [260, 680, 0.16, 'sine'] };
+      const map = {
+        steer: [340, 520, 0.08, 'triangle'],
+        correct: [523.25, 783.99, 0.25, 'sine'],
+        heal: [440, 880, 0.25, 'sine'],
+        bounce: [240, 130, 0.14, 'square'],
+        wrong: [175, 55, 0.30, 'sawtooth'],
+        warp: [260, 680, 0.16, 'sine']
+      };
       const [f0, f1, dur, wave] = map[type] || map.steer;
       osc.type = wave; osc.frequency.setValueAtTime(f0, now); osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
       gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
@@ -353,6 +372,10 @@
     setText('audio-toggle-btn', (isSoundEnabled && isSfxEnabled) ? '🔊 SFX: ON' : '🔇 SFX: OFF');
     setText('menu-bgm-btn', (isSoundEnabled && isBgmPlaying) ? (customBgmUrl ? `🎵 Custom BGM: ON (${customBgmName})` : '🎵 Zombies BGM: ON') : '🎵 Zombies BGM: OFF');
     setText('bgm-vol-label', `${Math.round(bgmVolume * 100)}%`);
+  }
+
+  function syncAnswerActionUI() {
+    setText('menu-action-btn', isAnswerActionEnabled ? '💥 Answer Action: ON' : '💥 Answer Action: OFF');
   }
 
   function renderDossierBullets(el, input) {
@@ -478,6 +501,16 @@
     }
 
     const actionsGrid = document.querySelector('.menu-actions-grid');
+    if (actionsGrid && !document.getElementById('menu-action-btn')) {
+      const actionBtn = document.createElement('button');
+      actionBtn.id = 'menu-action-btn';
+      actionBtn.type = 'button';
+      actionBtn.className = 'btn-neon is-yellow';
+      actionBtn.addEventListener('click', () => PublicAPI.toggleAnswerAction());
+      actionsGrid.appendChild(actionBtn);
+    }
+    syncAnswerActionUI();
+
     if (actionsGrid && !document.getElementById('menu-help-btn')) {
       const helpBtn = document.createElement('button');
       helpBtn.id = 'menu-help-btn';
@@ -651,7 +684,7 @@
       setHtml(`lane-${i}-text`, active.choices[i] || '');
       const card = document.getElementById(`lane-${i}-card`);
       if (card) {
-        card.classList.remove('is-holding', 'is-flagged-fade', 'is-fused', 'is-selected', 'is-shattered', 'is-impact-shake');
+        card.classList.remove('is-holding', 'is-flagged-fade', 'is-fused', 'is-selected', 'is-shattered', 'is-impact-shake', 'is-hidden-other');
         card.style.pointerEvents = '';
       }
     }
@@ -769,25 +802,43 @@
   function triggerLaneImpact(chosenLane, options = {}) {
     if (isModalOpen || isMenuOpen || isRunFinished || isImpactAnimating) return;
     clearInterval(timerIntervalId);
+    currentLane = chosenLane;
+    hasChosenLane = true;
+    updateLaneHighlight();
+
+    if (!isAnswerActionEnabled) {
+      resolveGateChoice(chosenLane, options);
+      return;
+    }
+
     const q = getCurrentQuestion();
     const active = getActivePromptChoicesAndAnswer(q);
     const isCorrect = chosenLane === active.correctIndex;
-    currentLane = chosenLane;
-    hasChosenLane = true;
     isImpactAnimating = true;
-    updateLaneHighlight();
+
+    // Immediately disappear the other two answer boxes
+    for (let i = 0; i < 3; i++) {
+      if (i !== chosenLane) {
+        document.getElementById(`lane-${i}-card`)?.classList.add('is-hidden-other');
+      }
+    }
+
     playSfx('warp');
     impactState = {
       lane: chosenLane,
       isCorrect,
       phase: 'launch',
       elapsed: 0,
-      launchDur: 0.22,
-      impactDur: 0.36,
+      launchDur: isCorrect ? 0.24 : 0.22,
+      bounceDur: 0.30,
+      impactDur: isCorrect ? 0.76 : 0.48,
       options,
       shards: [],
       impactX: 0,
-      impactY: 0
+      impactY: 0,
+      detonateX: 0,
+      detonateY: 0,
+      bounceDir: chosenLane === 0 ? 1 : (chosenLane === 2 ? -1 : (Math.random() > 0.5 ? 1 : -1))
     };
   }
 
@@ -1063,9 +1114,9 @@
       portalHitboxes.push(box);
     }
 
-    // 3 Teal Perspective Rails & Swept-Wing Tron Light-Jet (Hidden in Vertical/Portrait Mode)
-    let drawGlider = !isVertical;
-    let gliderX = 0, gliderY = h * 0.92, gliderScale = 1, gliderAlpha = 1;
+    // 3 Teal Perspective Rails & Swept-Wing Tron Light-Jet
+    let drawGlider = !isVertical || Boolean(impactState);
+    let gliderX = 0, gliderY = h * 0.92, gliderScale = 1, gliderAlpha = 1, gliderRot = (currentLane - craftVisualLane) * 0.14;
     const baseT = Math.max(0, Math.min(1, (gliderY - horizonY) / Math.max(1, floorH)));
     gliderX = (vpX + (craftVisualLane - 1) * 28) + ((vpX + (craftVisualLane - 1) * w * 0.27) - (vpX + (craftVisualLane - 1) * 28)) * baseT;
 
@@ -1083,11 +1134,12 @@
       }
     }
 
-    // Glider Launch & Collision Impact Animation
+    // Glider Launch, Bounce-Detonate (Wrong), & Shatter-Through (Correct) — ~1.0s total
     if (impactState) {
       const targetBox = portalHitboxes[impactState.lane] || { x: vpX - 100, y: h * 0.45, w: 200, h: 120 };
       const tx = targetBox.x + targetBox.w * 0.5;
-      const ty = targetBox.y + targetBox.h * 0.6;
+      const tyCorrect = targetBox.y + targetBox.h * 0.5;
+      const tyWrong = targetBox.y + targetBox.h + 18; // Hit bottom edge visibly outside card
       impactState.elapsed += dt;
 
       if (impactState.phase === 'launch') {
@@ -1095,89 +1147,147 @@
         const ease = u * u;
         const startX = isVertical ? tx : gliderX;
         const startY = isVertical ? h * 0.95 : h * 0.92;
+        const destY = impactState.isCorrect ? tyCorrect : tyWrong;
         gliderX = startX + (tx - startX) * ease;
-        gliderY = startY + (ty - startY) * ease;
-        gliderScale = 1 - ease * 0.22;
+        gliderY = startY + (destY - startY) * ease;
+        gliderScale = 1 - ease * 0.16;
 
-        // Neon thruster trail behind launching glider
-        if (!isVertical) {
-          ctx.save();
-          const trailGrad = ctx.createLinearGradient(gliderX, gliderY, startX, startY);
-          trailGrad.addColorStop(0, LANE_COLORS[impactState.lane] || '#00ffcc');
-          trailGrad.addColorStop(1, 'rgba(0, 255, 204, 0)');
-          ctx.strokeStyle = trailGrad;
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          ctx.moveTo(gliderX, gliderY + 12);
-          ctx.lineTo(startX, startY);
-          ctx.stroke();
-          ctx.restore();
-        }
+        // Neon thruster trail
+        ctx.save();
+        const trailGrad = ctx.createLinearGradient(gliderX, gliderY, startX, startY);
+        trailGrad.addColorStop(0, LANE_COLORS[impactState.lane] || '#00ffcc');
+        trailGrad.addColorStop(1, 'rgba(0, 255, 204, 0)');
+        ctx.strokeStyle = trailGrad;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(gliderX, gliderY + 14);
+        ctx.lineTo(startX, startY);
+        ctx.stroke();
+        ctx.restore();
 
         if (u >= 1) {
-          impactState.phase = 'impact';
           impactState.elapsed = 0;
           impactState.impactX = tx;
-          impactState.impactY = ty;
+          impactState.impactY = destY;
           const cardEl = document.getElementById(`lane-${impactState.lane}-card`);
           if (impactState.isCorrect) {
+            impactState.phase = 'shatter';
             if (cardEl) cardEl.classList.add('is-shattered');
             playSfx('correct');
             const laneCol = LANE_COLORS[impactState.lane] || '#00ffcc';
-            for (let k = 0; k < 32; k++) {
+            for (let k = 0; k < 42; k++) {
               const ang = Math.random() * Math.PI * 2;
-              const spd = 140 + Math.random() * 320;
+              const spd = 110 + Math.random() * 340;
               impactState.shards.push({
                 x: targetBox.x + Math.random() * targetBox.w,
                 y: targetBox.y + Math.random() * targetBox.h,
                 vx: Math.cos(ang) * spd,
-                vy: Math.sin(ang) * spd - 40,
+                vy: Math.sin(ang) * spd - 65,
                 rot: Math.random() * Math.PI * 2,
                 vrot: (Math.random() - 0.5) * 14,
-                size: 6 + Math.random() * 14,
+                size: 7 + Math.random() * 15,
                 color: k % 4 === 0 ? '#ffffff' : laneCol
               });
             }
           } else {
+            // Bounce off bottom edge first, then detonate in open space
+            impactState.phase = 'bounce';
             if (cardEl) cardEl.classList.add('is-impact-shake');
-            playSfx('wrong');
-            const boomColors = ['#ff2d2d', '#ff8c00', '#ffe04a', '#00ffcc', '#ffffff'];
-            for (let k = 0; k < 36; k++) {
-              const ang = Math.random() * Math.PI * 2;
-              const spd = 120 + Math.random() * 340;
-              impactState.shards.push({
-                x: tx + (Math.random() - 0.5) * 20,
-                y: ty + (Math.random() - 0.5) * 20,
-                vx: Math.cos(ang) * spd,
-                vy: Math.sin(ang) * spd,
-                rot: Math.random() * Math.PI * 2,
-                vrot: (Math.random() - 0.5) * 18,
-                size: 5 + Math.random() * 11,
-                color: boomColors[k % boomColors.length]
-              });
-            }
+            playSfx('bounce');
           }
         }
-      } else if (impactState.phase === 'impact') {
+      } else if (impactState.phase === 'bounce') {
+        const b = Math.min(1, impactState.elapsed / impactState.bounceDur);
+        const easeOut = 1 - Math.pow(1 - b, 2);
+        const bounceDrop = Math.min(115, Math.max(68, (h - impactState.impactY) * 0.65));
+        gliderX = impactState.impactX + impactState.bounceDir * easeOut * 52;
+        gliderY = impactState.impactY + easeOut * bounceDrop;
+        gliderScale = 0.84 + easeOut * 0.14;
+        gliderRot = impactState.bounceDir * b * Math.PI * 1.45;
+
+        // Impact sparks at the bounce point
+        ctx.save();
+        ctx.strokeStyle = '#ff2d2d';
+        ctx.lineWidth = Math.max(1, (1 - b) * 4);
+        ctx.globalAlpha = Math.max(0, 1 - b);
+        ctx.beginPath();
+        ctx.arc(impactState.impactX, impactState.impactY - 8, 12 + b * 48, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        if (b >= 1) {
+          impactState.phase = 'detonate';
+          impactState.elapsed = 0;
+          impactState.detonateX = gliderX;
+          impactState.detonateY = gliderY;
+          playSfx('wrong');
+          const boomColors = ['#ff2d2d', '#ff8c00', '#ffe04a', '#00ffcc', '#ffffff'];
+          for (let k = 0; k < 46; k++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 90 + Math.random() * 340;
+            impactState.shards.push({
+              x: impactState.detonateX + (Math.random() - 0.5) * 18,
+              y: impactState.detonateY + (Math.random() - 0.5) * 18,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              rot: Math.random() * Math.PI * 2,
+              vrot: (Math.random() - 0.5) * 18,
+              size: 6 + Math.random() * 13,
+              color: boomColors[k % boomColors.length]
+            });
+          }
+        }
+      } else if (impactState.phase === 'shatter' || impactState.phase === 'detonate') {
         const p = Math.min(1, impactState.elapsed / impactState.impactDur);
-        if (impactState.isCorrect) {
-          // Glider punches through the shattered box
+        const cx = impactState.phase === 'shatter' ? impactState.impactX : impactState.detonateX;
+        const cy = impactState.phase === 'shatter' ? impactState.impactY : impactState.detonateY;
+
+        if (impactState.phase === 'shatter') {
+          // Glider continues straight through the shattered box
           gliderX = impactState.impactX;
-          gliderY = impactState.impactY - p * 90;
-          gliderScale = 0.78 - p * 0.25;
-          gliderAlpha = Math.max(0, 1 - p * 1.15);
+          gliderY = impactState.impactY - p * (h * 0.42);
+          gliderScale = Math.max(0.28, 0.84 - p * 0.52);
+          gliderAlpha = Math.max(0, 1 - p * 0.9);
+          gliderRot = 0;
+
+          // Bright speed trail behind glider flying through
+          ctx.save();
+          const flyGrad = ctx.createLinearGradient(gliderX, gliderY, impactState.impactX, impactState.impactY + 40);
+          flyGrad.addColorStop(0, LANE_COLORS[impactState.lane] || '#00ffcc');
+          flyGrad.addColorStop(1, 'rgba(0, 255, 204, 0)');
+          ctx.strokeStyle = flyGrad;
+          ctx.lineWidth = 4;
+          ctx.globalAlpha = Math.max(0, 1 - p);
+          ctx.beginPath();
+          ctx.moveTo(gliderX, gliderY + 12);
+          ctx.lineTo(impactState.impactX, impactState.impactY + 40);
+          ctx.stroke();
+          ctx.restore();
         } else {
-          // Glider blew up on impact
+          // Glider detonated in open space
           drawGlider = false;
+          if (p < 0.35) {
+            ctx.save();
+            const flashAlpha = (1 - p / 0.35) * 0.85;
+            const flashGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 78 * (0.4 + p * 2));
+            flashGrad.addColorStop(0, `rgba(255, 255, 255, ${flashAlpha})`);
+            flashGrad.addColorStop(0.45, `rgba(255, 140, 0, ${flashAlpha * 0.8})`);
+            flashGrad.addColorStop(1, 'rgba(255, 45, 45, 0)');
+            ctx.fillStyle = flashGrad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 90, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
         }
 
         // Expanding shockwave ring
         ctx.save();
-        ctx.strokeStyle = impactState.isCorrect ? (LANE_COLORS[impactState.lane] || '#00ffcc') : '#ff2d2d';
-        ctx.lineWidth = Math.max(1, (1 - p) * 5);
+        ctx.strokeStyle = impactState.phase === 'shatter' ? (LANE_COLORS[impactState.lane] || '#00ffcc') : '#ff2d2d';
+        ctx.lineWidth = Math.max(1.2, (1 - p) * 5.5);
         ctx.globalAlpha = Math.max(0, 1 - p);
         ctx.beginPath();
-        ctx.arc(impactState.impactX, impactState.impactY, 18 + p * 145, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 18 + p * 165, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
 
@@ -1187,12 +1297,12 @@
           const s = impactState.shards[k];
           s.x += s.vx * dt;
           s.y += s.vy * dt;
-          s.vy += 260 * dt;
+          s.vy += 240 * dt;
           s.rot += s.vrot * dt;
           ctx.save();
           ctx.translate(s.x, s.y);
           ctx.rotate(s.rot);
-          ctx.globalAlpha = Math.max(0, 1 - p * 1.05);
+          ctx.globalAlpha = Math.max(0, 1 - p * 1.02);
           ctx.fillStyle = s.color;
           ctx.beginPath();
           ctx.moveTo(-s.size * 0.5, -s.size * 0.35);
@@ -1220,7 +1330,7 @@
       const bob = impactState ? 0 : Math.sin(particleTime * 4.5) * 2;
       ctx.translate(gliderX, gliderY + bob);
       ctx.scale(gliderScale, gliderScale);
-      ctx.rotate((currentLane - craftVisualLane) * 0.14);
+      ctx.rotate(gliderRot);
       ctx.fillStyle = isLight ? '#1e293b' : '#0b1526';
       ctx.strokeStyle = isLight ? '#0d9488' : '#00ffcc';
       ctx.lineWidth = 2.4;
@@ -1245,6 +1355,12 @@
       document.getElementById('menu-backdrop')?.classList.toggle('is-open', isMenuOpen);
       document.getElementById('menu-toggle-btn')?.setAttribute('aria-expanded', String(isMenuOpen));
       if (isMenuOpen) { injectHelpAndNavUI(); syncMissedOptionLabel(); buildSkillTree(); }
+    },
+    toggleAnswerAction() {
+      isAnswerActionEnabled = !isAnswerActionEnabled;
+      saveAnswerActionPref();
+      syncAnswerActionUI();
+      playSfx('steer');
     },
     toggleLightMode() { document.documentElement.classList.toggle('is-inverted'); playSfx('steer'); },
     toggleHintsBar() {
@@ -1430,7 +1546,7 @@
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
     })();
 
-    loadTelemetry(); loadFlags();
+    loadTelemetry(); loadFlags(); loadAnswerActionPref();
     if (flaggedForRequeue.size) {
       ALL_QUESTIONS.forEach((q) => { if (flaggedForRequeue.has(String(q.id)) && !missedQuestions.some((m) => m.id === q.id)) missedQuestions.push(q); });
     }
