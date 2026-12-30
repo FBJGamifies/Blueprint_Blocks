@@ -1,5 +1,5 @@
 /* =========================================================================
-   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.12 / Pure Black + Clean Cards)
+   XR 3-LANE DIAGNOSTIC RUNNER — ENGINE (v4.3.13 / Pure Black + Glider Impact)
    ========================================================================= */
 (function () {
   const DATA = window.LECTURE_DATA || {};
@@ -57,6 +57,8 @@
   let isMenuOpen = false;
   let isRunFinished = false;
   let isHoldSequenceActive = false;
+  let isImpactAnimating = false;
+  let impactState = null;
   let activeModalQuestion = null;
   let isHintsVisible = false;
   let isSoundEnabled = true;
@@ -648,7 +650,10 @@
     for (let i = 0; i < 3; i++) {
       setHtml(`lane-${i}-text`, active.choices[i] || '');
       const card = document.getElementById(`lane-${i}-card`);
-      if (card) { card.classList.remove('is-holding', 'is-flagged-fade', 'is-fused', 'is-selected'); card.style.pointerEvents = ''; }
+      if (card) {
+        card.classList.remove('is-holding', 'is-flagged-fade', 'is-fused', 'is-selected', 'is-shattered', 'is-impact-shake');
+        card.style.pointerEvents = '';
+      }
     }
     updateLaneHighlight();
     scheduleMetadataAutoHide();
@@ -686,7 +691,7 @@
     syncTimerControlsUI();
     if (isUntimedSocratic() || !isTimerEnabled) return;
     timerIntervalId = setInterval(() => {
-      if (isModalOpen || isMenuOpen || isRunFinished || isHoldSequenceActive || !isTimerEnabled || isUntimedSocratic()) return;
+      if (isModalOpen || isMenuOpen || isRunFinished || isHoldSequenceActive || isImpactAnimating || !isTimerEnabled || isUntimedSocratic()) return;
       if (timeRemaining > 0) {
         timeRemaining--;
         syncTimerControlsUI();
@@ -761,6 +766,31 @@
     return { done: true, missedAny: socraticState.missedAnyRung };
   }
 
+  function triggerLaneImpact(chosenLane, options = {}) {
+    if (isModalOpen || isMenuOpen || isRunFinished || isImpactAnimating) return;
+    clearInterval(timerIntervalId);
+    const q = getCurrentQuestion();
+    const active = getActivePromptChoicesAndAnswer(q);
+    const isCorrect = chosenLane === active.correctIndex;
+    currentLane = chosenLane;
+    hasChosenLane = true;
+    isImpactAnimating = true;
+    updateLaneHighlight();
+    playSfx('warp');
+    impactState = {
+      lane: chosenLane,
+      isCorrect,
+      phase: 'launch',
+      elapsed: 0,
+      launchDur: 0.22,
+      impactDur: 0.36,
+      options,
+      shards: [],
+      impactX: 0,
+      impactY: 0
+    };
+  }
+
   function resolveGateChoice(chosenLane, options = {}) {
     clearInterval(timerIntervalId);
     const q = getCurrentQuestion();
@@ -771,7 +801,7 @@
     if (isSocraticMode() && Array.isArray(q.rungs) && q.rungs.length > 0 && !options.forceFinal) {
       const rungIdx = socraticState.currentRung;
       socraticState.rungAttempts[rungIdx] = (socraticState.rungAttempts[rungIdx] || 0) + 1;
-      playSfx(isCorrect ? 'correct' : 'wrong');
+      if (!options.skipSfx) playSfx(isCorrect ? 'correct' : 'wrong');
       const step = advanceSocraticRung(q, isCorrect);
       if (!step.done) {
         hasChosenLane = false;
@@ -802,15 +832,15 @@
         const b = playerHp;
         playerHp = Math.min(CFG.maxHp, playerHp + CFG.healAmount);
         hpDeltaLabel = playerHp - b > 0 ? `+${playerHp - b} HP` : 'MAX HP';
-        playSfx('heal');
-      } else playSfx('correct');
+        if (!options.skipSfx) playSfx('heal');
+      } else if (!options.skipSfx) playSfx('correct');
       if (options.forceRequeue) syncRequeueWithMissed(q, true);
     } else {
       streak = 0; healCheckpointCounter = 0;
       playerHp = Math.max(0, playerHp - CFG.hpPenalty);
       hpDeltaLabel = `-${CFG.hpPenalty} HP`;
       syncRequeueWithMissed(q, true);
-      playSfx('wrong');
+      if (!options.skipSfx) playSfx('wrong');
     }
     const entry = { question: q, chosenLane, isCorrect: finalCorrect, xpDelta, hpDeltaLabel, isTimesUp };
     const idx = completedHistory.findIndex((e) => e.question.id === q.id);
@@ -822,20 +852,22 @@
   function prepareNextGate() {
     resetSocraticState();
     currentLane = 1; hasChosenLane = false; craftVisualLane = 1; gateDistance = CFG.gateStartDistance;
-    isHoldSequenceActive = false; isModalOpen = false; warpSurgeTimer = 0.45; portalFlareLane = -1; portalFlareTimer = 0;
+    isHoldSequenceActive = false; isImpactAnimating = false; impactState = null; isModalOpen = false;
+    warpSurgeTimer = 0.45; portalFlareLane = -1; portalFlareTimer = 0;
     updateQuestionStageUI(); updateTelemetryUI(); startQuestionTimer(); playSfx('warp');
   }
 
   function resetRunState() {
     currentIndex = 0; playerHp = CFG.maxHp; playerXp = 0; streak = 0; correctCount = 0; answeredCount = 0;
     healCheckpointCounter = 0; completedHistory = []; reviewingHistoryIdx = -1; isRunFinished = false; isModalOpen = false;
+    isImpactAnimating = false; impactState = null;
     if (document.getElementById('sector-filter')?.value !== 'missed') missedQuestions = [];
     syncMissedOptionLabel(); prepareNextGate();
   }
 
   function openSummaryModal(opts = {}) {
     injectHelpAndNavUI();
-    isRunFinished = true; isHoldSequenceActive = false; clearInterval(timerIntervalId);
+    isRunFinished = true; isHoldSequenceActive = false; isImpactAnimating = false; impactState = null; clearInterval(timerIntervalId);
     const endedEarly = Boolean(opts && opts.endedEarly);
     const acc = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
     const title = document.getElementById('summary-title');
@@ -871,19 +903,19 @@
       };
       card.addEventListener('pointerdown', (e) => {
         if (e.button !== undefined && e.button !== 0) return;
-        if (isModalOpen || isMenuOpen || isRunFinished || isHoldSequenceActive) return;
+        if (isModalOpen || isMenuOpen || isRunFinished || isHoldSequenceActive || isImpactAnimating) return;
         isPointerDown = true; held = false; suppressClick = false;
         currentLane = i; updateLaneHighlight();
         clearHold(); void card.offsetWidth; card.classList.add('is-holding');
         holdT = setTimeout(() => {
-          if (!isPointerDown || isModalOpen || isMenuOpen || isRunFinished) { clearHold(); return; }
+          if (!isPointerDown || isModalOpen || isMenuOpen || isRunFinished || isImpactAnimating) { clearHold(); return; }
           held = true; suppressClick = true; isHoldSequenceActive = true;
           syncRequeueWithMissed(getCurrentQuestion(), true);
           card.classList.remove('is-holding'); card.classList.add('is-flagged-fade');
           setTimeout(() => card.classList.remove('is-flagged-fade'), 380);
           setTimeout(() => {
-            currentLane = i; hasChosenLane = true;
-            resolveGateChoice(i, { forceRequeue: true });
+            isHoldSequenceActive = false;
+            triggerLaneImpact(i, { forceRequeue: true });
           }, CFG.postHoldReviewDelayMs);
         }, CFG.holdToFlagMs);
       });
@@ -891,7 +923,7 @@
         if (!isPointerDown) return;
         isPointerDown = false;
         clearHold();
-        if (!held && !isHoldSequenceActive && !isModalOpen && !isMenuOpen && !isRunFinished && trigger) {
+        if (!held && !isHoldSequenceActive && !isImpactAnimating && !isModalOpen && !isMenuOpen && !isRunFinished && trigger) {
           suppressClick = true;
           PublicAPI.selectLaneAndResolve(i);
         }
@@ -923,11 +955,12 @@
     lastFrameTime = ts; particleTime += dt;
     if (warpSurgeTimer > 0) warpSurgeTimer = Math.max(0, warpSurgeTimer - dt);
     if (portalFlareTimer > 0) portalFlareTimer = Math.max(0, portalFlareTimer - dt);
-    if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive) {
+    if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive && !isImpactAnimating) {
       gateDistance = Math.max(CFG.stopDistanceMeters, gateDistance - CFG.gateApproachSpeed * dt);
       trackScrollOffset = (trackScrollOffset + dt * 0.45) % 1;
     }
-    craftVisualLane += (currentLane - craftVisualLane) * Math.min(1, dt * 14);
+    const laneSnapSpeed = isImpactAnimating ? 28 : 14;
+    craftVisualLane += (currentLane - craftVisualLane) * Math.min(1, dt * laneSnapSpeed);
     const isLight = document.documentElement.classList.contains('is-inverted');
     const isVertical = w <= 600 || h > w;
     const horizonY = h * (isVertical ? 0.50 : 0.57);
@@ -1017,7 +1050,25 @@
     }
     ctx.globalAlpha = 1;
 
+    // Collect portal hitboxes first so impact targeting always matches live card positions
+    portalHitboxes = [];
+    const rect = canvas.getBoundingClientRect();
+    for (let l = 0; l < 3; l++) {
+      const card = document.getElementById(`lane-${l}-card`);
+      let box = { lane: l, x: vpX + (l - 1) * w * 0.3 - 120, y: h * 0.4, w: 240, h: 120 };
+      if (card && rect.width > 0) {
+        const r = card.getBoundingClientRect();
+        box = { lane: l, x: r.left - rect.left, y: r.top - rect.top, w: r.width, h: r.height };
+      }
+      portalHitboxes.push(box);
+    }
+
     // 3 Teal Perspective Rails & Swept-Wing Tron Light-Jet (Hidden in Vertical/Portrait Mode)
+    let drawGlider = !isVertical;
+    let gliderX = 0, gliderY = h * 0.92, gliderScale = 1, gliderAlpha = 1;
+    const baseT = Math.max(0, Math.min(1, (gliderY - horizonY) / Math.max(1, floorH)));
+    gliderX = (vpX + (craftVisualLane - 1) * 28) + ((vpX + (craftVisualLane - 1) * w * 0.27) - (vpX + (craftVisualLane - 1) * 28)) * baseT;
+
     if (!isVertical) {
       const bx = [vpX - w * 0.27, vpX, vpX + w * 0.27];
       for (let l = 0; l < 3; l++) {
@@ -1030,11 +1081,145 @@
         ctx.lineTo(bx[l] - (lit ? 5 : 3.4), h);
         ctx.closePath(); ctx.fill();
       }
+    }
 
-      const cy = h * 0.92, t = Math.max(0, Math.min(1, (cy - horizonY) / Math.max(1, floorH)));
-      const cx = (vpX + (craftVisualLane - 1) * 28) + ((vpX + (craftVisualLane - 1) * w * 0.27) - (vpX + (craftVisualLane - 1) * 28)) * t;
+    // Glider Launch & Collision Impact Animation
+    if (impactState) {
+      const targetBox = portalHitboxes[impactState.lane] || { x: vpX - 100, y: h * 0.45, w: 200, h: 120 };
+      const tx = targetBox.x + targetBox.w * 0.5;
+      const ty = targetBox.y + targetBox.h * 0.6;
+      impactState.elapsed += dt;
+
+      if (impactState.phase === 'launch') {
+        const u = Math.min(1, impactState.elapsed / impactState.launchDur);
+        const ease = u * u;
+        const startX = isVertical ? tx : gliderX;
+        const startY = isVertical ? h * 0.95 : h * 0.92;
+        gliderX = startX + (tx - startX) * ease;
+        gliderY = startY + (ty - startY) * ease;
+        gliderScale = 1 - ease * 0.22;
+
+        // Neon thruster trail behind launching glider
+        if (!isVertical) {
+          ctx.save();
+          const trailGrad = ctx.createLinearGradient(gliderX, gliderY, startX, startY);
+          trailGrad.addColorStop(0, LANE_COLORS[impactState.lane] || '#00ffcc');
+          trailGrad.addColorStop(1, 'rgba(0, 255, 204, 0)');
+          ctx.strokeStyle = trailGrad;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(gliderX, gliderY + 12);
+          ctx.lineTo(startX, startY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (u >= 1) {
+          impactState.phase = 'impact';
+          impactState.elapsed = 0;
+          impactState.impactX = tx;
+          impactState.impactY = ty;
+          const cardEl = document.getElementById(`lane-${impactState.lane}-card`);
+          if (impactState.isCorrect) {
+            if (cardEl) cardEl.classList.add('is-shattered');
+            playSfx('correct');
+            const laneCol = LANE_COLORS[impactState.lane] || '#00ffcc';
+            for (let k = 0; k < 32; k++) {
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 140 + Math.random() * 320;
+              impactState.shards.push({
+                x: targetBox.x + Math.random() * targetBox.w,
+                y: targetBox.y + Math.random() * targetBox.h,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd - 40,
+                rot: Math.random() * Math.PI * 2,
+                vrot: (Math.random() - 0.5) * 14,
+                size: 6 + Math.random() * 14,
+                color: k % 4 === 0 ? '#ffffff' : laneCol
+              });
+            }
+          } else {
+            if (cardEl) cardEl.classList.add('is-impact-shake');
+            playSfx('wrong');
+            const boomColors = ['#ff2d2d', '#ff8c00', '#ffe04a', '#00ffcc', '#ffffff'];
+            for (let k = 0; k < 36; k++) {
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 120 + Math.random() * 340;
+              impactState.shards.push({
+                x: tx + (Math.random() - 0.5) * 20,
+                y: ty + (Math.random() - 0.5) * 20,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                rot: Math.random() * Math.PI * 2,
+                vrot: (Math.random() - 0.5) * 18,
+                size: 5 + Math.random() * 11,
+                color: boomColors[k % boomColors.length]
+              });
+            }
+          }
+        }
+      } else if (impactState.phase === 'impact') {
+        const p = Math.min(1, impactState.elapsed / impactState.impactDur);
+        if (impactState.isCorrect) {
+          // Glider punches through the shattered box
+          gliderX = impactState.impactX;
+          gliderY = impactState.impactY - p * 90;
+          gliderScale = 0.78 - p * 0.25;
+          gliderAlpha = Math.max(0, 1 - p * 1.15);
+        } else {
+          // Glider blew up on impact
+          drawGlider = false;
+        }
+
+        // Expanding shockwave ring
+        ctx.save();
+        ctx.strokeStyle = impactState.isCorrect ? (LANE_COLORS[impactState.lane] || '#00ffcc') : '#ff2d2d';
+        ctx.lineWidth = Math.max(1, (1 - p) * 5);
+        ctx.globalAlpha = Math.max(0, 1 - p);
+        ctx.beginPath();
+        ctx.arc(impactState.impactX, impactState.impactY, 18 + p * 145, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Shatter shards / Explosion debris
+        ctx.save();
+        for (let k = 0; k < impactState.shards.length; k++) {
+          const s = impactState.shards[k];
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vy += 260 * dt;
+          s.rot += s.vrot * dt;
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.rot);
+          ctx.globalAlpha = Math.max(0, 1 - p * 1.05);
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.moveTo(-s.size * 0.5, -s.size * 0.35);
+          ctx.lineTo(s.size * 0.6, 0);
+          ctx.lineTo(-s.size * 0.25, s.size * 0.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        if (p >= 1) {
+          const finalLane = impactState.lane;
+          const finalOpts = Object.assign({}, impactState.options, { skipSfx: true });
+          impactState = null;
+          isImpactAnimating = false;
+          resolveGateChoice(finalLane, finalOpts);
+        }
+      }
+    }
+
+    if (drawGlider) {
       ctx.save();
-      ctx.translate(cx, cy + Math.sin(particleTime * 4.5) * 2);
+      ctx.globalAlpha = gliderAlpha;
+      const bob = impactState ? 0 : Math.sin(particleTime * 4.5) * 2;
+      ctx.translate(gliderX, gliderY + bob);
+      ctx.scale(gliderScale, gliderScale);
       ctx.rotate((currentLane - craftVisualLane) * 0.14);
       ctx.fillStyle = isLight ? '#1e293b' : '#0b1526';
       ctx.strokeStyle = isLight ? '#0d9488' : '#00ffcc';
@@ -1047,17 +1232,6 @@
       ctx.restore();
     }
 
-    portalHitboxes = [];
-    const rect = canvas.getBoundingClientRect();
-    for (let l = 0; l < 3; l++) {
-      const card = document.getElementById(`lane-${l}-card`);
-      let box = { lane: l, x: vpX + (l - 1) * w * 0.3 - 120, y: h * 0.4, w: 240, h: 120 };
-      if (card && rect.width > 0) {
-        const r = card.getBoundingClientRect();
-        box = { lane: l, x: r.left - rect.left, y: r.top - rect.top, w: r.width, h: r.height };
-      }
-      portalHitboxes.push(box);
-    }
     ctx.restore();
     animFrameId = requestAnimationFrame(renderRunnerFrame);
   }
@@ -1185,12 +1359,12 @@
       document.getElementById('summary-backdrop')?.classList.remove('is-open');
       buildDeck(true, copy); resetRunState();
     },
-    previewLaneTarget(i) { if (!isModalOpen && !isMenuOpen && currentLane !== i) { currentLane = i; updateLaneHighlight(); playSfx('steer'); } },
-    selectLaneAndResolve(i) { if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive) { currentLane = i; hasChosenLane = true; resolveGateChoice(i); } },
+    previewLaneTarget(i) { if (!isModalOpen && !isMenuOpen && !isImpactAnimating && currentLane !== i) { currentLane = i; updateLaneHighlight(); playSfx('steer'); } },
+    selectLaneAndResolve(i) { if (!isModalOpen && !isMenuOpen && !isRunFinished && !isHoldSequenceActive && !isImpactAnimating) { triggerLaneImpact(i); } },
     scrollOutcomeBody(dy) { const b = document.getElementById('outcome-scroll-body'); if (b) b.scrollTop += dy; },
     continueToNextGate() {
       document.getElementById('outcome-backdrop')?.classList.remove('is-open');
-      isModalOpen = false; isHoldSequenceActive = false; reviewingHistoryIdx = -1; activeModalQuestion = null;
+      isModalOpen = false; isHoldSequenceActive = false; isImpactAnimating = false; impactState = null; reviewingHistoryIdx = -1; activeModalQuestion = null;
       if (playerHp <= 0 || currentIndex + 1 >= activeDeck.length) openSummaryModal();
       else { currentIndex++; prepareNextGate(); }
     },
@@ -1264,7 +1438,7 @@
     const canvas = document.getElementById('xr-canvas');
     if (canvas) {
       canvas.addEventListener('click', (evt) => {
-        if (isModalOpen || isMenuOpen || isRunFinished || isHoldSequenceActive) return;
+        if (isModalOpen || isMenuOpen || isRunFinished || isHoldSequenceActive || isImpactAnimating) return;
         const r = canvas.getBoundingClientRect();
         const cx = evt.clientX - r.left, cy = evt.clientY - r.top;
         const hit = portalHitboxes.find((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h);
@@ -1280,6 +1454,7 @@
         else if (k === ' ' || k === 'enter') { e.preventDefault(); PublicAPI.continueToNextGate(); }
         return;
       }
+      if (isImpactAnimating) return;
       if (k === 'm') PublicAPI.toggleMenuDrawer();
       else if (k === 'b') PublicAPI.reviewPreviousGate();
       else if (k === 'l') PublicAPI.openLabModal();
