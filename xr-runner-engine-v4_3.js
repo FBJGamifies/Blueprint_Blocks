@@ -480,7 +480,7 @@
             <div class="dossier-block">
               <h3 class="dossier-block-title">Essential Keyboard Shortcuts</h3>
               <p class="dossier-line">• <strong>[M]</strong> Menu Drawer • <strong>[X]</strong> Shuffle Remaining Gates • <strong>[H]</strong> Toggle Hints / Next Hint Tier</p>
-              <p class="dossier-line">• <strong>[L]</strong> Open Lab Values • <strong>[C]</strong> Master Loot Codex • <strong>[B]</strong> Review Last Gate</p>
+              <p class="dossier-line">• <strong>[L]</strong> Open Lab Values / ECG • <strong>[C]</strong> Master Loot Codex • <strong>[B]</strong> Review Last Gate</p>
               <p class="dossier-line">• <strong>[T]</strong> Toggle 85s Timer • <strong>[S]</strong> Skip Gate • <strong>[↓]</strong> Light / Dark Mode • <strong>[?]</strong> This Help Guide</p>
             </div>
             <div class="dossier-block">
@@ -692,8 +692,12 @@
     setHtml('hints-meta-ref', Array.isArray(q.hintLadder) && q.hintLadder.length
       ? `${q.loTitle} • Hint ${Math.min(socraticState.hintTier + 1, q.hintLadder.length)}/${q.hintLadder.length}`
       : `${q.loTitle} • ${q.phaseFocus}`);
-    const canShowLabs = Boolean(q.hasLabs && q.labs?.length) && (!isSocraticMode() || socraticState.revealedLabs || !q.gateLabs);
-    document.getElementById('lab-trigger-row')?.classList.toggle('is-visible', canShowLabs);
+    const hasEcg = Boolean(q.ecgSvg);
+    const canShowPanel = Boolean(hasEcg || (q.hasLabs && q.labs?.length)) && (!isSocraticMode() || socraticState.revealedLabs || !q.gateLabs);
+    const triggerRow = document.getElementById('lab-trigger-row');
+    triggerRow?.classList.toggle('is-visible', canShowPanel);
+    const triggerBtn = triggerRow?.querySelector('button');
+    if (triggerBtn) triggerBtn.textContent = hasEcg ? '📈 ECG [L]' : '🧪 Lab Values [L]';
     for (let i = 0; i < 3; i++) {
       setHtml(`lane-${i}-text`, active.choices[i] || '');
       const card = document.getElementById(`lane-${i}-card`);
@@ -1532,13 +1536,18 @@
     },
     openLabModal() {
       const q = getCurrentQuestion();
-      if (!q?.hasLabs || !q.labs?.length) return;
+      if (!q?.ecgSvg && (!q?.hasLabs || !q.labs?.length)) return;
       socraticState.revealedLabs = true;
+      const titleEl = document.querySelector('#lab-values-modal .popup-verdict');
+      if (titleEl) titleEl.textContent = q.ecgSvg ? '📈 12-Lead / Rhythm ECG' : '🧪 Lab Values';
       const wrap = document.getElementById('lab-panels-wrap');
       if (wrap) {
-        wrap.innerHTML = `<div class="lab-category-block"><div class="lab-cards-grid">${q.labs.map((l) => `<div class="lab-card is-${l.status || 'normal'}"><strong>${formatBioHtml(l.name)}: ${formatBioHtml(l.value)}</strong><small>Ref: ${formatBioHtml(l.ref || '—')}</small></div>`).join('')}</div></div>`;
+        wrap.innerHTML = q.ecgSvg
+          ? `<div class="ecg-modal-wrap">${q.ecgSvg}</div>`
+          : `<div class="lab-category-block"><div class="lab-cards-grid">${q.labs.map((l) => `<div class="lab-card is-${l.status || 'normal'}"><strong>${formatBioHtml(l.name)}: ${formatBioHtml(l.value)}</strong><small>Ref: ${formatBioHtml(l.ref || '—')}</small></div>`).join('')}</div></div>`;
       }
-      isModalOpen = true; document.getElementById('lab-backdrop')?.classList.add('is-open');
+      isModalOpen = true;
+      document.getElementById('lab-backdrop')?.classList.add('is-open');
     },
     closeLabModal() { document.getElementById('lab-backdrop')?.classList.remove('is-open'); isModalOpen = false; },
     openCodex() {
@@ -1716,8 +1725,8 @@
       else if (e.key === '?') PublicAPI.openHelpModal();
       else if (e.key === 'ArrowDown') { e.preventDefault(); PublicAPI.toggleLightMode(); }
       else if (k === '1' || e.key === 'ArrowLeft') PublicAPI.selectLaneAndResolve(0);
-      else if (k === '2' || e.key === 'w' || e.key === 'ArrowUp') PublicAPI.selectLaneAndResolve(1);
-      else if (k === '3' || e.key === 'd' || e.key === 'ArrowRight') PublicAPI.selectLaneAndResolve(2);
+      else if (k === '2' || k === 'w' || e.key === 'ArrowUp') PublicAPI.selectLaneAndResolve(1);
+      else if (k === '3' || k === 'd' || e.key === 'ArrowRight') PublicAPI.selectLaneAndResolve(2);
     });
     if (animFrameId) cancelAnimationFrame(animFrameId);
     animFrameId = requestAnimationFrame(renderRunnerFrame);
